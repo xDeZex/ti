@@ -4,12 +4,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -18,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.game.agenda.Choice
+import orrery.game.agenda.playRider
 import orrery.game.round.Phase
 import orrery.game.round.StatusStep
 import orrery.game.round.finishStep
@@ -132,5 +137,20 @@ class ReadOnlyTest {
 
         compose.onNodeWithText("Game summary").assertIsDisplayed().performClick()
         compose.onNodeWithText("Game summary").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `no advice is given on an act that would be dropped`() {
+        val app = damaged(ballot.apply { act { playRider(BEN, Choice.For, bars = true) } })
+        compose.setContent { Shell(app) }
+        fun inSheet(text: String) = compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(isDialog()))
+
+        compose.onNodeWithText("Ben votes anyway").performScrollTo().performClick()
+        inSheet("For").performScrollTo().performClick()
+        inSheet("4").performScrollTo().performClick()
+        inSheet("Cast").performClick()
+
+        compose.onAllNodes(hasText("Anyway") and hasClickAction()).assertCountEquals(0)
     }
 }

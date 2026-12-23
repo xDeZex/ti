@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import orrery.app.ui.design.AdviceSheet
+import orrery.app.ui.design.LocalReadOnly
 import orrery.game.log.Advice
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -30,8 +31,10 @@ internal fun Advised(
     content: @Composable (act: (Command) -> Unit) -> Unit,
 ) {
     var held by remember(state) { mutableStateOf<Pair<Command, List<Advice>>?>(null) }
+    // As at the gate, a game that drops the act has nothing to say against it.
+    val readOnly = LocalReadOnly.current
     content { command ->
-        val against = advise(state, state.setup.ruleset, state.command())
+        val against = if (readOnly) emptyList() else advise(state, state.setup.ruleset, state.command())
         if (against.isEmpty()) onAct(command) else held = command to against
     }
     held?.let { (command, advice) ->
