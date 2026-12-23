@@ -258,14 +258,6 @@ class GameFilesTest {
     private fun header(name: String) = "{\"schema\":1,\"gameId\":\"$name\"}\n"
 
     @Test
-    fun `a deleted game is gone, and deleting it again is no fault`() {
-        save()
-        files.delete(id)
-        files.delete(id)
-        assertEquals(emptyList(), files.ids())
-    }
-
-    @Test
     fun `a trashed game is gone until it is restored, also by a process started since`() {
         save()
         val before = text("one")
@@ -423,7 +415,7 @@ class GameFilesTest {
         assertFalse(files.replaceWithLonger(id, copy))
         assertEquals(play.log + Undo(2), files.load(id).log)
 
-        files.delete(id)
+        fileSystem.delete(path)
         assertFalse(files.replaceWithLonger(id, copy))
         assertEquals(emptyList(), files.ids())
     }
@@ -441,8 +433,8 @@ class GameFilesTest {
         put("a", header("a"))
         put("b", header("b"))
         val export = exported("a", "b")
-        files.delete(GameId("a"))
-        files.delete(GameId("b"))
+        fileSystem.delete("/games/a.jsonl".toPath())
+        fileSystem.delete("/games/b.jsonl".toPath())
         // Where b would be written first stands a folder that cannot be cleared.
         fileSystem.createDirectories("/games/b.tmp/full".toPath())
 
@@ -492,8 +484,8 @@ class GameFilesTest {
         put("b", header("b") + "{\"t\":\"from the future\"}\n")
         val whole = exported("one", "b")
         val (one, b) = text("one") to text("b")
-        files.delete(id)
-        files.delete(GameId("b"))
+        fileSystem.delete(path)
+        fileSystem.delete("/games/b.jsonl".toPath())
 
         assertEquals(listOf("one", "b"), imported(whole))
         assertEquals(one, text("one"))

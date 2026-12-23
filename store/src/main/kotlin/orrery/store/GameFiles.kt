@@ -82,9 +82,6 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
         fileSystem.atomicMove(temporary, path(id))
     }
 
-    /** For good, see [trash] for what can be taken back. No fault when there is no such game. */
-    fun delete(id: GameId) = fileSystem.delete(path(id))
-
     /**
      * Takes the game out of [ids] until [restore] brings it back, also after the app was killed. One rename, so the
      * game is never half gone. An older trashed copy of this game goes for good only when the new one holds all of it;

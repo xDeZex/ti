@@ -49,8 +49,11 @@ data class Statistics(
 data class ArchiveStatistics(val statistics: Statistics, val damaged: List<GameId>)
 
 /** A log without a game in it counts as neither finished nor running. */
-fun statistics(catalog: Catalog, logs: List<GameLog>): Statistics {
-    val games = logs.map { fold(catalog, it.liveActs) }.filter { it.setup.seats.isNotEmpty() }
+fun statistics(catalog: Catalog, logs: List<GameLog>): Statistics =
+    sum(logs.map { fold(catalog, it.liveActs) }.filter { it.setup.seats.isNotEmpty() })
+
+/** [games] each have seats. */
+private fun sum(games: List<GameState>): Statistics {
     val finished = games.filter { it.isOver() }
     return Statistics(
         finished = finished.size,
@@ -72,18 +75,18 @@ fun statistics(catalog: Catalog, logs: List<GameLog>): Statistics {
  * Reads every file, so it blocks for a while.
  */
 fun GameFiles.statistics(catalog: Catalog): ArchiveStatistics {
-    val logs = mutableListOf<GameLog>()
+    val games = mutableListOf<GameState>()
     val damaged = mutableListOf<GameId>()
     for (id in ids().sortedBy { it.value }) {
-        val log = try {
+        val game = try {
             val saved = load(id)
-            saved.log.takeIf { !saved.readOnly && fold(catalog, it.liveActs).setup.seats.isNotEmpty() }
+            if (saved.readOnly) null else fold(catalog, saved.log.liveActs).takeIf { it.setup.seats.isNotEmpty() }
         } catch (_: Exception) { // Not only what reading throws: whatever it is, it is reported and hides no other.
             null
         }
-        if (log == null) damaged += id else logs += log
+        if (game == null) damaged += id else games += game
     }
-    return ArchiveStatistics(statistics(catalog, logs), damaged)
+    return ArchiveStatistics(sum(games), damaged)
 }
 
 private fun List<GameState>.tally(key: (Seat) -> String) = tally({ it }, key)
