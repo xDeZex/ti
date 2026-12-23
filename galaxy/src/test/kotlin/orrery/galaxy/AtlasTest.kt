@@ -4,11 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import orrery.catalog.Catalog
 
 class AtlasTest {
-    private val atlas = Atlas(Catalog.load())
-
     @Test
     fun `the Mecatol tile carries its planet`() {
         val planet = assertNotNull(atlas["18"]).planets.single()

@@ -4,17 +4,22 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
+import orrery.catalog.StrategyCardId
 import orrery.game.GameId
 import orrery.game.agenda.Choice
 import orrery.game.event.GameEvent
+import orrery.game.event.PassedSet
 import orrery.game.event.RiderPlayed
+import orrery.game.event.StrategyCardsRenamed
+import orrery.game.event.StrategyCardsSet
+import orrery.game.event.TurnKept
 import orrery.game.event.VoteChanged
 import orrery.game.log.Act
 import orrery.testkit.BEN
 import orrery.testkit.game
 
-/** What the agenda's later events and fields look like in a saved game. */
-class AgendaFormatTest {
+/** What events look like on disk; a released name or field never changes. */
+class EventFormatTest {
     private val fileSystem = FakeFileSystem()
     private val files = GameFiles(fileSystem, "/games".toPath())
     private val id = GameId("one")
@@ -39,5 +44,26 @@ class AgendaFormatTest {
     fun `a rider that keeps from voting says so`() = assertSaved(
         RiderPlayed(BEN, Choice.For, barsVote = true),
         """{"t":"riderPlayed","seat":1,"prediction":{"t":"for"},"barsVote":true}""",
+    )
+
+    @Test
+    fun `a turn kept names its seat`() = assertSaved(TurnKept(BEN), """{"t":"turnKept","seat":1}""")
+
+    @Test
+    fun `corrected strategy cards name the new holders`() = assertSaved(
+        StrategyCardsSet(mapOf(StrategyCardId("trade-pok") to BEN, StrategyCardId("leadership") to null)),
+        """{"t":"strategyCardsSet","holders":{"trade-pok":1,"leadership":null}}""",
+    )
+
+    @Test
+    fun `renamed strategy cards name the old and the new`() = assertSaved(
+        StrategyCardsRenamed(mapOf(StrategyCardId("warfare-original") to StrategyCardId("warfare-te"))),
+        """{"t":"strategyCardsRenamed","names":{"warfare-original":"warfare-te"}}""",
+    )
+
+    @Test
+    fun `a seat set as passed is saved as it always was`() = assertSaved(
+        PassedSet(BEN, false),
+        """{"t":"passedSet","seat":1,"passed":false}""",
     )
 }

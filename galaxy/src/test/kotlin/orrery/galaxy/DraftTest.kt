@@ -8,11 +8,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Test
 import orrery.catalog.Box
-import orrery.catalog.Catalog
 
 class DraftTest {
-    private val atlas = Atlas(Catalog.load())
-
     private fun draft(settings: DraftSettings = DraftSettings(seed = 7)) = checkNotNull(atlas.draft(settings))
 
     @Test
@@ -83,12 +80,10 @@ class DraftTest {
 
     @Test
     fun `any run of legal picks ends with everyone holding one of each and a home for every faction`() {
-        val boxes = listOf(Boxes(true, true), Boxes(true, false), Boxes(false, true), Boxes(false, false))
-        boxes.forEach { box ->
+        boxCombinations.forEach { box ->
             repeat(200) { seed ->
                 val random = Random(seed)
-                var draft = draft(DraftSettings(seed.toLong(), box, poolSize = 6 + seed % 3))
-                while (!draft.complete) draft = draft.pick(draft.legal().random(random))
+                val draft = draft(DraftSettings(seed.toLong(), box, poolSize = 6 + seed % 3)).finish(random)
                 val hands = (0..5).map(draft::hand)
                 assertEquals(6, hands.mapNotNull { it.faction }.toSet().size)
                 assertEquals((0..5).toList(), hands.mapNotNull { it.slice }.sorted())
@@ -140,10 +135,3 @@ class DraftTest {
         assertTrue(draft.allows(FactionPick("keleres", "argent")))
     }
 }
-
-internal fun Draft.legal(): List<Pick> = (
-    pool.flatMap { faction ->
-        val lenders = lendersOf(faction)
-        if (lenders.isEmpty()) listOf(FactionPick(faction.id)) else lenders.map { FactionPick(faction.id, it.id) }
-    } + slices.indices.map(::SlicePick) + (1..6).map(::PositionPick)
-    ).filter(::allows)

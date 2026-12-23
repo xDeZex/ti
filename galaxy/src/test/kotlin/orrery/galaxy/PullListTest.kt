@@ -3,11 +3,8 @@ package orrery.galaxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import orrery.catalog.Box
-import orrery.catalog.Catalog
 
 class PullListTest {
-    private val atlas = Atlas(Catalog.load())
-
     private fun pull(mapString: String) = atlas.parseMapString(mapString).pullList(atlas)
 
     @Test

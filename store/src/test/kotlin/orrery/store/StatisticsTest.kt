@@ -15,7 +15,6 @@ import orrery.game.GameId
 import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.SeatId
-import orrery.game.log.Act
 import orrery.game.score.PointChange
 import orrery.game.score.VpSource
 import orrery.game.score.grants
@@ -97,11 +96,7 @@ class StatisticsTest {
         ),
     )
 
-    private fun save(name: String, script: Script) {
-        val id = GameId(name)
-        files.create(id, script.log.records.first() as Act)
-        script.log.records.drop(1).forEach { files.append(id, it) }
-    }
+    private fun save(name: String, script: Script) = files.save(GameId(name), script.log)
 
     private fun saveAll() {
         save("a", first)

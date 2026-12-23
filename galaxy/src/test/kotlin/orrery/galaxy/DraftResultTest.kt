@@ -6,16 +6,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Test
-import orrery.catalog.Catalog
 
 class DraftResultTest {
-    private val atlas = Atlas(Catalog.load())
-
-    private fun finished(settings: DraftSettings, random: Random = Random(settings.seed)): Draft {
-        var draft = checkNotNull(atlas.draft(settings))
-        while (!draft.complete) draft = draft.pick(draft.legal().random(random))
-        return draft
-    }
+    private fun finished(settings: DraftSettings): Draft =
+        checkNotNull(atlas.draft(settings)).finish(Random(settings.seed))
 
     @Test
     fun `there is no board before the last pick`() {
@@ -26,7 +20,7 @@ class DraftResultTest {
 
     @Test
     fun `each slice and home sits at its position and the map string reads back`() {
-        listOf(Boxes(true, true), Boxes(true, false), Boxes(false, true), Boxes(false, false)).forEach { boxes ->
+        boxCombinations.forEach { boxes ->
             repeat(100) { seed ->
                 val draft = finished(DraftSettings(seed.toLong(), boxes, poolSize = 6 + seed % 5))
                 val result = checkNotNull(draft.result(atlas))

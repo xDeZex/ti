@@ -5,14 +5,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.junit.Test
-import orrery.catalog.Catalog
 import orrery.catalog.SystemType
 
-private val boxCombinations = listOf(false, true).flatMap { pok -> listOf(false, true).map { Boxes(pok, it) } }
-
 class SlicesTest {
-    private val atlas = Atlas(Catalog.load())
-
     @Test
     fun `every seed and box combination gives six slices within the band from the chosen boxes`() {
         boxCombinations.forEach { boxes ->

@@ -40,10 +40,7 @@ class GameFilesTest {
         redo()
     }
 
-    private fun save() {
-        files.create(id, play.log.records.first() as Act)
-        play.log.records.drop(1).forEach { files.append(id, it) }
-    }
+    private fun save() = files.save(id, play.log)
 
     private fun append(text: String) = fileSystem.appendingSink(path).use { sink ->
         Buffer().writeUtf8(text).let { sink.write(it, it.size) }
@@ -60,8 +57,7 @@ class GameFilesTest {
     fun `any game is read back equal`() = repeat(50) { seed ->
         val log = randomGame(seed).log
         val id = GameId("random-$seed")
-        files.create(id, log.records.first() as Act)
-        log.records.drop(1).forEach { files.append(id, it) }
+        files.save(id, log)
         assertEquals(SavedGame(id, log, torn = false, unreadableLine = null), files.load(id))
     }
 
@@ -447,10 +443,7 @@ class GameFilesTest {
     @Test
     fun `an export imported into a clean file system gives equal logs`() {
         val logs = (1..3).associate { GameId("random-$it") to randomGame(it).log }
-        for ((id, log) in logs) {
-            files.create(id, log.records.first() as Act)
-            log.records.drop(1).forEach { files.append(id, it) }
-        }
+        for ((id, log) in logs) files.save(id, log)
         val export = Buffer().also { files.export(logs.keys.toList(), it) }
 
         val other = GameFiles(FakeFileSystem(), "/elsewhere".toPath())

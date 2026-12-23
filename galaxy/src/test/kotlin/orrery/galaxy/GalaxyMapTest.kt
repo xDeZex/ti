@@ -3,11 +3,8 @@ package orrery.galaxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import orrery.catalog.Catalog
 
 class GalaxyMapTest {
-    private val atlas = Atlas(Catalog.load())
-
     @Test
     fun `Mecatol is in the centre when the string leaves it out`() {
         val spaces = atlas.parseMapString("46 21 47").spaces
@@ -45,10 +42,7 @@ class GalaxyMapTest {
 
     @Test
     fun `a published preset lands tile by tile with homes left open`() {
-        val preset = "18,46,21,47,49,50,45,36,27,20,44,28,37,39,41,33,35,24,23,0,26,42,0,34,25," +
-            "0,22,32,0,38,31,0,48,40,0,30,43"
-
-        val spaces = atlas.parseMapString(preset).spaces
+        val spaces = atlas.parseMapString(PRESET).spaces
 
         assertEquals(37, spaces.size)
         assertEquals("46", spaces[1].tile)

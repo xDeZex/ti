@@ -3,7 +3,6 @@ package orrery.galaxy
 import kotlin.random.Random
 import kotlin.test.assertEquals
 import org.junit.Test
-import orrery.catalog.Catalog
 
 /**
  * A draft in progress is saved as its settings and picks and dealt again from the seed, so what a seed
@@ -11,8 +10,6 @@ import orrery.catalog.Catalog
  * Random calls, or the content they draw from, differs. Do not re-record these values to make it pass.
  */
 class DealPinTest {
-    private val atlas = Atlas(Catalog.load())
-
     private fun assertDealt(settings: DraftSettings, order: List<Int>, pool: List<String>, slices: List<Slice>) {
         val draft = checkNotNull(atlas.draft(settings))
         assertEquals(order, draft.order)
