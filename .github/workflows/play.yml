@@ -20,13 +20,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the version code is the commit count, so no update is on offer
           persist-credentials: false
       - uses: ./.github/actions/gradle
         with:
           job: release
       - name: Build the release with a throwaway key
-        run: tools/ci/build-throwaway.sh "$(git rev-list --count HEAD)"
+        # Above every release, or Home offers an update: a branch can have fewer commits than the newest one.
+        run: tools/ci/build-throwaway.sh 9999
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: play-apk
