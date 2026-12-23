@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import orrery.catalog.CombatWindow
 
-/** What a fight waits for. New kinds of step (space cannon, barrage) join the queue in [Fight.steps]. */
+/** What a fight waits for. New kinds of step (space cannon) join the queue in [Fight.steps]. */
 @Serializable
 sealed interface FightStep {
     /** [side] rolls for its ships. */
@@ -27,6 +27,16 @@ sealed interface FightStep {
     @Serializable
     @SerialName("window")
     data class Window(val window: CombatWindow) : FightStep
+
+    /** [effect] works on the ships of side [on]. It is never waited for: where there is a choice, [Choose] follows. */
+    @Serializable
+    @SerialName("settle")
+    data class Settle(val on: Side, val effect: Aftermath) : FightStep
+
+    /** [side] says which [ships] of side [on], this many, [effect] works on. */
+    @Serializable
+    @SerialName("choose")
+    data class Choose(val side: Side, val effect: Aftermath, val on: Side, val ships: Int) : FightStep
 }
 
 @Serializable

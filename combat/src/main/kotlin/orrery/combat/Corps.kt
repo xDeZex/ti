@@ -218,10 +218,7 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
     private val selfRepairs = field == Battlefield.Space && hasText { it is CombatEffect.Repair }
     private val throwsBack = field == Battlefield.Ground && hasText { it is CombatEffect.ProduceHits }
     private val explosive = field == Battlefield.Space && hasText { it.takesEveryShip }
-    private val forbids = hasText { it is CombatEffect.PreventUse && it.forbidsSustain }
-
-    private val CombatEffect.takesEveryShip get() = this is CombatEffect.DestroyUnit && target == EffectTarget.Both
-    private val CombatEffect.PreventUse.forbidsSustain get() = UnitAbility.SustainDamage in ability
+    private val forbids = hasText { it.forbidsSustain }
 
     /** Units that repair themselves as a space round starts. */
     fun startRound(state: Int): Int {

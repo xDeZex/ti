@@ -21,7 +21,8 @@ class FightCommandTest {
     private fun Fight.fitting(): FightCommand = when (val due = checkNotNull(step)) {
         is FightStep.Roll -> FightCommand.Roll(round, due.side)
         is FightStep.TakeHits -> FightCommand.Take(round, due.side, suggestion(), plays.size)
-        is FightStep.Window -> error("a window is never waited for")
+        is FightStep.Choose -> FightCommand.Choose(round, due.side, suggestedChoice(), plays.size)
+        is FightStep.Settle, is FightStep.Window -> error("never waited for")
     }
 
     private inline fun <reified T> T.sent(): T = Json.decodeFromString(Json.encodeToString(this))

@@ -16,12 +16,18 @@ data class RolledDie(
     val ship: Int? = null,
     /** What was put on this one die. */
     val plus: Int = 0,
+    val critical: Critical? = null,
+    /** Its hits go to non-fighter ships while there are any. */
+    val nonFighterFirst: Boolean = false,
 ) {
     val hits: Boolean get() = face + plus >= needs
+
+    /** The hits it makes, those for its natural face included. */
+    val worth: Int get() = (if (hits) 1 else 0) + (critical?.takeIf { face >= it.natural }?.hits ?: 0)
 }
 
 /** What [side] rolled in [round]. A new kind of roll has its own [roll]. */
 @Serializable
 data class Salvo(val round: Int, val side: Side, val dice: List<RolledDie>, val roll: RollType = RollType.Combat) {
-    val hits: Int get() = dice.count { it.hits }
+    val hits: Int get() = dice.sumOf { it.worth }
 }

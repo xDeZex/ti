@@ -22,6 +22,9 @@ internal sealed interface Moment {
 
     data class Hit(val side: Side, val hits: Int) : Moment
 
+    /** The owner of an ability says which ships it works on. */
+    data class Choose(val due: FightStep.Choose) : Moment
+
     data class Over(val ending: Ending) : Moment
 }
 
@@ -110,6 +113,8 @@ data class Course internal constructor(
             else -> when (val step = checkNotNull(now.step)) {
                 is FightStep.TakeHits -> Moment.Hit(step.side, step.hits)
                 is FightStep.Roll -> Moment.Ready(step.side)
+                is FightStep.Choose -> Moment.Choose(step)
+                is FightStep.Settle -> error("What follows by itself is never waited for: ${step.effect}")
                 is FightStep.Window -> error("A window is never waited for: ${step.window}")
             }
         }

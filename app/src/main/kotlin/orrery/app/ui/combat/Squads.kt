@@ -45,6 +45,7 @@ import orrery.combat.Fight
 import orrery.combat.ShipState
 import orrery.combat.Side
 import orrery.combat.Squad
+import orrery.combat.absorbed
 import orrery.game.Seat
 
 private const val HIGHEST_FACE = 10
@@ -89,17 +90,17 @@ internal fun Squads(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Kind(squad, needs, Modifier.padding(end = 12.dp), MaterialTheme.typography.titleSmall)
-                Ships(side, squad, losing, onLosing)
+                Ships(fight, side, squad, losing, onLosing)
             }
         } else if (squad.ships.size <= BESIDE) {
             Row(row, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Kind(squad, needs, Modifier.weight(1f))
-                Ships(side, squad, losing, onLosing)
+                Ships(fight, side, squad, losing, onLosing)
             }
         } else {
             Column(row, Arrangement.spacedBy(8.dp)) {
                 Kind(squad, needs)
-                Ships(side, squad, losing, onLosing)
+                Ships(fight, side, squad, losing, onLosing)
             }
         }
     }
@@ -164,7 +165,7 @@ private fun Pips(squad: Squad) {
  * many: a ship that is lost without sustaining takes one, and another that sustains first takes two.
  */
 @Composable
-private fun Ships(side: Side, squad: Squad, losing: Losing, onLosing: (Losing) -> Unit) = FlowRow(
+private fun Ships(fight: Fight, side: Side, squad: Squad, losing: Losing, onLosing: (Losing) -> Unit) = FlowRow(
     horizontalArrangement = Arrangement.spacedBy(8.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
@@ -172,8 +173,9 @@ private fun Ships(side: Side, squad: Squad, losing: Losing, onLosing: (Losing) -
         if (ship.state == ShipState.Lost && LocalLow.current) return@forEachIndexed
         val fate = losing.fate(ship)
         val chosen = fate != Fate.Spared
-        val next = losing.next(squad, ship)
-        val able = squad.card.abilities.sustainDamage && ship.state == ShipState.Whole
+        val next = losing.next(fight, ship)
+        val able = fight.canSustain(ship)
+        val hits = hitsText(fight.absorbed(side, fate.losses(ship)))
         val name = "${side.label} ${squad.card.name} ${index + 1}"
         val tile = if (ship.state == ShipState.Lost) {
             Modifier.clearAndSetSemantics { contentDescription = "$name: lost" }
@@ -182,7 +184,7 @@ private fun Ships(side: Side, squad: Squad, losing: Losing, onLosing: (Losing) -
                 .clickable(next != losing, next.fate(ship).act(able), Role.Button) { onLosing(next) }
                 .semantics {
                     contentDescription = name
-                    stateDescription = fate.said(able) ?: ship.state.word
+                    stateDescription = fate.said(able)?.let { "$it, takes $hits" } ?: ship.state.word
                     selected = chosen
                 }
         }
@@ -193,7 +195,7 @@ private fun Ships(side: Side, squad: Squad, losing: Losing, onLosing: (Losing) -
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Pip(then.state, Modifier.size(20.dp))
-                if (chosen) Text(hitsText(fate.hits), style = MaterialTheme.typography.bodySmall)
+                if (chosen) Text(hits, style = MaterialTheme.typography.bodySmall)
             }
             Text(if (fate == Fate.Sustains) "sustains" else then.state.word, style = MaterialTheme.typography.bodySmall)
             // As wide as the widest it can say, so that a tap moves no ship.
@@ -210,9 +212,9 @@ private val ShipState.word get() = name.lowercase()
 /** In full, for who hears it. [able] is whether the ship could sustain. */
 private fun Fate.said(able: Boolean): String? = when (this) {
     Fate.Spared -> null
-    Fate.Sustains -> "sustains, takes 1 hit"
-    Fate.SustainsAndLost -> "sustains and is lost, takes 2 hits"
-    Fate.Lost -> if (able) "lost without sustaining, takes 1 hit" else "lost, takes 1 hit"
+    Fate.Sustains -> "sustains"
+    Fate.SustainsAndLost -> "sustains and is lost"
+    Fate.Lost -> if (able) "lost without sustaining" else "lost"
 }
 
 /** What a tap that leads here does. */

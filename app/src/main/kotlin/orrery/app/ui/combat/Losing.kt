@@ -1,16 +1,31 @@
 package orrery.app.ui.combat
 
+import orrery.combat.Fight
+import orrery.combat.FightStep
 import orrery.combat.Losses
 import orrery.combat.Ship
-import orrery.combat.ShipState
-import orrery.combat.Squad
+import orrery.combat.absorbed
+import orrery.combat.damageable
+import orrery.combat.isTooMuch
+import orrery.combat.sustainable
 
-/** What the hits do to one ship, by its owner's word, and how many of them it takes. */
-internal enum class Fate(val hits: Int) {
-    Spared(0),
-    Sustains(1),
-    SustainsAndLost(2),
-    Lost(1),
+/** What the hits do to one ship, by its owner's word. */
+internal enum class Fate {
+    Spared,
+    Sustains,
+    SustainsAndLost,
+    Lost,
+    ;
+
+    fun losses(ship: Ship): Losses {
+        val it = setOf(ship.id)
+        return when (this) {
+            Spared -> Losses()
+            Sustains -> Losses(sustained = it)
+            SustainsAndLost -> Losses(it, it)
+            Lost -> Losses(destroyed = it)
+        }
+    }
 }
 
 /** The hits a side has to take: which ships its owner gave them to so far, and how many are [left] to give. */
@@ -27,21 +42,28 @@ internal data class Losing(val losses: Losses, val left: Int) {
     }
 
     /**
-     * What the next tap on [ship] of [squad] says about it. Nobody has to sustain, so a ship that can may also be given
-     * up for a single hit; that comes last, because it wastes what the ship could take. What takes more hits than there
-     * are is passed over, and where nothing else is left this changes nothing.
+     * What the next tap on [ship] says about it in [fight]. Nobody has to sustain, so a ship that can may also be given
+     * up for a single hit; that comes last, because it wastes what the ship could take. Where a rule speaks against
+     * sustaining, that comes last instead. What takes more hits than there are is passed over, and where nothing else
+     * is left this changes nothing.
      */
-    fun next(squad: Squad, ship: Ship): Losing {
-        val sustains = squad.card.abilities.sustainDamage && ship.state == ShipState.Whole
-        val fates = if (sustains) Fate.entries else listOf(Fate.Spared, Fate.Lost)
-        val now = fate(ship)
-        val free = left + now.hits
-        val next = (fates.drop(fates.indexOf(now) + 1) + Fate.Spared).first { it.hits <= free }
-        return Losing(losses.with(ship.id, next), free - next.hits)
+    fun next(fight: Fight, ship: Ship): Losing {
+        val due = fight.step as? FightStep.TakeHits ?: return this
+        val fates = when {
+            fight.sustainable(due.side).any { it.id == ship.id } -> Fate.entries
+            fight.canSustain(ship) -> listOf(Fate.Spared, Fate.Lost, Fate.Sustains, Fate.SustainsAndLost)
+            else -> listOf(Fate.Spared, Fate.Lost)
+        }
+        val id = setOf(ship.id)
+        val others = Losses(losses.sustained - id, losses.destroyed - id)
+        val choices = (fates.drop(fates.indexOf(fate(ship)) + 1) + Fate.Spared).map { others + it.losses(ship) }
+        val next = choices.first { it == others || !fight.isTooMuch(it) }
+        return Losing(next, maxOf(due.hits - fight.absorbed(due.side, next), 0))
     }
 }
 
-private fun Losses.with(ship: Int, fate: Fate) = Losses(
-    sustained = if (fate == Fate.Sustains || fate == Fate.SustainsAndLost) sustained + ship else sustained - ship,
-    destroyed = if (fate == Fate.Lost || fate == Fate.SustainsAndLost) destroyed + ship else destroyed - ship,
-)
+/** Whether the owner of [ship] can say that it sustains, though a rule may speak against it. */
+internal fun Fight.canSustain(ship: Ship): Boolean =
+    (step as? FightStep.TakeHits)?.let { due -> damageable(due.side).any { it.id == ship.id } } == true
+
+private operator fun Losses.plus(more: Losses) = Losses(sustained + more.sustained, destroyed + more.destroyed)

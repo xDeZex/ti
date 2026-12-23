@@ -1,0 +1,111 @@
+package orrery.combat
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import orrery.catalog.CombatEffect
+import orrery.catalog.EffectTarget
+import orrery.catalog.UnitAbility
+
+/** What the cards in play do to ships without anyone playing them. Only which ship is ever asked for. */
+@Serializable
+enum class Aftermath {
+    /** Damaged ships that repair themselves as a round starts. */
+    @SerialName("selfRepair")
+    SelfRepair,
+
+    /** A damaged ship that did not sustain in the round is repaired after its hits. */
+    @SerialName("repair")
+    Repair,
+
+    /** A ship was destroyed that takes all others with it. */
+    @SerialName("explosion")
+    Explosion,
+}
+
+internal val CombatEffect.takesEveryShip get() = this is CombatEffect.DestroyUnit && target == EffectTarget.Both
+
+internal val CombatEffect.forbidsSustain get() =
+    this is CombatEffect.PreventUse && UnitAbility.SustainDamage in ability
+
+/** The ships that can be chosen at the [FightStep.Choose] that is due. */
+fun Fight.choosable(): List<Ship> = (step as? FightStep.Choose)?.let { eligible(it.on, it.effect) }.orEmpty()
+
+/** What the odds would choose: the best ships. Only ever offered. */
+fun Fight.suggestedChoice(): Set<Int> =
+    (step as? FightStep.Choose)?.let { due -> choosable().take(due.ships).map { it.id }.toSet() }.orEmpty()
+
+/** Whether [ships] is a full answer to the [FightStep.Choose] that is due. */
+fun Fight.acceptsChoice(ships: Set<Int>): Boolean {
+    val due = step as? FightStep.Choose ?: return false
+    return ships.size == due.ships && choosable().map { it.id }.containsAll(ships)
+}
+
+/** The ships of side [on] that [effect] can work on, the best first. */
+private fun Fight.eligible(on: Side, effect: Aftermath): List<Ship> {
+    val spent = sustained(on)
+    return when (effect) {
+        Aftermath.Repair -> squads(on).flatMap { it.ships }
+            .filter { it.state == ShipState.Damaged && it.id !in spent }
+
+        Aftermath.SelfRepair -> squads(on)
+            .filter { squad -> powers(on).of(squad.card).any { it is CombatEffect.Repair } }
+            .flatMap { it.ships }.filter { it.state == ShipState.Damaged }
+
+        Aftermath.Explosion -> squads(on).flatMap { it.ships }.filter { it.state != ShipState.Lost }
+    }
+}
+
+/** How many ships of side [on] it works on. */
+private fun Fight.reach(on: Side, effect: Aftermath): Int = when (effect) {
+    Aftermath.Repair -> powers(on).effect<CombatEffect.Repair>()?.value?.fixed ?: 0
+    Aftermath.SelfRepair, Aftermath.Explosion -> Int.MAX_VALUE
+}
+
+/** The [due] effect works, or waits for its owner where there are more ships than it reaches. */
+internal fun Fight.settle(due: FightStep.Settle): Fight {
+    val passed = copy(steps = steps.drop(1))
+    val ships = eligible(due.on, due.effect)
+    val count = minOf(ships.size, reach(due.on, due.effect))
+    return if (count == 0 || count == ships.size) {
+        passed.followed(due.on, due.effect, ships.take(count))
+    } else {
+        passed.copy(steps = listOf(FightStep.Choose(due.on, due.effect, due.on, count)) + passed.steps)
+    }
+}
+
+/** Changes nothing unless it [acceptsChoice]. */
+internal fun Fight.choose(ships: Set<Int>): Fight {
+    if (!acceptsChoice(ships)) return this
+    val due = step as FightStep.Choose
+    return copy(steps = steps.drop(1)).followed(due.on, due.effect, choosable().filter { it.id in ships })
+}
+
+private fun Fight.followed(on: Side, effect: Aftermath, ships: List<Ship>): Fight =
+    if (ships.isEmpty()) this else replying(exchange.replies + Reply.Followed(on, effect, ships.map { it.id }.toSet()))
+
+/** A round starts: ships that repair themselves do. */
+internal fun Fight.selfRepaired(): Fight = Side.entries.fold(this) { fight, side ->
+    fight.followed(side, Aftermath.SelfRepair, fight.eligible(side, Aftermath.SelfRepair))
+}
+
+/** Whether a ship was destroyed since the last roll that has yet to take the others with it. */
+internal val Fight.explodes: Boolean get() = Side.entries.any { side ->
+    val gone = exchange.began(side).flatMap { it.ships }.filter { it.state == ShipState.Lost }.map { it.id }.toSet()
+    squads(side).any { squad ->
+        powers(side).of(squad.card).any { it.takesEveryShip } &&
+            squad.ships.any { it.state == ShipState.Lost && it.id !in gone }
+    }
+} && exchange.replies.none { it is Reply.Followed && it.effect == Aftermath.Explosion } &&
+    Side.entries.any { standsOn(it) }
+
+private fun Fight.standsOn(side: Side) = squads(side).any { it.standing > 0 }
+
+internal fun Fight.exploded(): Fight = Side.entries.fold(this) { fight, side ->
+    fight.followed(side, Aftermath.Explosion, fight.eligible(side, Aftermath.Explosion))
+}
+
+/** The squads after [effect] on [ships]. */
+internal fun List<Squad>.after(effect: Aftermath, ships: Set<Int>): List<Squad> = when (effect) {
+    Aftermath.SelfRepair, Aftermath.Repair -> repaired(ships)
+    Aftermath.Explosion -> map { it.after(Losses(destroyed = ships)) }
+}

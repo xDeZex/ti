@@ -155,6 +155,7 @@ internal val FightAdvice.text: String
     get() = when (this) {
         FightAdvice.FighterTakesShipHit -> "These hits are for other ships than fighters first."
         FightAdvice.SustainsAgain -> "A ship sustains only once in a round."
+        FightAdvice.SustainForbidden -> "An enemy ship keeps these ships from sustaining."
         FightAdvice.ImmuneToDirectHit -> "Direct Hit cannot destroy this ship."
         FightAdvice.RetreatBlocked -> "This retreat was stopped for the round."
     }

@@ -15,6 +15,7 @@ import orrery.catalog.UnitType.Cruiser
 import orrery.catalog.UnitType.Destroyer
 import orrery.catalog.UnitType.Dreadnought
 import orrery.catalog.UnitType.Fighter
+import orrery.catalog.UnitType.Flagship
 import orrery.combat.Side.Attacker
 import orrery.combat.Side.Defender
 
@@ -391,6 +392,20 @@ class PlayTest {
     }
 
     @Test
+    fun `a play can be given its name later, also when the battle has gone on`() {
+        val start = fight(party(Cruiser to 1).sure(), party(Cruiser to 1).hopeless())
+        val over = start.play(Play.Bonus(Attacker, 1)).playOut()
+        val name = FightCommand.Name(play = 0, card = "Morale Boost", round = over.round)
+        val named = over.perform(name)
+        assertEquals("Morale Boost", named.plays.single().card)
+        assertEquals(over.copy(plays = named.plays), named)
+        assertEquals(named, named.perform(name))
+        assertEquals(over, named.perform(name.copy(card = null)))
+        assertEquals(over, over.perform(name.copy(play = 1)))
+        assertEquals(over, over.perform(name.copy(play = -1)))
+    }
+
+    @Test
     fun `an answer from before a play does nothing after it`() {
         val rolled = fight(party(Cruiser to 1).sure(), party(Cruiser to 3).hopeless()).rollBoth()
         val answer = FightCommand.Take(1, Defender, rolled.suggestion(), seen = 0)
@@ -403,19 +418,21 @@ class PlayTest {
     fun `whatever is played, the battle stays sound and ends`() {
         for (seed in 1..300) {
             val random = kotlin.random.Random(seed)
-            var now = fight(
-                party(Dreadnought to 2, Cruiser to 1, Fighter to 3).copy(damaged = mapOf(Dreadnought to 1)),
-                party(Dreadnought to 1, Carrier to 2, Fighter to 4),
-                seed.toLong(),
-            )
+            val fleet = party(Dreadnought to 2, Cruiser to 1, Fighter to 3).copy(damaged = mapOf(Dreadnought to 1))
+            val foe = party(Dreadnought to 1, Carrier to 2, Fighter to 4)
+            val (attacker, defender) = when (seed % 3) {
+                0 -> fleet to foe
+                1 -> fleet.with(Flagship, 1).of("letnev").using("nes", "da") to foe.with(Flagship, 1).of("yin")
+                else -> fleet.with(Flagship, 1).of("l1z1x").using("da") to foe.with(Flagship, 1).of("mentak")
+            }
+            var now = fight(attacker, defender, seed.toLong())
             var acts = 0
             while (now.ending != Ending.Draw && acts++ < 400) {
                 val play = if (acts < 60) now.anyPlay(random) else null
                 now = when {
                     play != null && now.fits(play) && random.nextInt(3) == 0 -> now.play(play)
                     now.ending != null -> if (acts < 60) now else break
-                    now.step is FightStep.Roll -> now.roll()
-                    else -> now.take(now.suggestion()).also { assertNotEquals(now, it, "seed $seed") }
+                    else -> now.next().also { assertNotEquals(now, it, "seed $seed") }
                 }
                 now.assertSound("seed $seed, act $acts, $play")
             }

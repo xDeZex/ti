@@ -2,6 +2,7 @@ package orrery.combat
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import orrery.catalog.CombatEffect
 import orrery.catalog.UnitProfile
 import orrery.catalog.UnitType
 
@@ -23,6 +24,11 @@ sealed interface Reply {
     @Serializable
     @SerialName("played")
     data class Played(override val side: Side, val play: Play, val arrival: Int = 0) : Reply
+
+    /** An [effect] worked on [ships] by itself or by choice. It is worked out anew when the hits before it change. */
+    @Serializable
+    @SerialName("followed")
+    data class Followed(override val side: Side, val effect: Aftermath, val ships: Set<Int>) : Reply
 }
 
 /**
@@ -51,6 +57,8 @@ data class HandedOut(
     val retreating: Side?,
     /** What follows the hits. */
     val rest: List<FightStep>,
+    /** How many replies there were by then. */
+    val replies: Int = 0,
 )
 
 internal val Fight.exchanged: List<Salvo> get() = salvos.drop(exchange.firstSalvo)
@@ -64,12 +72,15 @@ internal fun Exchange.shipsNow(side: Side): List<Squad> =
         when (reply) {
             is Reply.Took -> squads.map { it.after(reply.losses) }
             is Reply.Played -> squads.after(reply.play, reply.arrival)
+            is Reply.Followed -> squads.after(reply.effect, reply.ships)
         }
     }
 
 /** All hits on [side], taken ones too: what the dice give, with what was added and cancelled since. */
 internal fun Fight.hitsOn(side: Side): Hits {
-    val rolled = Hits(free = exchanged.filter { it.side == side.enemy }.sumOf { it.hits })
+    val (heavyDice, freeDice) = exchanged.filter { it.side == side.enemy }.flatMap { it.dice }
+        .partition { it.nonFighterFirst }
+    val rolled = Hits(free = freeDice.sumOf { it.worth }, heavy = heavyDice.sumOf { it.worth })
     return exchange.replies.filterIsInstance<Reply.Played>().filter { it.side == side }.fold(rolled) { hits, reply ->
         when (val play = reply.play) {
             is Play.AddHits -> {
@@ -99,10 +110,9 @@ private fun Fight.owed(side: Side): FightStep.TakeHits? {
     val answers = answers(side)
     val hits = hitsOn(side)
     val fighters = fighters(side)
-    val gone = answers.sumOf { it.losses.hits + it.wasted }
-    val byShips = answers.sumOf { took ->
-        took.losses.sustained.count { it !in fighters } + took.losses.destroyed.count { it !in fighters }
-    }
+    val gone = answers.sumOf { absorbed(side, it.losses) + it.wasted }
+    val byShips = answers.map { it.losses }
+        .sumOf { absorbed(side, Losses(it.sustained - fighters, it.destroyed - fighters)) }
     val left = minOf(hits.total - gone, room(side))
     if (left <= 0) return null
     val heavy = if (hasNonFighter(side)) maxOf(hits.heavy - byShips, 0) else 0
@@ -116,25 +126,42 @@ private fun Fight.hasNonFighter(side: Side) = squads(side).any { it.card.type !=
 /** The ships of [side] that sustained a hit of this exchange. None does so twice, though it be repaired. */
 internal fun Fight.sustained(side: Side): Set<Int> = answers(side).flatMap { it.losses.sustained }.toSet()
 
-/** The most hits [side] can take now. */
-fun Fight.room(side: Side): Int {
-    val spent = sustained(side)
-    return squads(side).sumOf { squad ->
-        val able = if (squad.card.abilities.sustainDamage) {
-            squad.ships.filter {
-                it.state == ShipState.Whole
-            }
-        } else {
-            emptyList()
-        }
-        squad.standing + able.count { it.id !in spent }
-    }
+/** The hits that one use of Sustain Damage cancels for [side]. */
+private fun Fight.perSustain(side: Side): Int = powers(side).effect<CombatEffect.SustainCancels>()?.value?.fixed ?: 1
+
+/** The hits that [side] takes with [losses]. The last ship to sustain may cancel more than there are. */
+fun Fight.absorbed(side: Side, losses: Losses): Int = losses.sustained.size * perSustain(side) + losses.destroyed.size
+
+/** Whether [losses] of [side] have a ship too many when they take [over] hits more than there are. */
+private fun Fight.exceeds(side: Side, losses: Losses, over: Int) =
+    (losses.destroyed.isNotEmpty() && over >= 1) || (losses.sustained.isNotEmpty() && over >= perSustain(side))
+
+/** Whether [losses] give up more than the [FightStep.TakeHits] that is due asks for. */
+fun Fight.isTooMuch(losses: Losses): Boolean {
+    val due = step as? FightStep.TakeHits ?: return true
+    return exceeds(due.side, losses, over = absorbed(due.side, losses) - due.hits)
 }
+
+/** Whether a ship of the enemy keeps [side] from sustaining: also in the round that it is lost in. */
+internal fun Fight.cannotSustain(side: Side): Boolean = (exchange.began(side.enemy) + squads(side.enemy)).any { squad ->
+    squad.standing > 0 && powers(side.enemy).of(squad.card).any { it.forbidsSustain }
+}
+
+/** The ships of [side] that can sustain a hit now, the best first. */
+fun Fight.sustainable(side: Side): List<Ship> {
+    if (cannotSustain(side)) return emptyList()
+    val spent = sustained(side)
+    return squads(side).filter { it.card.abilities.sustainDamage }.flatMap { it.ships }
+        .filter { it.state == ShipState.Whole && it.id !in spent }
+}
+
+/** The most hits [side] can take now. */
+fun Fight.room(side: Side): Int = squads(side).sumOf { it.standing } + sustainable(side).size * perSustain(side)
 
 internal fun Fight.with(reply: Reply): Fight = copy(exchange = exchange.copy(replies = exchange.replies + reply))
 
 /** With other [replies]: the ships follow from them. */
-private fun Fight.replying(replies: List<Reply>): Fight {
+internal fun Fight.replying(replies: List<Reply>): Fight {
     val changed = exchange.copy(replies = replies)
     return copy(
         exchange = changed,
@@ -145,14 +172,20 @@ private fun Fight.replying(replies: List<Reply>): Fight {
 
 /** Takes back the last answers of a side that took more hits than there are now, for its owner to choose anew. */
 internal fun Fight.withoutSurplus(): Fight = Side.entries.fold(this) { fight, side ->
-    val taken = fight.answers(side).sumOf { it.losses.hits }
-    val last = fight.exchange.replies.indexOfLast { it is Reply.Took && it.side == side && !it.directHit }
-    if (taken <= fight.hitsOn(side).total || last < 0) {
-        fight
+    val taken = fight.answers(side).sumOf { fight.absorbed(side, it.losses) }
+    val replies = fight.exchange.replies
+    val last = replies.indexOfLast { it is Reply.Took && it.side == side && !it.directHit }
+    val answer = replies.getOrNull(last) as? Reply.Took
+    if (answer != null && fight.exceeds(side, answer.losses, over = taken - fight.hitsOn(side).total)) {
+        fight.replying(replies.filterIndexed { place, _ -> place != last }).withoutSurplus()
     } else {
-        fight.replying(fight.exchange.replies.filterIndexed { place, _ -> place != last }).withoutSurplus()
+        fight
     }
 }
+
+/** Without what followed the hits: they are open again. */
+internal fun Fight.unsettled(out: HandedOut): Fight =
+    replying(exchange.replies.filterIndexed { place, reply -> place < out.replies || reply !is Reply.Followed })
 
 /** Direct Hit on [ship]: it is lost, the hit it sustained stays so, and what else its owner answered is open again. */
 internal fun Fight.directlyHit(play: Play.DirectHit): Fight {
@@ -170,13 +203,7 @@ internal fun List<Squad>.after(play: Play, arrival: Int): List<Squad> = when (pl
 
     is Play.Damage -> map { it.after(Losses(sustained = play.ships)) }
 
-    is Play.Repair -> map { squad ->
-        squad.copy(
-            ships = squad.ships.map {
-                if (it.id in play.ships && it.state == ShipState.Damaged) it.copy(state = ShipState.Whole) else it
-            },
-        )
-    }
+    is Play.Repair -> repaired(play.ships)
 
     is Play.Remove -> map { squad -> squad.copy(ships = squad.ships.filter { it.id !in play.ships }) }
         .filter { it.ships.isNotEmpty() }
@@ -184,6 +211,14 @@ internal fun List<Squad>.after(play: Play, arrival: Int): List<Squad> = when (pl
     is Play.Add -> with(play.card, List(play.count) { Ship(arrival + it) })
 
     else -> this
+}
+
+internal fun List<Squad>.repaired(ids: Set<Int>): List<Squad> = map { squad ->
+    squad.copy(
+        ships = squad.ships.map {
+            if (it.id in ids && it.state == ShipState.Damaged) it.copy(state = ShipState.Whole) else it
+        },
+    )
 }
 
 private fun List<Squad>.with(card: UnitProfile, ships: List<Ship>): List<Squad> = if (any { it.card == card }) {

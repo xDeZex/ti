@@ -25,6 +25,11 @@ sealed interface FightCommand {
     @SerialName("take")
     data class Take(override val round: Int, val side: Side, val losses: Losses, val seen: Int) : FightCommand
 
+    /** [side] chooses the [ships] for the [FightStep.Choose] that is due. */
+    @Serializable
+    @SerialName("choose")
+    data class Choose(override val round: Int, val side: Side, val ships: Set<Int>, val seen: Int) : FightCommand
+
     /** [side] plays [card], when it has a name to go by, or uses an ability: [play] is what it does. */
     @Serializable
     @SerialName("play")
@@ -35,4 +40,9 @@ sealed interface FightCommand {
         val play: orrery.combat.Play,
         val card: String? = null,
     ) : FightCommand
+
+    /** The play at this place in [Fight.plays] was [card]. It may be said in any round, and changes nothing else. */
+    @Serializable
+    @SerialName("name")
+    data class Name(override val round: Int, val play: Int, val card: String?) : FightCommand
 }

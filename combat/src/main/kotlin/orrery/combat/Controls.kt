@@ -16,7 +16,12 @@ val Fight.canPlay: Boolean get() = ending != Ending.Draw
 fun Fight.changeable(side: Side): Salvo? = if (canPlay) exchanged.lastOrNull { it.side == side } else null
 
 /** How many hits on [side] can still be cancelled, those it has taken included. */
-fun Fight.cancellable(side: Side): Int = if (canPlay) hitsOn(side).total - answers(side).count { it.directHit } else 0
+fun Fight.cancellable(side: Side): Int = if (canPlay) {
+    val answered = answers(side).filter { it.directHit }.sumOf { absorbed(side, it.losses) }
+    maxOf(hitsOn(side).total - answered, 0)
+} else {
+    0
+}
 
 fun Fight.canAddHits(side: Side): Boolean = canPlay && standing(side).isNotEmpty()
 
@@ -116,6 +121,9 @@ enum class FightAdvice {
     /** A ship sustains twice in one exchange, repaired in between. */
     SustainsAgain,
 
+    /** A ship sustains though an enemy ship keeps it from that. */
+    SustainForbidden,
+
     /** Direct Hit on a ship that it cannot destroy. */
     ImmuneToDirectHit,
 
@@ -135,7 +143,7 @@ fun Fight.advice(command: FightCommand): List<FightAdvice> = when (command) {
         listOfNotNull(FightAdvice.ImmuneToDirectHit.takeIf { immune })
     }
 
-    is FightCommand.Roll -> emptyList()
+    is FightCommand.Roll, is FightCommand.Choose, is FightCommand.Name -> emptyList()
 }
 
 /** What speaks against [losses] as the answer that is due. */
@@ -147,6 +155,7 @@ fun Fight.advice(losses: Losses): List<FightAdvice> {
     return listOfNotNull(
         FightAdvice.FighterTakesShipHit.takeIf { spared && byFighters > due.hits - due.nonFighter },
         FightAdvice.SustainsAgain.takeIf { losses.sustained.any(sustained(due.side)::contains) },
+        FightAdvice.SustainForbidden.takeIf { losses.sustained.isNotEmpty() && cannotSustain(due.side) },
     )
 }
 

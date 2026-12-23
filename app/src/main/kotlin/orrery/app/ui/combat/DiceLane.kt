@@ -306,7 +306,7 @@ private fun rememberTremble(): State<Float> =
 internal fun hitsSoFar(salvo: Salvo, tumble: Tumble): Int {
     val hits by remember(salvo, tumble) {
         val landing = Landing(grouped(salvo), tumble)
-        derivedStateOf { landing.hits(tumble.time(salvo)).size }
+        derivedStateOf { landing.hits(tumble.time(salvo)).sumOf { it.rolled?.worth ?: 0 } }
     }
     return hits
 }
@@ -320,7 +320,7 @@ private class Landing(groups: List<DieGroup>, tumble: Tumble) {
 
     fun order(die: Die): Int = turns[die.place] ?: places.getValue(die.place)
 
-    fun hits(time: Float): List<Die> = all.filter { it.rolled?.hits == true && lies(it, time) }
+    fun hits(time: Float): List<Die> = all.filter { (it.rolled?.worth ?: 0) > 0 && lies(it, time) }
 
     fun pose(die: Die, face: Int, time: Float): DiePose =
         if (die.place in turns) roll.pose(order(die), face, time) else DiePose(face, landed = true)

@@ -62,6 +62,7 @@ import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.advice
 import orrery.combat.canPlay
+import orrery.combat.acceptsChoice
 import orrery.combat.combatFactions
 import orrery.combat.notPlayed
 import orrery.combat.room
@@ -152,6 +153,7 @@ private fun Battle(
             })
         }
     }
+    var chosen by remember(fight) { mutableStateOf(emptySet<Int>()) }
 
     val dock: @Composable DockScope.() -> Unit = {
         when (moment) {
@@ -193,12 +195,24 @@ private fun Battle(
                 }
             }
 
+            is Moment.Choose -> Acts(null) {
+                PrimaryButton(
+                    "${moment.due.effect.verb()} ${shipsText(moment.due.ships)}",
+                    {
+                        val side = moment.due.side
+                        onCourse(course.act(FightCommand.Choose(fight.round, side, chosen, fight.plays.size)))
+                    },
+                    enabled = fight.acceptsChoice(chosen),
+                )
+            }
+
             is Moment.Over -> Acts({ SecondaryButton("Fight again", onAgain) }) { PrimaryButton("Done", onDone) }
         }
     }
     val ships = @Composable {
         // Ships that come back or go would give away what the dice will show.
         val shown = played?.before?.takeIf { moment is Moment.Rolling } ?: fight
+        if (moment is Moment.Choose) Choosing(fight, moment.due, chosen) { chosen = it }
         BothFleets(catalog, shown, course, moment, onCourse, losing, { losing = it }, game, sideways)
     }
     // The battle changes nothing in the game, so it can be fought beside one that is only looked at: the dock leads.
@@ -276,6 +290,8 @@ private fun hint(course: Course, moment: Moment, losing: Losing): String? = when
                 else -> ", $ships of ${moment.hits} on other ships than fighters"
             }
     }
+
+    is Moment.Choose -> "${moment.due.side.label} chooses"
 
     is Moment.Over -> null
 }

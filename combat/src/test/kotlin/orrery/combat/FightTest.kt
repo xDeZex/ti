@@ -299,7 +299,7 @@ class FightTest {
         val attacker = party(Destroyer to 2, Flagship to 1).of("jolnar")
         val defender = party(Pds to 1, Destroyer to 1).of("jolnar").using("amd")
         assertEquals(
-            listOf("Space cannon", "Anti-fighter barrage", "Antimass Deflectors", "Fragile", "J.N.S. Hylarim"),
+            listOf("Space cannon", "Anti-fighter barrage", "Antimass Deflectors"),
             catalog.notPlayed(Matchup(attacker = attacker, defender = defender)),
         )
         val plain = Matchup(attacker = party(Cruiser to 1, WarSun to 1), defender = party(Dreadnought to 1))
@@ -315,34 +315,6 @@ class FightTest {
             "bonus and reroll" to (party(Cruiser to 2).copy(reroll = true) to party(Dreadnought to 2).copy(bonus = -1)),
             "Winnu flagship" to (party(Flagship to 1).of("winnu") to party(Cruiser to 3, Fighter to 2)),
         )
-        val trials = 6000
-        for ((name, sides) in matchups) {
-            val matchup = Matchup(attacker = sides.first, defender = sides.second)
-            val endings = (1L..trials).map { seed -> checkNotNull(matchup.fight(catalog, seed)).playOut().ending }
-                .groupingBy { it }.eachCount()
-            fun share(ending: Ending) = (endings[ending] ?: 0).toDouble() / trials
-            val win = share(Ending.Won(Attacker))
-            val draw = share(Ending.BothGone)
-            val lose = share(Ending.Won(Defender))
-            val odds = checkNotNull(matchup.odds(catalog))
-            val measured = "$name: played $win $draw $lose, odds ${odds.win} ${odds.draw} ${odds.lose}"
-            println(measured)
-            assertTrue(odds.exact, name)
-            assertEquals(odds.win, win, 0.025, measured)
-            assertEquals(odds.draw, draw, 0.025, measured)
-            assertEquals(odds.lose, lose, 0.025, measured)
-        }
+        for ((name, sides) in matchups) assertAgrees(name, Matchup(attacker = sides.first, defender = sides.second))
     }
-}
-
-private fun Fight.playOneRound(): Fight {
-    var now = rollBoth()
-    while (now.ending == null && now.step is FightStep.TakeHits) now = now.take(now.suggestion())
-    return now
-}
-
-private fun Fight.playOut(): Fight {
-    var now = this
-    while (now.ending == null) now = if (now.step is FightStep.Roll) now.roll() else now.take(now.suggestion())
-    return now
 }

@@ -2,6 +2,7 @@ package orrery.combat
 
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
+import orrery.catalog.CombatEffect
 import orrery.catalog.CombatWindow
 import orrery.catalog.RollType
 import orrery.catalog.UnitProfile
@@ -13,7 +14,17 @@ private const val FACES = 10
 private const val ARRIVALS = 1000
 
 /** A die that [ship] would roll now, and what it needs. */
-data class DueDie(val card: UnitProfile, val ship: Int, val needs: Int)
+data class DueDie(
+    val card: UnitProfile,
+    val ship: Int,
+    val needs: Int,
+    val critical: Critical? = null,
+    /** Its hits go to non-fighter ships while there are any. */
+    val nonFighterFirst: Boolean = false,
+) {
+    internal fun rolled(face: Int, before: Int? = null) =
+        RolledDie(card, face, needs, before, ship, critical = critical, nonFighterFirst = nonFighterFirst)
+}
 
 /**
  * A space battle on the table, one step at a time. It is plain data, dice included, and changes only by [perform]: the
@@ -59,19 +70,28 @@ data class Fight(
     /** The dice [side] would roll now, ship by ship. */
     fun toRoll(side: Side): List<DueDie> {
         val extra = played<Play.ExtraDie>(side).filter { it.roll == RollType.Combat }.groupingBy { it.ship }.eachCount()
-        return squads(side).flatMap { squad ->
+        val each = squads(side).flatMap { squad ->
             val shot = shot(side, squad.card) ?: return@flatMap emptyList()
             squad.ships.filter { it.state != ShipState.Lost }.flatMap { ship ->
                 List(shot.dice + (extra[ship.id] ?: 0)) { die(side, shot, squad.card, ship.id) }
             }
         }
+        val more = gunnery(side).extraDice(RollType.Combat, firstRound = round == 1)
+        // Of equals the cheapest has it, as in the odds.
+        val best = each.asReversed().best { it.needs }?.takeIf { more > 0 } ?: return each
+        val last = each.indexOfLast { it.ship == best.ship } + 1
+        return each.take(last) + List(more) { best } + each.drop(last)
+    }
+
+    private fun gunnery(side: Side): Gunnery {
+        val party = matchup.party(side)
+        return Gunnery(Battlefield.Space, powers(side), powers(side.enemy), party.bonus, party.reroll)
     }
 
     /** What the ships of a [card] roll in this round. */
     private fun shot(side: Side, card: UnitProfile): Shot? {
-        val party = matchup.party(side)
         val standing = squads(side).filter { it.standing > 0 }
-        return Gunnery(Battlefield.Space, powers(side), powers(side.enemy), party.bonus, party.reroll).combat(
+        return gunnery(side).combat(
             card,
             texts = standing.flatMap { powers(side).of(it.card) },
             firstRound = round == 1,
@@ -82,7 +102,7 @@ data class Fight(
     /** One die of a [shot] by this [ship]. */
     private fun die(side: Side, shot: Shot, card: UnitProfile, ship: Int): DueDie {
         val bonus = played<Play.Bonus>(side).filter { it.covers(RollType.Combat, card, ship) }.sumOf { it.amount }
-        return DueDie(card, ship, shot.needs - bonus)
+        return DueDie(card, ship, shot.needs - bonus, shot.critical, shot.heavy)
     }
 
     /** The plays of a kind on [side] that work in this round. */
@@ -96,6 +116,19 @@ data class Fight(
 
     /** The state after [command]; the same state when it does not fit, such as one that comes too late. */
     fun perform(command: FightCommand): Fight = when {
+        command is FightCommand.Name ->
+            copy(
+                plays = plays.mapIndexed { at, play ->
+                    if (at ==
+                        command.play
+                    ) {
+                        play.copy(card = command.card)
+                    } else {
+                        play
+                    }
+                },
+            )
+
         command.round != round -> this
 
         command is FightCommand.Play ->
@@ -117,7 +150,16 @@ data class Fight(
                 if (due?.side == command.side && command.seen == plays.size) take(command.losses) else this
             }
 
-            is FightCommand.Play -> this
+            is FightCommand.Choose -> {
+                val due = step as? FightStep.Choose
+                if (due?.side == command.side && command.seen == plays.size && acceptsChoice(command.ships)) {
+                    choose(command.ships).proceed()
+                } else {
+                    this
+                }
+            }
+
+            is FightCommand.Play, is FightCommand.Name -> this
         }
     }
 
@@ -147,14 +189,10 @@ data class Fight(
             exchange
         }
         return throwing { face ->
-            val reroll = matchup.party(side).reroll
-            val rolled = toRoll(side).map { (card, ship, needs) ->
-                val first = face()
-                if (reroll && first < needs) {
-                    RolledDie(card, face(), needs, rerolled = first, ship = ship)
-                } else {
-                    RolledDie(card, first, needs, ship = ship)
-                }
+            val reroll = gunnery(side).rerolls(RollType.Combat, firstRound = round == 1)
+            val rolled = toRoll(side).map { due ->
+                val first = due.rolled(face())
+                if (reroll && first.worth == 0) due.rolled(face(), before = first.face) else first
             }
             copy(
                 steps = steps.drop(1),
@@ -181,17 +219,19 @@ data class Fight(
     /** Hands the hits to their owners, the attacker's first, before the steps that are left. */
     private fun handOut(): Fight = copy(
         steps = owed() + steps,
-        exchange = exchange.copy(handedOut = HandedOut(round, retreating, steps)),
+        exchange = exchange.copy(handedOut = HandedOut(round, retreating, steps, exchange.replies.size)),
     ).proceed()
 
     /** The answer that spares the most: the best ships sustain, then the loss order of the odds. Only ever offered. */
     fun suggestion(): Losses {
         val due = step as? FightStep.TakeHits ?: return Losses()
-        val spent = sustained(due.side)
-        val cheapestFirst = squads(due.side).sortedWith(compareBy(lossOrder) { it.card })
-        val sustained = cheapestFirst.asReversed().filter { it.card.abilities.sustainDamage }
-            .flatMap { it.ships.filter { ship -> ship.state == ShipState.Whole && ship.id !in spent } }
-            .take(due.hits).map { it.id }.toSet()
+        val side = due.side
+        val cheapestFirst = squads(side).sortedWith(compareBy(lossOrder) { it.card })
+        val sustained = mutableSetOf<Int>()
+        for (ship in sustainable(side)) {
+            if (absorbed(side, Losses(sustained)) < due.hits) sustained += ship.id
+        }
+        val spared = absorbed(side, Losses(sustained))
 
         // Of one kind the damaged go first, those that sustain now included.
         fun lost(from: List<Squad>) = from.flatMap { squad ->
@@ -199,8 +239,8 @@ data class Fight(
                 .sortedBy { it.state == ShipState.Whole && it.id !in sustained }.map { it.id }
         }
         val restricted = lost(cheapestFirst.filter { it.card.type != UnitType.Fighter })
-            .take(maxOf(due.nonFighter - sustained.size, 0))
-        val destroyed = (restricted + lost(cheapestFirst)).distinct().take(due.hits - sustained.size).toSet()
+            .take(maxOf(due.nonFighter - spared, 0))
+        val destroyed = (restricted + lost(cheapestFirst)).distinct().take(maxOf(due.hits - spared, 0)).toSet()
         return Losses(sustained, destroyed)
     }
 
@@ -209,8 +249,8 @@ data class Fight(
         val due = step as? FightStep.TakeHits ?: return false
         val able = damageable(due.side).map { it.id }.toSet()
         // Hits are left over when every ship is lost without sustaining all it could.
-        val all = losses.hits == due.hits || (losses.hits < due.hits && takesAll(due.side, losses))
-        return all && standing(due.side).map { it.id }.containsAll(losses.destroyed) &&
+        val all = absorbed(due.side, losses) >= due.hits || takesAll(due.side, losses)
+        return all && !isTooMuch(losses) && standing(due.side).map { it.id }.containsAll(losses.destroyed) &&
             able.containsAll(losses.sustained)
     }
 
@@ -220,8 +260,9 @@ data class Fight(
     internal fun take(losses: Losses): Fight {
         if (!accepts(losses)) return this
         val side = (step as FightStep.TakeHits).side
-        val before = answers(side).sumOf { it.losses.hits + it.wasted }
-        val wasted = if (takesAll(side, losses)) maxOf(hitsOn(side).total - before - losses.hits, 0) else 0
+        val before = answers(side).sumOf { absorbed(side, it.losses) + it.wasted }
+        val left = hitsOn(side).total - before - absorbed(side, losses)
+        val wasted = if (takesAll(side, losses)) maxOf(left, 0) else 0
         val after = squads(side).map { it.after(losses) }
         val answers = listOfNotNull(
             CombatWindow.AfterSustain.takeIf { losses.sustained.isNotEmpty() },
@@ -293,8 +334,7 @@ data class Fight(
         val card = exchange.began(play.on).first { squad -> squad.ships.any { it.id == play.ship } }.card
         return throwing { face ->
             val due = die(play.on, checkNotNull(shot(play.on, card)), card, play.ship)
-            val die = RolledDie(card, face(), due.needs, ship = play.ship)
-            replacing(lying, lying.copy(dice = lying.dice + die))
+            replacing(lying, lying.copy(dice = lying.dice + due.rolled(face())))
         }
     }
 
@@ -311,20 +351,31 @@ data class Fight(
             return if (dueAtOnce) now.handOut() else now.proceed()
         }
         val fair = withoutSurplus()
+        // An answer that was taken back may leave other ships to choose from.
+        val sameShips = fair === this || out.rest.none { it is FightStep.Settle }
         val due = fair.owed()
         val pending = steps.filterIsInstance<FightStep.TakeHits>()
-        val stays = ending == null && due == pending && (due.isNotEmpty() || !someoneIsGone)
+        val decided = fair.someoneIsGone || fair.explodes
+        val stays = ending == null && due == pending && sameShips && (due.isNotEmpty() || !decided)
         return if (stays) {
-            fair
+            fair.choosingAnew().proceed()
         } else {
-            fair.copy(
+            val back = fair.unsettled(out)
+            val owed = back.owed()
+            back.copy(
                 round = out.round,
                 retreating = out.retreating,
                 ending = null,
-                steps = due + out.rest,
-                open = if (due.isEmpty() || exchanged.isEmpty()) emptyList() else listOf(CombatWindow.AfterSpaceRoll),
+                steps = owed + out.rest,
+                open = if (owed.isEmpty() || exchanged.isEmpty()) emptyList() else listOf(CombatWindow.AfterSpaceRoll),
             ).proceed()
         }
+    }
+
+    /** A play may have changed which ships there are to choose from. */
+    private fun choosingAnew(): Fight = when (val due = step) {
+        is FightStep.Choose -> copy(steps = listOf(FightStep.Settle(due.on, due.effect)) + steps.drop(1))
+        else -> this
     }
 
     /** A battle that ended before hits were handed out goes on with what was left of its round. */
@@ -334,14 +385,22 @@ data class Fight(
         return going.copy(steps = roundSteps().dropWhile { it != FightStep.Roll(last.side) }.drop(1))
     }
 
+    /** Both sides' losses come at once: what follows from them waits for the last answer. */
+    private val hitsAreDue get() = steps.any { it is FightStep.TakeHits }
+
     private val someoneIsGone get() = Side.entries.any { side -> squads(side).none { it.standing > 0 } }
 
     /** Goes on to the next step that is waited for, and ends the round once none is left of it. */
-    private fun proceed(): Fight = when (val next = step) {
-        is FightStep.Window -> openWindow(next.window)
-        is FightStep.Roll -> if (someoneIsGone) concluded() else this
-        is FightStep.TakeHits -> this
-        null -> if (ending != null) this else concluded()
+    private fun proceed(): Fight {
+        val next = step
+        return when {
+            next is FightStep.TakeHits || next is FightStep.Choose -> this
+            ending == null && explodes && !hitsAreDue -> exploded().proceed()
+            next is FightStep.Window -> openWindow(next.window)
+            next is FightStep.Settle -> settle(next).proceed()
+            next is FightStep.Roll -> if (someoneIsGone) concluded() else this
+            else -> if (ending != null) this else concluded()
+        }
     }
 
     /** What the battle comes to when a round is over, or a side is gone before that. */
@@ -359,23 +418,30 @@ data class Fight(
 
     /** Queues the steps of a round, unless no die could ever hit. */
     internal fun begin(): Fight {
-        val harmless = Side.entries.all { side -> dice(side).none { (_, needs) -> needs <= FACES } }
-        return when {
-            someoneIsGone -> concluded()
-            harmless -> copy(ending = Ending.Stalemate, steps = emptyList())
-            else -> copy(steps = roundSteps()).proceed()
+        if (someoneIsGone) return concluded()
+        val now = selfRepaired()
+        val harmless = Side.entries.all { side -> now.dice(side).none { (_, needs) -> needs <= FACES } }
+        return if (harmless) {
+            now.copy(ending = Ending.Stalemate, steps = emptyList())
+        } else {
+            now.copy(steps = roundSteps()).proceed()
         }
     }
 
-    private fun roundSteps(): List<FightStep> = listOf(
+    private fun roundSteps(): List<FightStep> = listOfNotNull(
         FightStep.Window(if (round == 1) CombatWindow.StartOfSpaceCombat else CombatWindow.StartOfSpaceRound),
         FightStep.Window(CombatWindow.AnnounceRetreats),
         FightStep.Window(CombatWindow.BeforeSpaceRoll),
         FightStep.Roll(Side.Attacker),
         FightStep.Roll(Side.Defender),
         FightStep.Window(CombatWindow.AfterSpaceRoll),
+        repairOf(Side.Attacker),
+        repairOf(Side.Defender),
         FightStep.Window(CombatWindow.EndOfSpaceRound),
     )
+
+    private fun repairOf(side: Side) = FightStep.Settle(side, Aftermath.Repair)
+        .takeIf { powers(side).effect<CombatEffect.Repair>() != null }
 }
 
 private fun Play.Bonus.covers(roll: RollType, card: UnitProfile, ship: Int): Boolean = roll in rolls &&

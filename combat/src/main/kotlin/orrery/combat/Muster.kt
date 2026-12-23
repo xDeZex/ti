@@ -26,8 +26,16 @@ fun Matchup.fight(catalog: Catalog, seed: Long): Fight? {
     val attackers = squads(Side.Attacker)
     val defenders = squads(Side.Defender)
     if (attackers.isEmpty() || defenders.isEmpty()) return null
-    return Fight(this, attackers, defenders, seed).begin()
+    val powers = Side.entries.associateWith { catalog.powers(this, it, catalog.shipsOf(party(it))) }
+    return Fight(this, attackers, defenders, seed, powers = powers).begin()
 }
+
+/** Every ship that [party] can have, also one that joins later. */
+private fun Catalog.shipsOf(party: Party): List<UnitProfile> =
+    units.filter { it.current && it.isShip && (it.factionId == null || it.factionId == party.faction) }
+
+/** What the odds count and [Fight] does not play yet. */
+private val leftOut = setOf("ambush", "raid_formation", "amd", "ps", "gls", "asc", "mjets", "argent_flagship")
 
 /** What this battle has that [Fight] leaves out: names of abilities, modifiers and unit texts, each once. */
 fun Catalog.notPlayed(matchup: Matchup): List<String> {
@@ -43,5 +51,5 @@ fun Catalog.notPlayed(matchup: Matchup): List<String> {
     }
     val passive = Side.entries.flatMap { passives(matchup.field, it, matchup.party(it).faction) }
     val texts = all.flatMap { textModifiers(it, matchup.field) }
-    return (abilities + (chosen + passive + texts).map { it.name }).distinct()
+    return (abilities + (chosen + passive + texts).filter { it.id.value in leftOut }.map { it.name }).distinct()
 }

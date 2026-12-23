@@ -30,7 +30,7 @@ class CourseTest {
     private fun Course.next(): Course = when (val step = checkNotNull(now.step)) {
         is FightStep.Roll -> act(FightCommand.Roll(now.round, step.side))
         is FightStep.TakeHits -> act(FightCommand.Take(now.round, step.side, now.suggestion(), now.plays.size))
-        is FightStep.Window -> error("a window is never waited for")
+        is FightStep.Choose, is FightStep.Settle, is FightStep.Window -> error("this battle never waits for it")
     }
 
     private fun Course.written(): JsonObject = courseJson.encodeToJsonElement(saved()).jsonObject

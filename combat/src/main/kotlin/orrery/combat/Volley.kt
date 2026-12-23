@@ -1,6 +1,7 @@
 package orrery.combat
 
 import kotlin.random.Random
+import kotlinx.serialization.Serializable
 
 /** Hits of one volley. [heavy] ones go to non-fighter ships while there are any. */
 internal data class Hits(val free: Int, val heavy: Int = 0) {
@@ -52,7 +53,8 @@ internal fun DoubleArray.cancelled(count: Int): DoubleArray = DoubleArray(maxOf(
 }
 
 /** Extra hits for a die that shows [natural] or more before modifiers. */
-internal data class Critical(val natural: Int, val hits: Int)
+@Serializable
+data class Critical(val natural: Int, val hits: Int)
 
 private const val FACES = 10
 
