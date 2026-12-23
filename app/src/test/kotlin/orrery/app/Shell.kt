@@ -96,13 +96,13 @@ class Device {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StillTheme(day: Boolean = false, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalRippleConfiguration provides null) { OrreryTheme(day, content) }
+    CompositionLocalProvider(LocalRippleConfiguration provides null) { OrreryTheme(day || auditDay, content) }
 }
 
 /** The app as the activity shows it. */
 @Composable
 fun Shell(app: AppState, update: UpdateState = UpdateState.Idle, onCheck: () -> Unit = {}, onUpdate: () -> Unit = {}) {
-    StillTheme(day = auditDay || app.theme == Theme.Day) {
+    StillTheme(day = app.theme == Theme.Day) {
         OrreryApp("Orrery", "0.56", app, update, Dispatchers.Unconfined, onCheck, onUpdate)
     }
 }
@@ -152,9 +152,12 @@ fun ComposeContentTestRule.shoot(
     failAtEnd { node.captureRoboImage(golden(name), roborazziOptions = node.pictured()) }
     failAtEnd((node.smallTargets() + node.faintTexts(covered)).map { "$name: $it" })
     runOnIdle { auditDay = true }
-    waitForIdle()
-    failAtEnd(node.faintTexts(covered).map { "$name by day: $it" })
-    runOnIdle { auditDay = false }
+    try {
+        waitForIdle()
+        failAtEnd(node.faintTexts(covered).map { "$name by day: $it" })
+    } finally {
+        runOnIdle { auditDay = false }
+    }
 }
 
 /** All of it, whichever way it is turned: [assertIsDisplayed] is content with one row of pixels. */

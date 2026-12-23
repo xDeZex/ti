@@ -35,7 +35,7 @@ import orrery.app.ui.design.Brass
 import orrery.app.ui.design.Grouped
 import orrery.game.PlayerColor
 
-/** Shows every [Shell] in the day theme, whatever the app has chosen. */
+/** Shows every [StillTheme] by day, whatever was asked for. */
 internal var auditDay by mutableStateOf(false)
 
 private const val CONTRAST = 4.5f
