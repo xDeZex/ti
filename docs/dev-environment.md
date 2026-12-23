@@ -120,7 +120,7 @@ The versions are pinned in `gradle/libs.versions.toml`, Gradle in its wrapper, k
 
 ## Integration
 
-1. Push the branch; `ci.yml` runs. Look at your own screenshots, and fix until it is green.
+1. Push the branch; `ci.yml` runs. Look at your own screenshots, and fix until it is green. Lint errors are mended, never put in a baseline file.
 2. Someone who did not write it reads the diff and the pictures against the module rules, [ARCHITECTURE.md](ARCHITECTURE.md), [UX.md](UX.md) and the rules reference.
 3. One coordinator merges: rebase on `origin/main`, fast-forward `main`, push. A rebase with conflicts goes through CI again.
 4. `release.yml` is the final gate. A red `main` is mended before the next merge.

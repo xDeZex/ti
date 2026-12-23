@@ -149,7 +149,7 @@ A brass instrument on deep ink. No space art and no imitation of the game's fram
 - **Contrast:** text at least 4.5:1, player marks at least 3:1, on every ground in both themes. If a colour fails its test, change the colour, not the threshold.
 - **Windows:** the layout follows the window's width, never the device type. Compact is below 600 dp (bottom bar, one task per screen), expanded from 840 dp (left rail, two panes); between them the compact rules with wider margins. Android 16 forces edge to edge and ignores orientation locks on large screens, so every screen handles insets and both orientations.
 - **Sizes:** touch targets at least 48 dp on compact, 64 dp on expanded. In table view on expanded, what is read at a glance (active player, points, round) is at least 72 sp and seat names at least 36 sp; a name too long for its tile shrinks, to six tenths at most, rather than being cut.
-- **Awake:** in a game the screen stays on. After 2 minutes without a touch it dims; any touch restores it. Below 25 % battery table view shows a quiet mark.
+- **Awake:** in a game the screen stays on. After 2 minutes without a touch it dims; any touch restores it. Below 25 % battery and not charging, table view shows a quiet mark.
 - A component that several features use is in `ui/design`; one that a single feature uses stays in that feature.
 
 ## The flow

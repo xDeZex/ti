@@ -8,12 +8,12 @@ Orrery is the shared memory of a game evening: a tablet lying on the table, or o
 
 1. **The cardboard is the truth.** The app records and advises; it never blocks. Anything that looks illegal gets a reason and an "Anyway".
 2. **One tap for what happens every turn** (the budgets are in [UX.md](UX.md#the-flow)). Bookkeeping nobody asked for is optional and off by default.
-3. **Every tap commits at once; undo replaces confirmation.** Undo and redo are always visible and name what they will undo. The only dialog that interrupts play is the one that asks whether to end the game.
+3. **Every tap commits at once; undo replaces confirmation.** Undo and redo are always visible and name what they will undo. Only two dialogs come up unasked: whether to end the game when somebody would win, and whether to count the time after a long absence.
 4. **Nothing is lost.** Each act is on disk before the screen changes. A killed process, a flat battery or an update resumes on the same screen.
 5. **Offline always.** The network is used only to check for and download an update.
 6. **Never interrupt a game.** No update prompt, no sound, and the screen stays on.
 
-Out, and not prepared for: joined phones, guest web pages or any network play; Twilight's Fall; the Alliance team variant; units and fleets on the map; hands of action cards and promissory notes; enforcing rules; automating faction abilities; homebrew; iOS; translation.
+Out, and not prepared for: joined phones, guest web pages or any network play (it doubles the UI and cannot be checked with one emulator); Twilight's Fall; the Alliance team variant; units and fleets on the map; hands of action cards and promissory notes; enforcing rules; automating faction abilities; homebrew; iOS; translation.
 
 ## Modules
 
@@ -40,7 +40,7 @@ One tap is one `Act`, a list of events; the state is the fold of the live acts.
 - **A family's slice of the state changes only on its own events.** It may read the whole state. An effect across families is a query, or one act that carries events of both (Imperial: the card played and the points).
 - **What can be derived is a query,** never stored twice: standings, initiative order, active seat, who owes a secondary, voting order, time per seat.
 - **Screens pass commands, not events.** A `Command` is run on the state as it is at the tap; with events two quick taps would both act on the state last drawn. A command that must not repeat for the next player names what the screen showed (`endTurn(seat)`). Screens never touch the store.
-- **Advice** is asked in one place, `AdviceGate`. A screen calls `onAct` and never asks for it itself.
+- **Advice** is asked in `AdviceGate`: a screen calls `onAct` and never asks for it itself. The one exception is a sheet of the agenda (`Advised`), which would cover the gate's own.
 - **The game never ends by itself.** A query says who would win, the UI asks, and an event records it. The phase is kept, so reopening simply continues play.
 - **A secret is named only when scored;** until then a shared screen shows a count.
 - **No ticking state.** Time per seat and phase comes from the times of the acts and "now".
@@ -55,7 +55,7 @@ Games on people's devices outlive every version of the app.
 - **The file only grows.** `games/<id>.jsonl` is a header line, then one record per line, each flushed to the disk before the new state is shown. Undone acts stay in it.
 - **An export is the logs themselves,** one after the other, each starting with its header. Import reads the same.
 - **Old grants keep their score.** A `VpGranted` with `capped` moves the score like a marker on the track: it stops at 0 and at the target, and what is cut off is gone. Every command writes `capped = true`. A grant without it, from before the field, adds to a sum that goes past both edges and is clamped only when shown.
-- **A saved draft is dealt again.** A galaxy draft in progress is kept as its settings, seed and picks. The order of the `Random` calls in `Slices.kt` and `Draft.kt` is therefore part of the format: changing it silently changes drafts on devices.
+- **A saved draft is dealt again.** A galaxy draft in progress is kept as its settings, seed and picks. So the order of the `Random` calls in `Slices.kt` and `Draft.kt` is part of the format, and so is what they deal from: the factions with their names, and the tiles with their planets. Changing any of it silently changes drafts on devices, and no test sees that.
 - **Every saved log folds for ever.** `store/src/test/resources/logs` holds games as released versions wrote them, with the standings they showed (`SavedLogsTest`). When the format grows, add a real log written by the release that has it. Never edit one.
 
 ## Game facts
