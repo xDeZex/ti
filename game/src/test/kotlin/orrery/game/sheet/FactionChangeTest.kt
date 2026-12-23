@@ -66,6 +66,19 @@ class FactionChangeTest {
     }
 
     @Test
+    fun `the Firmament flipping to the Obsidian keeps its technologies, turned over, and its losses`() {
+        val seats = defaultSeats(3).mapIndexed { index, seat ->
+            seat.copy(faction = FactionId("firmament").takeIf { index == 0 })
+        }
+        val play = Script(createGame(seats, BASE_GAME.copy(thundersEdge = true)))
+        play.act { gainTech(ANNA, TechId("parasite-firm")) }
+        play.act { losePlanet(ANNA, PlanetId("cronos")) }
+        play.faction(ANNA, "obsidian")
+        assertEquals(listOf("parasite-obs"), play.state.ownedTechs(ANNA).map { it.value })
+        assertEquals(listOf("tallinhollow"), play.held(ANNA))
+    }
+
+    @Test
     fun `a first choice of faction keeps what was tapped before it`() {
         val play = play()
         play.act { gainTech(ANNA, TechId("gd")) }

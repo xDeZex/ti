@@ -1,5 +1,6 @@
 package orrery.game.sheet
 
+import orrery.catalog.Faction
 import orrery.catalog.PlanetId
 import orrery.catalog.RelicId
 import orrery.catalog.Ruleset
@@ -100,6 +101,8 @@ internal fun reseat(state: GameState, event: SetupEvent): SheetsState {
     val old = state.faction(event.seat)
     val sheet = state.sheets.sheets[event.seat]
     if (old == null || sheet == null || old.id == event.faction) return state.sheets
+    val flipped = event.faction?.takeIf { it == old.flipsTo || it == old.flipsFrom }?.let(state.setup.ruleset::faction)
+    if (flipped != null) return SheetsState(state.sheets.sheets + (event.seat to state.turnedOver(sheet, old, flipped)))
     val home = old.homePlanets.toSet()
     val owner = event.faction?.let(state.setup.ruleset::faction)?.let { it.ruleFactionId ?: it.id }
     val reset = sheet.copy(
@@ -113,6 +116,20 @@ internal fun reseat(state: GameState, event: SetupEvent): SheetsState {
         leaders = emptyMap(),
     )
     return SheetsState(state.sheets.sheets + (event.seat to reset))
+}
+
+/** The Firmament's sheet on its other side, the Obsidian's, or back: the same cards and planets, turned over. */
+private fun GameState.turnedOver(sheet: Sheet, from: Faction, to: Faction): Sheet {
+    fun TechId.other() = setup.ruleset.technology(this)?.takeIf { it.factionId == from.id }?.flipSideId ?: this
+    val homes = from.homePlanets.zip(to.homePlanets).toMap()
+    fun PlanetId.other() = homes[this] ?: this
+    return sheet.copy(
+        gained = sheet.gained.map { it.other() },
+        lost = sheet.lost.map { it.other() }.toSet(),
+        planets = sheet.planets.mapKeys { it.key.other() },
+        planetsLost = sheet.planetsLost.map { it.other() }.toSet(),
+        leaders = emptyMap(),
+    )
 }
 
 private val SheetEvent.seat: SeatId
