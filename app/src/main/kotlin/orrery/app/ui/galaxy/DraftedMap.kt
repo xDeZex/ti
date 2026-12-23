@@ -1,18 +1,12 @@
 package orrery.app.ui.galaxy
 
 import android.content.ClipData
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
@@ -30,7 +24,6 @@ import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageTitle
 import orrery.app.ui.design.TwoPanes
-import orrery.app.ui.design.grouped
 import orrery.galaxy.Atlas
 import orrery.galaxy.Draft
 import orrery.galaxy.DraftResult
@@ -50,18 +43,15 @@ internal fun DraftedMap(
 ) {
     val map = remember(result) { atlas.parseMapString(result.mapString) }
     val pull = remember(map) { map.pullList(atlas, result.aside) }
-    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
-    val tile = selected?.let { map.spaces[it].tile }?.let { atlas[it] }
-    BackHandler(enabled = tile != null) { selected = null }
+    val selection = rememberBoardSelection(atlas) { map.spaces[it] }
+    val tile = selection.tile
 
     val title: @Composable () -> Unit = { StageTitle("Draft complete") }
     val board: @Composable (Dp) -> Unit = { maxHeight ->
-        Box(Modifier.grouped()) {
-            HexMap(map, atlas, selected, { selected = it }, maxHeight, Modifier.fillMaxWidth())
-        }
+        HexBoard(map, atlas, selection, maxHeight)
     }
     val details: @Composable () -> Unit = {
-        if (tile != null) TileDetails(tile, onClose = { selected = null })
+        if (tile != null) TileDetails(tile, onClose = { selection.position = null })
     }
     val table: @Composable () -> Unit = {
         Seats(draft)
