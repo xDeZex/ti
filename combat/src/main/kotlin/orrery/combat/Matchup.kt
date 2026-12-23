@@ -19,6 +19,8 @@ data class Party(
     val modifiers: Set<CombatModifierId> = emptySet(),
     val bonus: Int = 0,
     val reroll: Boolean = false,
+    /** How many of a kind come in damaged. A battle that is played out starts with them; the odds take them as whole. */
+    val damaged: Map<UnitType, Int> = emptyMap(),
 ) {
     fun count(type: UnitType): Int = counts[type] ?: 0
 
@@ -64,6 +66,10 @@ private val Battlefield.form get() = if (this == Battlefield.Space) UnitForm.Spa
 /** Whether [type] has an upgrade for [party]. */
 fun Catalog.canUpgrade(party: Party, type: UnitType, field: Battlefield): Boolean =
     card(party.copy(upgraded = setOf(type)), type, field)?.upgradesFrom != null
+
+/** How many of its [type] can come in damaged for [party]: all, if they can sustain damage. */
+fun Catalog.mostDamaged(party: Party, type: UnitType, field: Battlefield): Int =
+    if (card(party, type, field)?.abilities?.sustainDamage == true) party.count(type) else 0
 
 /** Whether [card] can matter on [side]: it fights, or it shoots, shields or helps from beside the fight. */
 fun Catalog.takesPart(card: UnitProfile, field: Battlefield, side: Side): Boolean = when {

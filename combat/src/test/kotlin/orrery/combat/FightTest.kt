@@ -48,6 +48,21 @@ class FightTest {
     }
 
     @Test
+    fun `ships that come in damaged cannot sustain, and the odds take them as whole`() {
+        val whole = party(Dreadnought to 2, Cruiser to 1)
+        val hurt = whole.copy(damaged = mapOf(Dreadnought to 1, Cruiser to 1, WarSun to 1))
+        val fight = fight(hurt, party(Cruiser to 1))
+        assertEquals(1, fight.squad(Attacker, Dreadnought).damaged)
+        assertEquals(3, fight.squad(Attacker, Dreadnought).room)
+        assertEquals(0, fight.squad(Attacker, Cruiser).damaged)
+        val tooMany = whole.copy(damaged = mapOf(Dreadnought to 5))
+        assertEquals(2, fight(tooMany, whole).squad(Attacker, Dreadnought).damaged)
+        assertEquals(space(whole, whole), space(hurt, whole))
+        assertEquals(2, catalog.mostDamaged(whole, Dreadnought, Battlefield.Space))
+        assertEquals(0, catalog.mostDamaged(whole, Cruiser, Battlefield.Space))
+    }
+
+    @Test
     fun `both sides roll before anyone takes a hit`() {
         val start = fight(party(Cruiser to 1).sure(), party(Cruiser to 1).sure())
         assertEquals(FightStep.Roll(Attacker), start.step)

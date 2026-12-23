@@ -18,7 +18,10 @@ fun Matchup.fight(catalog: Catalog, seed: Long): Fight? {
         val cards = catalog.cards(this, side).filterKeys { it.isShip }.toList()
             .sortedWith(compareBy(lossOrder.reversed()) { it.first })
         var next = 0
-        return cards.map { (card, count) -> Squad(card, List(count) { Ship(next++) }) }
+        return cards.map { (card, count) ->
+            val hurt = minOf(party(side).damaged[card.type] ?: 0, catalog.mostDamaged(party(side), card.type, field))
+            Squad(card, List(count) { Ship(next++, if (it < hurt) ShipState.Damaged else ShipState.Whole) })
+        }
     }
     val attackers = squads(Side.Attacker)
     val defenders = squads(Side.Defender)
