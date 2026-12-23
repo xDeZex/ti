@@ -19,11 +19,20 @@ import orrery.testkit.CATALOG
 import orrery.testkit.CLEO
 import orrery.testkit.EDGE_GAME
 import orrery.testkit.Script
+import orrery.testkit.breakthrough
 import orrery.testkit.claim
+import orrery.testkit.fractureOpen
 import orrery.testkit.game
+import orrery.testkit.rollFracture
 
 class ExpeditionTest {
     private fun edge(play: Script.() -> Unit = {}) = game(seats = 3, ruleset = EDGE_GAME, play = play)
+
+    /** Ben plays the Cabal. */
+    private fun cabal(play: Script.() -> Unit): Script {
+        val seats = defaultSeats(3).map { if (it.id == BEN) it.copy(faction = FactionId("cabal")) else it }
+        return Script(createGame(seats, EDGE_GAME)).apply(play)
+    }
 
     private fun Script.claimants() = state.expedition().map { it.claimant?.name }
 
@@ -177,9 +186,7 @@ class ExpeditionTest {
 
     @Test
     fun `the Cabal's breakthrough opens the Fracture without a roll`() {
-        val seats = defaultSeats(3).map { if (it.id == BEN) it.copy(faction = FactionId("cabal")) else it }
-        val play = Script(createGame(seats, EDGE_GAME))
-        play.claim(BEN, "resources")
+        val play = cabal { claim(BEN, "resources") }
         assertEquals(true, play.state.isFractureOpen())
         assertNull(play.state.fractureRoller())
         play.undo()
@@ -206,12 +213,55 @@ class ExpeditionTest {
 
     @Test
     fun `a corrected claim closes the Fracture the Cabal opened by it`() {
-        val seats = defaultSeats(3).map { if (it.id == BEN) it.copy(faction = FactionId("cabal")) else it }
-        val play = Script(createGame(seats, EDGE_GAME))
-        play.claim(BEN, "resources")
+        val play = cabal { claim(BEN, "resources") }
         play.claim(ANNA, "resources")
         assertEquals(false, play.state.isFractureOpen())
         assertEquals(ANNA, play.state.fractureRoller())
+    }
+
+    @Test
+    fun `a corrected claim leaves a breakthrough that was there before it`() {
+        val play = edge {
+            breakthrough(ANNA)
+            claim(ANNA, "resources")
+            claim(BEN, "resources")
+        }
+        assertEquals(listOf(true, true), listOf(ANNA, BEN).map(play.state::hasBreakthrough))
+    }
+
+    @Test
+    fun `slices corrected one after the other take the breakthrough back with the last`() {
+        val play = edge {
+            claim(ANNA, "resources")
+            claim(ANNA, "influence")
+            claim(BEN, "resources")
+            claim(BEN, "influence")
+        }
+        assertEquals(false, play.state.hasBreakthrough(ANNA))
+    }
+
+    @Test
+    fun `a corrected Cabal claim leaves a Fracture that was opened by hand`() {
+        val play = cabal {
+            fractureOpen(true)
+            claim(BEN, "resources")
+            claim(ANNA, "resources")
+        }
+        assertEquals(false, play.state.hasBreakthrough(BEN))
+        assertEquals(true, play.state.isFractureOpen())
+    }
+
+    @Test
+    fun `a corrected Cabal claim closes the Fracture it reopened, whatever was rolled before`() {
+        val play = cabal {
+            breakthrough(ANNA)
+            rollFracture(10)
+            fractureOpen(false)
+            claim(BEN, "resources")
+        }
+        assertEquals(true, play.state.isFractureOpen())
+        play.claim(ANNA, "resources")
+        assertEquals(false, play.state.isFractureOpen())
     }
 
     @Test

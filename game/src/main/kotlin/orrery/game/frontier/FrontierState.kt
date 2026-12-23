@@ -19,6 +19,8 @@ import orrery.game.setup.seat
  * @property claims the claimed slices of the expedition, in the order they were first claimed
  * @property breakthroughs the seats whose breakthrough was gained or lost; the query is `hasBreakthrough()`
  * @property fractureOpen null until a roll or a correction says so; the query is `isFractureOpen()`
+ * @property broughtByClaim the seats whose first claim brought their breakthrough, while they hold a slice and the card
+ * @property openedByCard the seat whose breakthrough put the Fracture into play itself, while it is open by that
  * @property rollsOwed the seats that gained a breakthrough and have not rolled for the Fracture yet, oldest first
  */
 data class FrontierState(
@@ -27,6 +29,8 @@ data class FrontierState(
     val fractureOpen: Boolean? = null,
     val rollsOwed: List<SeatId> = emptyList(),
     val lastRoll: FractureRoll? = null,
+    val broughtByClaim: Set<SeatId> = emptySet(),
+    val openedByCard: SeatId? = null,
 )
 
 /** [turn] is the turn the slice was claimed at the end of; [late] when "End turn" was tapped before the claim. */
@@ -43,7 +47,7 @@ internal fun reduce(state: GameState, event: FrontierEvent, at: Long): FrontierS
         is SliceClaimed -> if (state.seat(event.seat) != null &&
             state.setup.ruleset.expeditionSlice(event.slice) != null
         ) {
-            frontier.copy(claims = frontier.claims + (event.slice to state.claimOf(event.seat, event.slice)))
+            state.withClaim(event)
         } else {
             frontier
         }
@@ -56,13 +60,26 @@ internal fun reduce(state: GameState, event: FrontierEvent, at: Long): FrontierS
                 fractureOpen = if (opens) true else frontier.fractureOpen,
                 rollsOwed = if (opens) emptyList() else frontier.rollsOwed - event.seat,
                 lastRoll = FractureRoll(event.seat, event.value),
+                openedByCard = frontier.openedByCard.takeUnless { opens },
             )
         } else {
             frontier
         }
 
-        is FractureOpenSet -> frontier.copy(fractureOpen = event.open, rollsOwed = emptyList())
+        is FractureOpenSet -> frontier.copy(
+            fractureOpen = event.open,
+            rollsOwed = emptyList(),
+            openedByCard = frontier.openedByCard.takeIf { event.open },
+        )
     }
+}
+
+private fun GameState.withClaim(event: SliceClaimed): FrontierState {
+    val brings = claimBringsBreakthrough(event.seat)
+    val claims = frontier.claims + (event.slice to claimOf(event.seat, event.slice))
+    val holders = claims.values.map { it.seat }.toSet()
+    val brought = if (brings) frontier.broughtByClaim + event.seat else frontier.broughtByClaim
+    return frontier.copy(claims = claims, broughtByClaim = brought intersect holders)
 }
 
 private fun GameState.withBreakthrough(event: BreakthroughSet): FrontierState {
@@ -73,6 +90,13 @@ private fun GameState.withBreakthrough(event: BreakthroughSet): FrontierState {
             !event.owned -> frontier.rollsOwed - event.seat
             gained && !isFractureOpen() -> frontier.rollsOwed + event.seat
             else -> frontier.rollsOwed
+        },
+        broughtByClaim = if (event.owned) frontier.broughtByClaim else frontier.broughtByClaim - event.seat,
+        // The card comes first and the Fracture opens by it in the same act.
+        openedByCard = when {
+            !event.owned -> frontier.openedByCard.takeIf { it != event.seat }
+            gained && opensFracture(event.seat) -> event.seat
+            else -> frontier.openedByCard
         },
     )
 }

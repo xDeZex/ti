@@ -31,10 +31,9 @@ fun GameState.claimant(slice: ExpeditionSliceId): SeatId? = frontier.claims[slic
 fun GameState.claimSlice(seat: SeatId, slice: ExpeditionSliceId): List<GameEvent> {
     val holder = claimant(slice)
     if (holder == seat || !isPlaying(seat)) return emptyList()
-    val first = frontier.claims.values.none { it.seat == seat }
     return holder?.let { takeBackBreakthrough(it) }.orEmpty() +
         SliceClaimed(seat, slice) +
-        if (first) setBreakthrough(seat, owned = true) else emptyList()
+        if (claimBringsBreakthrough(seat)) setBreakthrough(seat, owned = true) else emptyList()
 }
 
 internal fun GameState.sliceName(id: ExpeditionSliceId): String = setup.ruleset.expeditionSlice(id)?.name ?: id.value

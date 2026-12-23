@@ -21,9 +21,18 @@ fun GameState.breakthrough(seat: SeatId): FactionBreakthrough? = faction(seat)?.
 fun GameState.hasBreakthrough(seat: SeatId): Boolean {
     val rules = setup.ruleset
     if (!rules.hasBreakthroughs) return false
-    return frontier.breakthroughs[seat]
-        ?: (rules.startsMobilized || faction(seat)?.startsWithBreakthrough == true)
+    return frontier.breakthroughs[seat] ?: startsWithBreakthrough(seat)
 }
+
+private fun GameState.startsWithBreakthrough(seat: SeatId): Boolean =
+    setup.ruleset.startsMobilized || faction(seat)?.startsWithBreakthrough == true
+
+/** Whether a slice claimed by the seat now would bring its breakthrough: its first, while it lacks the card. */
+internal fun GameState.claimBringsBreakthrough(seat: SeatId): Boolean =
+    setup.ruleset.hasBreakthroughs && !hasBreakthrough(seat) && frontier.claims.values.none { it.seat == seat }
+
+/** Whether gaining its breakthrough now would put the Fracture into play. */
+internal fun GameState.opensFracture(seat: SeatId): Boolean = faction(seat)?.id == Cabal && !isFractureOpen()
 
 /**
  * Nothing when it is so already, or in a game without breakthroughs. The Cabal gaining theirs also opens the Fracture.
@@ -31,22 +40,18 @@ fun GameState.hasBreakthrough(seat: SeatId): Boolean {
 fun GameState.setBreakthrough(seat: SeatId, owned: Boolean): List<GameEvent> {
     if (!setup.ruleset.hasBreakthroughs || hasBreakthrough(seat) == owned) return emptyList()
     if (owned && !isPlaying(seat)) return emptyList()
-    val opens = owned && faction(seat)?.id == Cabal && !isFractureOpen()
-    return listOfNotNull(BreakthroughSet(seat, owned), FractureOpenSet(true).takeIf { opens })
+    return listOfNotNull(BreakthroughSet(seat, owned), FractureOpenSet(true).takeIf { owned && opensFracture(seat) })
 }
 
 /**
- * What undoes the breakthrough a claim brought to [seat], which is about to lose a slice. Nothing while it holds another,
- * or where it has its breakthrough from the start.
+ * What undoes the breakthrough a claim brought to [seat], and the Fracture that card opened, when it is about to lose a
+ * slice. Nothing while it holds another, or where it has its breakthrough from the start.
  */
 internal fun GameState.takeBackBreakthrough(seat: SeatId): List<GameEvent> {
     val others = frontier.claims.values.count { it.seat == seat } > 1
-    val fromTheStart = setup.ruleset.startsMobilized || faction(seat)?.startsWithBreakthrough == true
-    if (others || fromTheStart) return emptyList()
+    if (others || seat !in frontier.broughtByClaim || startsWithBreakthrough(seat)) return emptyList()
     val lost = setBreakthrough(seat, owned = false)
-    // Without a roll that opened it, the Cabal's card is what did.
-    val rolledOpen = frontier.lastRoll?.value in setup.ruleset.fractureOpensOn
-    val closes = lost.isNotEmpty() && faction(seat)?.id == Cabal && isFractureOpen() && !rolledOpen
+    val closes = lost.isNotEmpty() && frontier.openedByCard == seat && isFractureOpen()
     return lost + listOfNotNull(FractureOpenSet(false).takeIf { closes })
 }
 
