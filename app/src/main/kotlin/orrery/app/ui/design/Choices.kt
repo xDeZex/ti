@@ -1,0 +1,194 @@
+package orrery.app.ui.design
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import orrery.game.Seat
+import orrery.game.SeatId
+
+private fun Modifier.described(description: String?): Modifier =
+    if (description == null) this else semantics { contentDescription = description }
+
+/** What is chosen is also written heavier, for those who do not see the outline. */
+@Composable
+private fun chipText(chosen: Boolean): TextStyle =
+    MaterialTheme.typography.bodyLarge.copy(fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium)
+
+/**
+ * One of several game things to take or play. A card that somebody took has that [seat] on it, with its glyph; when it
+ * cannot be taken any more it is sunk into the ground, but still reads.
+ */
+@Composable
+fun ChoiceTile(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    number: Int? = null,
+    support: String? = null,
+    seat: Seat? = null,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    description: String? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val taken = seat != null && !enabled
+    val faint = Modifier.alpha(
+        when {
+            enabled -> 1f
+            taken -> DIM
+            else -> FAINT
+        },
+    )
+    Row(
+        modifier
+            .heightIn(min = rowHeight())
+            .tile(
+                selected,
+                ground = if (taken) colors.background else colors.surfaceContainer,
+                line = itemLine().takeIf { !taken },
+            )
+            .clickable(enabled, role = Role.Button, onClick = onClick)
+            .semantics { if (selected) this.selected = true }
+            .described(description)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        if (number != null) Text("$number", faint, style = type.headlineMedium)
+        Column(Modifier.weight(1f)) {
+            Text(title, faint, maxLines = 2, overflow = TextOverflow.Ellipsis, style = type.titleMedium)
+            if (support != null) Text(support, faint, style = type.bodyMedium)
+            if (seat != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SeatGlyph(seat.color, Modifier.size(18.dp))
+                    Text(seat.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = type.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+/** The ground, the outline and the tick that every chip has. */
+@Composable
+private fun Chip(
+    text: String,
+    chosen: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    hint: String? = null,
+    description: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+) = Row(
+    Modifier
+        .tappable()
+        .tile(chosen)
+        .selectable(chosen, enabled = enabled, role = Role.Checkbox, onClick = onClick)
+        .described(description)
+        .alpha(if (enabled) 1f else FAINT)
+        .padding(horizontal = 12.dp, vertical = 8.dp),
+    Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    Alignment.CenterVertically,
+) {
+    leading?.invoke()
+    Text(text, Modifier.weight(1f, fill = false), style = chipText(chosen))
+    if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium)
+    if (chosen) Icon(OrreryIcons.Tick, contentDescription = null, Modifier.size(18.dp))
+}
+
+/** One or more players to choose, always glyph and name. [hint] is what to know before the tap, such as "3/4". */
+@Composable
+fun SeatChips(
+    seats: List<Seat>,
+    onChoose: (Seat) -> Unit,
+    modifier: Modifier = Modifier,
+    chosen: Set<SeatId> = emptySet(),
+    enabled: (Seat) -> Boolean = { true },
+    hint: (Seat) -> String? = { null },
+    description: (Seat) -> String = { it.name },
+) = FlowRow(
+    modifier,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    seats.forEach { seat ->
+        Chip(seat.name, seat.id in chosen, { onChoose(seat) }, enabled(seat), hint(seat), description(seat)) {
+            SeatGlyph(seat.color)
+        }
+    }
+}
+
+/**
+ * Two to five settings or views of which one is on, all equally wide: as wide as the longest label needs, or as the
+ * [modifier] says. A null [selected] is a question not answered yet.
+ */
+@Composable
+fun <T> Segments(
+    options: List<T>,
+    selected: T?,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    description: (T) -> String = label,
+) = Row(
+    // The intrinsic widths make the weights share the widest one's width, and not all there is.
+    modifier.width(IntrinsicSize.Max).height(IntrinsicSize.Min).tile().selectableGroup(),
+) {
+    options.forEach { option ->
+        val on = option == selected
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .tappable()
+                .tile(on, ground = Color.Transparent, line = null)
+                .selectable(on, enabled, Role.RadioButton) { onSelect(option) }
+                .described(description(option))
+                .alpha(if (enabled || on) 1f else FAINT)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            // As wide as when it is chosen, so that an answer moves nothing.
+            Text(label(option), Modifier.alpha(0f).clearAndSetSemantics {}, style = chipText(chosen = true))
+            Text(label(option), textAlign = TextAlign.Center, style = chipText(on))
+        }
+    }
+}
+
+/** A setting on or off among others of its kind. */
+@Composable
+fun ToggleChip(text: String, on: Boolean, onToggle: () -> Unit) = Chip(text, on, onToggle)

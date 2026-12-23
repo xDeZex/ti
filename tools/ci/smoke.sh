@@ -167,6 +167,7 @@ expect_resumed() {
 share_summary() {
     local deadline=$((SECONDS + 30)) activities
     tap "Tools"
+    scroll_to "Timeline"
     tap "Timeline"
     tap "Summary"
     tap "Share as image"
@@ -263,11 +264,14 @@ install_over_previous() {
     fi
     check_dim
     tap "Tools"
+    scroll_to "Reference"
     tap "Reference"
     # From the catalog: the data files survived R8 and packaging.
     expect "Leadership"
     share_summary
     tap "Tools"
+    # The last row of Tools, which a phone may have below the fold.
+    scroll_to "All games"
     tap "All games"
     expect "Version 0.$code"
     expect "Player 2 1, Player 1 0, Player 3 0"

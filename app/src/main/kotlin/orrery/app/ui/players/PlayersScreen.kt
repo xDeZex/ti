@@ -27,6 +27,7 @@ import orrery.app.ui.design.SeatTile
 import orrery.app.ui.design.label
 import orrery.app.ui.design.tappable
 import orrery.game.Seat
+import orrery.game.SeatId
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
@@ -35,21 +36,25 @@ import orrery.game.sheet.Counter
 import orrery.game.sheet.count
 import orrery.game.sheet.ownedTechs
 
-/** The seats and their sheets: one at a time on a narrow window, two side by side on a wide one. */
+/**
+ * The seats and their sheets: one at a time on a narrow window, two side by side on a wide one. [initial] is the seat
+ * to open on, for whoever came here by tapping one.
+ */
 @Composable
-fun PlayersScreen(state: GameState, onAct: (Command) -> Unit) = ScrollingPane { expanded ->
-    if (expanded) TwoSeats(state, onAct) else OneSeat(state, onAct)
+fun PlayersScreen(state: GameState, onAct: (Command) -> Unit, initial: SeatId? = null) = ScrollingPane { expanded ->
+    if (expanded) TwoSeats(state, onAct, initial) else OneSeat(state, onAct, initial)
 }
 
 @Composable
-private fun OneSeat(state: GameState, onAct: (Command) -> Unit) {
-    var open by rememberSaveable { mutableStateOf<Int?>(null) }
+private fun OneSeat(state: GameState, onAct: (Command) -> Unit, initial: SeatId?) {
+    var open by rememberSaveable { mutableStateOf(initial?.index) }
     val seat = open?.let { state.setup.seats.getOrNull(it) }
     BackHandler(enabled = seat != null) { open = null }
     if (seat == null) {
         state.setup.seats.forEach { SeatEntry(state, it) { open = it.id.index } }
     } else {
         QuietButton("All players", { open = null })
+        Text(seat.name, style = MaterialTheme.typography.headlineLarge)
         key(seat.id) { SheetView(state, seat, onAct) }
     }
 }
@@ -70,9 +75,9 @@ private fun SeatEntry(state: GameState, seat: Seat, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun TwoSeats(state: GameState, onAct: (Command) -> Unit) {
-    var left by rememberSaveable { mutableStateOf(0) }
-    var right by rememberSaveable { mutableStateOf(1) }
+private fun TwoSeats(state: GameState, onAct: (Command) -> Unit, initial: SeatId?) {
+    var left by rememberSaveable { mutableStateOf(initial?.index ?: 0) }
+    var right by rememberSaveable { mutableStateOf(if (left == 1) 0 else 1) }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(32.dp)) {
         SeatColumn(state, left, "Left", { left = it }, onAct, Modifier.weight(1f))
         SeatColumn(state, right, "Right", { right = it }, onAct, Modifier.weight(1f))

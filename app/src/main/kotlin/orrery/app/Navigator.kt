@@ -43,21 +43,25 @@ sealed interface Screen {
     @Serializable
     sealed interface InGame : Screen
 
+    /** One of the four places of a game that are always a tap away. Every other screen of it is a tool. */
+    @Serializable
+    sealed interface Destination : InGame
+
     @Serializable
     @SerialName("now")
-    data object Now : InGame
+    data object Now : Destination
 
     @Serializable
     @SerialName("score")
-    data object Score : InGame
+    data object Score : Destination
 
     @Serializable
     @SerialName("players")
-    data object Players : InGame
+    data object Players : Destination
 
     @Serializable
     @SerialName("tools")
-    data object Tools : InGame
+    data object Tools : Destination
 
     @Serializable
     @SerialName("seats")
@@ -95,6 +99,9 @@ class Navigator(start: List<Screen> = listOf(Screen.Home), private val onChange:
     val current: Screen get() = stack.last()
     val canGoBack: Boolean get() = stack.size > 1
 
+    /** The destination the visible screen of a game belongs to: the one it is, or the one it was opened from. */
+    val destination: Screen.Destination get() = stack.filterIsInstance<Screen.Destination>().lastOrNull() ?: Screen.Now
+
     fun open(screen: Screen) = change { stack.add(screen) }
 
     fun back() = change {
@@ -104,7 +111,7 @@ class Navigator(start: List<Screen> = listOf(Screen.Home), private val onChange:
 
     fun home() = change { stack.removeRange(1, stack.size) }
 
-    /** One of the four destinations of a game. Back leads from it to Now, and from Now home. */
+    /** To a destination of a game. Back leads from it to Now, and from Now home. */
     fun switchTo(destination: Screen.InGame) = change {
         stack.removeRange(1, stack.size)
         stack.add(Screen.Now)

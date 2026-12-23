@@ -1,89 +1,102 @@
 package orrery.app.ui.now
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.ActionPane
+import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.PrimaryButton
-import orrery.app.ui.design.QuietButton
-import orrery.app.ui.design.ScrollingPane
+import orrery.app.ui.design.StageHead
+import orrery.app.ui.design.TwoPanes
+import orrery.app.ui.design.rememberHandover
+import orrery.catalog.Objective
+import orrery.game.Seat
 import orrery.game.SeatId
-import orrery.game.agenda.AGENDAS_PER_ROUND
-import orrery.game.agenda.agendasDone
-import orrery.game.agenda.secondVote
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.Phase
-import orrery.game.round.nextRound
-import orrery.game.setup.nameOf
+import orrery.game.round.StatusStep
+import orrery.game.round.activeSeat
+import orrery.game.round.pickingSeat
+import orrery.game.round.stepsToDo
+import orrery.game.score.isOver
+import orrery.game.setup.factionName
+import orrery.game.setup.seat
 
 /**
- * The panel of the current phase, or the winner once the game is over. [agenda] is the agenda phase's; [score] stands
- * beside it where there is room, and otherwise [onScore] opens it when it is time to score. [onSummary] leads on from a
- * game that is over; where there is nowhere to go, as in the table view, it is null.
+ * The act of this moment, or the winner once the game is over. [agenda] is the agenda phase's panel, [scoring] what the
+ * status phase scores with and [reveal] its search for the next card; [onScore] opens the score for a strategy card
+ * that brings points. [onPlayer] opens a seat's sheet. [onSummary] leads on from a game that is over; where there is
+ * nowhere to go, as in the table view, it is null. An expanded window has a quiet pane beside it unless [side] is false.
  */
 @Composable
 fun NowScreen(
     state: GameState,
     onAct: (Command) -> Unit,
     agenda: @Composable () -> Unit,
-    score: (@Composable () -> Unit)? = null,
+    scoring: @Composable () -> Unit = {},
+    reveal: @Composable (onPick: (Objective) -> Unit, onClose: () -> Unit) -> Unit = { _, _ -> },
     onScore: () -> Unit = {},
+    onPlayer: ((SeatId) -> Unit)? = null,
     onSummary: (() -> Unit)? = null,
+    side: Boolean = true,
 ) {
-    Row {
-        Box(Modifier.weight(1f)) {
-            val winner = state.score.winner
-            if (winner != null) {
-                WinnerPanel(state, winner, onSummary)
-            } else {
-                PhasePanel(state, onAct, agenda, onScore.takeIf { score == null })
+    val beside = side && LocalExpanded.current
+    val busy = rememberHandover(state.moment()).moving
+    val main = @Composable {
+        val winner = state.score.winner?.let(state::seat)
+        if (winner != null) {
+            OverPanel(state, winner, onPlayer, onSummary, beside)
+        } else {
+            when (state.round.phase) {
+                Phase.Strategy -> StrategyPanel(state, onAct, onPlayer, beside, busy)
+                Phase.Action -> ActionPanel(state, onAct, onScore, onPlayer, beside, busy)
+                Phase.Status -> StatusPanel(state, onAct, scoring, reveal, beside, busy)
+                Phase.Agenda -> agenda()
             }
         }
-        if (score != null) Box(Modifier.weight(1f)) { score() }
     }
+    if (side) TwoPanes(side = { SidePane(state, onPlayer) }, main = main) else main()
 }
 
+/**
+ * What the stage is about. Whenever it changes, the dock holds other acts in the same place, so a second tap meant for
+ * the last one must not reach them.
+ */
+private fun GameState.moment(): List<Any?> = listOf(
+    round.number,
+    round.phase,
+    score.winner,
+    activeSeat() ?: pickingSeat(),
+    round.strategicAction?.card,
+    // The steps at the table are one stage.
+    stepsToDo().firstOrNull()?.coerceAtMost(StatusStep.DrawActionCards),
+)
+
+/** To look at only; what is tapped next is always in the main pane. */
 @Composable
-private fun PhasePanel(
-    state: GameState,
-    onAct: (Command) -> Unit,
-    agenda: @Composable () -> Unit,
-    onScore: (() -> Unit)?,
-) = when (state.round.phase) {
-    Phase.Strategy -> StrategyPanel(state, onAct)
-    Phase.Action -> ActionPanel(state, onAct, onScore)
-    Phase.Status -> StatusPanel(state, onAct, onScore)
-    Phase.Agenda -> AgendaPhase(state, onAct, agenda)
+private fun SidePane(state: GameState, onPlayer: ((SeatId) -> Unit)?) = when {
+    state.isOver() -> SeatOrder(state, onPlayer)
+    state.round.phase == Phase.Status -> StatusSteps(state)
+    state.round.phase == Phase.Agenda -> AgendaSide(state)
+    else -> SeatOrder(state, onPlayer)
 }
 
 /** Nothing left to play: whoever wants to play on takes the end back. */
 @Composable
-private fun WinnerPanel(state: GameState, winner: SeatId, onSummary: (() -> Unit)?) = ScrollingPane {
-    Headline(state, above = "Round ${state.round.number}", title = "${state.nameOf(winner)} has won", seat = winner)
-    if (onSummary != null) PrimaryButton("Game summary", onSummary, Modifier.fillMaxWidth())
-}
-
-/** The way out of the agenda phase stands below its panel, and is the thing to tap once the agendas are done. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AgendaPhase(state: GameState, onAct: (Command) -> Unit, agenda: @Composable () -> Unit) = Column {
-    Box(Modifier.weight(1f)) { agenda() }
-    // In the middle of a vote it would only be in the way, and under what is typed a slip would end the phase.
-    if (state.agenda.open != null || WindowInsets.isImeVisible) return@Column
-    val text = "Start round ${state.round.number + 1}"
-    val start = { onAct { nextRound() } }
-    val place = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-    if (state.agendasDone() < AGENDAS_PER_ROUND || state.secondVote() != null) {
-        QuietButton(text, start, place)
+private fun OverPanel(
+    state: GameState,
+    winner: Seat,
+    onPlayer: ((SeatId) -> Unit)?,
+    onSummary: (() -> Unit)?,
+    beside: Boolean,
+) = ActionPane(
+    dock = if (onSummary != null) {
+        ({ Acts(null) { PrimaryButton("Game summary", onSummary, Modifier.fillMaxWidth()) } })
     } else {
-        PrimaryButton(text, start, place)
-    }
+        null
+    },
+) {
+    StageHead(winner.doing("has won"), support = state.factionName(winner.id), next = null)
+    if (!beside) SeatOrder(state, onPlayer)
 }

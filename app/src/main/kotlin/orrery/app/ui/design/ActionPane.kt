@@ -1,0 +1,181 @@
+package orrery.app.ui.design
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+
+/** What the dock is built of: things to play above, and the act that moves the evening on below. */
+interface DockScope {
+    /** Equally wide tiles on one line, or on two where one would be too narrow to read. */
+    @Composable
+    fun Tiles(content: @Composable RowScope.() -> Unit)
+
+    /** The brass button, with what else could be done instead of it to its left. */
+    @Composable
+    fun Acts(secondary: (@Composable () -> Unit)?, primary: @Composable () -> Unit)
+}
+
+/**
+ * [content] scrolls, and what can be done now stays in reach in the [dock] below it. [hint] says what the dock waits
+ * for; it is shown also without a dock. While [busy], as during a handover, the dock takes no taps, so that a double
+ * tap cannot act for the next player. [head] stays above what scrolls: whose turn it is must not leave the screen.
+ * Content that fits itself to the height it gets, such as a drawing, does not scroll ([scrolls]).
+ */
+@Composable
+fun ActionPane(
+    dock: (@Composable DockScope.() -> Unit)?,
+    hint: String? = null,
+    busy: Boolean = false,
+    head: (@Composable () -> Unit)? = null,
+    scrolls: Boolean = true,
+    content: @Composable ColumnScope.(expanded: Boolean) -> Unit,
+) = Column(Modifier.fillMaxSize()) {
+    val edge = if (LocalLow.current) 8.dp else 16.dp
+    if (head !=
+        null
+    ) {
+        Box(Modifier.padding(start = sideMargin(), end = sideMargin(), top = edge, bottom = 4.dp)) { head() }
+    }
+    val scroll = rememberScrollState()
+    val expanded = LocalExpanded.current
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .then(if (scrolls) Modifier.verticalScroll(scroll) else Modifier)
+            .padding(horizontal = sideMargin(), vertical = edge),
+        Arrangement.spacedBy(24.dp),
+    ) { content(expanded) }
+    if (dock != null || hint != null) Dock(dock, hint, busy, continues = { scrolls && scroll.canScrollForward })
+}
+
+@Composable
+private fun Dock(dock: (@Composable DockScope.() -> Unit)?, hint: String?, busy: Boolean, continues: () -> Boolean) {
+    val around = Modifier
+        .fillMaxWidth()
+        .grouped()
+        .deaf(busy)
+        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+        .continuing(continues)
+        .padding(start = sideMargin(), end = sideMargin(), top = 12.dp, bottom = 8.dp)
+    val gap = Arrangement.spacedBy(8.dp)
+    if (LocalLow.current) {
+        Row(around, gap, Alignment.CenterVertically) {
+            if (hint != null) Text(hint, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            if (dock != null) LowDock(this).dock()
+        }
+    } else {
+        Column(around, gap) {
+            if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium)
+            if (dock != null) HighDock.dock()
+        }
+    }
+}
+
+private object HighDock : DockScope {
+    @Composable
+    override fun Tiles(content: @Composable RowScope.() -> Unit) = TileLines(Modifier.fillMaxWidth(), content)
+
+    @Composable
+    override fun Acts(secondary: (@Composable () -> Unit)?, primary: @Composable () -> Unit) =
+        ActLine(Modifier.fillMaxWidth(), secondary, primary)
+}
+
+/** Everything on one line: a phone on its side has no height for a second. */
+private class LowDock(private val row: RowScope) : DockScope {
+    @Composable
+    override fun Tiles(content: @Composable RowScope.() -> Unit) = TileLines(with(row) { Modifier.weight(1f) }, content)
+
+    @Composable
+    override fun Acts(secondary: (@Composable () -> Unit)?, primary: @Composable () -> Unit) =
+        ActLine(with(row) { Modifier.weight(1f) }, secondary, primary)
+}
+
+/** Below this a tile's title breaks in every word. */
+private val NarrowTile = 140.dp
+
+@Composable
+private fun TileLines(modifier: Modifier, content: @Composable RowScope.() -> Unit) = Row(modifier) {
+    val row = this
+    Layout({ content(row) }, Modifier.weight(1f)) { tiles, constraints ->
+        val gap = 8.dp.roundToPx()
+        val width = constraints.maxWidth
+
+        fun share(count: Int) = ((width - gap * (count - 1)) / count).coerceAtLeast(0)
+
+        val each = tiles.size.coerceAtLeast(1)
+        val across = if (share(each) >= NarrowTile.roundToPx()) each else (each + 1) / 2
+        val wide = share(across)
+        val lines = tiles.chunked(across).map { line ->
+            val high = line.maxOf { it.maxIntrinsicHeight(wide) }
+            line.map { it.measure(Constraints.fixed(wide, high)) }
+        }
+        val height = lines.sumOf { it.first().height } + gap * (lines.size - 1).coerceAtLeast(0)
+        layout(width, height) {
+            var top = 0
+            lines.forEach { line ->
+                line.forEachIndexed { index, tile -> tile.placeRelative(index * (wide + gap), top) }
+                top += line.first().height + gap
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActLine(modifier: Modifier, secondary: (@Composable () -> Unit)?, primary: @Composable () -> Unit) =
+    Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        // Each fills its share, whatever its own modifier says.
+        if (secondary != null) Box(Modifier.weight(2f), propagateMinConstraints = true) { secondary() }
+        Box(Modifier.weight(5f), propagateMinConstraints = true) { primary() }
+    }
+
+/** Takes the taps before anything inside sees them. */
+private fun Modifier.deaf(busy: Boolean): Modifier = pointerInput(busy) {
+    if (!busy) return@pointerInput
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+    }
+}
+
+/** A line and a small chevron on the upper edge while there is more to scroll to below it. */
+@Composable
+private fun Modifier.continuing(continues: () -> Boolean): Modifier {
+    val colors = MaterialTheme.colorScheme
+    return drawBehind {
+        if (!continues()) return@drawBehind
+        drawRect(colors.outline, Offset.Zero, Size(size.width, 1.dp.toPx()))
+        val half = 6.dp.toPx()
+        val chevron = Path().apply {
+            moveTo(center.x - half, 3.dp.toPx())
+            lineTo(center.x, 8.dp.toPx())
+            lineTo(center.x + half, 3.dp.toPx())
+        }
+        drawPath(chevron, colors.onSurface, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}

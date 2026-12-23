@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -15,24 +16,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** A whole scrolling screen outside a game; it scrolls between the system bars, not under them. */
+/** A whole scrolling screen outside a game; it scrolls between the system bars. [top] stays above it: a [TopBar]. */
 @Composable
-fun Page(content: @Composable ColumnScope.(expanded: Boolean) -> Unit) = Window {
-    Box(Modifier.safeDrawingPadding()) { ScrollingPane(content) }
+fun Page(top: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(expanded: Boolean) -> Unit) = Window {
+    Column(Modifier.safeDrawingPadding()) {
+        top?.invoke()
+        Box(Modifier.weight(1f)) { ScrollingPane(content = content) }
+    }
 }
 
-/** The scrolling content of a screen inside a game's frame. */
+/** The scrolling content of a screen inside a game's frame, under its [top] if it has one. */
 @Composable
-fun ScrollingPane(content: @Composable ColumnScope.(expanded: Boolean) -> Unit) {
+fun ScrollingPane(
+    top: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.(expanded: Boolean) -> Unit,
+) {
     val expanded = LocalExpanded.current
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(if (expanded) 32.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        content(expanded)
+    Column(Modifier.fillMaxSize()) {
+        top?.invoke()
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = sideMargin(), vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            content(expanded)
+        }
     }
 }
 

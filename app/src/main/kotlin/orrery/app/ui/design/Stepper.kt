@@ -2,6 +2,8 @@ package orrery.app.ui.design
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
@@ -12,18 +14,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** A count changed one at a time, within [range]. */
+/** A count changed one at a time, within [range]: a row of its own in a [Section], bare elsewhere. */
 @Composable
 fun Stepper(label: String, value: Int, onChange: (Int) -> Unit, range: IntRange, modifier: Modifier = Modifier) {
     val target = touchTarget()
-    Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    val inSection = LocalGroup.current != null
+    val room = if (inSection) Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp) else Modifier
+    Row(modifier.then(room), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         Key("−", { onChange(value - 1) }, Modifier.size(target), value > range.first, "$label minus 1")
         Text(
             "$value",
             Modifier.widthIn(min = target),
             textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.headlineSmall,
         )
         Key("+", { onChange(value + 1) }, Modifier.size(target), value < range.last, "$label plus 1")
     }

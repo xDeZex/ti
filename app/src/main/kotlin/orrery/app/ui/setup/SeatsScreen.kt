@@ -117,7 +117,6 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
     } else {
         pages.SaveableStateProvider("form") {
             ScrollingPane { expanded ->
-                Text("Seats", style = MaterialTheme.typography.headlineLarge)
                 if (expanded) {
                     Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
                         Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { players() }

@@ -97,6 +97,15 @@ class AdviceGateTest {
     }
 
     @Test
+    fun `a tap beside the sheet cancels and reaches nothing under it`() {
+        show()
+        tap("End")
+        tap("Point")
+        sheetIsGone()
+        assertEquals(1, acts)
+    }
+
+    @Test
     fun `the back gesture drops a waiting act`() {
         show()
         tap("End")
@@ -109,7 +118,8 @@ class AdviceGateTest {
     fun `a change of the game drops a waiting act`() {
         show()
         tap("End")
-        tap("Point")
+        // Not by a tap: the scrim takes those.
+        compose.runOnIdle { app.session.perform { adjustPoints(ANNA, 1) } }
         sheetIsGone()
         compose.runOnIdle { app.session.undo() }
         sheetIsGone()

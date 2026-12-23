@@ -4,9 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineDispatcher
@@ -17,7 +20,6 @@ import orrery.app.ui.agenda.AgendaPanel
 import orrery.app.ui.agenda.LawsScreen
 import orrery.app.ui.archive.ArchiveScreen
 import orrery.app.ui.combat.CombatScreen
-import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.frontier.FrontierScreen
 import orrery.app.ui.galaxy.GalaxyScreen
 import orrery.app.ui.home.HomeScreen
@@ -25,6 +27,8 @@ import orrery.app.ui.now.NowScreen
 import orrery.app.ui.players.PlayersScreen
 import orrery.app.ui.reference.ReferenceScreen
 import orrery.app.ui.score.EndGamePrompt
+import orrery.app.ui.score.ObjectiveBoard
+import orrery.app.ui.score.RevealPicker
 import orrery.app.ui.score.ScoreScreen
 import orrery.app.ui.setup.SeatsScreen
 import orrery.app.ui.setup.SetupScreen
@@ -32,10 +36,17 @@ import orrery.app.ui.table.AwayPrompt
 import orrery.app.ui.table.TableScreen
 import orrery.app.ui.timeline.TimelineScreen
 import orrery.app.ui.tools.Tool
+import orrery.app.ui.tools.ToolGroup
 import orrery.app.ui.tools.ToolsScreen
 import orrery.app.update.UpdateState
 import orrery.combat.Matchup
+import orrery.game.SeatId
+import orrery.game.agenda.laws
+import orrery.game.frontier.expedition
 import orrery.game.log.Command
+import orrery.game.log.GameState
+import orrery.game.round.seatsInOrder
+import orrery.game.setup.seat
 
 /** The whole app below the theme, and the only place where features meet. */
 @Composable
@@ -177,7 +188,10 @@ private fun InGame(
                         state = session.game,
                         onAct = act,
                         agenda = { AgendaPanel(session.game, act) },
+                        scoring = { Scoring(session.game, act) },
+                        reveal = { onPick, onClose -> RevealPicker(session.game, onPick, onClose) },
                         onScore = { navigator.open(Screen.Score) },
+                        side = false,
                     )
                 },
             )
@@ -186,6 +200,11 @@ private fun InGame(
         }
     }
 }
+
+/** The scoring of the status step: the board of the score screen, with its players in initiative order. */
+@Composable
+private fun Scoring(game: GameState, act: (Command) -> Unit) =
+    ObjectiveBoard(game, act, order = game.seatsInOrder(), scoringOnly = true)
 
 /** Every screen of a game but the table view. */
 @Composable
@@ -199,49 +218,100 @@ private fun Framed(
 ) {
     val navigator = app.navigator
     val game = session.game
-    GameFrame(session, screen, navigator::switchTo, app.session::undo, app.session::redo) {
-        when (screen) {
-            Screen.Now -> NowScreen(
-                state = game,
-                onAct = act,
-                agenda = { AgendaPanel(game, act) },
-                score = if (LocalExpanded.current) ({ ScoreScreen(game, act) }) else null,
-                onScore = { navigator.switchTo(Screen.Score) },
-                // A game that is over opens the timeline on its summary.
-                onSummary = { navigator.open(Screen.Timeline) },
-            )
+    // The seat whose row was tapped on Now, for Players to open on.
+    var asked by remember { mutableStateOf<SeatId?>(null) }
+    // Counts the taps on the destination that is shown: what is keyed to it starts again at its top.
+    var tops by rememberSaveable { mutableIntStateOf(0) }
+    GameFrame(
+        session = session,
+        screen = screen,
+        onSwitch = {
+            asked = null
+            if (it == screen) {
+                tops++
+            } else {
+                navigator.switchTo(it)
+            }
+        },
+        onUndo = app.session::undo,
+        onRedo = app.session::redo,
+        destination = navigator.destination,
+        onOpen = navigator::open,
+        onBack = navigator::back,
+    ) {
+        key(tops) {
+            when (screen) {
+                Screen.Now -> NowScreen(
+                    state = game,
+                    onAct = act,
+                    agenda = { AgendaPanel(game, act) },
+                    scoring = { Scoring(game, act) },
+                    reveal = { onPick, onClose -> RevealPicker(game, onPick, onClose) },
+                    onScore = { navigator.switchTo(Screen.Score) },
+                    onPlayer = {
+                        asked = it
+                        navigator.switchTo(Screen.Players)
+                    },
+                    // A game that is over opens the timeline on its summary.
+                    onSummary = { navigator.open(Screen.Timeline) },
+                )
 
-            Screen.Score -> ScoreScreen(game, act)
+                Screen.Score -> ScoreScreen(game, act)
 
-            Screen.Players -> PlayersScreen(game, act)
+                Screen.Players -> PlayersScreen(game, act, initial = asked)
 
-            Screen.Seats -> SeatsScreen(game, act)
+                Screen.Seats -> SeatsScreen(game, act)
 
-            Screen.Tools -> ToolsScreen(
-                listOfNotNull(
-                    Tool("Table view") { navigator.open(Screen.Table) },
-                    Tool("Combat odds") { navigator.open(Screen.Combat) },
-                    Tool("Reference") { navigator.open(Screen.Reference) },
-                    Tool("Laws") { navigator.open(Screen.Laws) },
-                    Tool("Seats") { navigator.open(Screen.Seats) },
-                    Tool("Timeline") { navigator.open(Screen.Timeline) },
-                    Tool("Expedition") { navigator.open(Screen.Frontier) }.takeIf { session.ruleset.hasExpedition },
-                    Tool("All games", navigator::home),
-                ),
-            )
+                Screen.Tools -> ToolsScreen(tools(session, navigator))
 
-            Screen.Combat -> CombatScreen(session.catalog, matchup, onMatchup, game = game)
+                Screen.Combat -> CombatScreen(session.catalog, matchup, onMatchup, game = game)
 
-            Screen.Reference -> ReferenceScreen(session.catalog, ruleset = game.setup.ruleset)
+                Screen.Reference -> ReferenceScreen(session.catalog, ruleset = game.setup.ruleset)
 
-            Screen.Laws -> LawsScreen(game, act)
+                Screen.Laws -> LawsScreen(game, act)
 
-            Screen.Frontier -> FrontierScreen(game, act)
+                Screen.Frontier -> FrontierScreen(game, act)
 
-            Screen.Timeline ->
-                TimelineScreen(session, act, app.session::undo, app.session::redo, rememberImageShare())
+                Screen.Timeline ->
+                    TimelineScreen(session, act, app.session::undo, app.session::redo, rememberImageShare())
 
-            Screen.Table -> Unit
+                Screen.Table -> Unit
+            }
         }
     }
+}
+
+/** The rows of Tools. Their names are what tests and scripts tap; the support says how things stand. */
+private fun tools(session: SessionState, navigator: Navigator): List<ToolGroup> {
+    fun tool(name: String, support: String, screen: Screen.InGame) = Tool(name, support) { navigator.open(screen) }
+
+    val game = session.game
+    val laws = game.laws().size
+    val expedition = if (session.ruleset.hasExpedition) {
+        val slices = game.expedition()
+        val claimed = slices.count { it.claimant != null }
+        tool("Expedition", "$claimed of ${slices.size} slices claimed", Screen.Frontier)
+    } else {
+        null
+    }
+    return listOf(
+        ToolGroup(null, listOf(tool("Table view", "Put the turn in the middle of the table", Screen.Table))),
+        ToolGroup(
+            "Look up",
+            listOf(
+                tool("Combat odds", "Who is likely to win a fight", Screen.Combat),
+                tool("Reference", "Rules, cards and factions", Screen.Reference),
+                tool("Laws", if (laws == 0) "None in play" else "$laws in play", Screen.Laws),
+            ),
+        ),
+        ToolGroup(
+            "This game",
+            listOfNotNull(
+                expedition,
+                tool("Timeline", "What happened, corrections and the summary", Screen.Timeline),
+                tool("Seats", "Players and game options", Screen.Seats),
+            ),
+        ),
+        ToolGroup(null, listOf(Tool("All games", "Back to Home; this game is kept", navigator::home))),
+    )
 }

@@ -117,18 +117,14 @@ private fun Secrets(state: GameState, seat: Seat, out: Boolean, onAct: (Command)
         Text("Scored: ${scored.joinToString { it.name }}", style = MaterialTheme.typography.bodyLarge)
     }
     if (out) return
+    QuietButton("Score a secret", { choosing = true })
     if (choosing) {
-        CardSearch(
-            "Search secrets",
-            state.secretObjectives() - scored.toSet(),
-            title = { it.name },
-            onClose = { choosing = false },
-        ) {
-            onAct { toggleScore(seat.id, it.id) }
-            choosing = false
+        Sheet("${seat.name}'s secrets", { choosing = false }, glyph = { SeatGlyph(seat.color) }) {
+            CardRows("Search secrets", state.secretObjectives() - scored.toSet(), { it.name }) { card ->
+                onAct { toggleScore(seat.id, card.id) }
+                choosing = false
+            }
         }
-    } else {
-        QuietButton("Score a secret", { choosing = true })
     }
 }
 

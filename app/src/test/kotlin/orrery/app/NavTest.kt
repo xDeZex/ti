@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,8 +22,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import orrery.game.round.Phase
 import orrery.store.Theme
 import orrery.testkit.BEN
+import orrery.testkit.agendaPhase
 import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
@@ -140,6 +144,90 @@ class NavTest {
         app = device.start(game(seats = 3))
         show()
         compose.onNodeWithText("Game summary").assertDoesNotExist()
+    }
+
+    private fun back() = compose.onNodeWithContentDescription("Back").performClick()
+
+    private fun sees(text: String) = compose.onAllNodesWithText(text).onFirst().assertIsDisplayed()
+
+    @Test
+    fun `round and phase stand on the four destinations and on every tool`() {
+        app = device.start(
+            game(seats = 3) {
+                everyonePasses()
+                finishStatus()
+                startActionPhase()
+            },
+        )
+        show()
+        for (destination in listOf("Score", "Players", "Tools", "Now")) {
+            compose.onNodeWithText(destination).performClick()
+            compose.onNodeWithContentDescription("Round 2, Action phase").assertIsDisplayed()
+        }
+        val tools = listOf(
+            Screen.Combat,
+            Screen.Reference,
+            Screen.Laws,
+            Screen.Frontier,
+            Screen.Timeline,
+            Screen.Seats,
+        )
+        for (tool in tools) {
+            compose.runOnIdle { app.navigator.open(tool) }
+            sees("Round 2 · Action")
+            back()
+        }
+    }
+
+    @Test
+    fun `combat opened on Now leads back to Now, which stays marked`() {
+        app = device.start(game(seats = 3))
+        show()
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Combat odds").performClick()
+        compose.onNodeWithText("Now").assertIsSelected()
+
+        back()
+        compose.runOnIdle { assertEquals(Screen.Now, app.navigator.current) }
+    }
+
+    @Test
+    fun `combat opened on Tools leads back to Tools, which stays marked`() {
+        app = device.start(game(seats = 3), Screen.Tools)
+        show()
+        compose.onNodeWithText("Combat odds").performScrollTo().performClick()
+        compose.onNodeWithText("Tools").assertIsSelected()
+
+        back()
+        compose.runOnIdle { assertEquals(Screen.Tools, app.navigator.current) }
+    }
+
+    @Test
+    fun `a tap on the destination that is shown returns to its top`() {
+        app = device.start(game(seats = 3), Screen.Players)
+        show()
+        tap("Anna")
+        compose.onNodeWithText("All players").assertExists()
+        compose.onNodeWithText("Players").performClick()
+        compose.onNodeWithText("All players").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a row of the turn order opens that seat's sheet`() {
+        app = device.start(game(seats = 3))
+        show()
+        tap("Cleo")
+        compose.runOnIdle { assertEquals(Screen.Players, app.navigator.current) }
+        compose.onNodeWithText("All players").assertExists()
+        compose.onNodeWithText("Cleo").assertExists()
+    }
+
+    @Test
+    fun `the agenda is a stop of the round once the custodians are taken, or in its phase`() {
+        val three = listOf(Phase.Strategy, Phase.Action, Phase.Status)
+        assertEquals(three, stagePhases(game(seats = 3).state))
+        assertEquals(Phase.entries, stagePhases(game(seats = 3) { addPoints(BEN, "custodians") }.state))
+        assertEquals(Phase.entries, stagePhases(game(seats = 3) { agendaPhase() }.state))
     }
 
     @Test

@@ -144,18 +144,19 @@ class LedgerTest {
     }
 
     @Test
-    fun `a revealed objective is removed only after asking to remove`() {
+    fun `a revealed objective is removed only in edit mode`() {
         val play = game(seats = 3) { reveal(ObjectiveId("corner")) }
         show(play)
-        compose.onNodeWithText("Remove Corner the Market").assertDoesNotExist()
-        tap("Remove a card")
-        tap("Done removing")
-        compose.onNodeWithText("Remove Corner the Market").assertDoesNotExist()
-        tap("Remove a card")
-        compose.onNodeWithText("Remove Corner the Market").assertHeightIsAtLeast(48.dp)
-        tap("Remove Corner the Market")
+        val remove = compose.onNodeWithContentDescription("Remove Corner the Market")
+        remove.assertDoesNotExist()
+        tap("Edit")
+        tap("Done")
+        remove.assertDoesNotExist()
+        tap("Edit")
+        remove.assertHeightIsAtLeast(48.dp)
+        press("Remove Corner the Market")
         sent(play.state.unreveal(ObjectiveId("corner")))
-        compose.onNodeWithText("Remove Corner the Market").assertDoesNotExist()
+        remove.assertDoesNotExist()
     }
 
     @Test
@@ -164,7 +165,8 @@ class LedgerTest {
             repeat(10) { act { listOfNotNull(unrevealed().firstOrNull()).flatMap { reveal(it.id) } } }
         }
         show(play)
-        tap("No card left to reveal")
+        compose.onNodeWithText("No card left to reveal", substring = true).assertExists()
+        tap("End the game")
         sent(play.state.endGame(play.state.leader()))
     }
 

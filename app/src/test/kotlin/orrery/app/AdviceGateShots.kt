@@ -2,7 +2,11 @@ package orrery.app
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,6 +17,8 @@ import orrery.app.ui.now.NowScreen
 import orrery.game.log.Advice
 import orrery.testkit.game
 
+private const val HELD_BACK = "Ben has not played their strategy card yet."
+
 /** The sheet over Now. Nothing advises yet, so the advice is made up and Now is framed here as Nav does it. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -22,13 +28,14 @@ class AdviceGateShots {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun phone() = shoot("advice-phone")
+    fun phone() = shoot("advice-phone", scale = 0.5)
 
     @Test
     @Config(qualifiers = TABLET)
-    fun tablet() = shoot("advice-tablet")
+    fun tablet() = shoot("advice-tablet", scale = 1.0)
 
-    private fun shoot(name: String) {
+    /** Not [shoot] of the shell: what lies under the scrim is faint on purpose, so only the sheet's texts are judged. */
+    private fun shoot(name: String, scale: Double) {
         val app = Device().start(game(seats = 6) { endTurn() }, Screen.Now)
         val session = app.session.state.value!!
         compose.setContent {
@@ -36,13 +43,18 @@ class AdviceGateShots {
                 AdviceGate(
                     app.session,
                     Screen.Now,
-                    advice = { _, _, _ -> listOf(Advice("test", "Ben has not played their strategy card yet.")) },
+                    advice = { _, _, _ -> listOf(Advice("test", HELD_BACK)) },
                 ) { act ->
                     GameFrame(session, Screen.Now, {}, {}, {}) { NowScreen(session.game, act, agenda = {}) }
                 }
             }
         }
         compose.onNodeWithText("Pass").performClick()
-        compose.shoot(name, covered = "Undo: Anna ended turn")
+        val screen = compose.onRoot()
+        val record = RoborazziOptions.RecordOptions(resizeScale = scale)
+        screen.captureRoboImage(golden(name), roborazziOptions = RoborazziOptions(recordOptions = record))
+        val sheet = listOf(HELD_BACK, "Cancel", "Anyway").map { "\"$it\"" }
+        val faint = screen.faintTexts().filter { fault -> sheet.any { it in fault } }
+        assertEquals(emptyList(), screen.smallTargets() + faint)
     }
 }

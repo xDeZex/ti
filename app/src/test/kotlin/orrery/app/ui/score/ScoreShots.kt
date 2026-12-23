@@ -72,6 +72,14 @@ class ScoreShots {
 
     @Test
     @Config(qualifiers = PHONE)
+    fun `secret sheet on phone`() = shootSecretSheet("secret-sheet-phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `secret sheet on tablet`() = shootSecretSheet("secret-sheet-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
     fun `end of game dialog on phone`() = shootEndGame("score-end-game-phone")
 
     @Test
@@ -105,7 +113,7 @@ class ScoreShots {
         }
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
-        compose.onNodeWithText("Reveal objective").performScrollTo()
+        compose.onNodeWithText("Reveal an objective").performScrollTo()
         compose.shoot("score-public-secret-phone")
     }
 
@@ -134,6 +142,14 @@ class ScoreShots {
         compose.setContent { Shell(app) }
         compose.onNodeWithContentDescription("1. Ben 3").performClick()
         compose.shoot(name)
+    }
+
+    private fun shootSecretSheet(name: String) {
+        val play = game(seats = 6) { act { toggleScore(ANNA, ObjectiveId("ans")) } }
+        val app = Device().start(play, Screen.Score)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithContentDescription("Anna: secret objective").performScrollTo().performClick()
+        compose.shoot(name, compose.onNode(isDialog()))
     }
 
     private fun shootEndGame(name: String, play: Script = game(seats = 6) { points(BEN, 10) }) {

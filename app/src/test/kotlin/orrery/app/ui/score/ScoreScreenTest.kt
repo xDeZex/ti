@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +22,8 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.ui.design.OrreryTheme
+import orrery.app.ui.design.Window
 import orrery.catalog.ObjectiveId
 import orrery.catalog.TechId
 import orrery.catalog.VpSourceId
@@ -46,7 +49,7 @@ class ScoreScreenTest {
     fun `an objective is revealed, scored, undone and redone`() {
         val app = Device().start(game(seats = 3), Screen.Score)
         compose.setContent { Shell(app) }
-        tap("Reveal objective")
+        tap("Reveal an objective")
         tap("Corner the Market · stage 1")
         val ben = compose.onNodeWithContentDescription("Ben: Corner the Market")
         ben.performScrollTo().assertIsNotSelected().performClick().assertIsSelected()
@@ -61,7 +64,7 @@ class ScoreScreenTest {
     }
 
     @Test
-    fun `a secret made public is scored in the grid and cannot be removed there`() {
+    fun `a secret made public is scored among the publics and cannot be removed there`() {
         val play = game(seats = 3) {
             openCard("classified")
             resolve(Choice.Named("Form a Spy Network"))
@@ -71,8 +74,8 @@ class ScoreScreenTest {
         val ben = compose.onNodeWithContentDescription("Ben: Form a Spy Network")
         ben.performScrollTo().assertIsNotSelected().performClick().assertIsSelected()
         compose.onNodeWithContentDescription("1. Ben 1").assertExists()
-        compose.onNodeWithText("Remove a card").assertDoesNotExist()
-        compose.onNodeWithText("Remove Form a Spy Network").assertDoesNotExist()
+        compose.onNodeWithText("Edit").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Remove Form a Spy Network").assertDoesNotExist()
         compose.onNodeWithText("Public while its law is in play").assertExists()
     }
 
@@ -87,9 +90,9 @@ class ScoreScreenTest {
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
         // Seats without a faction: the two blue ones are all Anna has.
-        compose.onNodeWithContentDescription("Anna: Diversify Research").assertTextContains("Anna · 2/4")
-        compose.onNodeWithContentDescription("Ben: Diversify Research").assertTextContains("Ben")
-        compose.onNodeWithContentDescription("Anna: Erect a Monument").assertTextContains("Anna")
+        compose.onNodeWithContentDescription("Anna: Diversify Research").assertTextContains("2/4", substring = true)
+        compose.onNodeWithContentDescription("Ben: Diversify Research").assertTextContains("Ben", substring = true)
+        compose.onNodeWithContentDescription("Anna: Erect a Monument").assertTextContains("Anna", substring = true)
         compose.onNodeWithText("Confirm at the table").assertExists()
     }
 
@@ -113,7 +116,8 @@ class ScoreScreenTest {
         compose.onNodeWithContentDescription("Ben minus 1").assertDoesNotExist()
         compose.onNodeWithContentDescription("Anna plus 1").assertExists()
         compose.onNodeWithContentDescription("Ben: Erect a Monument")
-            .assertTextContains("Ben · eliminated").assertIsNotEnabled()
+            .assertTextContains("eliminated", substring = true).assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Ben: secret objective").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Ben: Corner the Market")
             .performScrollTo().assertIsEnabled().performClick().assertIsNotEnabled()
     }
@@ -140,5 +144,44 @@ class ScoreScreenTest {
         compose.onNodeWithContentDescription("1. Anna 1").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Move Support for the Throne to Cleo").assertExists()
         compose.onNodeWithContentDescription("Move Support for the Throne to Ben").assertDoesNotExist()
+    }
+
+    /** The chips of the public card, in the order they are read. */
+    private fun chipsInOrder(names: List<String>) = names.sortedWith(
+        compareBy(
+            { compose.onNodeWithContentDescription("$it: Corner the Market").fetchSemanticsNode().positionInRoot.y },
+            { compose.onNodeWithContentDescription("$it: Corner the Market").fetchSemanticsNode().positionInRoot.x },
+        ),
+    )
+
+    @Test
+    fun `the seats stand in the order the board is given`() {
+        val play = game(seats = 3) { reveal(ObjectiveId("corner")) }
+        compose.setContent {
+            OrreryTheme { Window { ObjectiveBoard(play.state, {}, play.state.setup.seats.reversed()) } }
+        }
+        val names = listOf("Anna", "Ben", "Cleo")
+        assertEquals(names.reversed(), chipsInOrder(names))
+    }
+
+    @Test
+    fun `on Score the seats stand as they sit`() {
+        val play = game(seats = 3, speaker = BEN) { reveal(ObjectiveId("corner")) }
+        val app = Device().start(play, Screen.Score)
+        compose.setContent { Shell(app) }
+        val names = listOf("Anna", "Ben", "Cleo")
+        assertEquals(names, chipsInOrder(names))
+    }
+
+    @Test
+    fun `scoring only leaves the cards face up as they are`() {
+        val play = game(seats = 3) { reveal(ObjectiveId("corner")) }
+        compose.setContent {
+            OrreryTheme { Window { ObjectiveBoard(play.state, {}, play.state.setup.seats, scoringOnly = true) } }
+        }
+        compose.onNodeWithText("Public objectives").assertExists()
+        compose.onNodeWithText("Secret objectives").assertExists()
+        compose.onNodeWithText("Edit").assertDoesNotExist()
+        compose.onNodeWithText("Reveal an objective").assertDoesNotExist()
     }
 }

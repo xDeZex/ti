@@ -1,0 +1,175 @@
+package orrery.app.ui.score
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.OrreryIcons
+import orrery.app.ui.design.Padded
+import orrery.app.ui.design.SeatChips
+import orrery.app.ui.design.Section
+import orrery.app.ui.design.TextAction
+import orrery.catalog.Objective
+import orrery.game.Seat
+import orrery.game.SeatId
+import orrery.game.log.Command
+import orrery.game.log.GameState
+import orrery.game.score.ObjectiveProgress
+import orrery.game.score.VpSource
+import orrery.game.score.deckSpent
+import orrery.game.score.endGame
+import orrery.game.score.hasScored
+import orrery.game.score.isCountedFromSheets
+import orrery.game.score.leader
+import orrery.game.score.ledger
+import orrery.game.score.objectiveProgress
+import orrery.game.score.reveal
+import orrery.game.score.revealedObjectives
+import orrery.game.score.scoredSecrets
+import orrery.game.score.toggleScore
+import orrery.game.score.unreveal
+import orrery.game.setup.isEliminated
+import orrery.game.setup.seat
+
+/**
+ * Where the table scores, on Score and inside the status step alike, so that nobody has to leave the step: the public
+ * objectives and the secrets, the seats in [order]. [scoringOnly] leaves out what changes which cards are face up, and
+ * puts the secrets first: the public ones grow in number every round and would push them out of sight.
+ */
+@Composable
+fun ObjectiveBoard(state: GameState, onAct: (Command) -> Unit, order: List<Seat>, scoringOnly: Boolean = false) {
+    var secretFor by rememberSaveable { mutableStateOf<Int?>(null) }
+    val secrets = @Composable { SecretSection(state, order) { secretFor = it.id.index } }
+    if (scoringOnly) secrets()
+    PublicSection(state, onAct, order, scoringOnly)
+    if (!scoringOnly) secrets()
+    secretFor?.let { state.seat(SeatId(it)) }?.let { seat ->
+        SecretSheet(state, seat, onAct) { secretFor = null }
+    }
+}
+
+@Composable
+private fun PublicSection(state: GameState, onAct: (Command) -> Unit, order: List<Seat>, scoringOnly: Boolean) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var revealing by rememberSaveable { mutableStateOf(false) }
+    val cards = state.revealedObjectives()
+    // Removing is rare and takes points with it, so its buttons stay off the cards until asked for.
+    val editable = !scoringOnly && state.score.revealed.isNotEmpty()
+    Section(
+        "Public objectives",
+        action = if (editable) ({ TextAction(if (editing) "Done" else "Edit", { editing = !editing }) }) else null,
+    ) {
+        cards.forEach { card ->
+            // A secret a law made public was never turned up, so only the law can take it away.
+            val remove = {
+                onAct { unreveal(card.id) }
+                editing = false
+            }
+            ObjectiveCard(state, card, order, onAct, remove.takeIf { editable && editing })
+        }
+        if (scoringOnly) {
+            if (cards.isEmpty()) Padded { Text("None face up yet", style = MaterialTheme.typography.bodyMedium) }
+        } else {
+            ListRow(
+                "Reveal an objective",
+                { revealing = true },
+                leading = { Icon(OrreryIcons.Add, contentDescription = null) },
+            )
+            if (state.deckSpent() && state.score.winner == null) {
+                ListRow("End the game", { onAct { endGame(leader()) } }, support = "No card left to reveal")
+            }
+        }
+    }
+    if (revealing) {
+        RevealPicker(
+            state,
+            onPick = { card ->
+                onAct { reveal(card.id) }
+                revealing = false
+            },
+            onClose = { revealing = false },
+        )
+    }
+}
+
+@Composable
+private fun ObjectiveCard(
+    state: GameState,
+    objective: Objective,
+    order: List<Seat>,
+    onAct: (Command) -> Unit,
+    onRemove: (() -> Unit)?,
+) = Padded {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column {
+            Text("${objective.name} · ${objective.vp} VP", style = MaterialTheme.typography.titleMedium)
+            Text(objective.condition, style = MaterialTheme.typography.bodyMedium)
+            if (!objective.check.isCountedFromSheets()) {
+                Text("Confirm at the table", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        val scored = order.map { it.id }.filter { state.hasScored(it, objective.id) }.toSet()
+        SeatChips(
+            order,
+            onChoose = { seat -> onAct { toggleScore(seat.id, objective.id) } },
+            chosen = scored,
+            // An eliminated seat can only take back what it has scored.
+            enabled = { it.id in scored || !state.isEliminated(it.id) },
+            hint = { seat ->
+                when {
+                    state.isEliminated(seat.id) -> "eliminated"
+                    seat.id in scored -> null
+                    else -> state.objectiveProgress(seat.id, objective.check)?.hint()
+                }
+            },
+            description = { "${it.name}: ${objective.name}" },
+        )
+        if (objective.id !in state.score.revealed) {
+            Text("Public while its law is in play", style = MaterialTheme.typography.bodyMedium)
+        } else if (onRemove != null) {
+            TextAction("Remove", onRemove, Modifier.semantics { contentDescription = "Remove ${objective.name}" })
+        }
+    }
+}
+
+/** A secret is read out only when it is scored, so the seat is asked first and the card second. */
+@Composable
+private fun SecretSection(state: GameState, order: List<Seat>, onChoose: (Seat) -> Unit) {
+    Section("Secret objectives") {
+        Padded {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Who scores a secret?", style = MaterialTheme.typography.titleMedium)
+                SeatChips(
+                    order,
+                    onChoose = onChoose,
+                    chosen = order.map { it.id }.filter { state.scoredSecretThisRound(it) }.toSet(),
+                    enabled = { !state.isEliminated(it.id) || state.scoredSecrets(it.id).isNotEmpty() },
+                    hint = { seat -> "eliminated".takeIf { state.isEliminated(seat.id) } },
+                    description = { "${it.name}: secret objective" },
+                )
+            }
+        }
+    }
+}
+
+private fun GameState.scoredSecretThisRound(seat: SeatId): Boolean {
+    val secrets = scoredSecrets(seat).map { VpSource.Objective(it.id) }
+    return ledger(seat).any { it.round == round.number && it.source in secrets }
+}
+
+/** "3/4", "2+/4" where there may be more than the sheet shows, or "confirm". */
+private fun ObjectiveProgress.hint(): String = when (this) {
+    is ObjectiveProgress.Counted -> "$have${if (atLeast) "+" else ""}/$need"
+    ObjectiveProgress.Confirm -> "confirm"
+}

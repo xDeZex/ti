@@ -2,6 +2,7 @@ package orrery.app.ui.agenda
 
 import android.view.View
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -53,7 +54,7 @@ class AgendaShots {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun phone() = shootVoting("agenda-phone")
+    fun phone() = shootVoting("agenda-phone") { performScrollTo() }
 
     @Test
     @Config(qualifiers = TABLET)
@@ -81,7 +82,7 @@ class AgendaShots {
         }
         val app = Device().start(play)
         compose.setContent { Shell(app) }
-        compose.onNode(hasText("Ben") and isSelectable()).performClick()
+        compose.onNode(hasText("Ben") and isSelectable()).performScrollTo().performClick()
         compose.shoot("agenda-elect-phone")
     }
 
@@ -125,8 +126,8 @@ class AgendaShots {
     fun phoneRider() {
         show {}
         compose.onNodeWithText("Rider or prediction").performScrollTo().performClick()
-        compose.onNode(hasText("Cleo") and isSelectable()).performClick()
-        compose.onNode(hasText("Against") and isSelectable()).performClick()
+        compose.onNode(hasText("Cleo") and isSelectable()).performScrollTo().performClick()
+        compose.onNode(hasText("Against") and isSelectable()).performScrollTo().performClick()
         compose.shoot("agenda-rider-phone")
     }
 
@@ -197,13 +198,14 @@ class AgendaShots {
         compose.shoot("agenda-last-voter-phone")
     }
 
-    private fun shootVoting(name: String) {
+    /** [reach] is how a part of the ballot is brought in sight; on a tablet it stands in the dock already. */
+    private fun shootVoting(name: String, reach: SemanticsNodeInteraction.() -> Unit = {}) {
         show {
             vote(Choice.For, 14)
             vote(Choice.Against, 9)
         }
-        compose.onNode(hasText("For") and isSelectable()).performClick()
-        compose.onNodeWithText("7").performClick()
+        compose.onNode(hasText("For") and isSelectable()).apply(reach).performClick()
+        compose.onNodeWithText("7").apply(reach).performClick()
         compose.shoot(name)
     }
 

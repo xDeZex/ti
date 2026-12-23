@@ -2,7 +2,9 @@ package orrery.app
 
 import android.view.View
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -37,22 +39,27 @@ class TypingTest {
 
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
-    private fun type(field: String, text: String) {
+    /** [into] is the view the keyboard comes up in: a sheet is a window of its own, with its own. */
+    private fun type(field: String, text: String, into: () -> View = { view }) {
         compose.onNodeWithText(field).performScrollTo().performClick()
-        compose.runOnIdle { view.typeOnPhone() }
+        compose.runOnIdle { into().typeOnPhone() }
         compose.onNodeWithText(field).performTextInput(text)
     }
 
+    private fun sheetView() = (compose.onNode(isDialog()).fetchSemanticsNode().root as ViewRootForTest).view
+
     @Test
     fun `undo and the destinations make room for the keyboard and come back after it`() {
-        open(Screen.Score)
-        tap("Reveal objective")
-        type("Search objectives", "Corn")
+        open(Screen.Players)
+        tap("Anna")
+        tap("Add planet")
+        type("Planet name", "Meca")
         compose.onNodeWithText("Redo").assertDoesNotExist()
-        compose.onNodeWithText("Players").assertDoesNotExist()
+        compose.onNodeWithText("Tools").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Round 1, Action phase").assertIsDisplayed()
         compose.runOnIdle { view.cover() }
         compose.onNodeWithText("Redo").assertIsDisplayed()
-        compose.onNodeWithText("Players").assertIsDisplayed()
+        compose.onNodeWithText("Tools").assertIsDisplayed()
     }
 
     @Test
@@ -69,10 +76,10 @@ class TypingTest {
     @Test
     fun `the matches of an objective are in sight below the field`() {
         open(Screen.Score)
-        tap("Reveal objective")
-        type("Search objectives", "Corn")
+        tap("Reveal an objective")
+        type("Search objectives", "Corn", into = ::sheetView)
         compose.onNodeWithText("Corn").assertIsDisplayed()
         compose.onNodeWithText("Corner the Market · stage 1").assertIsDisplayed()
-        compose.shoot("typing-objective-phone")
+        compose.shoot("typing-objective-phone", compose.onNode(isDialog()))
     }
 }

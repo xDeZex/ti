@@ -19,13 +19,17 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.Vote
 import orrery.game.log.GameState
 import orrery.game.round.Phase
+import orrery.game.round.StatusStep
 import orrery.game.round.activeSeat
+import orrery.game.round.stepsToDo
 import orrery.game.score.points
+import orrery.game.score.secretObjectives
 import orrery.game.score.unrevealed
 import orrery.game.sheet.ownedTechs
 import orrery.game.sheet.techName
@@ -149,7 +153,7 @@ open class TapBudgetTest {
     }
 
     /** The status phase of the first round: two public objectives face up, six seats. */
-    protected fun statusWithObjectives(): Script {
+    private fun statusWithObjectives(): Script {
         val two = game(seats = 6).state.unrevealed().take(2)
         return game(seats = 6) {
             two.forEach { reveal(it.id) }
@@ -157,18 +161,99 @@ open class TapBudgetTest {
         }
     }
 
-    protected fun scoresInOneTap() {
-        val revealed = game.score.revealed.map { id -> game.setup.ruleset.objectives().single { it.id == id } }
-        val chips = revealed.flatMap { objective -> game.setup.seats.map { "${it.name}: ${objective.name}" } }
+    /** The first card face up, which the status budgets score. */
+    private val faceUp get() = game.setup.ruleset.objectives().single { it.id == game.score.revealed.first() }
+
+    /** The first rows of the secret sheet, one for each seat: the sheet lists them by stage, then name. */
+    private fun secrets() = game.secretObjectives().sortedWith(compareBy({ it.stage }, { it.name })).map { it.name }
+
+    private fun scorePublic(seat: Seat) = tapDescribed("${seat.name}: ${faceUp.name}")
+
+    private fun scoreSecret(seat: Seat, secret: String) {
+        tapDescribed("${seat.name}: secret objective")
+        tap(secret)
+    }
+
+    /** With the [last] card face up, or else the first. */
+    private fun scoresInOneTap(last: Boolean) {
+        val open = game.score.revealed.map { id -> game.setup.ruleset.objectives().single { it.id == id } }
+        val shown = if (last) open else open.take(1)
+        val chips = shown.flatMap { objective -> game.setup.seats.map { "${it.name}: ${objective.name}" } }
         chips.forEach { compose.onNodeWithContentDescription(it).assertWhole() }
         inTaps(1) { tapDescribed(chips.last()) }
-        assertEquals(revealed.last().vp, game.points(game.setup.seats.last().id))
+        assertEquals(shown.last().vp, game.points(game.setup.seats.last().id))
     }
 
     @Test
     fun `scoring a public objective is one tap on the score screen`() {
         show(statusWithObjectives(), Screen.Score)
-        scoresInOneTap()
+        scoresInOneTap(last = true)
+    }
+
+    /** The secrets stand above, so a later card may need a scroll first. */
+    @Test
+    fun `scoring a public objective is one tap from Now in the status phase`() {
+        show(statusWithObjectives())
+        scoresInOneTap(last = false)
+    }
+
+    @Test
+    fun `one seat scores a public and a secret and closes scoring in four taps`() {
+        show(statusWithObjectives())
+        val anna = game.setup.seats.first()
+        inTaps(4) {
+            scorePublic(anna)
+            scoreSecret(anna, secrets().first())
+            tap("Scoring done")
+        }
+        assertEquals(faceUp.vp + 1, game.points(anna.id))
+        assertTrue(StatusStep.ScoreObjectives !in game.stepsToDo())
+    }
+
+    @Test
+    fun `six seats score a public and a secret and the table reaches the next phase in 22 taps`() {
+        show(statusWithObjectives())
+        val next = game.unrevealed().sortedWith(compareBy({ it.stage }, { it.name })).first()
+        val secrets = secrets()
+        inTaps(22) {
+            game.setup.seats.forEachIndexed { index, seat ->
+                scorePublic(seat)
+                scoreSecret(seat, secrets[index])
+            }
+            tap("Scoring done")
+            tap("Reveal objective")
+            tap("${next.name} · stage ${next.stage}")
+            tap("All done: Round 2")
+        }
+        assertEquals(Phase.Strategy, game.round.phase)
+        assertEquals(2, game.round.number)
+        game.setup.seats.forEach { assertEquals(faceUp.vp + 1, game.points(it.id), it.name) }
+    }
+
+    @Test
+    fun `six seats score a public only and close scoring in seven taps`() {
+        show(statusWithObjectives())
+        inTaps(7) {
+            game.setup.seats.forEach(::scorePublic)
+            tap("Scoring done")
+        }
+        game.setup.seats.forEach { assertEquals(faceUp.vp, game.points(it.id), it.name) }
+    }
+
+    @Test
+    fun `combat odds are one tap from Now on a tablet and two on a phone`() = fromNow("Combat odds", Screen.Combat)
+
+    @Test
+    fun `the rules are one tap from Now on a tablet and two on a phone`() = fromNow("Rules", Screen.Reference)
+
+    /** On a phone the stage bar holds its acts in a menu. */
+    private fun fromNow(act: String, screen: Screen.InGame) {
+        show(sixTurns())
+        inTaps(if (tablet) 1 else 2) {
+            if (!tablet) tapDescribed("More")
+            tap(act)
+        }
+        assertEquals(screen, app.navigator.current)
     }
 
     @Test
@@ -253,12 +338,6 @@ open class TapBudgetTest {
     }
 }
 
-/** The same budgets on a tablet, where the score also stands beside Now. */
+/** The same budgets on a tablet. */
 @Config(qualifiers = TABLET)
-class TapBudgetTabletTest : TapBudgetTest() {
-    @Test
-    fun `scoring a public objective is one tap from Now in the status phase`() {
-        show(statusWithObjectives())
-        scoresInOneTap()
-    }
-}
+class TapBudgetTabletTest : TapBudgetTest()

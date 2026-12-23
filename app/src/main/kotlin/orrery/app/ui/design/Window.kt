@@ -21,10 +21,13 @@ val LocalExpanded = compositionLocalOf { false }
 /** Whether the way around a game stands beside the content: in an expanded window, and in a wide one that is low. */
 val LocalRail = compositionLocalOf { false }
 
+/** Whether the window is too low to stack things in, as that of a phone on its side. */
+val LocalLow = compositionLocalOf { false }
+
 /** See [touchTarget]. */
 internal val LocalTouchTarget = compositionLocalOf { 48.dp }
 
-/** The whole window. Everything below it can read [LocalExpanded] and [LocalRail]. */
+/** The whole window. Everything below it can read [LocalExpanded], [LocalLow] and [LocalRail]. */
 @Composable
 fun Window(content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -35,6 +38,7 @@ fun Window(content: @Composable () -> Unit) {
                 LocalExpanded provides expanded,
                 // A part of a tablet that counts as a window of its own is still a tablet's.
                 LocalTouchTarget provides if (expanded) 64.dp else LocalTouchTarget.current,
+                LocalLow provides low,
                 LocalRail provides (expanded || (low && maxWidth > maxHeight)),
                 content = content,
             )

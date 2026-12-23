@@ -30,6 +30,7 @@ import orrery.app.PHONE
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.assertInReach
+import orrery.app.assertOneBrass
 import orrery.app.cover
 import orrery.app.typeOnPhone
 import orrery.catalog.AgendaOutcome
@@ -63,6 +64,9 @@ class AgendaScreenTest {
     /** A button that stands below the scrolling pane. */
     private fun pinned(text: String) = compose.onNode(hasText(text) and hasClickAction())
 
+    /** The act in the dock. */
+    private fun press(text: String) = pinned(text).assertIsDisplayed().performClick()
+
     private lateinit var view: View
 
     private val keyboard = object : SoftwareKeyboardController {
@@ -95,7 +99,7 @@ class AgendaScreenTest {
         val app = Device().start(game(seats = 3) { agendaPhase() })
         compose.setContent { Shell(app) }
         type("Card or name", "Test motion")
-        tap("Open agenda")
+        press("Open agenda")
 
         tap("For")
         tap("3")
@@ -108,12 +112,12 @@ class AgendaScreenTest {
         sees("Against 2")
 
         pinned("Abstain").performClick()
-        tap("Record For")
+        press("Record For")
         sees("Test motion: For")
         sees("Agenda 2")
 
         tapBar("Undo")
-        sees("Record For")
+        pinned("Record For").assertIsDisplayed()
         tapBar("Redo")
         sees("Test motion: For")
     }
@@ -130,9 +134,52 @@ class AgendaScreenTest {
         }
         sees("Agenda 1: For")
         sees("Agenda 2: Against")
-        compose.onNodeWithText("Next round").assertDoesNotExist()
-        compose.onNodeWithText("Start round 2").performClick()
-        sees("Round 2 · Strategy")
+        press("Start round 2")
+        compose.onNodeWithText("Anna picks").assertIsDisplayed()
+    }
+
+    @Test
+    fun `before the second agenda the next round is a row at the end of the screen`() {
+        show(game(seats = 3) { agendaPhase() })
+        compose.onNodeWithText("Find the agenda that was read out").assertIsDisplayed()
+        tap("Start round 2")
+        compose.onNodeWithText("Anna picks").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the only card found opens from the dock`() {
+        show(game(seats = 3) { agendaPhase() })
+        type("Card or name", "Minister of War")
+        press("Open Minister of War")
+        sees("Ben votes")
+        compose.assertOneBrass()
+    }
+
+    @Test
+    fun `the ballot says what it waits for`() {
+        show(sixVoting(AgendaOutcome.ForAgainst))
+        compose.onNodeWithText("Choose an outcome").assertIsDisplayed()
+        tap("For")
+        compose.onNodeWithText("Enter the votes").assertIsDisplayed()
+        tap("3")
+        compose.onNodeWithText("Enter the votes").assertDoesNotExist()
+        compose.assertOneBrass()
+    }
+
+    @Test
+    fun `a tie waits for the speaker, with nothing in the dock`() {
+        show(
+            game(seats = 3) {
+                agendaPhase()
+                openAgenda("Test motion")
+                vote(Choice.For, 3)
+                vote(Choice.Against, 3)
+                abstain()
+            },
+        )
+        compose.onNodeWithText("Tie: Anna, the speaker, decides").assertIsDisplayed()
+        tap("Speaker: Against")
+        sees("Test motion: Against")
     }
 
     @Test
@@ -163,7 +210,7 @@ class AgendaScreenTest {
         compose.setContent { Shell(app) }
         type("Card or name", "House rule")
         compose.onNodeWithText("Open without a card").assertDoesNotExist()
-        tap("Open agenda")
+        press("Open agenda")
         assertEquals("House rule", app.session.state.value?.game?.agenda?.open?.name)
     }
 
@@ -178,7 +225,7 @@ class AgendaScreenTest {
         pinned("Cast").performClick()
         sees("Ben 2")
         repeat(2) { pinned("Abstain").performClick() }
-        tap("Record Ben")
+        press("Record Ben")
         sees("Agenda 1: Ben")
     }
 
@@ -196,7 +243,7 @@ class AgendaScreenTest {
         pinned("Cast").performClick()
         sees("Jord 5")
         pinned("Abstain").performClick()
-        tap("Record Jord")
+        press("Record Jord")
         sees("Agenda 1: Jord")
     }
 
@@ -261,7 +308,7 @@ class AgendaScreenTest {
             },
         )
         compose.setContent { Shell(app) }
-        sees("Record For")
+        pinned("Record For").assertIsDisplayed()
         tap("Another outcome")
         tap("Record Against")
         sees("Test motion: Against")
@@ -280,7 +327,7 @@ class AgendaScreenTest {
         choose("Cleo")
         choose("Against")
         tap("Imperial Rider")
-        tap("Add")
+        press("Add")
         compose.onNodeWithText("Cleo predicts Against", substring = true).performScrollTo().assertIsDisplayed()
 
         tap("For")
@@ -301,7 +348,7 @@ class AgendaScreenTest {
         tap("Rider or prediction")
         choose("Ben")
         choose("For")
-        tap("Add")
+        press("Add")
         sees("Cleo votes")
         sees("Ben played a rider and cannot vote on this agenda.")
         tap("Ben votes anyway")
@@ -325,7 +372,7 @@ class AgendaScreenTest {
         choose("Ben")
         choose("For")
         tap("Prediction only")
-        tap("Add")
+        press("Add")
         sees("Ben votes")
     }
 
@@ -363,7 +410,7 @@ class AgendaScreenTest {
             },
         )
         compose.setContent { Shell(app) }
-        tap("Vote again on Fleet Regulations")
+        press("Vote again on Fleet Regulations")
         repeat(3) { pinned("Abstain").performClick() }
         tap("Speaker: Against")
         compose.onNodeWithText("Vote again on Fleet Regulations").assertDoesNotExist()
@@ -385,7 +432,7 @@ class AgendaScreenTest {
         tap("2")
         pinned("Cast").performClick()
         repeat(2) { pinned("Abstain").performClick() }
-        tap("Record Lodor")
+        press("Record Lodor")
         sees("Who controls Lodor?")
         choose("Ben")
         compose.onNodeWithText("Score").performClick()
@@ -485,7 +532,7 @@ class AgendaScreenTest {
         compose.runOnIdle { view.typeOnPhone() }
         compose.onNodeWithText("Start round 2").assertDoesNotExist()
         compose.runOnIdle { view.cover() }
-        compose.onNodeWithText("Start round 2").assertIsDisplayed()
+        sees("Start round 2")
     }
 
     @Test

@@ -6,8 +6,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +29,17 @@ import androidx.compose.ui.unit.dp
 
 /** The field and the first few matches below it; a phone's keyboard leaves more than this. */
 private val InSight = 360.dp
+
+/** A field one types in is marked in the text's own colour: brass is for the next act. */
+@Composable
+internal fun fieldColors(): TextFieldColors = MaterialTheme.colorScheme.run {
+    OutlinedTextFieldDefaults.colors(
+        cursorColor = onSurface,
+        focusedBorderColor = onSurface,
+        focusedLabelColor = onSurface,
+        selectionColors = TextSelectionColors(handleColor = onSurface, backgroundColor = onSurface.copy(alpha = 0.3f)),
+    )
+}
 
 /** A field whose matches stand below it: while it is typed in, they are scrolled into sight along with it. */
 @Composable
@@ -49,5 +64,6 @@ fun SearchField(label: String, query: String, onQuery: (String) -> Unit) {
             .onFocusChanged { focused = it.isFocused },
         label = { Text(label) },
         singleLine = true,
+        colors = fieldColors(),
     )
 }

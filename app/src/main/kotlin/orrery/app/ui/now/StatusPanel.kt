@@ -1,31 +1,26 @@
 package orrery.app.ui.now
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
-import orrery.app.ui.design.PinnedPane
+import orrery.app.ui.design.ActionPane
+import orrery.app.ui.design.Chevron
+import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.PrimaryButton
-import orrery.app.ui.design.QuietButton
-import orrery.app.ui.design.touchTarget
+import orrery.app.ui.design.Section
+import orrery.app.ui.design.StageTitle
+import orrery.catalog.Objective
+import orrery.game.event.GameEvent
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.Phase
@@ -35,110 +30,235 @@ import orrery.game.round.finishStep
 import orrery.game.round.initiativeOrder
 import orrery.game.round.phaseAfterStatus
 import orrery.game.round.stepsToDo
+import orrery.game.score.deckSpent
+import orrery.game.score.endGame
+import orrery.game.score.leader
+import orrery.game.score.reveal
+import orrery.game.score.revealedObjectives
 import orrery.game.setup.nameOf
 
+/** The steps that need no record of their own: the table does them side by side. */
+private val AT_THE_TABLE = StatusStep.entries - setOf(StatusStep.ScoreObjectives, StatusStep.RevealObjective)
+
+/** What the scoring step asks for, short of the order the stage spells out. */
+private val StatusStep.title get() = if (this == StatusStep.ScoreObjectives) "Score objectives" else text
+
+private val StatusStep.number get() = ordinal + 1
+
 /**
- * The status phase as a checklist, one tap per step, and the way out of it, done or not. [onScore] is null where the
- * score is on screen already.
+ * The status phase one step at a time: the stage is the first step still to do. [scoring] is what the first one needs,
+ * [reveal] the search for the next card. With [beside] the steps to come stand in the side pane.
  */
 @Composable
-internal fun StatusPanel(state: GameState, onAct: (Command) -> Unit, onScore: (() -> Unit)?) {
-    val toDo = state.stepsToDo()
-    PinnedPane(buttons = {
-        if (onScore != null && toDo.any { it in ON_SCORE }) {
-            QuietButton("Open score", onScore, Modifier.fillMaxWidth())
-        }
-        WaysOut(state, done = toDo.isEmpty(), onAct)
-    }) {
-        Text("Round ${state.round.number} · Status", style = MaterialTheme.typography.titleLarge)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            StatusStep.entries.forEachIndexed { index, step ->
-                StepRow(
-                    number = index + 1,
-                    step = step,
-                    status = when (step) {
-                        toDo.firstOrNull() -> StepStatus.Next
-                        in toDo -> StepStatus.ToDo
-                        else -> StepStatus.Done
-                    },
-                    detail = if (step == StatusStep.ScoreObjectives && step in toDo) {
-                        state.initiativeOrder().joinToString(" · ") { state.nameOf(it) }
-                    } else {
-                        null
-                    },
-                    onDone = { onAct { finishStep(step) } },
-                )
-            }
-        }
-    }
+internal fun StatusPanel(
+    state: GameState,
+    onAct: (Command) -> Unit,
+    scoring: @Composable () -> Unit,
+    reveal: @Composable (onPick: (Objective) -> Unit, onClose: () -> Unit) -> Unit,
+    beside: Boolean,
+    busy: Boolean,
+) = when (state.stepsToDo().firstOrNull()) {
+    StatusStep.ScoreObjectives -> ScoringStep(state, onAct, scoring, beside, busy)
+    StatusStep.RevealObjective -> RevealStep(state, onAct, reveal, beside, busy)
+    else -> TableSteps(state, onAct, busy)
 }
 
-/** The steps that are recorded on the score. */
-private val ON_SCORE = setOf(StatusStep.ScoreObjectives, StatusStep.RevealObjective)
-
-/** The next phase, and the other one for a table that sees it differently. */
 @Composable
-private fun WaysOut(state: GameState, done: Boolean, onAct: (Command) -> Unit) {
-    val next = state.phaseAfterStatus()
-    val other = if (next == Phase.Agenda) Phase.Strategy else Phase.Agenda
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        QuietButton(state.destination(other), { onAct { finishStatus(other) } })
-        PrimaryButton(
-            (if (done) "" else "Finish all: ") + state.destination(next),
-            { onAct { finishStatus() } },
-            Modifier.weight(1f),
+private fun ScoringStep(
+    state: GameState,
+    onAct: (Command) -> Unit,
+    scoring: @Composable () -> Unit,
+    beside: Boolean,
+    busy: Boolean,
+) = ActionPane(
+    dock = {
+        Acts(null) {
+            PrimaryButton(
+                "Scoring done",
+                { onAct { finishStep(StatusStep.ScoreObjectives) } },
+                Modifier.fillMaxWidth(),
+            )
+        }
+    },
+    hint = state.hintAfter(StatusStep.ScoreObjectives),
+    busy = busy,
+) {
+    val order = state.initiativeOrder().joinToString { state.nameOf(it) }
+    StageTitle("1 · Score objectives", "In this order: $order")
+    scoring()
+    if (!beside) Then(state, StatusStep.ScoreObjectives)
+    LeaveEarly(state, onAct)
+}
+
+@Composable
+private fun RevealStep(
+    state: GameState,
+    onAct: (Command) -> Unit,
+    reveal: @Composable (onPick: (Objective) -> Unit, onClose: () -> Unit) -> Unit,
+    beside: Boolean,
+    busy: Boolean,
+) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val tick = { onAct { finishStep(StatusStep.RevealObjective) } }
+    // An event may have every card lie open from the start; then no card is to come and none is missing.
+    val allOpen = state.setup.ruleset.publicsOpenFromSetup
+    val spent = state.deckSpent()
+    ActionPane(
+        dock = {
+            Acts(null) {
+                val wide = Modifier.fillMaxWidth()
+                when {
+                    allOpen -> PrimaryButton("Nothing to reveal", tick, wide)
+                    spent -> PrimaryButton("End the game", { onAct { endGame(leader()) } }, wide)
+                    else -> PrimaryButton("Reveal objective", { choosing = true }, wide)
+                }
+            }
+        },
+        hint = when {
+            allOpen -> "Every objective is face up"
+            spent -> "No objective is left to reveal"
+            else -> state.hintAfter(StatusStep.RevealObjective)
+        },
+        busy = busy,
+    ) {
+        StageTitle("2 · Reveal an objective", "The speaker turns up the next card")
+        val open = state.revealedObjectives()
+        if (open.isNotEmpty()) {
+            Section("Face up") {
+                open.forEach { ListRow("${it.name} · ${it.vp} VP", onClick = null, support = it.condition) }
+            }
+        }
+        if (!beside) Then(state, StatusStep.RevealObjective)
+        LeaveEarly(state, onAct) {
+            // A card turned up on Score is face up, but this step does not know it.
+            if (!allOpen) ListRow("Already revealed", tick, support = "Go on without another card")
+        }
+    }
+    if (choosing) {
+        reveal(
+            { card ->
+                choosing = false
+                onAct { turnUp(card) }
+            },
+            { choosing = false },
         )
     }
 }
+
+/** Card and step are one act, so that one undo takes back both. Nothing for a card that is face up already. */
+private fun GameState.turnUp(card: Objective): List<GameEvent> {
+    val revealed = reveal(card.id)
+    return if (revealed.isEmpty()) revealed else revealed + finishStep(StatusStep.RevealObjective)
+}
+
+@Composable
+private fun TableSteps(state: GameState, onAct: (Command) -> Unit, busy: Boolean) {
+    val next = state.phaseAfterStatus()
+    val other = state.otherWay()
+    val toDo = state.stepsToDo()
+    ActionPane(
+        dock = {
+            Acts(null) {
+                PrimaryButton(
+                    "All done: ${state.destination(next)}",
+                    { onAct { finishStatus() } },
+                    Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        busy = busy,
+    ) {
+        StageTitle("At the table", "Tick off, or finish them together")
+        Section(null) {
+            AT_THE_TABLE.forEach { step ->
+                val done = step !in toDo
+                StepRow(step, done, if (done) "Done" else "To do", { onAct { finishStep(step) } })
+            }
+        }
+        Section("Leave differently") {
+            val without = if (other == Phase.Strategy) " without agendas" else ""
+            ListRow(state.destination(other) + without, { onAct { finishStatus(other) } }, trailing = { Chevron() })
+        }
+    }
+}
+
+/** The eight steps, for the side pane: where the table is, and what is done. */
+@Composable
+internal fun StatusSteps(state: GameState) {
+    val toDo = state.stepsToDo()
+    Section("Status phase") {
+        StatusStep.entries.forEach { step ->
+            val current = step == toDo.firstOrNull()
+            val spoken = when {
+                current -> "Next step"
+                step in toDo -> "To do"
+                else -> "Done"
+            }
+            StepRow(step, done = step !in toDo, spoken, onDone = null, current)
+        }
+    }
+}
+
+/** A done step carries a tick, so colour is not all that tells it apart. */
+@Composable
+private fun StepRow(step: StatusStep, done: Boolean, spoken: String, onDone: (() -> Unit)?, current: Boolean = false) =
+    ListRow(
+        step.title,
+        onDone,
+        Modifier.semantics(mergeDescendants = true) { stateDescription = spoken },
+        leading = { Number("${step.number}") },
+        trailing = if (done) ({ Icon(OrreryIcons.Tick, contentDescription = null) }) else null,
+        selected = current,
+        // One that only informs is not a thing to tap that is switched off.
+        enabled = onDone == null || !done,
+    )
+
+@Composable
+private fun Number(text: String) = Text(text, style = MaterialTheme.typography.titleLarge)
+
+/** What comes after [step], where no side pane shows it. */
+@Composable
+private fun Then(state: GameState, step: StatusStep) {
+    val toCome = state.stepsToDo().filter { it > step }
+    if (toCome.isEmpty()) return
+    val table = toCome.count { it in AT_THE_TABLE }
+    Section("Then") {
+        if (StatusStep.RevealObjective in toCome) {
+            ListRow(StatusStep.RevealObjective.title, onClick = null, leading = { Number("2") })
+        }
+        if (table > 0) {
+            val steps = if (table == 1) "1 step" else "$table steps"
+            ListRow("At the table: $steps", onClick = null, leading = { Number("3-8") })
+        }
+    }
+}
+
+/** Both ways on with steps still to do, the expected one first; [more] is what else goes past this step. */
+@Composable
+private fun LeaveEarly(state: GameState, onAct: (Command) -> Unit, more: @Composable () -> Unit = {}) =
+    Section("Leave early") {
+        more()
+        val other = state.otherWay()
+        ListRow(state.destination(state.phaseAfterStatus()), { onAct { finishStatus() } }, trailing = { Chevron() })
+        ListRow(state.destination(other), { onAct { finishStatus(other) } }, trailing = { Chevron() })
+    }
+
+/** For a table that sees it differently. */
+private fun GameState.otherWay() = if (phaseAfterStatus() == Phase.Agenda) Phase.Strategy else Phase.Agenda
 
 /** Where leaving for [phase] takes the table. */
 private fun GameState.destination(phase: Phase): String =
     if (phase == Phase.Agenda) "Agenda phase" else "Round ${round.number + 1}"
 
-private enum class StepStatus(val spoken: String) { Next("Next step"), ToDo("To do"), Done("Done") }
+private val COUNTS = listOf("one", "two", "three", "four", "five", "six")
 
-/** The whole row is the target. A done step carries a tick, so colour is not all that tells it apart. */
-@Composable
-private fun StepRow(number: Int, step: StatusStep, status: StepStatus, detail: String?, onDone: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val type = MaterialTheme.typography
-    val done = status == StepStatus.Done
-    Surface(
-        onDone,
-        Modifier.fillMaxWidth().semantics { stateDescription = status.spoken },
-        enabled = !done,
-        shape = MaterialTheme.shapes.medium,
-        color = when (status) {
-            StepStatus.Next -> colors.surfaceContainerHighest
-            StepStatus.ToDo -> colors.surfaceContainer
-            StepStatus.Done -> colors.surface
-        },
-        contentColor = colors.onSurface.copy(alpha = if (done) 0.7f else 1f),
-        border = if (status == StepStatus.Next) BorderStroke(2.dp, colors.onSurface) else null,
-    ) {
-        Row(
-            Modifier.heightIn(min = touchTarget()).padding(horizontal = 12.dp, vertical = 8.dp),
-            Arrangement.spacedBy(12.dp),
-            Alignment.CenterVertically,
-        ) {
-            Text("$number", Modifier.width(20.dp), style = type.headlineSmall)
-            Column(Modifier.weight(1f)) {
-                Text(step.text, style = if (status == StepStatus.Next) type.titleMedium else type.bodyLarge)
-                if (detail != null) Text(detail, style = type.bodyMedium)
-            }
-            if (done) Tick()
-        }
-    }
-}
-
-/** Drawn, so that it does not hang on a font having the character. */
-@Composable
-private fun Tick() {
-    val tint = LocalContentColor.current
-    Canvas(Modifier.size(24.dp)) {
-        val width = 3.dp.toPx()
-        val low = Offset(size.width * 0.4f, size.height * 0.75f)
-        drawLine(tint, Offset(size.width * 0.15f, size.height * 0.5f), low, width, StrokeCap.Round)
-        drawLine(tint, low, Offset(size.width * 0.85f, size.height * 0.25f), width, StrokeCap.Round)
+/** What finishing [step] leads to. */
+private fun GameState.hintAfter(step: StatusStep): String? {
+    val toCome = stepsToDo().filter { it > step }
+    return when {
+        toCome.isEmpty() -> null
+        toCome.first() == StatusStep.RevealObjective -> "Next: reveal an objective"
+        toCome.size == 1 -> "Next: one step at the table"
+        else -> "Next: ${COUNTS[toCome.size - 1]} steps at the table"
     }
 }

@@ -25,7 +25,7 @@ What tests and the emulator cannot show. Walk through it once with a phone and a
 ## In the hand (phone)
 
 - [ ] **P** Set the system font size to the largest. **New game**, **Start**, and visit **Now**, **Score**, **Players** and **Tools**. See: everything can be read or scrolled to, and no button is lost. Set the size back.
-- [ ] **P** Type a player's name in setup, and search in **Score**, **Reveal objective**. See: the field and the results stay above the keyboard.
+- [ ] **P** Type a player's name in setup, and search in **Score**, **Reveal an objective**. See: the field and the results stay above the keyboard.
 - [ ] **P** Rotate to landscape on **Now**. See: nothing is cut off, and it is still usable.
 - [ ] **P** Use the back gesture from **Players**. See: it goes to **Now**, then to the home screen. No tap lands by accident.
 - [ ] **P** In a game, on **Score**, swipe the app away from recent apps and open it again. See: the same game, screen and scores.

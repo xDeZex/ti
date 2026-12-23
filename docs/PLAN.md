@@ -243,33 +243,37 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
 
 ## 6. UI and design rules
 
+Structure, hierarchy and flow are in [UX.md](UX.md): where things stand, which form an act takes, when a button is brass, the screens, the components of `ui/design` and the motion. Here are the identity and the limits every screen holds.
+
 Identity **Orrery**: a brass instrument on deep ink. No space art and no imitation of the game's frames, icons or card colours.
+
+| Token | Night theme (default) | Day theme, for lamp glare on a flat screen |
+|---|---|---|
+| Background | ink `#0E1116` | paper `#F4F0E6` |
+| Group ground, dock, destinations | `#151B24` | `#FBF8F1` |
+| Tappable rows, tiles, chips | `#202834` | `#FFFFFF` with a 1 dp outline |
+| Tonal button | `#2C3644` | `#E6DFCF` |
+| Selected | `#3A4454` | `#D8D1C0` |
+| Text | `#F1EDE4` | `#14181F` |
+| Brass | `#D9A441` | `#8A5E00` |
 
 | Token | Value |
 |---|---|
-| Night theme (default) | ink `#0E1116`, raised `#1A2029`, text `#F1EDE4`, brass `#D9A441` |
-| Day theme | paper `#F4F0E6`, raised `#FFFFFF`, text `#14181F`, brass `#8A5E00`. For lamp glare on a flat screen |
-| Brass | The primary action and the active seat only |
 | Player colours | Only on things that belong to a player, **always with the glyph and the name**. Black is a light outline with hatching |
 | Glyphs | Our own eight: triangle, ring, bar, cross, diamond, chevron, square, dot |
 | Type | Barlow Condensed SemiBold for names and numerals (tabular figures), Barlow for text. Both SIL OFL, bundled with `OFL.txt` |
-| Motion | 200 ms, only to show the turn moving. None when the system asks for reduced motion |
 | Never | Blur, blend modes, gradients with alpha, shadows as decoration (some tablet GPUs garble blur and blend modes), long-press or swipe as the only route, sound |
 
 **Signature element: the initiative ring.** Seats on a ring in turn order; the active seat is a filled arc, the next an outline, passed seats sit inward without fill. A small ring is the phone header.
 
-Layout:
+Sizes and windows:
 
-- Layout follows window width, never device type: **compact** below 600 dp (bottom bar, one task per screen), **expanded** from 840 dp (left rail; Now in the main pane with Score beside it). Between them, compact rules with wider margins. Own three-line helper, no adaptive library.
-- Four destinations in a game: **Now** (the current phase's panel), **Score**, **Players**, **Tools** (combat, reference, laws, timeline, frontier, settings). The game list (home) is outside a game.
-- **Table view** is Now without navigation: only Next, Undo, Redo, Pause. **Stand** has one reading direction. **Flat** turns each seat tile to face its edge, 3-8 seats spread over the four edges; the centre panel has a tap-to-rotate control. The choice is manual and remembered.
-- Sizes: on expanded, glance text (active player, VP, round) at least 72 sp, seat names at least 36 sp, touch targets at least 64 dp. On compact, targets at least 48 dp. Text contrast at least 4.5:1.
-- The undo bar is permanent, not a snackbar: "Undo: Ben ended turn" and Redo.
+- Layout follows window width, never device type: **compact** below 600 dp (bottom bar, one task per screen), **expanded** from 840 dp (left rail, two panes). Between them, compact rules with wider margins. Own three-line helper, no adaptive library.
+- On expanded, glance text (active player, VP, round) at least 72 sp, seat names at least 36 sp, touch targets at least 64 dp. On compact, targets at least 48 dp. Text contrast at least 4.5:1.
 - In a game the screen stays on; after 2 minutes without touch the window dims; any touch restores it. Battery below 25 % shows a quiet mark.
 - Target SDK 36 on Android 16 means edge to edge is forced and large screens ignore orientation locks: every screen handles insets and both orientations.
-- The key screens (action, secondaries sheet, strategy, status grid, agenda, combat) follow the wireframes in section 5 of the UX notes kept outside the repo. Those notes are the visual reference only; their scope and architecture sections are superseded.
 
-`ui/design` holds the theme, tokens, `SeatGlyph`, `SeatTile`, `InitiativeRing`, `PrimaryButton`, `UndoBar`, `NumberPad`, `Stepper`, `AdviceSheet`, `Rotated`. A feature that needs a new shared component asks the coordinator; a component used by one feature stays in that feature.
+A feature that needs a new shared component asks the coordinator; a component used by one feature stays in that feature.
 
 ## 7. Testing rules
 

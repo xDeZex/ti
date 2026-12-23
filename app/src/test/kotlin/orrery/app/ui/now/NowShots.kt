@@ -14,16 +14,20 @@ import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.shoot
+import orrery.catalog.ObjectiveId
 import orrery.game.log.setEliminated
+import orrery.game.log.setPassed
 import orrery.game.round.Phase
 import orrery.game.round.StatusStep
 import orrery.game.round.finishStep
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
+import orrery.store.Theme
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
+import orrery.testkit.DAN
 import orrery.testkit.Script
 import orrery.testkit.game
 
@@ -36,6 +40,18 @@ class NowShots {
     @Test
     @Config(qualifiers = PHONE)
     fun phone() = shoot("now-phone", turns)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun dayPhone() = shoot("now-day-phone", turns, Theme.Day)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun playedPhone() = shoot("now-played-phone", played)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun passedPhone() = shoot("now-passed-phone", allPassed)
 
     @Test
     @Config(qualifiers = TABLET)
@@ -110,6 +126,19 @@ class NowShots {
         points(BEN, 5)
     }
 
+    /** Anna's card is done, and her turn is not. */
+    private val played = game(seats = 4, startIn = Phase.Strategy) {
+        pick(1, 6, 3, 4, 8, 5, 7, 2)
+        startActionPhase()
+        play(1)
+        everyonesDone()
+    }
+
+    /** By correction: the last one to pass by the button starts the status phase. */
+    private val allPassed = game(seats = 4) {
+        listOf(ANNA, BEN, CLEO, DAN).forEach { seat -> act { setPassed(seat, true) } }
+    }
+
     private val six = game(seats = 6, startIn = Phase.Strategy) {
         pick(1, 2, 3, 4, 5, 6)
         startActionPhase()
@@ -137,6 +166,14 @@ class NowShots {
 
     @Test
     @Config(qualifiers = PHONE)
+    fun statusRevealPhone() = shoot("status-reveal-phone", scored)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun statusTablePhone() = shoot("status-table-phone", atTheTable)
+
+    @Test
+    @Config(qualifiers = PHONE)
     fun crowdedPhone() = shoot("now-crowded-phone", crowded())
 
     @Test
@@ -147,23 +184,26 @@ class NowShots {
     @Config(qualifiers = PHONE)
     fun crowdedSecondariesPhone() = shoot("secondaries-crowded-phone", crowded { play(5) })
 
-    /** The scoring is still to do, so its order shows. */
-    private val status = game(seats = 6, startIn = Phase.Strategy) {
+    /** Every step is still to do, and two objectives lie open to score. */
+    private val status = statusWith()
+
+    private val scored = statusWith(StatusStep.ScoreObjectives)
+
+    /** Two of the steps at the table are ticked off. */
+    private val atTheTable = statusWith(
+        StatusStep.ScoreObjectives,
+        StatusStep.RevealObjective,
+        StatusStep.DrawActionCards,
+        StatusStep.RepairUnits,
+    )
+
+    private fun statusWith(vararg done: StatusStep) = game(seats = 6, startIn = Phase.Strategy) {
+        reveal(ObjectiveId("diversify"))
+        reveal(ObjectiveId("monument"))
         pick(1, 2, 3, 4, 5, 6)
         startActionPhase()
-        repeat(6) { pass() }
-        listOf(StatusStep.RevealObjective, StatusStep.DrawActionCards).forEach { step -> act { finishStep(step) } }
-    }
-
-    /** Eight seats with long names, the active one's among them. */
-    private fun crowded(play: Script.() -> Unit = {}): Script {
-        val seats = defaultSeats(8).map { it.copy(name = "Bartholomew the ${it.id.index + 1}th") }
-        return Script(createGame(seats, BASE_GAME)).apply {
-            pick(5, 6, 7, 8, 1, 2, 3, 4)
-            startActionPhase()
-            repeat(4) { pass() }
-            play()
-        }
+        everyonePasses()
+        done.forEach { step -> act { finishStep(step) } }
     }
 
     @Test
@@ -179,9 +219,21 @@ class NowShots {
         endGame(BEN)
     }
 
-    private fun shoot(name: String, play: Script) {
+    private fun shoot(name: String, play: Script, theme: Theme? = null) {
         val app = Device().start(play, Screen.Now)
+        theme?.let(app::chooseTheme)
         compose.setContent { Shell(app) }
         compose.shoot(name)
+    }
+}
+
+/** Eight seats with long names, the active one's among them. */
+internal fun crowded(play: Script.() -> Unit = {}): Script {
+    val seats = defaultSeats(8).map { it.copy(name = "Bartholomew the ${it.id.index + 1}th") }
+    return Script(createGame(seats, BASE_GAME)).apply {
+        pick(5, 6, 7, 8, 1, 2, 3, 4)
+        startActionPhase()
+        repeat(4) { pass() }
+        play()
     }
 }

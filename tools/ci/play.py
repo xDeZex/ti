@@ -113,16 +113,24 @@ class Player:
             return self.nodes
         raise RuntimeError("the screen could not be read")
 
-    def on_screen(self, wanted):
-        return next((n for n in self.nodes if n.says(wanted)), None)
+    def beside(self, node):
+        """NODE stands in a tablet's side pane, the right two fifths of Now, which is there to be looked at."""
+        right = max(n.box[2] for n in self.nodes)
+        return right >= 840 * self.density and node.box[0] >= right * 0.62
+
+    def on_screen(self, wanted, main=False):
+        """The node that says WANTED; of several one outside the side pane, and with MAIN only such a one."""
+        said = [n for n in self.nodes if n.says(wanted)]
+        ahead = [n for n in said if not self.beside(n)]
+        return next(iter(ahead if main else ahead or said), None)
 
     def texts(self):
         said = [t for n in self.nodes for t in dict.fromkeys((n.text, n.description)) if t]
         return list(dict.fromkeys(said))
 
-    def sees(self, wanted):
+    def sees(self, wanted, main=False):
         self.look()
-        return self.on_screen(wanted)
+        return self.on_screen(wanted, main)
 
     def answer_advice(self):
         """The app advises and never blocks: the table goes on, and the report keeps what it was told."""
@@ -140,18 +148,19 @@ class Player:
         self.look()
         return True
 
-    def wait(self, wanted, seconds=8):
+    def wait(self, wanted, seconds=8, main=False):
         deadline = time.monotonic() + seconds
         while True:
-            node = self.sees(wanted)
-            if not node and self.answer_advice():
-                node = self.on_screen(wanted)
+            self.look()
+            # The sheet lies over the whole screen, and a tap beside it would only close it.
+            self.answer_advice()
+            node = self.on_screen(wanted, main)
             if node or time.monotonic() > deadline:
                 return node
 
-    def find(self, wanted, seconds=6):
+    def find(self, wanted, seconds=6, main=False):
         """Waits for WANTED and then scrolls for it, in every pane that scrolls: down first, then up."""
-        node = self.wait(wanted, seconds)
+        node = self.wait(wanted, seconds, main)
         if node:
             return node
         for pane in [n.box for n in self.nodes if n.scrollable and n.height > 150 * self.density]:
@@ -159,7 +168,7 @@ class Player:
                 for _ in range(25):
                     before = self.texts()
                     self.scroll(pane, down)
-                    node = self.sees(wanted)
+                    node = self.sees(wanted, main)
                     if node:
                         return node
                     if self.texts() == before:
@@ -181,7 +190,7 @@ class Player:
             and n.box[2] >= right and n.box[3] >= bottom
         ]
 
-    def bring_in(self, wanted, node):
+    def bring_in(self, wanted, node, main=False):
         """A row half out of its pane is scrolled into view, as nobody taps the sliver that shows."""
         for _ in range(3):
             _, top, _, bottom = node.box
@@ -193,24 +202,28 @@ class Player:
             if above == below:
                 return node
             self.scroll(pane, down=below, part=0.25)
-            moved = self.sees(wanted)
+            moved = self.sees(wanted, main)
             if not moved or moved.box == node.box:
-                return moved or self.find(wanted)
+                return moved or self.find(wanted, main=main)
             node = moved
         return node
 
-    def tap(self, wanted, seconds=6):
-        node = self.bring_in(wanted, self.find(wanted, seconds))
+    def tap(self, wanted, seconds=6, main=False):
+        """With MAIN, never in the side pane: its rows name the players too, and are nothing to choose."""
+        node = self.bring_in(wanted, self.find(wanted, seconds, main), main)
         self.press(node)
         time.sleep(0.4)
         return node
 
     def tap_last(self, wanted):
         """Of several that say the same, the one furthest down: a choice stands below the list that names it."""
-        first = self.find(wanted)
+        first = self.find(wanted, main=True)
         # In its own pane: a tablet names the same players in the other one.
         pane = min(self.around(first), key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), default=None)
-        same = [n for n in self.nodes if n.says(wanted) and (pane is None or pane in self.around(n))]
+        same = [
+            n for n in self.nodes
+            if n.says(wanted) and not self.beside(n) and (pane is None or pane in self.around(n))
+        ]
         # The ballot also names who votes next, which is nothing to tap.
         self.press(([n for n in same if self.is_button(n)] or same)[-1])
         time.sleep(0.4)
@@ -392,7 +405,7 @@ def choose_factions(p):
 
 def begin(p):
     p.tap("Start")
-    if not p.wait(re.compile(r"Round 1 · Strategy"), 15):
+    if not p.wait("Round 1, Strategy phase", 15):
         raise Missing(f"the game did not start: {p.texts()}")
 
 
@@ -405,6 +418,8 @@ def strategy(p, number):
         for card in order:
             node = p.on_screen(re.compile(rf"\d {card}(, \d+ trade goods)?")) if p.look() else None
             if node:
+                # The seats' rows name the cards they hold, so a card that is gone is not looked for again.
+                order.remove(card)
                 p.press(node)
                 time.sleep(0.5)
                 break
@@ -427,7 +442,7 @@ def name_speaker(p, seat):
         if not question:
             continue
         # A follower's tile further down says the same name.
-        below = [n for n in p.nodes if n.says(seat) and n.box[1] >= question.box[3]]
+        below = [n for n in p.nodes if n.says(seat) and n.box[1] >= question.box[3] and not p.beside(n)]
         if not below:
             raise Missing(f"{seat} is not offered as speaker; on screen: {p.texts()}")
         before = p.undo_label().text
@@ -470,7 +485,7 @@ def actions(p, number, during=None):
                 p.press(p.on_screen("Everyone's done"))
                 time.sleep(0.5)
             continue
-        if p.on_screen(re.compile(r"Round \d+ · Status")):
+        if p.on_screen(re.compile(r"Round \d+, Status phase")):
             return
         play = p.on_screen(re.compile(r"Play \w+"))
         if play:
@@ -502,11 +517,21 @@ def actions(p, number, during=None):
 
 
 def status(p, number, objective):
+    """Scoring and revealing inside the status steps on Now, and the card just turned up scored on Score."""
+    p.to("Now")
     if number == 1:
         p.pages("status", most=3)
-        p.tap("Score objectives, in initiative order")
-        p.shot("status-one-done")
-    p.to("Score")
+        p.tap("Ben: secret objective")
+        p.pages("status-secret-sheet", most=2)
+        p.tap("Close")
+    if number == 2:
+        p.tap(f"Dana: {OBJECTIVES[0]}")
+        p.tap("Dana: secret objective")
+        p.tap(SECRETS[2])
+        p.shot("status-scored")
+    p.tap("Scoring done")
+    if number == 1:
+        p.shot("status-reveal")
     p.tap("Reveal objective")
     if number == 1:
         p.shot("objective-list")
@@ -515,6 +540,13 @@ def status(p, number, objective):
         p.shot("objective-search")
         p.hide_keyboard()
     p.tap(re.compile(re.escape(objective) + r" · stage \d"))
+    if number == 1:
+        p.pages("status-at-the-table", most=3)
+    p.to("Score")
+    if number == 1:
+        p.tap("Reveal an objective")
+        p.shot("score-reveal")
+        p.tap("Close")
     p.tap(f"{WINNER}: {objective}")
     if number % 2:
         p.tap(f"Ben: {objective}")
@@ -539,8 +571,8 @@ def points(p, seat, *sources):
 
 def leave_status(p):
     p.to("Now")
-    # "Round 2" beside it is the way past the agendas.
-    p.tap("Finish all: Agenda phase" if p.sees("Finish all: Agenda phase") else "Agenda phase")
+    # With the custodians still there, the agendas are the way to leave differently.
+    p.tap("All done: Agenda phase" if p.sees("All done: Agenda phase") else "Agenda phase")
 
 
 def agenda(p, number):
@@ -556,7 +588,7 @@ def agenda(p, number):
     p.tap("Fleet Regulations" if number == 1 else "Minister of Commerce")
     p.pages("agenda-ballot", most=3)
     p.tap("Rider or prediction")
-    p.tap("Ben")
+    p.tap("Ben", main=True)
     if number == 1:
         p.tap("For")
     else:

@@ -13,10 +13,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.AdviceSheet
+import orrery.app.ui.design.Window
 import orrery.catalog.Ruleset
 import orrery.game.event.GameEvent
 import orrery.game.log.Advice
@@ -53,22 +53,25 @@ fun AdviceGate(
         if (against.isEmpty()) session.perform(command) else waiting = Waiting(command, against, now.game, screen)
     }
 
-    Box(Modifier.fillMaxSize()) {
-        content(act)
-        // After the content, so that back closes the sheet and not the screen under it.
-        BackHandler(enabled = shown != null) { waiting = null }
-        if (shown != null) {
-            AdviceSheet(
-                shown.advice,
-                onAnyway = {
-                    // Taken before it is done, so that a second tap finds nothing.
-                    val held = waiting
-                    waiting = null
-                    if (held != null && held.game === session.state.value?.game) session.perform(held.command)
-                },
-                onCancel = { waiting = null },
-                Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp).widthIn(max = 560.dp),
-            )
+    // The sheet stands outside the frame of the game, and its buttons are a tablet's on a tablet too.
+    Window {
+        Box(Modifier.fillMaxSize()) {
+            content(act)
+            // After the content, so that back closes the sheet and not the screen under it.
+            BackHandler(enabled = shown != null) { waiting = null }
+            if (shown != null) {
+                AdviceSheet(
+                    shown.advice,
+                    onAnyway = {
+                        // Taken before it is done, so that a second tap finds nothing.
+                        val held = waiting
+                        waiting = null
+                        if (held != null && held.game === session.state.value?.game) session.perform(held.command)
+                    },
+                    onCancel = { waiting = null },
+                    Modifier.safeDrawingPadding().padding(16.dp).widthIn(max = 560.dp),
+                )
+            }
         }
     }
 }

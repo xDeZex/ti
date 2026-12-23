@@ -23,7 +23,6 @@ import orrery.game.log.GameState
 @Composable
 fun LawsScreen(state: GameState, onAct: (Command) -> Unit) = ScrollingPane {
     val type = MaterialTheme.typography
-    Text("Laws", style = type.headlineLarge)
     val laws = state.laws()
     if (laws.isEmpty()) Text("No laws are in play.", style = type.bodyLarge)
     val cards = state.setup.ruleset.agendas()

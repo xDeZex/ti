@@ -18,7 +18,7 @@ internal fun PinnedPane(
 ) = Column {
     Box(Modifier.weight(1f)) { ScrollingPane(content = content) }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = if (LocalExpanded.current) 32.dp else 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = sideMargin(), vertical = 8.dp),
         Arrangement.spacedBy(8.dp),
         content = buttons,
     )

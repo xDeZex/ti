@@ -1,0 +1,291 @@
+package orrery.app.ui.design
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import orrery.game.Seat
+
+/** The side margin of every bar, pane and dock. */
+@Composable
+internal fun sideMargin(): Dp = if (LocalExpanded.current) 24.dp else 16.dp
+
+private val Dot = 6.dp
+
+/** Between two phases, and less between dots, which need no gap to be told apart. */
+private val PhaseGap = 14.dp
+private val DotGap = 8.dp
+
+private val Marker = 3.dp
+
+@Composable
+private fun Bar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(
+    modifier.fillMaxWidth().grouped().heightIn(min = if (LocalLow.current) touchTarget() else rowHeight()),
+    verticalAlignment = Alignment.CenterVertically,
+    content = content,
+)
+
+/** With their words where there is room for a rail beside the content, in a menu elsewhere. */
+@Composable
+private fun BarActions(actions: List<MenuAct>) {
+    if (LocalExpanded.current) {
+        actions.forEach { TextAction(it.text, it.run, icon = it.icon) }
+    } else {
+        Menu("More", actions)
+    }
+}
+
+/**
+ * Where the evening is: the [round] and its [phases], the [current] one marked. It is one thing to TalkBack, "Round 2,
+ * Action phase", and nothing to tap. [note] is what else holds everywhere, such as "Paused".
+ */
+@Composable
+fun StageBar(
+    round: Int,
+    phases: List<String>,
+    current: Int,
+    note: String? = null,
+    actions: List<MenuAct> = emptyList(),
+) = Bar(Modifier.padding(start = sideMargin(), end = if (LocalExpanded.current) 12.dp else 4.dp)) {
+    Row(Modifier.weight(1f), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        Evening("Round $round", phases, current, Modifier.weight(1f, fill = false))
+        if (note != null) Text(note, maxLines = 1, style = MaterialTheme.typography.titleMedium)
+    }
+    BarActions(actions)
+}
+
+/** How wide this one line is, in pixels. */
+private fun TextMeasurer.width(text: String, style: TextStyle): Int =
+    measure(text, style, softWrap = false, maxLines = 1).size.width
+
+/**
+ * The round and the phases on one line. Where the measured words do not all fit, as with a large font, only the current
+ * phase is written, and the others are dots.
+ */
+@Composable
+private fun Evening(round: String, phases: List<String>, current: Int, modifier: Modifier) {
+    val now = phases.getOrNull(current)?.let { ", $it phase" }.orEmpty()
+    BoxWithConstraints(modifier.clearAndSetSemantics { contentDescription = round + now }) {
+        val type = MaterialTheme.typography
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val gap = with(density) { PhaseGap.roundToPx() }
+        val room = constraints.maxWidth - measurer.width(round, type.titleLarge) - gap
+
+        fun TextStyle.heavy() = copy(fontWeight = FontWeight.SemiBold)
+
+        // Measured as heavy as the current one, so that no word moves when the phase does.
+        fun words(style: TextStyle) = phases.map { measurer.width(it, style.heavy()) }
+
+        val style = listOf(type.bodyLarge, type.bodyMedium)
+            .firstOrNull { words(it).sum() + gap * (phases.size - 1) <= room }
+        val written = style != null
+        val widths = if (style != null) {
+            words(style)
+        } else {
+            val dot = with(density) { Dot.roundToPx() }
+            words(type.bodyLarge).mapIndexed { index, width -> if (index == current) width else dot }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(round, maxLines = 1, softWrap = false, style = type.titleLarge)
+            Spacer(Modifier.width(PhaseGap))
+            Phases(phases, current, widths, if (written) PhaseGap else DotGap) { phase, isCurrent ->
+                val text = style ?: type.bodyLarge
+                if (isCurrent) {
+                    Text(phase, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, style = text.heavy())
+                } else if (written) {
+                    Text(
+                        phase,
+                        color = MaterialTheme.colorScheme.dim,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Visible,
+                        style = text,
+                    )
+                } else {
+                    Box(Modifier.size(Dot).background(MaterialTheme.colorScheme.dim, CircleShape))
+                }
+            }
+        }
+    }
+}
+
+/** The [phases] in slots of the given [widths] in pixels, and the line that moves to the [current] one. */
+@Composable
+private fun Phases(
+    phases: List<String>,
+    current: Int,
+    widths: List<Int>,
+    gap: Dp,
+    phase: @Composable (name: String, isCurrent: Boolean) -> Unit,
+) {
+    val density = LocalDensity.current
+    val step = with(density) { gap.roundToPx() }
+    val start = widths.take(current.coerceAtLeast(0)).sumOf { it + step }
+    val left by animateFloatAsState(start.toFloat(), tween(HANDOVER_MILLIS), label = "phase")
+    val width by animateFloatAsState((widths.getOrNull(current) ?: 0).toFloat(), tween(HANDOVER_MILLIS), label = "line")
+    val ink = MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier.drawBehind {
+            val line = Marker.toPx()
+            drawRect(ink, Offset(left, size.height - line), Size(width, line))
+        },
+        Arrangement.spacedBy(gap),
+        Alignment.CenterVertically,
+    ) {
+        phases.forEachIndexed { index, name ->
+            Box(
+                Modifier.width(with(density) { widths[index].toDp() }).padding(vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) { phase(name, index == current) }
+        }
+    }
+}
+
+/** The top of a tool, and of every screen outside a game: the way back, the title, and in a game where it stands. */
+@Composable
+fun TopBar(title: String, onBack: (() -> Unit)?, support: String? = null, actions: List<MenuAct> = emptyList()) = Bar(
+    Modifier.padding(
+        start = if (onBack == null) sideMargin() else sideMargin() - 12.dp,
+        end = if (LocalExpanded.current) 12.dp else 4.dp,
+    ),
+) {
+    if (onBack != null) {
+        IconAction(OrreryIcons.Back, "Back", onBack)
+        Spacer(Modifier.width(4.dp))
+    }
+    Column(Modifier.weight(1f)) {
+        Text(
+            title,
+            Modifier.semantics { heading() },
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleLarge,
+        )
+        if (support != null) Text(support, style = MaterialTheme.typography.bodyMedium)
+    }
+    BarActions(actions)
+}
+
+/** Largest first, in sp: a long name takes the first in which it has its words whole on two lines. */
+@Composable
+private fun nameSizes(): List<Int> = when {
+    LocalExpanded.current -> listOf(84, 64, 48)
+    LocalLow.current -> listOf(34, 28)
+    else -> listOf(56, 44, 34)
+}
+
+private val GlyphGap = 12.dp
+
+/**
+ * Who the screen is about, to be read from across the table: glyph and name, which move when the [seat] changes, then
+ * [support] and [next], each a line of its own. [trailing] stands to the right of all three, such as the ring.
+ */
+@Composable
+fun StageHead(
+    seat: Seat,
+    support: String?,
+    next: String?,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+    val type = MaterialTheme.typography
+    Column(Modifier.weight(1f)) {
+        rememberHandover(seat).content { StageName(it) }
+        val lines = @Composable {
+            if (support != null) Text(support, style = type.bodyLarge)
+            if (next != null) Text(next, style = type.titleMedium)
+        }
+        // A low window has the width for both, but not the height.
+        if (LocalLow.current) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { lines() } else lines()
+    }
+    trailing?.invoke()
+}
+
+@Composable
+private fun StageName(seat: Seat) = BoxWithConstraints {
+    val base = MaterialTheme.typography.displayLarge
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+
+    fun style(size: Int) = base.copy(fontSize = size.sp, lineHeight = (size * 1.08f).sp)
+
+    fun glyph(size: Int): Dp = with(density) { size.sp.toDp() * 0.6f }
+
+    fun fits(size: Int): Boolean {
+        val room = constraints.maxWidth - with(density) { (glyph(size) + GlyphGap).roundToPx() }
+        return room > 0 &&
+            seat.name.split(' ').all { measurer.width(it, style(size)) <= room } &&
+            measurer.measure(seat.name, style(size), constraints = Constraints(maxWidth = room)).lineCount <= 2
+    }
+
+    val sizes = nameSizes()
+    val size = sizes.firstOrNull(::fits) ?: sizes.last()
+    Row(horizontalArrangement = Arrangement.spacedBy(GlyphGap), verticalAlignment = Alignment.CenterVertically) {
+        SeatGlyph(seat.color, Modifier.size(glyph(size)))
+        Text(
+            seat.name,
+            Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = style(size),
+        )
+    }
+}
+
+/** What the screen is about when that is not a player, such as a step or a law. */
+@Composable
+fun StageTitle(title: String, support: String? = null, modifier: Modifier = Modifier) = Column(modifier) {
+    val type = MaterialTheme.typography
+    val style = if (LocalExpanded.current) {
+        type.displayMedium.copy(fontSize = 48.sp, lineHeight = 54.sp)
+    } else {
+        type.displaySmall.copy(fontSize = 34.sp, lineHeight = 40.sp)
+    }
+    Text(
+        title,
+        Modifier.semantics {
+            heading()
+            liveRegion = LiveRegionMode.Polite
+        },
+        style = style,
+    )
+    if (support != null) Text(support, style = type.bodyLarge)
+}

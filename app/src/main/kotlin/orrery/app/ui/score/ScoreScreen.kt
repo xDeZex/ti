@@ -51,7 +51,7 @@ private fun ScoreBoard(state: GameState, onAct: (Command) -> Unit, onOpen: (Seat
         QuietButton("Reopen game", { onAct { reopenGame() } })
     }
     Standings(state, onOpen)
-    PublicObjectives(state, onAct)
+    ObjectiveBoard(state, onAct, state.setup.seats)
     Text("Adjust by hand", style = MaterialTheme.typography.titleLarge)
     state.setup.seats.forEach { seat ->
         val points = state.points(seat.id)

@@ -1,34 +1,53 @@
 package orrery.app.ui.design
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import orrery.game.log.Advice
 
-/** Why the table may not want this, with the way to do it all the same: the cardboard is the truth. */
+/**
+ * Why the table may not want this, with the way to do it all the same: the cardboard is the truth. It lies over the
+ * whole screen on a scrim, which a tap closes; [modifier] is for the sheet itself, at the bottom. "Anyway" is not
+ * brass, because it is a way past something and never the next act.
+ */
 @Composable
 fun AdviceSheet(advice: List<Advice>, onAnyway: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    ) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
-            advice.forEach { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
-            Row(Modifier.align(Alignment.End), Arrangement.spacedBy(12.dp)) {
-                QuietButton("Cancel", onCancel)
-                PrimaryButton("Anyway", onAnyway)
+    val cancel by rememberUpdatedState(onCancel)
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(Color.Black.copy(alpha = 0.6f))
+                .pointerInput(Unit) { detectTapGestures { cancel() } },
+        )
+        Surface(
+            Modifier.align(Alignment.BottomCenter).then(modifier).fillMaxWidth().grouped(),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+                advice.forEach { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
+                Row(Modifier.align(Alignment.End), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    TextAction("Cancel", onCancel)
+                    SecondaryButton("Anyway", onAnyway)
+                }
             }
         }
     }

@@ -13,18 +13,23 @@ import androidx.compose.ui.text.font.FontWeight
 import orrery.app.R
 
 private val Ink = Color(0xFF0E1116)
-private val InkRaised = Color(0xFF1A2029)
+private val InkGroup = Color(0xFF151B24)
+private val InkItem = Color(0xFF202834)
+private val InkTonal = Color(0xFF2C3644)
 private val InkText = Color(0xFFF1EDE4)
 private val InkSelected = Color(0xFF3A4454)
 private val InkBrass = Color(0xFFD9A441)
 
 private val Paper = Color(0xFFF4F0E6)
-private val PaperRaised = Color(0xFFFFFFFF)
+private val PaperGroup = Color(0xFFFBF8F1)
+private val PaperItem = Color(0xFFFFFFFF)
+private val PaperTonal = Color(0xFFE6DFCF)
 private val PaperText = Color(0xFF14181F)
 private val PaperSelected = Color(0xFFD8D1C0)
 private val PaperBrass = Color(0xFF8A5E00)
 
-// `secondaryContainer` is what Material's chips turn when chosen: inverted, like the chosen destination.
+// The levels: background, the ground of a group, a thing to tap on it, a tonal button, and what is chosen.
+// `secondaryContainer` is what Material's chips turn when chosen: the same as everything chosen, never inverted.
 // `primary` is brass and belongs to the primary action and the active seat only.
 private val Night = darkColorScheme(
     primary = InkBrass,
@@ -33,27 +38,29 @@ private val Night = darkColorScheme(
     onBackground = InkText,
     surface = Ink,
     onSurface = InkText,
-    surfaceContainer = InkRaised,
-    surfaceContainerHigh = InkRaised,
+    surfaceContainerLow = InkGroup,
+    surfaceContainer = InkItem,
+    surfaceContainerHigh = InkTonal,
     surfaceContainerHighest = InkSelected,
-    secondaryContainer = InkText,
-    onSecondaryContainer = Ink,
+    secondaryContainer = InkSelected,
+    onSecondaryContainer = InkText,
     outline = InkText.copy(alpha = 0.6f),
     outlineVariant = InkText.copy(alpha = 0.35f),
 )
 
 private val Day = lightColorScheme(
     primary = PaperBrass,
-    onPrimary = PaperRaised,
+    onPrimary = PaperItem,
     background = Paper,
     onBackground = PaperText,
     surface = Paper,
     onSurface = PaperText,
-    surfaceContainer = PaperRaised,
-    surfaceContainerHigh = PaperRaised,
+    surfaceContainerLow = PaperGroup,
+    surfaceContainer = PaperItem,
+    surfaceContainerHigh = PaperTonal,
     surfaceContainerHighest = PaperSelected,
-    secondaryContainer = PaperText,
-    onSecondaryContainer = Paper,
+    secondaryContainer = PaperSelected,
+    onSecondaryContainer = PaperText,
     outline = PaperText.copy(alpha = 0.6f),
     outlineVariant = PaperText.copy(alpha = 0.35f),
 )

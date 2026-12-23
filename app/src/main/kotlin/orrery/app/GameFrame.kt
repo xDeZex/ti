@@ -14,17 +14,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Destinations
+import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalRail
+import orrery.app.ui.design.MenuAct
+import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Problem
+import orrery.app.ui.design.StageBar
+import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.UndoBar
 import orrery.app.ui.design.Window
+import orrery.game.log.GameState
+import orrery.game.round.Phase
+import orrery.game.score.custodiansTaken
+import orrery.game.score.isOver
 
 private val DESTINATIONS =
     listOf("Now" to Screen.Now, "Score" to Screen.Score, "Players" to Screen.Players, "Tools" to Screen.Tools)
 
 /**
- * What stands around every screen of a game but the table view: the four destinations and the undo bar. What the
- * keyboard leaves of the height is for the field and what it finds.
+ * What stands around every screen of a game but the table view: where the evening is on top, or the way back from a
+ * tool, and the undo bar and the four destinations below. What the keyboard leaves of the height is for the field and
+ * what it finds.
+ *
+ * @param destination the one that is marked: [screen] itself, or what the tool on it was opened from
+ * @param onOpen opens a tool from Now's bar, so that back returns to Now
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -34,19 +47,24 @@ fun GameFrame(
     onSwitch: (Screen.InGame) -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    destination: Screen.Destination = screen as? Screen.Destination ?: Screen.Tools,
+    onOpen: (Screen.InGame) -> Unit = {},
+    onBack: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    // A tool opened from Tools still belongs to it.
-    val selected = DESTINATIONS.indexOfFirst { it.second == screen }.takeIf { it >= 0 } ?: DESTINATIONS.lastIndex
     val destinations = @Composable {
+        val selected = DESTINATIONS.indexOfFirst { it.second == destination }
         Destinations(DESTINATIONS.map { it.first }, selected) { onSwitch(DESTINATIONS[it].second) }
     }
     Window {
         val rail = LocalRail.current
         val typing = WindowInsets.isImeVisible
+        // A low window has no height left over for a bar while the keyboard is up.
+        val crowded = typing && LocalLow.current
         Row(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (rail) destinations()
             Column(Modifier.weight(1f)) {
+                if (!crowded) TopOfGame(session.game, screen, onOpen, onBack)
                 session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp)) }
                 Box(Modifier.weight(1f)) { content() }
                 if (!typing) UndoBar(session.undo, session.redo, onUndo, onRedo)
@@ -54,4 +72,46 @@ fun GameFrame(
             }
         }
     }
+}
+
+/** Every screen says the round and the phase: a destination in the stage bar, a tool under its title. */
+@Composable
+private fun TopOfGame(game: GameState, screen: Screen.InGame, onOpen: (Screen.InGame) -> Unit, onBack: () -> Unit) {
+    val round = game.round.number
+    val phase = game.round.phase
+    val title = toolTitle(screen)
+    if (title != null) {
+        TopBar(title, onBack, support = "Round $round · ${phase.name}")
+    } else {
+        val phases = stagePhases(game)
+        StageBar(
+            round = round,
+            phases = phases.map { it.name },
+            current = phases.indexOf(phase),
+            note = "Paused".takeIf { game.clock.paused && !game.isOver() },
+            actions = if (screen == Screen.Now) lookUps(onOpen) else emptyList(),
+        )
+    }
+}
+
+/** The stops of the round in the stage bar: before the custodians are taken it has no agenda to lead to. */
+internal fun stagePhases(game: GameState): List<Phase> =
+    Phase.entries.filter { it != Phase.Agenda || game.round.phase == it || game.custodiansTaken() }
+
+/** What the table reaches for in the middle of a turn, one tap from Now. */
+private fun lookUps(onOpen: (Screen.InGame) -> Unit) = listOf(
+    MenuAct("Table view", OrreryIcons.Table) { onOpen(Screen.Table) },
+    MenuAct("Combat odds", OrreryIcons.Combat) { onOpen(Screen.Combat) },
+    MenuAct("Rules", OrreryIcons.Rules) { onOpen(Screen.Reference) },
+)
+
+/** Null for a destination, and for the table view, which has no frame. */
+private fun toolTitle(screen: Screen.InGame): String? = when (screen) {
+    Screen.Combat -> "Combat odds"
+    Screen.Reference -> "Reference"
+    Screen.Laws -> "Laws"
+    Screen.Frontier -> "Expedition"
+    Screen.Timeline -> "Timeline"
+    Screen.Seats -> "Seats"
+    Screen.Now, Screen.Score, Screen.Players, Screen.Tools, Screen.Table -> null
 }

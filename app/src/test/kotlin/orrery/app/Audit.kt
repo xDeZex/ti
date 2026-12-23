@@ -18,12 +18,17 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.test.assertTrue
+import orrery.app.ui.design.Brass
+import orrery.app.ui.design.Grouped
 
 /** Shows every [Shell] in the day theme, whatever the app has chosen. */
 internal var auditDay by mutableStateOf(false)
@@ -45,6 +50,42 @@ internal fun SemanticsNodeInteraction.faintTexts(covered: String? = null): List<
     (fetchSemanticsNode().root as RootForTest).let {
         faintTexts(it.drawn(), it.semanticsOwner.unmergedRootSemanticsNode, covered)
     }
+
+/** R1 of docs/UX.md: at most one brass button in this window, one line when there are more. */
+internal fun SemanticsNodeInteraction.extraBrass(): List<String> {
+    val brass = unmergedRoot().all().filter { Brass in it.config }
+    if (brass.size <= 1) return emptyList()
+    return listOf("${brass.size} brass buttons: " + brass.joinToString { "\"${it.spoken}\"" })
+}
+
+/** R15: what can be tapped on the bare background, outside every group, dock and bar, one line each. */
+internal fun SemanticsNodeInteraction.ungrouped(): List<String> =
+    unmergedRoot().loose().map { "\"${it.spoken}\" stands in no group" }
+
+/** A dialog and a sheet of its own are windows of their own, so each root is judged by itself. */
+fun ComposeContentTestRule.assertOneBrass() = assertInEveryWindow { it.extraBrass() }
+
+/** See [ungrouped]. */
+fun ComposeContentTestRule.assertGrouped() = assertInEveryWindow { it.ungrouped() }
+
+private fun ComposeContentTestRule.assertInEveryWindow(faults: (SemanticsNodeInteraction) -> List<String>) {
+    val windows = onAllNodes(isRoot())
+    val found = List(windows.fetchSemanticsNodes().size) { faults(windows[it]) }.flatten()
+    assertTrue(found.isEmpty(), found.joinToString("\n", prefix = "\n"))
+}
+
+/** Unmerged, so that what lies inside something that can be tapped as a whole is seen too. */
+private fun SemanticsNodeInteraction.unmergedRoot(): SemanticsNode =
+    (fetchSemanticsNode().root as RootForTest).semanticsOwner.unmergedRootSemanticsNode
+
+private fun SemanticsNode.loose(grouped: Boolean = false): List<SemanticsNode> {
+    val here = listOfNotNull(takeIf { !grouped && SemanticsActions.OnClick in config })
+    return here + children.flatMap { it.loose(grouped || Grouped in config) }
+}
+
+/** The label of this, or of the first thing in it that has one. */
+private val SemanticsNode.spoken: String
+    get() = all().map { it.label }.firstOrNull { it != "unnamed" } ?: "unnamed"
 
 /** The view this is in, drawn anew: `captureToImage` waits for a frame that never comes under Robolectric. */
 private fun RootForTest.drawn(): PixelMap {

@@ -24,7 +24,6 @@ import orrery.game.setup.seatsPlaying
 fun FrontierScreen(state: GameState, onAct: (Command) -> Unit, random: Random = Random.Default) {
     if (!state.setup.ruleset.hasExpedition) {
         ScrollingPane {
-            Text("Expedition", style = MaterialTheme.typography.headlineLarge)
             Text("This game is played without Thunder's Edge.", style = MaterialTheme.typography.bodyLarge)
         }
         return
@@ -49,7 +48,6 @@ private fun Expedition(state: GameState, onAct: (Command) -> Unit) {
     // The id of the slice that is asking who claims it.
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
 
-    Text("Expedition", style = MaterialTheme.typography.headlineLarge)
     Text(
         "${slices.count { it.claimant != null }} of ${slices.size} slices claimed. " +
             "One may be claimed at the end of a turn.",

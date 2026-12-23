@@ -1,76 +1,92 @@
 package orrery.app.ui.now
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import orrery.app.ui.design.LocalExpanded
-import orrery.app.ui.design.QuietButton
-import orrery.app.ui.design.SeatGlyph
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import orrery.app.ui.design.SeatRow
+import orrery.app.ui.design.SeatState
+import orrery.app.ui.design.Section
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.log.GameState
+import orrery.game.round.Phase
+import orrery.game.round.activeSeat
 import orrery.game.round.cardsOf
+import orrery.game.round.nextSeat
+import orrery.game.round.picksToCome
 import orrery.game.round.seatsInOrder
 import orrery.game.round.zeroToken
+import orrery.game.score.isOver
+import orrery.game.score.points
 import orrery.game.setup.isEliminated
 
-/** As many seats as stand above the buttons of a turn in one column on a tablet. */
-private const val ONE_COLUMN = 4
-
 /**
- * Every seat in turn order with what decides it: its strategy cards, and which of them are used. The eliminated ones
- * come last. In an expanded window an order too long for one column goes down one and then the other.
+ * Every seat in turn order with its points and what decides its place: its strategy cards, and which of them are used.
+ * The eliminated ones come last. Whoever's turn or pick it is has the brass outline. A game that is over
+ * lists them by their points.
  */
 @Composable
-internal fun SeatOrder(state: GameState) {
-    val seats = state.seatsInOrder()
-    val columns = if (LocalExpanded.current && seats.size > ONE_COLUMN) 2 else 1
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        seats.chunked((seats.size + columns - 1) / columns).forEach { column ->
-            // Read out one column after the other as well.
-            Column(Modifier.weight(1f).semantics { isTraversalGroup = true }, Arrangement.spacedBy(16.dp)) {
-                column.forEach { SeatInOrder(state, it) }
-            }
+internal fun SeatOrder(state: GameState, onPlayer: ((SeatId) -> Unit)?, title: String? = state.seatsTitle()) {
+    val seats = if (state.isOver()) state.seatsByPoints() else state.seatsInOrder()
+    val active = state.activeSeat() ?: state.picksToCome().firstOrNull()
+    val next = state.nextSeat() ?: state.picksToCome().firstOrNull { it != active }
+    val row = remember { BringIntoViewRequester() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    FollowActive(seats.indexOfFirst { it.id == active }, row) { size }
+    Section(title) {
+        seats.forEach { seat ->
+            SeatRow(
+                seat,
+                state.standing(seat.id, active, next),
+                if (seat.id == active) Modifier.bringIntoViewRequester(row).onSizeChanged { size = it } else Modifier,
+                support = state.holdings(seat.id),
+                points = state.points(seat.id),
+                onClick = onPlayer?.let { open -> { open(seat.id) } },
+                pointsDescription = true,
+            )
         }
     }
 }
 
+/** Keeps the active row in sight, and the one after it, in a list that is longer than the screen. */
 @Composable
-private fun SeatInOrder(state: GameState, seat: Seat) =
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        SeatGlyph(seat.color, Modifier.size(28.dp))
-        Column {
-            Text(seat.name, style = MaterialTheme.typography.titleLarge)
-            val holds = holdings(state, seat.id)
-            if (holds.isNotEmpty()) Text(holds, style = MaterialTheme.typography.bodyLarge)
-        }
-    }
+private fun FollowActive(index: Int, row: BringIntoViewRequester, size: () -> IntSize) = LaunchedEffect(index) {
+    if (index < 0) return@LaunchedEffect
+    withFrameNanos {} // The row is laid out by then.
+    row.bringIntoView(size().run { Rect(0f, 0f, width.toFloat(), height * 2f) })
+}
 
-private fun holdings(state: GameState, seat: SeatId): String = buildList {
-    if (state.isEliminated(seat)) return "eliminated"
-    if (seat == state.zeroToken()) add("0 token")
-    state.cardsOf(seat).forEach { card ->
-        add("${card.initiative} ${card.name}" + if (card.id in state.round.played) " (used)" else "")
-    }
-    if (seat in state.round.passed) add("passed")
-}.joinToString(" · ")
+/** The winner first, also where another seat has as many points. */
+private fun GameState.seatsByPoints(): List<Seat> =
+    setup.seats.sortedWith(compareByDescending<Seat> { it.id == score.winner }.thenByDescending { points(it.id) })
 
-/** One tap on the seat that is meant. */
-@Composable
-internal fun SeatChoice(seats: List<Seat>, onChoose: (SeatId) -> Unit) = FlowRow(
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-) {
-    seats.forEach { seat -> QuietButton(seat.name, { onChoose(seat.id) }) }
+private fun GameState.seatsTitle() = when {
+    isOver() -> "Points"
+    round.phase == Phase.Action -> "Turn order"
+    else -> "Players"
+}
+
+private fun GameState.standing(seat: SeatId, active: SeatId?, next: SeatId?): SeatState = when {
+    isEliminated(seat) -> SeatState.Out
+    seat == active -> SeatState.Active
+    seat == next -> SeatState.Next
+    seat in round.passed && !isOver() -> SeatState.Passed
+    else -> SeatState.Waiting
+}
+
+private fun GameState.holdings(seat: SeatId): String? {
+    if (isEliminated(seat)) return null
+    val token = "0 token".takeIf { seat == zeroToken() }
+    val cards = cardsOf(seat).map { "${it.initiative} ${it.name}" + if (it.id in round.played) " (used)" else "" }
+    return (listOfNotNull(token) + cards).joinToString(" · ").ifEmpty { null }
 }

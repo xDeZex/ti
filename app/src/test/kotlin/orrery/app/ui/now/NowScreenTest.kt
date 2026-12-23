@@ -4,13 +4,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -18,7 +23,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.DpRect
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,11 +40,15 @@ import orrery.app.PHONE_SIDEWAYS_INSET
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
+import orrery.app.assertGrouped
 import orrery.app.assertInReach
+import orrery.app.assertOneBrass
 import orrery.app.assertWhole
+import orrery.app.ui.design.Brass
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.Window
 import orrery.catalog.StrategyCardId
+import orrery.game.agenda.Choice
 import orrery.game.event.GameEvent
 import orrery.game.event.NaaluTokenSet
 import orrery.game.event.PhaseEntered
@@ -44,12 +56,18 @@ import orrery.game.event.SecondariesClosed
 import orrery.game.event.SecondaryAnswered
 import orrery.game.event.SpeakerSet
 import orrery.game.event.StrategyCardPlayed
+import orrery.game.log.setPassed
 import orrery.game.round.Phase
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.Script
+import orrery.testkit.agendaPhase
 import orrery.testkit.game
+import orrery.testkit.openAgenda
+import orrery.testkit.openCard
+import orrery.testkit.resolve
+import orrery.testkit.vote
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
@@ -59,8 +77,12 @@ class NowScreenTest {
 
     private val acts = mutableListOf<List<GameEvent>>()
 
-    private fun show(play: Script) = compose.setContent {
-        OrreryTheme { Window { NowScreen(play.state, { acts += play.state.it() }, agenda = { Text("agenda slot") }) } }
+    private fun show(play: Script, side: Boolean = true) = compose.setContent {
+        OrreryTheme {
+            Window {
+                NowScreen(play.state, { acts += play.state.it() }, agenda = { Text("agenda slot") }, side = side)
+            }
+        }
     }
 
     /** Anna has 1 and 8, Ben 2 and 3, Cleo 4 and 5. */
@@ -83,7 +105,7 @@ class NowScreenTest {
         compose.setContent { Shell(app) }
         // The headline comes first, then the seats in their order.
         compose.onAllNodesWithText("Ben").onFirst().assertWhole()
-        compose.onNodeWithContentDescription("Ben's turn, then Cleo").assertWhole()
+        compose.onNodeWithText("Next: Cleo").assertWhole()
         listOf("Play Diplomacy", "Play Politics", "Pass", "End turn", "Undo: Anna ended turn", "Redo").forEach {
             compose.onNodeWithText(it).assertInReach()
         }
@@ -99,35 +121,164 @@ class NowScreenTest {
         }
     }
 
-    /** In turn order; the holdings, as the names stand on the score too. */
-    private val order = listOf("1 Leadership", "2 Diplomacy", "3 Politics", "4 Construction", "5 Trade", "6 Warfare")
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun `on its side a phone still shows two of the seats`() {
+        compose.setContent { Shell(Device().start(dealt { endTurn() }, Screen.Now)) }
+        val rows = compose.onAllNodes(hasContentDescription(" has ", substring = true), useUnmergedTree = true)
+        val shown = rows.fetchSemanticsNodes().count { it.boundsInRoot.height >= it.size.height * 0.98f }
+        assertTrue(shown >= 2, "$shown seats in sight")
+    }
+
+    private val names = listOf("Anna", "Ben", "Cleo", "Dan", "Eve", "Finn")
 
     private fun sixTurns() = game(seats = 6, startIn = Phase.Strategy) {
         pick(1, 2, 3, 4, 5, 6)
         startActionPhase()
+        points(BEN, 5)
     }
 
-    private fun place(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
+    /** The points of a seat stand on its row. */
+    private fun place(name: String): DpRect =
+        compose.onNode(hasContentDescription("$name has", substring = true), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+
+    private fun assertInTurnOrder() {
+        assertEquals(1, names.map { place(it).right }.distinct().size)
+        assertEquals(names, names.sortedBy { place(it).top })
+    }
 
     @Test
     @Config(qualifiers = TABLET)
-    fun `a tablet shows all six in turn order, down one column and then the other`() {
-        val app = Device().start(sixTurns(), Screen.Now)
-        compose.setContent { Shell(app) }
-        order.forEach { compose.onNodeWithText(it).assertWhole() }
-        order.chunked(3).forEach { column ->
-            assertEquals(1, column.map { place(it).left }.distinct().size)
-            assertEquals(column, column.sortedBy { place(it).top })
-        }
-        assertTrue(place(order[2]).right < place(order[3]).left)
-        assertEquals(place(order[0]).top, place(order[3]).top)
+    fun `a tablet shows all six in turn order beside the turn`() {
+        compose.setContent { Shell(Device().start(sixTurns(), Screen.Now)) }
+        assertInTurnOrder()
+        assertTrue(compose.onNodeWithText("End turn").getUnclippedBoundsInRoot().right < place("Anna").left)
+        compose.onNodeWithContentDescription("Anna's turn, then Ben").assertWhole()
+        assertBareSide(names)
+        compose.assertOneBrass()
+        compose.assertGrouped()
     }
 
     @Test
-    fun `a phone keeps the turn order in one column`() {
-        show(sixTurns())
-        assertEquals(1, order.map { place(it).left }.distinct().size)
-        assertEquals(order, order.sortedBy { place(it).top })
+    @Config(qualifiers = TABLET)
+    fun `without a side pane the seats stand under the turn`() {
+        show(sixTurns(), side = false)
+        assertInTurnOrder()
+        compose.onNodeWithText("End turn").assertIsDisplayed()
+        assertTrue(place("Anna").left < compose.onNodeWithText("End turn").getUnclippedBoundsInRoot().right)
+    }
+
+    /** Beside the phase stands what tells how the game is, never the score screen with its corrections. */
+    private fun assertBareSide(pointsOf: List<String> = emptyList()) {
+        compose.onNodeWithText("Adjust by hand").assertDoesNotExist()
+        compose.onNodeWithText("Reveal objective").assertDoesNotExist()
+        compose.onAllNodes(hasContentDescription(" plus 1", substring = true)).assertCountEquals(0)
+        pointsOf.forEach { compose.onNodeWithContentDescription("$it has", substring = true).assertExists() }
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `a tablet shows the seats beside the picks`() {
+        compose.setContent { Shell(Device().start(game(seats = 3, startIn = Phase.Strategy) { pick(1) }, Screen.Now)) }
+        compose.onNodeWithText("Ben picks").assertIsDisplayed()
+        assertBareSide(listOf("Anna", "Ben", "Cleo"))
+        compose.assertOneBrass()
+        compose.assertGrouped()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `a tablet shows the seats beside the secondaries`() {
+        compose.setContent { Shell(Device().start(dealt { play(8) }, Screen.Now)) }
+        assertBareSide(listOf("Anna", "Ben", "Cleo"))
+        compose.assertOneBrass()
+        compose.assertGrouped()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `a tablet shows the votes and the laws beside the agenda`() {
+        val play = game(seats = 3) {
+            agendaPhase()
+            openCard("minister_war")
+            resolve(Choice.Player(CLEO))
+            openAgenda("Test motion")
+            vote(Choice.For, 3)
+        }
+        compose.setContent { Shell(Device().start(play, Screen.Now)) }
+        assertBareSide()
+        listOf("Voting order", "3 For", "Laws in play", "Minister of War").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+        compose.assertOneBrass()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `eight long names can be told apart, and End turn is whole`() {
+        compose.setContent { Shell(Device().start(crowded(), Screen.Now)) }
+        repeat(8) { index ->
+            val written = compose.onAllNodesWithText("Bartholomew the ${index + 1}th", useUnmergedTree = true)
+            val nodes = written.fetchSemanticsNodes()
+            assertTrue(nodes.isNotEmpty())
+            nodes.forEach { node ->
+                val results = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+                assertFalse(results.single().run { isLineEllipsized(lineCount - 1) })
+            }
+        }
+        compose.onNodeWithText("End turn").assertWhole()
+    }
+
+    @Test
+    fun `a phone shows whose turn it is and every seat's points in turn order`() {
+        val app = Device().start(sixTurns(), Screen.Now)
+        compose.setContent { Shell(app) }
+        assertInTurnOrder()
+        compose.onNodeWithText("Next: Ben").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Ben has 5").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("Anna") and isSelected()).assertExists()
+        compose.assertOneBrass()
+        compose.assertGrouped()
+        compose.onNodeWithContentDescription("Ben has 5").performClick()
+        assertEquals(Screen.Players, app.navigator.current)
+    }
+
+    @Test
+    fun `the last of eight is brought into view when its turn comes`() {
+        val play = game(seats = 8)
+        var state by mutableStateOf(play.state)
+        compose.setContent { OrreryTheme { Window { NowScreen(state, {}, agenda = {}) } } }
+        repeat(7) { play.endTurn() }
+        compose.runOnIdle { state = play.state }
+        compose.onNodeWithContentDescription("Hugo has 0", useUnmergedTree = true).assertIsDisplayed()
+        play.endTurn()
+        compose.runOnIdle { state = play.state }
+        compose.onNodeWithContentDescription("Anna has 0", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Next: Ben").assertIsDisplayed()
+    }
+
+    @Test
+    fun `after its strategy card a seat is told to end the turn`() {
+        show(
+            dealt {
+                play(1)
+                everyonesDone()
+            },
+        )
+        compose.onNodeWithText("Leadership is resolved. End the turn.").assertIsDisplayed()
+        compose.onNodeWithText("Play Imperial").assertDoesNotExist()
+    }
+
+    @Test
+    fun `with everyone passed the status phase is next`() {
+        show(game(seats = 3) { listOf(ANNA, BEN, CLEO).forEach { seat -> act { setPassed(seat, true) } } })
+        compose.onNodeWithText("Everyone has passed").assertIsDisplayed()
+        compose.assertOneBrass()
+        compose.assertGrouped()
+        compose.onNodeWithText("Status phase").performClick()
+        assertEquals(listOf<List<GameEvent>>(listOf(PhaseEntered(Phase.Status))), acts)
     }
 
     @Test
@@ -174,6 +325,9 @@ class NowScreenTest {
             },
         )
         compose.onNodeWithText("Who is the new speaker?").assertIsDisplayed()
+        compose.onNodeWithText("First: who is the new speaker?").assertIsDisplayed()
+        // Quiet while something else comes first.
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(Brass), useUnmergedTree = true).assertCountEquals(0)
         // Anna is the speaker, so she is not offered; the tile of the follower shows the same name.
         compose.onAllNodesWithText("Cleo").filterToOne(hasClickAction()).performClick()
         assertEquals(listOf<List<GameEvent>>(listOf(SpeakerSet(CLEO))), acts)
@@ -203,15 +357,33 @@ class NowScreenTest {
     @Test
     fun `the last pass leads to the status phase`() {
         show(game(seats = 3) { repeat(3) { pass() } })
-        compose.onNodeWithText("Round 1 · Status").assertIsDisplayed()
+        compose.onNodeWithText("1 · Score objectives").assertIsDisplayed()
     }
 
     @Test
     fun `the agenda phase shows the agenda panel`() {
         show(game(seats = 3) { act { listOf(PhaseEntered(Phase.Agenda)) } })
         compose.onNodeWithText("agenda slot").assertIsDisplayed()
-        compose.onNodeWithText("Start round 2").performClick()
-        assertEquals(listOf<List<GameEvent>>(listOf(PhaseEntered(Phase.Strategy))), acts)
+    }
+
+    @Test
+    fun `the action phase can start with picks to come, at the end of the screen`() {
+        show(game(seats = 3, startIn = Phase.Strategy) { pick(1) })
+        compose.onNodeWithText("Ben picks a strategy card").assertIsDisplayed()
+        compose.onNodeWithContentDescription("1 Leadership, taken by Anna").assertIsNotEnabled()
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(Brass), useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText("Start action phase").performScrollTo().performClick()
+        assertEquals(listOf<List<GameEvent>>(listOf(PhaseEntered(Phase.Action))), acts)
+    }
+
+    @Test
+    fun `a game that is over leads on to its summary`() {
+        val app = Device().start(game(seats = 3) { endGame(BEN) }, Screen.Now)
+        compose.setContent { Shell(app) }
+        compose.assertOneBrass()
+        compose.assertGrouped()
+        compose.onNodeWithText("Game summary").assertInReach().performClick()
+        assertEquals(Screen.Timeline, app.navigator.current)
     }
 
     @Test
