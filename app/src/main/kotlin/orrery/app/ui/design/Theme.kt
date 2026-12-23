@@ -32,6 +32,7 @@ private val Night = darkColorScheme(
     onSurface = InkText,
     surfaceContainer = InkRaised,
     outline = InkText.copy(alpha = 0.6f),
+    outlineVariant = InkText.copy(alpha = 0.35f),
 )
 
 private val Day = lightColorScheme(
@@ -43,6 +44,7 @@ private val Day = lightColorScheme(
     onSurface = PaperText,
     surfaceContainer = PaperRaised,
     outline = PaperText.copy(alpha = 0.6f),
+    outlineVariant = PaperText.copy(alpha = 0.35f),
 )
 
 private val Barlow = FontFamily(

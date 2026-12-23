@@ -1,7 +1,7 @@
 package orrery.app.ui.design
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -35,7 +35,7 @@ fun InitiativeRing(
     val tints = order.map { playerColor(it.color) }
     val turn = order.firstOrNull { it.id == active }?.let { "${it.name}'s turn" } ?: "No one's turn"
     val after = order.firstOrNull { it.id == next }?.let { ", then ${it.name}" }.orEmpty()
-    Canvas(modifier.defaultMinSize(96.dp, 96.dp).semantics { contentDescription = turn + after }) {
+    Canvas(modifier.size(96.dp).semantics { contentDescription = turn + after }) {
         if (order.isEmpty()) return@Canvas
         val radius = size.minDimension / 2
         val band = radius * 0.17f

@@ -33,6 +33,6 @@ internal fun Key(
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
         contentPadding = PaddingValues(0.dp),
     ) {
-        Text(text, maxLines = 1, style = MaterialTheme.typography.titleLarge)
+        Text(text, maxLines = 1, style = MaterialTheme.typography.headlineSmall)
     }
 }

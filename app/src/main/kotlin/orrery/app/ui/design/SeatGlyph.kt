@@ -1,7 +1,7 @@
 package orrery.app.ui.design
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -23,7 +23,7 @@ import orrery.game.PlayerColor
 @Composable
 fun SeatGlyph(color: PlayerColor, modifier: Modifier = Modifier) {
     val tint = playerColor(color)
-    Canvas(modifier.defaultMinSize(24.dp, 24.dp)) { drawGlyph(color, tint, center, size.minDimension) }
+    Canvas(modifier.size(24.dp)) { drawGlyph(color, tint, center, size.minDimension) }
 }
 
 /** The glyph of [player] in a square of [side] pixels around [center]; only its outline when not [filled]. */
