@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.AdviceSheet
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.Window
 import orrery.catalog.Ruleset
 import orrery.game.event.GameEvent
@@ -28,7 +30,8 @@ private class Waiting(val command: Command, val advice: List<Advice>, val game: 
 
 /**
  * Gives [content] the way to act in a game. An act that [advice] speaks against waits under a sheet for "Anyway" or
- * "Cancel"; a change of the game or of [screen] drops it, because it was meant for what was there before.
+ * "Cancel"; a change of the game or of [screen] drops it, because it was meant for what was there before. [content] is
+ * also told through [LocalReadOnly] that the game takes no acts.
  */
 @Composable
 fun AdviceGate(
@@ -55,7 +58,7 @@ fun AdviceGate(
     // The sheet stands outside the frame of the game, and its buttons are a tablet's on a tablet too.
     Window {
         Box(Modifier.fillMaxSize()) {
-            content(act)
+            CompositionLocalProvider(LocalReadOnly provides (drawn?.readOnly == true)) { content(act) }
             // After the content, so that back closes the sheet and not the screen under it.
             BackHandler(enabled = shown != null) { waiting = null }
             if (shown != null) {

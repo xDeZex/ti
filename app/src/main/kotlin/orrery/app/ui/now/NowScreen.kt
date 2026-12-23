@@ -101,6 +101,7 @@ private fun OverPanel(
     } else {
         null
     },
+    leads = true,
 ) {
     StageHead(winner.doing("has won"), support = state.factionName(winner.id), next = null)
     if (!beside) SeatOrder(state, onPlayer)

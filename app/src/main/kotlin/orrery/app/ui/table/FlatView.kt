@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.Rotated
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatTile
@@ -126,10 +127,14 @@ private fun actHeight(): Dp = max(touchTarget(), textHeight(expanded = 48, compa
 private fun depth(state: GameState, edge: List<Seat>): Dp {
     val header = max(touchTarget(), textHeight(expanded = 88, compact = 50) + 16.dp)
     val resting = max(if (LocalExpanded.current) 188.dp else 72.dp, header)
-    val active = edge.find { it.id == state.activeSeat() } ?: return resting
+    val active = edge.find { it.id == state.actingSeat() } ?: return resting
     val rows = if (state.playableCards(active.id).isEmpty()) 1 else 2
     return max(resting, header + actHeight() * rows + space() * rows + 8.dp)
 }
+
+/** The seat whose tile holds its turn's acts: the active one, but none in a game that drops them. */
+@Composable
+private fun GameState.actingSeat(): SeatId? = activeSeat().takeUnless { LocalReadOnly.current }
 
 /** The quarter turns, clockwise, that face each edge. */
 private const val BOTTOM = 0
@@ -184,7 +189,7 @@ private fun EdgeTile(state: GameState, seat: Seat, now: Long, onAct: (Command) -
             listOfNotNull(next, spell(state.seatTime(seat.id, now))).joinToString(" · ")
         },
         out = out,
-        below = if (active) ({ EdgeActs(state, seat.id, onAct) }) else null,
+        below = if (seat.id == state.actingSeat()) ({ EdgeActs(state, seat.id, onAct) }) else null,
     ) {
         Text(
             "${state.points(seat.id)}",

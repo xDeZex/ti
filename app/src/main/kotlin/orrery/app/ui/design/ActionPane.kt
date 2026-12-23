@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -34,6 +35,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
+/**
+ * The game on the screen drops every act, so none is offered and no hint asks for one. What only leads elsewhere stays.
+ */
+val LocalReadOnly = compositionLocalOf { false }
+
 /** What the dock is built of: things to play above, and the act that moves the evening on below. */
 interface DockScope {
     /** Equally wide tiles on one line, or on two where one would be too narrow to read. */
@@ -49,7 +55,8 @@ interface DockScope {
  * [content] scrolls, and what can be done now stays in reach in the [dock] below it. [hint] says what the dock waits
  * for; it is shown also without a dock. While [busy], as during a handover, the dock takes no taps, so that a double
  * tap cannot act for the next player. [head] stays above what scrolls: whose turn it is must not leave the screen.
- * Content that fits itself to the height it gets, such as a drawing, does not scroll ([scrolls]).
+ * Content that fits itself to the height it gets, such as a drawing, does not scroll ([scrolls]). A game that is only
+ * looked at has neither dock nor hint, unless the dock only [leads] to another screen.
  */
 @Composable
 fun ActionPane(
@@ -58,6 +65,7 @@ fun ActionPane(
     busy: Boolean = false,
     head: (@Composable () -> Unit)? = null,
     scrolls: Boolean = true,
+    leads: Boolean = false,
     content: @Composable ColumnScope.(expanded: Boolean) -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
     val edge = if (LocalLow.current) 8.dp else 16.dp
@@ -76,9 +84,7 @@ fun ActionPane(
             .padding(horizontal = sideMargin(), vertical = edge),
         Arrangement.spacedBy(24.dp),
     ) { content(expanded) }
-    if (dock != null ||
-        hint != null
-    ) {
+    if ((dock != null || hint != null) && (leads || !LocalReadOnly.current)) {
         Dock(dock, hint, busy, continues = { scrolls && scroll.maxValue - scroll.value > below })
     }
 }

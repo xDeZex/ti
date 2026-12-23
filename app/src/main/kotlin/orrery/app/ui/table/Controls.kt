@@ -23,6 +23,7 @@ import orrery.app.lowBattery
 import orrery.app.stagePhases
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.StageBar
 import orrery.app.ui.design.TextAction
@@ -87,7 +88,7 @@ internal fun Controls(
     rest: Boolean,
 ) = FlowRow(Modifier.grouped().padding(horizontal = 4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
     if (way) Control("Leave table view", OrreryIcons.Back, onClick = onBack)
-    if (rest && !state.clock.paused && !state.isOver()) {
+    if (rest && !state.clock.paused && !state.isOver() && !LocalReadOnly.current) {
         Control("Pause", OrreryIcons.Pause) { onAct { pauseClock() } }
     }
     if (way && room) {

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatTile
 import orrery.app.ui.design.grouped
@@ -164,6 +165,7 @@ private fun Seats(state: GameState, now: Long, modifier: Modifier) = Column(
 /** The dock: what can be played, and the turn's end. In a low window all of it on one line. */
 @Composable
 private fun TurnButtons(state: GameState, active: Seat, onAct: (Command) -> Unit) {
+    if (LocalReadOnly.current) return
     val dock = Modifier.grouped().background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium)
     val gap = Arrangement.spacedBy(8.dp)
     val type = MaterialTheme.typography
