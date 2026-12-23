@@ -27,20 +27,24 @@ fun GameState.setEliminated(seat: SeatId, eliminated: Boolean): List<GameEvent> 
     return if (eliminated) leaving(set) else keepingTurn(listOf(set))
 }
 
-private fun GameState.leaving(set: EliminatedSet): List<GameEvent> = buildList {
-    add(set)
-    val left = after(listOf(set))
-    if (speaker() == set.seat) {
-        left.nextPlayingAfter(set.seat)?.let { add(SpeakerSet(it)) }
-    }
-    val next = nextSeat().takeIf { activeSeat() == set.seat }
-    val action = round.strategicAction
-    if (next != null) {
-        add(ActiveSeatSet(next))
-    } else if (action != null) {
-        val after = after(toList())
-        if (action.seat == set.seat || (after.secondariesOwed().isEmpty() && !after.speakerOwed())) {
-            add(SecondariesClosed)
+private fun GameState.leaving(set: EliminatedSet): List<GameEvent> {
+    val onTurn = activeSeat() == set.seat
+    val events = buildList {
+        add(set)
+        val left = after(listOf(set))
+        if (speaker() == set.seat) {
+            left.nextPlayingAfter(set.seat)?.let { add(SpeakerSet(it)) }
+        }
+        val next = nextSeat().takeIf { onTurn }
+        val action = round.strategicAction
+        if (next != null) {
+            add(ActiveSeatSet(next))
+        } else if (action != null) {
+            val after = after(toList())
+            if (action.seat == set.seat || (after.secondariesOwed().isEmpty() && !after.speakerOwed())) {
+                add(SecondariesClosed)
+            }
         }
     }
+    return if (onTurn) events else keepingTurn(events)
 }

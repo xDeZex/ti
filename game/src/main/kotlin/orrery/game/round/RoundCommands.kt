@@ -95,9 +95,12 @@ fun GameState.answerSecondary(seat: SeatId, used: Boolean): List<GameEvent> =
 fun GameState.closeSecondaries(): List<GameEvent> =
     if (isOver() || round.strategicAction == null) emptyList() else listOf(SecondariesClosed)
 
-/** [seat] gets the speaker token, unless it has it. */
-fun GameState.giveSpeaker(seat: SeatId): List<GameEvent> =
-    if (isOver() || !isPlaying(seat) || seat == speaker()) emptyList() else listOf(SpeakerSet(seat))
+/** [seat] gets the speaker token, unless it has it. The first turn follows the token; once [turnsBegun] it stays. */
+fun GameState.giveSpeaker(seat: SeatId): List<GameEvent> {
+    if (isOver() || !isPlaying(seat) || seat == speaker()) return emptyList()
+    val set = listOf(SpeakerSet(seat))
+    return if (turnsBegun()) keepingTurn(set) else set
+}
 
 /** [seat] gets the token with initiative 0, unless it has it. Null takes back a token someone was given. */
 fun GameState.giveZeroToken(seat: SeatId?): List<GameEvent> {

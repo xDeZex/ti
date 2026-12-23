@@ -15,6 +15,7 @@ import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
+import orrery.testkit.DAN
 import orrery.testkit.Script
 import orrery.testkit.game
 
@@ -117,6 +118,22 @@ class InitiativeTest {
             startActionPhase()
             act { giveSpeaker(BEN) }
         }
+        assertEquals(BEN, play.state.activeSeat())
+    }
+
+    @Test
+    fun `once a turn has ended the speaker token does not move the turn`() {
+        // Only Anna has a card; the others follow clockwise from the speaker.
+        val play = game(seats = 4, startIn = Phase.Strategy) {
+            pick(1)
+            startActionPhase()
+            endTurn()
+        }
+        assertEquals(BEN, play.state.activeSeat())
+
+        play.act { giveSpeaker(DAN) }
+
+        assertEquals(DAN, play.state.speaker())
         assertEquals(BEN, play.state.activeSeat())
     }
 

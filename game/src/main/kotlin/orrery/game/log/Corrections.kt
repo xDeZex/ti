@@ -27,20 +27,17 @@ fun GameState.setActiveSeat(seat: SeatId): List<GameEvent> =
 
 /**
  * [seat] has passed, or is back in the round; in the action phase. A seat put back in leaves the turn where it is.
- * Where passing moves the turn on from a seat that has played its strategy card, the next turn starts afresh, as after
- * [setActiveSeat].
+ * Where the turn moves on from one in which a strategy card was played, also to a seat put back in after everyone has
+ * passed, the next turn starts afresh, as after [setActiveSeat].
  */
 fun GameState.setPassed(seat: SeatId, passed: Boolean): List<GameEvent> {
     if (!turnsCorrectable(seat) || (seat in round.passed) == passed) return emptyList()
     val set = PassedSet(seat, passed)
     val active = activeSeat()
+    if (!passed && active != null) return keepingTurn(listOf(set))
     val next = after(listOf(set)).activeSeat()
-    return when {
-        active == null || next == null || next == active -> listOf(set)
-        !passed -> listOf(set, TurnKept(active))
-        round.playedThisTurn -> listOf(set, ActiveSeatSet(next))
-        else -> listOf(set)
-    }
+    val freshTurn = next?.takeIf { round.playedThisTurn && it != active }?.let(::ActiveSeatSet)
+    return listOfNotNull(set, freshTurn)
 }
 
 /**

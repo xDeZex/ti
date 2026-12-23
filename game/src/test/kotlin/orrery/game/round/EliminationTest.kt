@@ -97,6 +97,24 @@ class EliminationTest {
     }
 
     @Test
+    fun `eliminating the holder of the 0 token leaves the turn with the seat that has it`() {
+        // Order Cleo 0, Anna 1, Ben 3; without the token Cleo's 2 puts it between the others.
+        val play = game(seats = 3, startIn = Phase.Strategy) {
+            pick(1, 3, 2, 4, 5, 6)
+            act { giveZeroToken(CLEO) }
+            startActionPhase()
+            endTurn()
+        }
+        assertEquals(ANNA, play.state.activeSeat())
+
+        play.eliminate(CLEO)
+
+        assertEquals(ANNA, play.state.activeSeat())
+        play.endTurn()
+        assertEquals(BEN, play.state.activeSeat())
+    }
+
+    @Test
     fun `eliminating the last seat still to pass leaves the way to the status phase`() {
         val play = game(seats = 3) {
             endTurn()
