@@ -179,7 +179,7 @@ internal fun NotCounted(catalog: Catalog, matchup: Matchup) {
         Padded {
             Text(
                 "Units sustain first. Then fighters and infantry are lost, then the weakest dice; " +
-                    "flagships and war suns last. Nobody retreats.",
+                    "flagships and war suns last. Neutral units are lost in the order of their card. Nobody retreats.",
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
