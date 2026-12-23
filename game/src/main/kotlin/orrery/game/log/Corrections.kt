@@ -36,7 +36,9 @@ fun GameState.setPassed(seat: SeatId, passed: Boolean): List<GameEvent> {
     val active = activeSeat()
     if (!passed && active != null) return keepingTurn(listOf(set))
     val next = after(listOf(set)).activeSeat()
-    val freshTurn = next?.takeIf { round.playedThisTurn && it != active }?.let(::ActiveSeatSet)
+    // With everyone out, the last card played tells whose turn it was; that seat comes back to it as it left it.
+    val hadTurn = active ?: round.played.lastOrNull()?.let(round.picks::get)
+    val freshTurn = next?.takeIf { round.playedThisTurn && it != hadTurn }?.let(::ActiveSeatSet)
     return listOfNotNull(set, freshTurn)
 }
 

@@ -95,7 +95,7 @@ class CorrectionsTest {
     }
 
     /** Ben and Cleo are out, and Anna has played her card: Anna's turn is the only one left. */
-    private fun lastTurnPlayed(play: Script.() -> Unit) = game(seats = 3, startIn = Phase.Strategy) {
+    private fun lastTurnPlayed(play: Script.() -> Unit = {}) = game(seats = 3, startIn = Phase.Strategy) {
         pick(1, 2, 3, 4, 5, 6)
         startActionPhase()
         act { setPassed(BEN, true) }
@@ -114,6 +114,29 @@ class CorrectionsTest {
 
         assertEquals(BEN, play.state.activeSeat())
         assertEquals(false, play.state.round.playedThisTurn)
+    }
+
+    @Test
+    fun `the last seat marked as passed by mistake comes back to the turn it had`() {
+        val done = lastTurnPlayed()
+        val open = game(seats = 3, startIn = Phase.Strategy) {
+            pick(1, 2, 3, 4, 5, 6)
+            startActionPhase()
+            act { setPassed(BEN, true) }
+            act { setPassed(CLEO, true) }
+            play(1)
+            follow(BEN)
+        }
+        for (play in listOf(done, open)) {
+            val before = play.state.round
+
+            play.act { setPassed(ANNA, true) }
+            play.act { setPassed(ANNA, false) }
+
+            assertEquals(ANNA, play.state.activeSeat())
+            assertEquals(true, play.state.round.playedThisTurn)
+            assertEquals(before.strategicAction, play.state.round.strategicAction)
+        }
     }
 
     @Test
