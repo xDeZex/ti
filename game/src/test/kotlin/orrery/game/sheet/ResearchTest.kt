@@ -1,0 +1,101 @@
+package orrery.game.sheet
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import orrery.catalog.FactionId
+import orrery.catalog.PlanetId
+import orrery.catalog.Ruleset
+import orrery.catalog.RulesetConfig
+import orrery.catalog.TechColor
+import orrery.catalog.TechId
+import orrery.game.event.PlanetExhaustedSet
+import orrery.game.event.PlanetGained
+import orrery.game.event.TechGained
+import orrery.game.log.advise
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
+import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
+import orrery.testkit.CATALOG
+import orrery.testkit.Script
+import orrery.testkit.tech
+
+private val WELLON = PlanetId("wellon")
+
+/** A three-seat game in which the first seat plays [faction]. */
+private fun playing(faction: String, ruleset: RulesetConfig = BASE_GAME): Script {
+    val seats = defaultSeats(3).map { if (it.id == ANNA) it.copy(faction = FactionId(faction)) else it }
+    return Script(createGame(seats, ruleset))
+}
+
+private fun Script.option(tech: String): ResearchOption? =
+    state.researchOptions(ANNA).find { it.tech.id == TechId(tech) }
+
+private fun Script.advice(tech: String): List<String> =
+    advise(state, state.setup.ruleset, listOf(TechGained(ANNA, TechId(tech)))).map { it.code }
+
+class ResearchTest {
+    @Test
+    fun `a ready specialty skips one prerequisite, an exhausted one does not`() {
+        val play = playing("letnev")
+        assertEquals(mapOf(TechColor.Yellow to 1), play.option("gls")?.missing)
+        assertEquals(listOf("prerequisites"), play.advice("gls"))
+
+        play.act { listOf(PlanetGained(ANNA, WELLON)) }
+        assertEquals(true, play.option("gls")?.now)
+        assertEquals(listOf(WELLON), play.option("gls")?.exhaust?.map { it.id })
+        assertEquals(emptyList(), play.advice("gls"))
+        // One planet pays one of the two yellow.
+        assertEquals(mapOf(TechColor.Yellow to 1), play.option("td")?.missing)
+
+        play.act { listOf(PlanetExhaustedSet(ANNA, WELLON, true)) }
+        assertEquals(false, play.option("gls")?.now)
+    }
+
+    @Test
+    fun `a faction's unit upgrade replaces the generic one and gives no prerequisite`() {
+        val play = playing("sol")
+        assertEquals(null, play.option("inf2"))
+        assertEquals(mapOf(TechColor.Green to 1), play.option("so2")?.missing)
+
+        play.tech(ANNA, "so2")
+        assertEquals(mapOf(TechColor.Green to 1), play.option("hm")?.missing)
+
+        play.tech(ANNA, "dxa")
+        assertEquals(true, play.option("hm")?.now)
+    }
+
+    @Test
+    fun `Nekro can research nothing and is told so`() {
+        val play = playing("nekro")
+
+        assertTrue(play.state.researchOptions(ANNA).isNotEmpty())
+        assertFalse(play.state.researchOptions(ANNA).any { it.now })
+        assertEquals(listOf("nekro"), play.advice("st"))
+    }
+
+    @Test
+    fun `Keleres has the older printings without Thunder's Edge`() {
+        val play = playing("keleresm", BASE_GAME.copy(pok = true))
+
+        val own = play.state.technologiesFor(ANNA).filter { it.factionId != null }.map { it.id.value }
+        assertEquals(setOf("iihq", "asn_c3"), own.toSet())
+    }
+
+    @Test
+    fun `every starting technology has a name whatever the boxes`() {
+        for (pok in listOf(false, true)) {
+            for (thundersEdge in listOf(false, true)) {
+                val ruleset = Ruleset(BASE_GAME.copy(pok = pok, thundersEdge = thundersEdge), CATALOG)
+                val known = ruleset.technologies().map { it.id }.toSet()
+                for (faction in ruleset.factions()) {
+                    for (tech in faction.startingTech) {
+                        assertTrue(tech in known, "${faction.id.value} starts with ${tech.value}, $ruleset")
+                    }
+                }
+            }
+        }
+    }
+}

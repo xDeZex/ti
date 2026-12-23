@@ -14,6 +14,9 @@ data class RulesetConfig(
 /** What one seat may score and hold. [publicsPerStatus] is null when there is no limit. */
 data class Limits(val publicsPerStatus: Int?, val secretsPerStatus: Int, val secretCap: Int)
 
+/** How many command tokens stand in each of a seat's three pools. */
+data class CommandPools(val tactic: Int, val fleet: Int, val strategy: Int)
+
 /**
  * The one place that knows what the boxes change. Two rulesets with the same [config] are equal.
  *
@@ -31,6 +34,12 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
 
     /** The faction whose own token gives it initiative 0. */
     val zeroTokenFaction: FactionId = FactionId("naalu")
+
+    /** The pools a seat begins the game with. */
+    val startingCommandTokens: CommandPools get() = CommandPools(tactic = 3, fleet = 3, strategy = 2)
+
+    /** How many command tokens each player has in the box, the pools and the board together. */
+    val commandTokenLimit: Int get() = 16
 
     fun with(config: RulesetConfig): Ruleset = Ruleset(config, catalog)
 

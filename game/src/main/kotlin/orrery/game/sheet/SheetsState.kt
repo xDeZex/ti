@@ -1,15 +1,142 @@
 package orrery.game.sheet
 
+import orrery.catalog.PlanetId
+import orrery.catalog.RelicId
 import orrery.catalog.Ruleset
+import orrery.catalog.TechId
+import orrery.game.SeatId
+import orrery.game.event.CounterSet
+import orrery.game.event.LeaderSet
+import orrery.game.event.NoteSet
+import orrery.game.event.PlanetExhaustedSet
+import orrery.game.event.PlanetGained
+import orrery.game.event.PlanetLost
+import orrery.game.event.RelicGained
+import orrery.game.event.RelicLost
 import orrery.game.event.SheetEvent
+import orrery.game.event.TechGained
+import orrery.game.event.TechLost
 import orrery.game.log.Advice
 import orrery.game.log.GameState
+import orrery.game.setup.nameOf
+import orrery.game.setup.seat
 
-/** Empty until its package fills it; [placeholder] only makes this a data class. */
-data class SheetsState(val placeholder: Unit = Unit)
+/**
+ * What the log says about one seat. Only what was tapped is stored: what the faction starts with is added by the
+ * queries, so that a seat whose faction is changed starts with the new one's.
+ *
+ * @property gained technologies taken, and [lost] those given up, the faction's starting ones included
+ * @property planets held planets in the order gained; the value says whether it is exhausted
+ */
+data class Sheet(
+    val counters: Map<Counter, Int> = emptyMap(),
+    val gained: List<TechId> = emptyList(),
+    val lost: Set<TechId> = emptySet(),
+    val planets: Map<PlanetId, Boolean> = emptyMap(),
+    val planetsLost: Set<PlanetId> = emptySet(),
+    val leaders: Map<String, LeaderStatus> = emptyMap(),
+    val relics: List<RelicId> = emptyList(),
+    val note: String = "",
+)
 
-internal fun reduce(state: GameState, event: SheetEvent, at: Long): SheetsState = state.sheets
+data class SheetsState(val sheets: Map<SeatId, Sheet> = emptyMap())
 
-internal fun advise(state: GameState, ruleset: Ruleset, event: SheetEvent): List<Advice> = emptyList()
+internal fun reduce(state: GameState, event: SheetEvent, at: Long): SheetsState {
+    val sheets = state.sheets
+    val seat = event.seat
+    if (state.seat(seat) == null) return sheets
+    fun SheetsState.change(id: SeatId = seat, how: Sheet.() -> Sheet) =
+        SheetsState(this.sheets + (id to (this.sheets[id] ?: Sheet()).how()))
+    return when (event) {
+        is CounterSet -> sheets.change { copy(counters = counters + (event.counter to maxOf(0, event.value))) }
 
-internal fun summarize(state: GameState, event: SheetEvent): String = ""
+        is TechGained -> sheets.change {
+            copy(gained = if (event.tech in gained) gained else gained + event.tech, lost = lost - event.tech)
+        }
+
+        is TechLost -> sheets.change { copy(gained = gained - event.tech, lost = lost + event.tech) }
+
+        is PlanetGained -> {
+            val others = sheets.sheets.keys.filter { it != seat }
+            others.fold(sheets) { all, other -> all.change(other) { copy(planets = planets - event.planet) } }
+                .change {
+                    copy(
+                        planets = planets + (event.planet to (planets[event.planet] ?: false)),
+                        planetsLost = planetsLost - event.planet,
+                    )
+                }
+        }
+
+        is PlanetLost -> sheets.change {
+            copy(planets = planets - event.planet, planetsLost = planetsLost + event.planet)
+        }
+
+        is PlanetExhaustedSet -> sheets.change { copy(planets = planets + (event.planet to event.exhausted)) }
+
+        is LeaderSet -> sheets.change { copy(leaders = leaders + (event.leader to event.status)) }
+
+        is RelicGained -> {
+            val others = sheets.sheets.keys.filter { it != seat }
+            others.fold(sheets) { all, other -> all.change(other) { copy(relics = relics - event.relic) } }
+                .change { copy(relics = if (event.relic in relics) relics else relics + event.relic) }
+        }
+
+        is RelicLost -> sheets.change { copy(relics = relics - event.relic) }
+
+        is NoteSet -> sheets.change { copy(note = event.text) }
+    }
+}
+
+private val SheetEvent.seat: SeatId
+    get() = when (this) {
+        is CounterSet -> seat
+        is TechGained -> seat
+        is TechLost -> seat
+        is PlanetGained -> seat
+        is PlanetLost -> seat
+        is PlanetExhaustedSet -> seat
+        is LeaderSet -> seat
+        is RelicGained -> seat
+        is RelicLost -> seat
+        is NoteSet -> seat
+    }
+
+internal fun advise(state: GameState, ruleset: Ruleset, event: SheetEvent): List<Advice> = when (event) {
+    is CounterSet -> state.adviseCounter(event)
+    is TechGained -> state.adviseTech(event)
+    else -> emptyList()
+}
+
+internal fun summarize(state: GameState, event: SheetEvent): String {
+    val name = state.nameOf(event.seat)
+    return when (event) {
+        is CounterSet -> {
+            val change = event.value - state.count(event.seat, event.counter)
+            "$name ${if (change < 0) "−${-change}" else "+$change"} ${event.counter.label}"
+        }
+
+        is TechGained -> "$name gained ${state.techName(event.tech)}"
+
+        is TechLost -> "$name lost ${state.techName(event.tech)}"
+
+        is PlanetGained -> "$name took ${state.planetName(event.planet)}"
+
+        is PlanetLost -> "$name lost ${state.planetName(event.planet)}"
+
+        is PlanetExhaustedSet ->
+            "$name ${if (event.exhausted) "exhausted" else "readied"} ${state.planetName(event.planet)}"
+
+        is LeaderSet -> {
+            val before = state.leadersOf(event.seat).find { it.leader.id == event.leader }?.status
+            val unlocked = before == LeaderStatus.Locked && event.status == LeaderStatus.Ready
+            val now = if (unlocked) "unlocked" else event.status.name.lowercase()
+            "$name: ${state.leaderName(event.seat, event.leader)} $now"
+        }
+
+        is RelicGained -> "$name gained ${state.relicName(event.relic)}"
+
+        is RelicLost -> "$name lost ${state.relicName(event.relic)}"
+
+        is NoteSet -> "$name's note changed"
+    }
+}

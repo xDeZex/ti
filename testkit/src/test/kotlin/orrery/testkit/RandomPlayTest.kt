@@ -16,7 +16,9 @@ class RandomPlayTest {
                 setOf("StrategyCardPicked", "StrategyCardPlayed", "SecondaryAnswered", "SecondariesClosed") +
                 setOf("SpeakerSet", "NaaluTokenSet", "ActiveSeatSet", "PassedSet", "StatusStepDone") +
                 setOf("GameEnded", "GameReopened", "ObjectiveRevealed", "ObjectiveRemoved", "SecretCountSet") +
-                setOf("AgendaOpened", "VoteCast", "AgendaResolved", "RiderPlayed", "LawEnacted", "LawRemoved"),
+                setOf("AgendaOpened", "VoteCast", "AgendaResolved", "RiderPlayed", "LawEnacted", "LawRemoved") +
+                setOf("CounterSet", "TechGained", "TechLost", "LeaderSet", "NoteSet") +
+                setOf("PlanetGained", "PlanetLost", "PlanetExhaustedSet", "RelicGained", "RelicLost"),
             drawn,
         )
     }

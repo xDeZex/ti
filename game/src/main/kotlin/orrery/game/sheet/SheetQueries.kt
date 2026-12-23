@@ -1,0 +1,52 @@
+package orrery.game.sheet
+
+import orrery.catalog.Faction
+import orrery.catalog.Ruleset
+import orrery.catalog.TechId
+import orrery.catalog.Technology
+import orrery.game.SeatId
+import orrery.game.log.GameState
+import orrery.game.setup.seat
+
+fun GameState.sheet(seat: SeatId): Sheet = sheets.sheets[seat] ?: Sheet()
+
+fun GameState.count(seat: SeatId, counter: Counter): Int =
+    sheet(seat).counters[counter] ?: setup.ruleset.startingCount(counter)
+
+/** The seat's faction sheet; null while none is chosen. */
+fun GameState.faction(seat: SeatId): Faction? {
+    val id = seat(seat)?.faction ?: return null
+    return setup.ruleset.faction(id)
+}
+
+/** The technologies the seat owns: its faction's starting ones and those taken since, less those given up. */
+fun GameState.ownedTechs(seat: SeatId): List<TechId> {
+    val sheet = sheet(seat)
+    val starting = faction(seat)?.startingTech.orEmpty()
+    return (starting + sheet.gained).distinct().filterNot { it in sheet.lost }
+}
+
+/**
+ * The technologies this seat could ever have in this game: everyone's and its faction's own, without the
+ * generic unit upgrades that its own replace.
+ */
+fun GameState.technologiesFor(seat: SeatId): List<Technology> {
+    // By owner rather than the sheet's list, which names only the newest printings.
+    val owner = faction(seat)?.let { it.ruleFactionId ?: it.id }
+    val (own, generic) = setup.ruleset.technologies()
+        .filter { it.factionId == null || it.factionId == owner }
+        .partition { it.factionId != null }
+    val replaced = own.mapNotNull { it.unitUpgradeOf }.toSet()
+    return generic.filterNot { it.id in replaced } + own
+}
+
+/** The name on the card, or the id of one this game does not know. */
+fun GameState.techName(id: TechId): String = setup.ruleset.technology(id)?.name ?: id.value
+
+/** What a seat begins with: its command tokens, and nothing to spend. */
+internal fun Ruleset.startingCount(counter: Counter): Int = when (counter) {
+    Counter.Tactic -> startingCommandTokens.tactic
+    Counter.Fleet -> startingCommandTokens.fleet
+    Counter.Strategy -> startingCommandTokens.strategy
+    Counter.TradeGoods, Counter.Commodities -> 0
+}
