@@ -24,8 +24,8 @@ import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Segments
-import orrery.app.ui.design.unlessReadOnly
 import orrery.app.ui.design.touchTarget
+import orrery.app.ui.design.unlessReadOnly
 import orrery.catalog.SecondaryCost
 import orrery.game.log.Command
 import orrery.game.log.GameState

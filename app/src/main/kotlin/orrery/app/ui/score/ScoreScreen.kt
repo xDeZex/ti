@@ -118,7 +118,8 @@ private fun OpenStandings(state: GameState, open: Seat?, onAct: (Command) -> Uni
         row.bringIntoView(size.run { Rect(0f, 0f, width.toFloat(), height * LEDGER_IN_SIGHT) })
     }
     // As high as "Edit" beside it, so that the two headings stand on one line.
-    val beside: (@Composable () -> Unit)? = if (state.score.revealed.isEmpty() || LocalReadOnly.current) null else ({ NoAction() })
+    val editable = state.score.revealed.isNotEmpty() && !LocalReadOnly.current
+    val beside: (@Composable () -> Unit)? = if (editable) ({ NoAction() }) else null
     Section("Standings", note = state.target(), action = beside) {
         standings.take(upTo + 1).forEachIndexed { index, standing ->
             if (standing.seat.id == open?.id) {

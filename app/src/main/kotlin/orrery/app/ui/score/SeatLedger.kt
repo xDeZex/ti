@@ -36,8 +36,8 @@ import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Stepper
 import orrery.app.ui.design.grouped
-import orrery.app.ui.design.unlessReadOnly
 import orrery.app.ui.design.touchTarget
+import orrery.app.ui.design.unlessReadOnly
 import orrery.catalog.VpSourceEntry
 import orrery.catalog.VpValue
 import orrery.game.Seat

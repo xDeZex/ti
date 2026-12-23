@@ -41,9 +41,9 @@ import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageHead
-import orrery.app.ui.design.unlessReadOnly
 import orrery.app.ui.design.rememberHandover
 import orrery.app.ui.design.rememberTick
+import orrery.app.ui.design.unlessReadOnly
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.agenda.OpenAgenda
@@ -247,16 +247,21 @@ internal fun Ballot(
 
 /** The ballot of a game that is only looked at: what is voted on, by whom and how it stands, with nothing to choose. */
 @Composable
-private fun ReadBallot(state: GameState, open: OpenAgenda, voter: Seat, onOpenBallot: (SeatId) -> Unit, beside: Boolean) =
-    ActionPane(dock = null) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            StandingAndVoter(state, open, voter)
-            Summary(state, open)
-            Riders(state, open)
-        }
-        if (!beside) SoFar(state, open, voter.id, onOpenBallot)
-        if (state.nonVoters().isNotEmpty()) Section("Not asked to vote") { NonVoters(state, onOpenBallot) }
+private fun ReadBallot(
+    state: GameState,
+    open: OpenAgenda,
+    voter: Seat,
+    onOpenBallot: (SeatId) -> Unit,
+    beside: Boolean,
+) = ActionPane(dock = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        StandingAndVoter(state, open, voter)
+        Summary(state, open)
+        Riders(state, open)
     }
+    if (!beside) SoFar(state, open, voter.id, onOpenBallot)
+    if (state.nonVoters().isNotEmpty()) Section("Not asked to vote") { NonVoters(state, onOpenBallot) }
+}
 
 @Composable
 private fun StandingAndVoter(state: GameState, open: OpenAgenda, voter: Seat) {

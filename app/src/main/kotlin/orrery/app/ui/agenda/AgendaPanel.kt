@@ -7,8 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import orrery.app.ui.design.LocalExpanded
-import orrery.app.ui.design.unlessReadOnly
 import orrery.app.ui.design.rememberHandover
+import orrery.app.ui.design.unlessReadOnly
 import orrery.game.SeatId
 import orrery.game.agenda.OpenAgenda
 import orrery.game.agenda.agendasThisRound

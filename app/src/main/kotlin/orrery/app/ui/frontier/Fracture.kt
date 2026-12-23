@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlin.random.Random
 import orrery.app.ui.design.DockScope
 import orrery.app.ui.design.IconAction
 import orrery.app.ui.design.Key
@@ -28,7 +29,6 @@ import orrery.game.frontier.styxHolder
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.setup.nameOf
-import kotlin.random.Random
 
 /** Whether the Fracture is in play, with the way to correct it, and Styx once it is. */
 @Composable

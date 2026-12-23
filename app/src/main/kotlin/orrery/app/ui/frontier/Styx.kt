@@ -36,13 +36,18 @@ internal fun Styx(state: GameState, onAct: (Command) -> Unit) {
                 trailing = { RowMenu("Styx", listOf(MenuAct("Lose point") { onAct { loseStyx() } })) },
             )
         }
-        if (!LocalReadOnly.current) Padded {
-            Text("A point for as long as it is held. Tap who takes it.", style = MaterialTheme.typography.bodyMedium)
-            SeatChips(
-                state.seatsPlaying().filter { it != holder },
-                onChoose = { seat -> onAct { giveStyx(seat.id) } },
-                description = { "Styx goes to ${it.name}" },
-            )
+        if (!LocalReadOnly.current) {
+            Padded {
+                Text(
+                    "A point for as long as it is held. Tap who takes it.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                SeatChips(
+                    state.seatsPlaying().filter { it != holder },
+                    onChoose = { seat -> onAct { giveStyx(seat.id) } },
+                    description = { "Styx goes to ${it.name}" },
+                )
+            }
         }
     }
 }

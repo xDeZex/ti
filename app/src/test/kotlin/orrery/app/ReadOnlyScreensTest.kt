@@ -74,9 +74,8 @@ private val LEADS = setOf(
 
 private val NAMES = listOf("Anna", "Ben", "Cleo", "Dan", "Eve", "Finn")
 
-private fun SemanticsNode.words(): List<String> =
-    config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
-        config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+private fun SemanticsNode.words(): List<String> = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+    config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
 
 private fun SemanticsNode.onlyReads(): Boolean {
     if (SemanticsActions.SetText in config) return false
@@ -133,20 +132,25 @@ private fun everyLook(): Map<String, Look> = Screen.serializer().descriptor.getE
 /** Without an `else`, so that a new screen does not compile until it says what it can show. */
 private fun looks(screen: Screen.InGame): List<Look> = when (screen) {
     Screen.Now -> now()
+
     Screen.Score -> score()
+
     Screen.Players -> listOf(
         Look("the seats", ::full, screen),
         Look("a sheet", ::full, screen) { openSeat("Anna") },
     )
 
     Screen.Tools -> listOf(Look("the tools", ::full, screen))
+
     Screen.Seats -> listOf(
         Look("the seats", ::full, screen),
         Look("an open seat", ::full, screen) { openSeat("Anna") },
     )
 
     Screen.Table -> table()
+
     Screen.Laws -> listOf(Look("one in play", ::full, screen))
+
     Screen.Frontier -> listOf(
         Look("a slice claimed", ::full, screen),
         Look("a roll due", { game(ruleset = EDGE_GAME) { claim(ANNA, "resources") } }, screen),
@@ -170,26 +174,25 @@ private fun ComposeContentTestRule.openSeat(name: String) =
 private fun ComposeContentTestRule.openSecrets() = onNode(hasContentDescription("Anna: secret objective")).tapped()
 
 /** A game with something in every place: sheets, a law, points, cards face up, a slice and Styx. */
-private fun full(play: Script.() -> Unit = {}) =
-    game(seats = 3, ruleset = EDGE_GAME.copy(pok = true)) {
-        val sol = CATALOG.factions.single { it.name == "The Federation of Sol" }.id
-        act { setFaction(ANNA, sol) }
-        act { gainPlanet(ANNA, setup.ruleset.planets().first().id) }
-        act { gainTech(ANNA, setup.ruleset.technologies().first().id) }
-        act { gainRelic(ANNA, setup.ruleset.relics().first().id) }
-        act { setNote(ANNA, "Owes Ben a favour") }
-        repeat(2) { reveal(state.unrevealed().first().id) }
-        score(ANNA, state.score.revealed.first())
-        act { toggleScore(ANNA, secretObjectives().first().id) }
-        addPoints(BEN, "custodians")
-        styx(BEN)
-        claim(ANNA, "resources")
-        agendaPhase()
-        openCard("minister_war")
-        resolve(Choice.Player(BEN))
-        act { listOf(PhaseEntered(Phase.Action)) }
-        play()
-    }
+private fun full(play: Script.() -> Unit = {}) = game(seats = 3, ruleset = EDGE_GAME.copy(pok = true)) {
+    val sol = CATALOG.factions.single { it.name == "The Federation of Sol" }.id
+    act { setFaction(ANNA, sol) }
+    act { gainPlanet(ANNA, setup.ruleset.planets().first().id) }
+    act { gainTech(ANNA, setup.ruleset.technologies().first().id) }
+    act { gainRelic(ANNA, setup.ruleset.relics().first().id) }
+    act { setNote(ANNA, "Owes Ben a favour") }
+    repeat(2) { reveal(state.unrevealed().first().id) }
+    score(ANNA, state.score.revealed.first())
+    act { toggleScore(ANNA, secretObjectives().first().id) }
+    addPoints(BEN, "custodians")
+    styx(BEN)
+    claim(ANNA, "resources")
+    agendaPhase()
+    openCard("minister_war")
+    resolve(Choice.Player(BEN))
+    act { listOf(PhaseEntered(Phase.Action)) }
+    play()
+}
 
 private fun inStatus(steps: Int) = full {
     everyonePasses()

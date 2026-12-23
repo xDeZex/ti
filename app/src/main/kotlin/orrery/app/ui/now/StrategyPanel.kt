@@ -22,8 +22,8 @@ import orrery.app.ui.design.SeatChips
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageHead
 import orrery.app.ui.design.StageTitle
-import orrery.app.ui.design.unlessReadOnly
 import orrery.app.ui.design.rememberTick
+import orrery.app.ui.design.unlessReadOnly
 import orrery.catalog.StrategyCard
 import orrery.game.Seat
 import orrery.game.SeatId
