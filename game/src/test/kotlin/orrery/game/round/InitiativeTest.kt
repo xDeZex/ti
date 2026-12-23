@@ -16,7 +16,6 @@ import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.Script
-import orrery.testkit.game
 
 class InitiativeTest {
     /** Three seats in the strategy phase, speaker Anna; [naalu] plays the faction that owns the 0 token. */
@@ -95,15 +94,13 @@ class InitiativeTest {
     }
 
     @Test
-    fun `the token, the speaker and the boxes change the order and not whose turn it is`() {
+    fun `the token and the boxes change the order and not whose turn it is`() {
         val play = table {
             deal()
             startActionPhase()
             act { giveZeroToken(BEN) }
         }
         assertEquals(ANNA, play.state.activeSeat())
-        val cardless = game(seats = 3) { act { giveSpeaker(BEN) } }
-        assertEquals(ANNA, cardless.state.activeSeat())
         // Anna's only card, Warfare, is another one with Thunder's Edge.
         val boxes = table {
             pick(6, 7, 8)
@@ -111,6 +108,15 @@ class InitiativeTest {
             act { editRuleset(BASE_GAME.copy(thundersEdge = true)) }
         }
         assertEquals(ANNA, boxes.state.activeSeat())
+    }
+
+    @Test
+    fun `without cards the first turn is the speaker's, also when the speaker is corrected`() {
+        val play = table {
+            startActionPhase()
+            act { giveSpeaker(BEN) }
+        }
+        assertEquals(BEN, play.state.activeSeat())
     }
 
     @Test
