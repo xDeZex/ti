@@ -20,7 +20,6 @@ import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageTitle
 import orrery.catalog.Objective
-import orrery.game.event.GameEvent
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.Phase
@@ -30,10 +29,10 @@ import orrery.game.round.finishStep
 import orrery.game.round.initiativeOrder
 import orrery.game.round.phaseAfterStatus
 import orrery.game.round.stepsToDo
+import orrery.game.round.turnUp
 import orrery.game.score.deckSpent
 import orrery.game.score.endGame
 import orrery.game.score.leader
-import orrery.game.score.reveal
 import orrery.game.score.revealedObjectives
 import orrery.game.setup.nameOf
 
@@ -142,17 +141,11 @@ private fun RevealStep(
         reveal(
             { card ->
                 choosing = false
-                onAct { turnUp(card) }
+                onAct { turnUp(card.id) }
             },
             { choosing = false },
         )
     }
-}
-
-/** Card and step are one act, so that one undo takes back both. Nothing for a card that is face up already. */
-private fun GameState.turnUp(card: Objective): List<GameEvent> {
-    val revealed = reveal(card.id)
-    return if (revealed.isEmpty()) revealed else revealed + finishStep(StatusStep.RevealObjective)
 }
 
 @Composable
