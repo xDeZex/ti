@@ -141,7 +141,7 @@ All are in `.github/workflows/`.
 
 | File | Runs | Does |
 |---|---|---|
-| `checks.yml` | Called by the next two | Two jobs: `test testDebugUnitTest` verifying the goldens, with the artifacts `screens`, `screens-changed` and `reports`; and `arch.sh`, `ktlint.sh`, `lintDebug lintVitalRelease` |
+| `checks.yml` | Called by the next two | Two jobs: `test` verifying the goldens, with the artifacts `screens`, `screens-changed` and `reports`; and `arch.sh`, `ktlint.sh`, `lintDebug lintVitalRelease` |
 | `ci.yml` | Push to `wp/**`; a newer push cancels the run | The checks, and a minified release build signed with a throwaway key. No secrets |
 | `play.yml` | By hand, or push to `wp/play*` | Builds the release with a throwaway key and plays a whole game on a phone and a tablet emulator, about 45 minutes. No merge or release waits for it ([Integration](#integration)) |
 | `release.yml` | Push to `main`, one at a time, never cancelled | Checks, signs, tests on the emulator and publishes |
@@ -164,7 +164,7 @@ After a withdrawal:
 
 `tools/ci/previous-release.sh` tells these scripts which release came before. Every push to `main` releases, except one that changes only `*.md`: its commits are listed with the next release.
 
-`versionName` is `0.<version code>`. Local and branch builds have version code 1; `play.yml` takes the commit count.
+`versionName` is `0.<version code>`. Local and branch builds have version code 1; `play.yml` takes 9999, above every release, so that Home offers no update.
 
 ## Signing
 
@@ -189,7 +189,7 @@ The logic is in `orrery.app.update`, the Android part in `platform/SessionInstal
 Both drive a booted device with `adb`, find things by their text in `uiautomator dump`, and take screenshots. The emulator action in `.github/actions/emulator-smoke` runs them and uploads the output.
 
 - `tools/ci/smoke.sh` is the release gate. Modes: `install` (over the previous release), `features` (the reference and sharing the summary), `dim`, `updater`, `update`, and `play` (a short game that the next release must find again). It needs `gh` and `GITHUB_REPOSITORY`. Output: `build/smoke`, or `$SMOKE_OUT`. It reads screen dumps with `tools/ci/ui.py`.
-- `tools/ci/play.py APK` plays a whole game and photographs every screen. A failed step is reported and the run goes on. Output: `build/play`, or `$PLAY_OUT`, with `report.md` and `logcat.txt`. A green run only means every screen was reached: look at the pictures.
+- `tools/ci/play.py APK` plays a whole game and photographs every screen. A failed step is reported and the run goes on. Output: `build/play`, or `$SMOKE_OUT`, with `report.md` and `logcat.txt`. A green run only means every screen was reached: look at the pictures.
 
 A change to a text that these scripts tap must change the script too. `smoke.sh` matches whole texts, so what it looks for stays a text node of its own.
 
