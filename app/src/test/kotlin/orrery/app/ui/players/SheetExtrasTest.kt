@@ -1,14 +1,21 @@
 package orrery.app.ui.players
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
+import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,9 +25,12 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.TABLET
 import orrery.catalog.FactionId
+import orrery.game.SeatId
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
+import orrery.game.sheet.sheet
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.Script
@@ -29,7 +39,7 @@ import orrery.testkit.Script
 @Config(qualifiers = PHONE)
 class SheetExtrasTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val device = Device()
     private var app by mutableStateOf(device.start(hacanGame(), Screen.Players))
@@ -80,6 +90,64 @@ class SheetExtrasTest {
         press("Anna has Shard of the Throne")
 
         compose.onNodeWithContentDescription("Anna has Shard of the Throne").assertDoesNotExist()
+    }
+
+    private fun type(note: String) = compose.onNodeWithText("Note").performScrollTo().performTextInput(note)
+
+    private fun note(seat: SeatId) = app.session.state.value!!.game.sheet(seat).note
+
+    private fun acts() = app.session.state.value!!.log.liveActs.size
+
+    /** [leave] saves the typed note to Anna, as one act; leaving again adds none. */
+    private fun assertLeavingSaves(leave: () -> Unit) {
+        open()
+        val before = acts()
+        type("owes Ben 2")
+        leave()
+        compose.waitForIdle()
+        assertEquals("owes Ben 2", note(ANNA))
+        assertEquals(before + 1, acts())
+    }
+
+    @Test
+    fun `a typed note is saved on the way back to all players`() = assertLeavingSaves { tap("All players") }
+
+    @Test
+    fun `a typed note is saved on a switch to another tab`() = assertLeavingSaves {
+        compose.onNodeWithText("Score").performClick()
+    }
+
+    @Test
+    fun `a typed note is saved when the app goes to the background`() {
+        assertLeavingSaves { compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED) }
+        val acts = acts()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        tap("All players")
+        compose.waitForIdle()
+        assertEquals(acts, acts())
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `a typed note goes to the seat it was typed for when the column shows another`() {
+        compose.setContent { Shell(app) }
+        val before = acts()
+        compose.onAllNodesWithText("Note").onFirst().performScrollTo().performTextInput("owes Ben 2")
+        // The chip is above the pane's edge by now, and only its own row would be scrolled to it.
+        compose.onNodeWithContentDescription("Left: Player 3").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertEquals("owes Ben 2", note(ANNA))
+        assertEquals("", note(SeatId(2)))
+        assertEquals(before + 1, acts())
+    }
+
+    @Test
+    fun `a note left as it was makes no act`() {
+        open()
+        val before = acts()
+        tap("All players")
+        compose.waitForIdle()
+        assertEquals(before, acts())
     }
 
     @Test
