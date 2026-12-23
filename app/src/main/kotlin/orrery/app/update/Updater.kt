@@ -6,6 +6,8 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +22,9 @@ import orrery.store.Http
 import orrery.store.SettingsFile
 
 private const val CHECK_INTERVAL = 24 * 60 * 60 * 1000L
+
+/** Android can still block the network while an app starts. */
+private val RETRY_AFTER = listOf(5.seconds, 30.seconds)
 private const val CHUNK = 64 * 1024L
 
 /**
@@ -53,14 +58,23 @@ class Updater(
     /** Someone is waiting for the answer, so a failure must be told. */
     private var asked = false
 
-    /** For every app start: shows the known offer and checks once a day. Silent when that fails. */
+    /** For every app start: shows the known offer and checks once a day. Tries again when that fails, then is silent. */
     suspend fun start() {
-        if (looking || installingOrDownloading()) return
+        if (startOnce()) return
+        for (wait in RETRY_AFTER) {
+            delay(wait)
+            if (startOnce()) return
+        }
+    }
+
+    /** False when a check nobody asked for failed. */
+    private suspend fun startOnce(): Boolean {
+        if (looking || installingOrDownloading()) return true
         looking = true
-        try {
+        return try {
             val (known, due) = withContext(io) { knownOffer() to checkIsDue() }
             if (known != null && _state.value == UpdateState.Idle) _state.value = UpdateState.Available(known)
-            if (due || asked) look()
+            if (due || asked) look() else true
         } finally {
             looking = false
             asked = false
@@ -110,7 +124,8 @@ class Updater(
     private fun installingOrDownloading() =
         _state.value is UpdateState.Downloading || _state.value is UpdateState.Installing
 
-    private suspend fun look() {
+    /** False when it failed and nobody was told. */
+    private suspend fun look(): Boolean {
         val before = _state.value
         val result = try {
             withContext(io) { fetchOffer() }?.let(UpdateState::Available) ?: UpdateState.UpToDate
@@ -123,6 +138,7 @@ class Updater(
         val silent = !asked && result is UpdateState.Failed
         val overtaken = !asked && _state.value != before
         if (!silent && !overtaken) _state.value = result
+        return !silent
     }
 
     private fun checkIsDue(): Boolean =

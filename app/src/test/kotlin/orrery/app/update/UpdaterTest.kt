@@ -8,8 +8,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okio.Buffer
@@ -30,6 +32,7 @@ import orrery.testkit.FakeHttp
 private const val HOUR = 60 * 60 * 1000L
 private const val INSTALLED = 56
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class UpdaterTest {
     private val clock = FakeClock(time = 1000 * HOUR)
     private val http = FakeHttp()
@@ -136,12 +139,39 @@ class UpdaterTest {
     // Starting
 
     @Test
-    fun `a start offline is silent and the next start tries again`() = runTest {
+    fun `a start offline tries three times, stays silent, and the next start tries again`() = runTest {
         goOffline()
         val updater = updater()
         updater.start()
         assertEquals(UpdateState.Idle, updater.state.value)
+        assertEquals(3, http.requests.size)
         updater.start()
+        assertEquals(6, http.requests.size)
+    }
+
+    @Test
+    fun `a start whose network comes up late still finds the release`() = runTest {
+        goOffline()
+        val updater = updater()
+        val start = launch { updater.start() }
+        runCurrent()
+        assertEquals(1, http.requests.size)
+        publish(release(57))
+        start.join()
+        assertEquals(UpdateState.Available(release(57)), updater.state.value)
+        assertEquals(2, http.requests.size)
+    }
+
+    @Test
+    fun `a check asked for between two tries is answered at once and ends them`() = runTest {
+        goOffline()
+        val updater = updater()
+        val start = launch { updater.start() }
+        runCurrent()
+        publish(release(INSTALLED))
+        updater.check()
+        assertEquals(UpdateState.UpToDate, updater.state.value)
+        start.join()
         assertEquals(2, http.requests.size)
     }
 
