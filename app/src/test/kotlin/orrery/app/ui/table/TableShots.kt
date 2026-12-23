@@ -154,6 +154,18 @@ class TableShots {
     @Config(qualifiers = PHONE_SIDEWAYS)
     fun pausedSidewaysPhone() = shoot("table-paused-sideways-phone", seats = 6, paused = true)
 
+    /** The last of the largest table has the turn, so the list of seats has scrolled to their row. */
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun standSidewaysPhoneLastSeat() = shoot(
+        "table-stand-8-last-sideways-phone",
+        play = game(seats = 8, startIn = Phase.Strategy) {
+            pick(1, 2, 3, 4, 5, 6, 7, 8)
+            startActionPhase()
+            repeat(7) { endTurn() }
+        },
+    )
+
     /** An eliminated seat is shown as out. */
     @Test
     @Config(qualifiers = TABLET)

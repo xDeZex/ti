@@ -44,6 +44,7 @@ import orrery.app.TABLET
 import orrery.app.assertGrouped
 import orrery.app.assertInReach
 import orrery.app.assertOneBrass
+import orrery.app.assertWhole
 import orrery.game.clock.timeSinceLastAct
 import orrery.game.event.PassedSet
 import orrery.game.round.Phase
@@ -356,6 +357,35 @@ class TableScreenTest {
         compose.onNodeWithText("Leave table view").performClick()
         assertEquals(Screen.Now, app.navigator.current)
         assertEquals(lying, app.table)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun `on a phone on its side the row of whoever has the turn is whole`() = activeRowStaysWhole()
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET, fontScale = 1.3f)
+    fun `with the system bars and a large font it is whole, too`() = activeRowStaysWhole()
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun `the table view opens with the last seat's row in sight`() {
+        val app = device.start(eightToPlay().apply { repeat(7) { endTurn() } }, Screen.Table)
+        compose.setContent { Shell(app) }
+        compose.onNode(isSelected()).assertWhole()
+    }
+
+    /** Once round the largest table and on to the top again, and back by undo. */
+    private fun activeRowStaysWhole() {
+        val app = device.start(eightToPlay(), Screen.Table)
+        compose.setContent { Shell(app) }
+        repeat(9) {
+            compose.onNode(isSelected()).assertWhole()
+            compose.onNodeWithText("End turn").performClick()
+        }
+        compose.onNodeWithText("Undo: Anna ended turn").performClick()
+        compose.onNodeWithText("Undo: Hugo ended turn").performClick()
+        compose.onNode(isSelected()).assertWhole()
     }
 
     private fun SemanticsNodeInteraction.textLayout() = mutableListOf<TextLayoutResult>().also { results ->

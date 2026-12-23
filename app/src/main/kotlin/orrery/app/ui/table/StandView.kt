@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -136,28 +140,32 @@ private fun Name(seat: Seat, least: TextUnit, most: TextUnit) {
 }
 
 @Composable
-private fun Seats(state: GameState, now: Long, modifier: Modifier) = Column(
-    modifier.verticalScroll(rememberScrollState()),
-    Arrangement.spacedBy(if (LocalExpanded.current) 4.dp else 2.dp),
-) {
+private fun Seats(state: GameState, now: Long, modifier: Modifier) {
     val expanded = LocalExpanded.current
     val type = MaterialTheme.typography
-    state.seatsInOrder().forEach { seat ->
-        val out = state.isEliminated(seat.id)
-        SeatTile(
-            seat,
-            active = seat.id == state.activeSeat(),
-            passed = seat.id in state.round.passed,
-            Modifier.fillMaxWidth(),
-            out = out,
-        ) {
-            if (!out) {
-                Text(
-                    spell(state.seatTime(seat.id, now)),
-                    style = if (expanded) type.headlineSmall else type.titleMedium,
-                )
+    val scroll = rememberScrollState()
+    val activeRow = remember { BringIntoViewRequester() }
+    // Also when the list gets another height, as when the phone is turned.
+    LaunchedEffect(state.activeSeat(), scroll.viewportSize, scroll.maxValue) { activeRow.bringIntoView() }
+    Column(modifier.verticalScroll(scroll), Arrangement.spacedBy(if (expanded) 4.dp else 2.dp)) {
+        state.seatsInOrder().forEach { seat ->
+            val out = state.isEliminated(seat.id)
+            val active = seat.id == state.activeSeat()
+            SeatTile(
+                seat,
+                active,
+                passed = seat.id in state.round.passed,
+                Modifier.fillMaxWidth().then(if (active) Modifier.bringIntoViewRequester(activeRow) else Modifier),
+                out = out,
+            ) {
+                if (!out) {
+                    Text(
+                        spell(state.seatTime(seat.id, now)),
+                        style = if (expanded) type.headlineSmall else type.titleMedium,
+                    )
+                }
+                Text("${state.points(seat.id)}", style = if (expanded) type.displayMedium else type.headlineMedium)
             }
-            Text("${state.points(seat.id)}", style = if (expanded) type.displayMedium else type.headlineMedium)
         }
     }
 }
