@@ -29,6 +29,7 @@ import orrery.game.round.seatsInOrder
 import orrery.game.round.zeroToken
 import orrery.game.score.isOver
 import orrery.game.score.points
+import orrery.game.score.standings
 import orrery.game.setup.isEliminated
 
 /**
@@ -68,9 +69,9 @@ private fun FollowActive(index: Int, row: BringIntoViewRequester, size: () -> In
     row.bringIntoView(size().run { Rect(0f, 0f, width.toFloat(), height * 2f) })
 }
 
-/** The winner first, also where another seat has as many points. */
+/** As the score lists them, but the winner first, also where another seat has as many points. */
 private fun GameState.seatsByPoints(): List<Seat> =
-    setup.seats.sortedWith(compareByDescending<Seat> { it.id == score.winner }.thenByDescending { points(it.id) })
+    standings().map { it.seat }.sortedByDescending { it.id == score.winner }
 
 private fun GameState.seatsTitle() = when {
     isOver() -> "Points"
