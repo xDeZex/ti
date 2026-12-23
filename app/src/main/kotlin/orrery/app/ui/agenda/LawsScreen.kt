@@ -16,6 +16,7 @@ import orrery.app.ui.design.Section
 import orrery.game.agenda.Choice
 import orrery.game.agenda.laws
 import orrery.game.agenda.removeLaw
+import orrery.game.agenda.word
 import orrery.game.log.Command
 import orrery.game.log.GameState
 

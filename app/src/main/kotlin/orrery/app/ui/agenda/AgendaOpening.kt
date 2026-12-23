@@ -41,6 +41,7 @@ import orrery.game.agenda.agendasThisRound
 import orrery.game.agenda.openAgenda
 import orrery.game.agenda.openSecondVote
 import orrery.game.agenda.secondVote
+import orrery.game.agenda.word
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.nextRound

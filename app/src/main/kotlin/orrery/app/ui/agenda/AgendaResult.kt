@@ -28,13 +28,13 @@ import orrery.app.ui.design.Section
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.OpenAgenda
-import orrery.game.agenda.agendaCards
 import orrery.game.agenda.agendasDone
 import orrery.game.agenda.choices
 import orrery.game.agenda.leading
 import orrery.game.agenda.needsPointFor
 import orrery.game.agenda.resolveAgenda
 import orrery.game.agenda.tally
+import orrery.game.agenda.word
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.speaker
@@ -112,9 +112,7 @@ private fun Verdict(state: GameState, open: OpenAgenda, winner: Choice?, nobody:
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val type = MaterialTheme.typography
         Text(title(open.name, state.agendasDone() + 1), style = type.headlineLarge)
-        open.card
-            ?.let { id -> state.agendaCards("").firstOrNull { it.id == id } }
-            ?.let { Text(it.summary, style = type.bodyMedium) }
+        Summary(state, open)
         val counts = state.tally().values.sortedDescending()
         val says = when {
             winner != null && counts.size > 1 -> "${state.word(winner)} wins, ${counts[0]} to ${counts[1]}"

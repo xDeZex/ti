@@ -187,7 +187,8 @@ private fun GameState.result(outcome: Choice) = when (outcome) {
     is Choice.Player, is Choice.Named -> "${word(outcome)} elected"
 }
 
-private fun GameState.word(choice: Choice) = when (choice) {
+/** [choice] as it is said at the table: a side, a seat's name or what was named. */
+fun GameState.word(choice: Choice) = when (choice) {
     Choice.For -> "For"
     Choice.Against -> "Against"
     is Choice.Player -> nameOf(choice.seat)

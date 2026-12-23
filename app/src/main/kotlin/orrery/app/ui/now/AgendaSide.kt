@@ -14,9 +14,9 @@ import orrery.game.agenda.backing
 import orrery.game.agenda.laws
 import orrery.game.agenda.voter
 import orrery.game.agenda.votingOrder
+import orrery.game.agenda.word
 import orrery.game.log.GameState
 import orrery.game.round.speaker
-import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 import orrery.game.setup.seatsPlaying
 
@@ -74,11 +74,4 @@ private fun GameState.ballot(seat: SeatId, asked: Boolean): String? {
         else -> null
     }
     return listOfNotNull(said, "speaker".takeIf { seat == speaker() }).joinToString(" · ").ifEmpty { null }
-}
-
-private fun GameState.word(choice: Choice) = when (choice) {
-    Choice.For -> "For"
-    Choice.Against -> "Against"
-    is Choice.Player -> nameOf(choice.seat)
-    is Choice.Named -> choice.name
 }

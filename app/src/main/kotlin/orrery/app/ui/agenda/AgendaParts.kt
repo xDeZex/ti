@@ -42,6 +42,7 @@ import orrery.game.agenda.choices
 import orrery.game.agenda.suggestions
 import orrery.game.agenda.tally
 import orrery.game.agenda.voter
+import orrery.game.agenda.word
 import orrery.game.log.GameState
 import orrery.game.round.speaker
 import orrery.game.setup.nameOf
@@ -217,10 +218,3 @@ internal fun Marked(state: GameState, seat: SeatId?, text: String, style: TextSt
 internal fun title(name: String, number: Int) = name.ifEmpty { "Agenda $number" }
 
 internal fun GameState.nameInVote(seat: SeatId) = nameOf(seat) + if (seat == speaker()) " (speaker)" else ""
-
-internal fun GameState.word(choice: Choice) = when (choice) {
-    Choice.For -> "For"
-    Choice.Against -> "Against"
-    is Choice.Player -> nameOf(choice.seat)
-    is Choice.Named -> choice.name
-}
