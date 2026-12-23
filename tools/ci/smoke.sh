@@ -174,13 +174,15 @@ play() {
     tap "Score"
     # The standings row opens Player 2's ledger, which ends with the keys and the total between them.
     tap "2. Player 2 0"
+    # The page may stop with only the top edge of the keys in view, and each point adds or takes a line above them, so
+    # the total is scrolled to each time.
     scroll_to "Player 2 plus 1"
     tap "Player 2 plus 1"
-    expect "Player 2 has 1"
+    scroll_to "Player 2 has 1"
     tap "Undo: Player 2 +1 VP"
-    expect "Player 2 has 0"
+    scroll_to "Player 2 has 0"
     tap "Redo: Player 2 +1 VP"
-    expect "Player 2 has 1"
+    scroll_to "Player 2 has 1"
 }
 # expect_resumed: the game of `play` came back on the same screen, turn and score.
 expect_resumed() {
