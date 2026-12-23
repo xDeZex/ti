@@ -228,6 +228,41 @@ class EliminationTest {
         assertTrue(play.state.round.playedThisTurn)
     }
 
+    /** Ben is eliminated and Cleo has passed, so Anna, who has played her card, has the only turn left. */
+    private fun lastTurnPlayed(play: Script.() -> Unit) = game(seats = 3, startIn = Phase.Strategy) {
+        pick(1, 2, 3, 4, 5, 6)
+        startActionPhase()
+        eliminate(BEN)
+        act { setPassed(CLEO, true) }
+        play(1)
+        play()
+    }
+
+    @Test
+    fun `a seat put back when nobody has the turn gets a fresh one`() {
+        val passed = lastTurnPlayed { act { setPassed(ANNA, true) } }
+        val eliminated = lastTurnPlayed { eliminate(ANNA) }
+        for (play in listOf(passed, eliminated)) {
+            assertNull(play.state.activeSeat())
+
+            play.restore(BEN)
+
+            assertEquals(BEN, play.state.activeSeat())
+            assertFalse(play.state.round.playedThisTurn)
+            assertNull(play.state.round.strategicAction)
+        }
+    }
+
+    @Test
+    fun `the last seat eliminated by mistake comes back to the turn it had`() {
+        val play = lastTurnPlayed { eliminate(ANNA) }
+
+        play.restore(ANNA)
+
+        assertEquals(ANNA, play.state.activeSeat())
+        assertTrue(play.state.round.playedThisTurn)
+    }
+
     @Test
     fun `an eliminated seat neither votes nor is elected nor plays a rider`() {
         val play = game(seats = 4, startIn = Phase.Agenda) {

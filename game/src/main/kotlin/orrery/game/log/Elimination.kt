@@ -24,7 +24,7 @@ import orrery.game.setup.seat
 fun GameState.setEliminated(seat: SeatId, eliminated: Boolean): List<GameEvent> {
     if (isOver() || seat(seat) == null || isEliminated(seat) == eliminated) return emptyList()
     val set = EliminatedSet(seat, eliminated)
-    return if (eliminated) leaving(set) else keepingTurn(listOf(set))
+    return if (eliminated) leaving(set) else puttingBack(set)
 }
 
 private fun GameState.leaving(set: EliminatedSet): List<GameEvent> {

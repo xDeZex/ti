@@ -33,13 +33,7 @@ fun GameState.setActiveSeat(seat: SeatId): List<GameEvent> =
 fun GameState.setPassed(seat: SeatId, passed: Boolean): List<GameEvent> {
     if (!turnsCorrectable(seat) || (seat in round.passed) == passed) return emptyList()
     val set = PassedSet(seat, passed)
-    val active = activeSeat()
-    if (!passed && active != null) return keepingTurn(listOf(set))
-    val next = after(listOf(set)).activeSeat()
-    // With everyone out, the last card played tells whose turn it was; that seat comes back to it as it left it.
-    val hadTurn = active ?: round.played.lastOrNull()?.let(round.picks::get)
-    val freshTurn = next?.takeIf { round.playedThisTurn && it != hadTurn }?.let(::ActiveSeatSet)
-    return listOfNotNull(set, freshTurn)
+    return if (passed) movingTurn(set) else puttingBack(set)
 }
 
 /**
@@ -61,6 +55,19 @@ fun GameState.returnToRound(seat: SeatId): List<GameEvent> {
 internal fun GameState.keepingTurn(events: List<GameEvent>): List<GameEvent> {
     val active = activeSeat() ?: return events
     return if (after(events).activeSeat() == active) events else events + TurnKept(active)
+}
+
+/** [set], which puts a seat back in the round: the turn stays with who has it, and if nobody does it moves there. */
+internal fun GameState.puttingBack(set: GameEvent): List<GameEvent> =
+    if (activeSeat() != null) keepingTurn(listOf(set)) else movingTurn(set)
+
+/** [set], and a fresh turn where it moves the turn on from one in which a strategy card was played. */
+private fun GameState.movingTurn(set: GameEvent): List<GameEvent> {
+    // With everyone out, the last card played tells whose turn it was; that seat comes back to it as it left it.
+    val hadTurn = activeSeat() ?: round.played.lastOrNull()?.let(round.picks::get)
+    val next = after(listOf(set)).activeSeat()
+    val freshTurn = next?.takeIf { round.playedThisTurn && it != hadTurn }?.let(::ActiveSeatSet)
+    return listOfNotNull(set, freshTurn)
 }
 
 private fun GameState.turnsCorrectable(seat: SeatId) = !isOver() && round.phase == Phase.Action && isPlaying(seat)
