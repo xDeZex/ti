@@ -168,8 +168,8 @@ private fun Battle(
             } else {
                 Acts(null) {
                     PrimaryButton(
-                        "${moment.side.label} rolls ${dice(fight.dice(moment.side).size)}",
-                        { onCourse(course.act(FightCommand.Roll(fight.round, moment.side))) },
+                        "${moment.side.label} rolls ${dice(fight.dice(moment.side).size)}${moment.roll.said()}",
+                        { onCourse(course.act(FightCommand.Roll(fight.round, moment.side, moment.roll))) },
                         interactionSource = press,
                     )
                 }

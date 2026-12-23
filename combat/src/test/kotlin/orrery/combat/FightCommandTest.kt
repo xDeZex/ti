@@ -19,7 +19,7 @@ class FightCommandTest {
     )
 
     private fun Fight.fitting(): FightCommand = when (val due = checkNotNull(step)) {
-        is FightStep.Roll -> FightCommand.Roll(round, due.side)
+        is FightStep.Roll -> FightCommand.Roll(round, due.side, due.roll)
         is FightStep.TakeHits -> FightCommand.Take(round, due.side, suggestion(), plays.size)
         is FightStep.Choose -> FightCommand.Choose(round, due.side, suggestedChoice(), plays.size)
         is FightStep.Settle, is FightStep.Window -> error("never waited for")

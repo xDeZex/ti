@@ -299,7 +299,7 @@ class FightTest {
         val attacker = party(Destroyer to 2, Flagship to 1).of("jolnar")
         val defender = party(Pds to 1, Destroyer to 1).of("jolnar").using("amd")
         assertEquals(
-            listOf("Space cannon", "Anti-fighter barrage", "Antimass Deflectors"),
+            listOf("Space cannon", "Antimass Deflectors"),
             catalog.notPlayed(Matchup(attacker = attacker, defender = defender)),
         )
         val plain = Matchup(attacker = party(Cruiser to 1, WarSun to 1), defender = party(Dreadnought to 1))

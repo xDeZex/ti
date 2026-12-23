@@ -78,7 +78,9 @@ class FightShots {
     /** As the odds of a game lead to it; Anna and Ben are the two who fight. */
     private fun inGame(name: String, matchup: Matchup, rolls: Int = 2) {
         compose.fightInGame(matchup)
-        listOf("Attacker rolls", "Defender rolls").take(rolls).forEach {
+        // Only the defender of the large battle has destroyers.
+        val barrage = "Defender rolls".takeIf { matchup.defender.count(UnitType.Destroyer) > 0 }
+        (listOfNotNull(barrage) + listOf("Attacker rolls", "Defender rolls").take(rolls)).forEach {
             compose.onNode(hasText(it, substring = true) and hasClickAction()).performClick()
         }
         compose.shoot(name)

@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+import orrery.catalog.RollType
 import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.FightCommand
@@ -15,7 +16,7 @@ import orrery.combat.Side
 
 /** What the table looks at, and so what the dock offers. */
 internal sealed interface Moment {
-    data class Ready(val side: Side) : Moment
+    data class Ready(val side: Side, val roll: RollType) : Moment
 
     /** The dice of [side] have not come to rest. What they lead to must not show anywhere yet. */
     data class Rolling(val side: Side) : Moment
@@ -75,7 +76,10 @@ data class Course internal constructor(
     private fun then(act: CourseAct): Course = copy(acts = acts + act, forward = true).takeIf { it.now != now } ?: this
 
     /** What is left of the round's rolls, as one act. */
-    fun rollRound(): Course = act(*Side.entries.map { FightCommand.Roll(now.round, it) }.toTypedArray())
+    fun rollRound(): Course = act(
+        *now.steps.filterIsInstance<FightStep.Roll>().map { FightCommand.Roll(now.round, it.side, it.roll) }
+            .toTypedArray(),
+    )
 
     fun stepBack(): Course = if (canStepBack) copy(acts = acts.dropLast(1), forward = false) else this
 
@@ -96,10 +100,10 @@ data class Course internal constructor(
     /** For a screen to go on from. Throws when the battle stands where no screen can show it. */
     internal fun checked(): Course = also { moment(rolling = null) }
 
-    /** The dice of [side] on the table. They lie there until the next round's first roll. */
+    /** The dice of [side] on the table. They lie there until the first roll of another round or kind. */
     fun salvo(side: Side): Salvo? {
-        val round = now.salvos.lastOrNull()?.round
-        return now.salvos.lastOrNull { it.side == side && it.round == round }
+        val last = now.salvos.lastOrNull()
+        return now.salvos.lastOrNull { it.side == side && it.round == last?.round && it.roll == last.roll }
     }
 
     /** [rolling] says whose dice still tumble. */
@@ -112,7 +116,7 @@ data class Course internal constructor(
 
             else -> when (val step = checkNotNull(now.step)) {
                 is FightStep.TakeHits -> Moment.Hit(step.side, step.hits)
-                is FightStep.Roll -> Moment.Ready(step.side)
+                is FightStep.Roll -> Moment.Ready(step.side, step.roll)
                 is FightStep.Choose -> Moment.Choose(step)
                 is FightStep.Settle -> error("What follows by itself is never waited for: ${step.effect}")
                 is FightStep.Window -> error("A window is never waited for: ${step.window}")

@@ -3,6 +3,7 @@ package orrery.combat
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import orrery.catalog.CombatEffect
+import orrery.catalog.RollType
 import orrery.catalog.UnitProfile
 import orrery.catalog.UnitType
 
@@ -59,6 +60,8 @@ data class HandedOut(
     val rest: List<FightStep>,
     /** How many replies there were by then. */
     val replies: Int = 0,
+    /** The hits of a barrage on each side that has any. */
+    val barrage: Map<Side, Int> = emptyMap(),
 )
 
 internal val Fight.exchanged: List<Salvo> get() = salvos.drop(exchange.firstSalvo)
@@ -76,28 +79,41 @@ internal fun Exchange.shipsNow(side: Side): List<Squad> =
         }
     }
 
+/** All hits on a side. [barrage] ones find only fighters, and nobody takes them: they settle by themselves. */
+internal data class Struck(val barrage: Int, val hits: Hits)
+
 /** All hits on [side], taken ones too: what the dice give, with what was added and cancelled since. */
-internal fun Fight.hitsOn(side: Side): Hits {
-    val (heavyDice, freeDice) = exchanged.filter { it.side == side.enemy }.flatMap { it.dice }
-        .partition { it.nonFighterFirst }
+private fun Fight.struck(side: Side): Struck {
+    val (barrage, combat) = exchanged.filter { it.side == side.enemy }
+        .partition { it.roll == RollType.AntiFighterBarrage }
+    val (heavyDice, freeDice) = combat.flatMap { it.dice }.partition { it.nonFighterFirst }
     val rolled = Hits(free = freeDice.sumOf { it.worth }, heavy = heavyDice.sumOf { it.worth })
-    return exchange.replies.filterIsInstance<Reply.Played>().filter { it.side == side }.fold(rolled) { hits, reply ->
-        when (val play = reply.play) {
-            is Play.AddHits -> {
-                val heavy = if (play.nonFighterFirst) play.hits else 0
-                Hits(free = hits.free + play.hits - heavy, heavy = hits.heavy + heavy)
-            }
-
-            is Play.CancelHits -> {
-                // The ones that leave the owner less choice go first.
-                val heavy = minOf(hits.heavy, play.hits)
-                Hits(free = maxOf(hits.free - (play.hits - heavy), 0), heavy = hits.heavy - heavy)
-            }
-
-            else -> hits
-        }
-    }
+    return exchange.replies.filterIsInstance<Reply.Played>().filter { it.side == side }
+        .fold(Struck(barrage.sumOf { it.hits }, rolled)) { all, reply -> all.after(reply.play) }
 }
+
+private fun Struck.after(play: Play): Struck = when (play) {
+    is Play.AddHits -> {
+        val heavy = if (play.nonFighterFirst) play.hits else 0
+        copy(hits = Hits(free = hits.free + play.hits - heavy, heavy = hits.heavy + heavy))
+    }
+
+    is Play.CancelHits -> {
+        // A barrage's first; then the ones that leave the owner less choice.
+        val ofBarrage = minOf(barrage, play.hits)
+        val heavy = minOf(hits.heavy, play.hits - ofBarrage)
+        val free = play.hits - ofBarrage - heavy
+        Struck(barrage - ofBarrage, Hits(free = maxOf(hits.free - free, 0), heavy = hits.heavy - heavy))
+    }
+
+    else -> this
+}
+
+/** The hits on [side] that its owner takes, those taken already included. */
+internal fun Fight.hitsOn(side: Side): Hits = struck(side).hits
+
+/** The hits of a barrage on [side]. */
+internal fun Fight.barrageOn(side: Side): Int = struck(side).barrage
 
 internal fun Fight.answers(side: Side): List<Reply.Took> =
     exchange.replies.filterIsInstance<Reply.Took>().filter { it.side == side }

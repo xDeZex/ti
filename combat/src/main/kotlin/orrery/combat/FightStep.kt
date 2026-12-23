@@ -3,14 +3,15 @@ package orrery.combat
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import orrery.catalog.CombatWindow
+import orrery.catalog.RollType
 
 /** What a fight waits for. New kinds of step (space cannon) join the queue in [Fight.steps]. */
 @Serializable
 sealed interface FightStep {
-    /** [side] rolls for its ships. */
+    /** [side] rolls for its ships: in the first round for a barrage, where it has one, before the combat rolls. */
     @Serializable
     @SerialName("roll")
-    data class Roll(val side: Side) : FightStep
+    data class Roll(val side: Side, val roll: RollType = RollType.Combat) : FightStep
 
     /**
      * The owner of [side]'s ships says which of them take the [hits]. [nonFighter] of these go to fighters only when no

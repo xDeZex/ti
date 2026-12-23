@@ -5,10 +5,19 @@ import kotlinx.serialization.Serializable
 import orrery.catalog.CombatEffect
 import orrery.catalog.EffectTarget
 import orrery.catalog.UnitAbility
+import orrery.catalog.UnitType
 
 /** What the cards in play do to ships without anyone playing them. Only which ship is ever asked for. */
 @Serializable
 enum class Aftermath {
+    /** The hits of an anti-fighter barrage destroy fighters, all alike. The rest of them is lost. */
+    @SerialName("barrage")
+    Barrage,
+
+    /** Barrage hits beyond the fighters damage ships that can sustain, as the side that rolled chooses. */
+    @SerialName("raid")
+    Raid,
+
     /** Damaged ships that repair themselves as a round starts. */
     @SerialName("selfRepair")
     SelfRepair,
@@ -52,13 +61,30 @@ private fun Fight.eligible(on: Side, effect: Aftermath): List<Ship> {
             .flatMap { it.ships }.filter { it.state == ShipState.Damaged }
 
         Aftermath.Explosion -> squads(on).flatMap { it.ships }.filter { it.state != ShipState.Lost }
+
+        Aftermath.Barrage -> squads(on).filter { it.card.type == UnitType.Fighter }.flatMap { it.ships }
+            .filter { it.state != ShipState.Lost }
+
+        Aftermath.Raid -> squads(on).filter { it.card.abilities.sustainDamage }.flatMap { it.ships }
+            .filter { it.state == ShipState.Whole }
     }
 }
 
 /** How many ships of side [on] it works on. */
 private fun Fight.reach(on: Side, effect: Aftermath): Int = when (effect) {
     Aftermath.Repair -> powers(on).effect<CombatEffect.Repair>()?.value?.fixed ?: 0
+
     Aftermath.SelfRepair, Aftermath.Explosion -> Int.MAX_VALUE
+
+    Aftermath.Barrage -> barrageOn(on)
+
+    Aftermath.Raid -> if (powers(on.enemy).effect<CombatEffect.DamageShips>() == null) {
+        0
+    } else {
+        val fighters = exchange.replies.filterIsInstance<Reply.Followed>()
+            .filter { it.side == on && it.effect == Aftermath.Barrage }.sumOf { it.ships.size }
+        barrageOn(on) - fighters
+    }
 }
 
 /** The [due] effect works, or waits for its owner where there are more ships than it reaches. */
@@ -66,10 +92,12 @@ internal fun Fight.settle(due: FightStep.Settle): Fight {
     val passed = copy(steps = steps.drop(1))
     val ships = eligible(due.on, due.effect)
     val count = minOf(ships.size, reach(due.on, due.effect))
-    return if (count == 0 || count == ships.size) {
+    val oneWay = count == 0 || count == ships.size || due.effect == Aftermath.Barrage
+    return if (oneWay) {
         passed.followed(due.on, due.effect, ships.take(count))
     } else {
-        passed.copy(steps = listOf(FightStep.Choose(due.on, due.effect, due.on, count)) + passed.steps)
+        val chooser = if (due.effect == Aftermath.Raid) due.on.enemy else due.on
+        passed.copy(steps = listOf(FightStep.Choose(chooser, due.effect, due.on, count)) + passed.steps)
     }
 }
 
@@ -107,5 +135,6 @@ internal fun Fight.exploded(): Fight = Side.entries.fold(this) { fight, side ->
 /** The squads after [effect] on [ships]. */
 internal fun List<Squad>.after(effect: Aftermath, ships: Set<Int>): List<Squad> = when (effect) {
     Aftermath.SelfRepair, Aftermath.Repair -> repaired(ships)
-    Aftermath.Explosion -> map { it.after(Losses(destroyed = ships)) }
+    Aftermath.Explosion, Aftermath.Barrage -> map { it.after(Losses(destroyed = ships)) }
+    Aftermath.Raid -> map { it.after(Losses(sustained = ships)) }
 }

@@ -35,16 +35,13 @@ private fun Catalog.shipsOf(party: Party): List<UnitProfile> =
     units.filter { it.current && it.isShip && (it.factionId == null || it.factionId == party.faction) }
 
 /** What the odds count and [Fight] does not play yet. */
-private val leftOut = setOf("ambush", "raid_formation", "amd", "ps", "gls", "asc", "mjets", "argent_flagship")
+private val leftOut = setOf("ambush", "amd", "ps", "gls", "asc", "mjets", "argent_flagship")
 
 /** What this battle has that [Fight] leaves out: names of abilities, modifiers and unit texts, each once. */
 fun Catalog.notPlayed(matchup: Matchup): List<String> {
     val cards = Side.entries.associateWith { cards(matchup, it).keys }
     val all = cards.values.flatten()
-    val abilities = listOfNotNull(
-        "Space cannon".takeIf { all.any { it.abilities.spaceCannon != null } },
-        "Anti-fighter barrage".takeIf { all.any { it.abilities.antiFighterBarrage != null } },
-    )
+    val abilities = listOfNotNull("Space cannon".takeIf { all.any { it.abilities.spaceCannon != null } })
     val chosen = Side.entries.flatMap { side ->
         val party = matchup.party(side)
         choices(matchup.field, side, party.faction).filter { it.id in party.modifiers }

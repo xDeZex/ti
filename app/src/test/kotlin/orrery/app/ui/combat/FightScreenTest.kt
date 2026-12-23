@@ -358,9 +358,28 @@ class FightScreenTest {
     }
 
     @Test
+    fun `a barrage is rolled before the round`() {
+        val attacker = Party(counts = mapOf(UnitType.Destroyer to 1))
+        show(Matchup(attacker = attacker, defender = Party(counts = mapOf(UnitType.Cruiser to 1))))
+        compose.tapAsShown("Attacker rolls 2 dice of barrage")
+        assertEquals(1, now.salvos.size)
+        compose.tapAsShown("Attacker rolls 1 die")
+        compose.onNodeWithText("Defender rolls 1 die").assertExists()
+    }
+
+    @Test
+    fun `a round at once has the barrage in it`() {
+        val fleet = Party(counts = mapOf(UnitType.Destroyer to 2, UnitType.Fighter to 1))
+        show(Matchup(attacker = fleet, defender = fleet))
+        course = checkNotNull(course).copy(fast = true)
+        compose.tapAsShown("Fight round 1")
+        assertEquals(4, now.salvos.size)
+    }
+
+    @Test
     fun `what is left out is said`() {
-        show(fleets.copy(rounds = 2, attacker = Party(counts = mapOf(UnitType.Destroyer to 1))))
-        compose.onNodeWithText("Not played: Anti-fighter barrage, Stop after round 2").assertExists()
+        show(fleets.copy(rounds = 2, attacker = Party(counts = mapOf(UnitType.Cruiser to 1, UnitType.Pds to 1))))
+        compose.onNodeWithText("Not played: Space cannon, Stop after round 2").assertExists()
     }
 
     @Test

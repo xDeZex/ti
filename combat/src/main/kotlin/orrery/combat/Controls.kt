@@ -1,6 +1,7 @@
 package orrery.combat
 
 import orrery.catalog.Catalog
+import orrery.catalog.RollType
 import orrery.catalog.UnitProfile
 import orrery.catalog.UnitType
 
@@ -18,20 +19,25 @@ fun Fight.changeable(side: Side): Salvo? = if (canPlay) exchanged.lastOrNull { i
 /** How many hits on [side] can still be cancelled, those it has taken included. */
 fun Fight.cancellable(side: Side): Int = if (canPlay) {
     val answered = answers(side).filter { it.directHit }.sumOf { absorbed(side, it.losses) }
-    maxOf(hitsOn(side).total - answered, 0)
+    barrageOn(side) + maxOf(hitsOn(side).total - answered, 0)
 } else {
     0
 }
 
 fun Fight.canAddHits(side: Side): Boolean = canPlay && standing(side).isNotEmpty()
 
-/** The ships of [side] that can have a die more. */
-fun Fight.extraDieFor(side: Side): List<Ship> {
+/** The ships of [side] that can have a die more for [roll]. */
+fun Fight.extraDieFor(side: Side, roll: RollType = RollType.Combat): List<Ship> {
     if (!canPlay) return emptyList()
     // Once the dice lie, a ship that has been lost since has rolled with the rest.
-    val rolling = if (lying(side) == null) squads(side) else exchange.began(side)
-    return rolling.filter { it.card.combat != null }.flatMap { it.ships }.filter { it.state != ShipState.Lost }
+    val lies = lying(side)?.roll == roll
+    // A barrage comes once.
+    if (roll != RollType.Combat && !lies && FightStep.Roll(side, roll) !in steps) return emptyList()
+    val rolling = if (lies) exchange.began(side) else squads(side)
+    return rolling.filter { it.card.rolls(roll) }.flatMap { it.ships }.filter { it.state != ShipState.Lost }
 }
+
+private fun UnitProfile.rolls(roll: RollType) = if (roll == RollType.Combat) combat != null else ability(roll) != null
 
 /** A ship that Direct Hit can answer. Playing it on an [immune] one is against the rules. */
 data class DirectHitTarget(val card: UnitProfile, val ship: Ship, val immune: Boolean)
@@ -81,7 +87,7 @@ fun Fight.fits(play: Play): Boolean {
 
         is Play.ChangeDie -> play.amount != 0 && play.die in changeable(on)?.dice?.indices ?: IntRange.EMPTY
 
-        is Play.ExtraDie -> extraDieFor(on).any { it.id == play.ship }
+        is Play.ExtraDie -> extraDieFor(on, play.roll).any { it.id == play.ship }
 
         is Play.CancelHits -> play.hits > 0 && cancellable(on) > 0
 

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import orrery.app.ui.design.ChoiceTile
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.Section
+import orrery.catalog.RollType
 import orrery.combat.Aftermath
 import orrery.combat.Fight
 import orrery.combat.FightStep
@@ -12,8 +13,12 @@ import orrery.combat.choosable
 /** What the owner of the choice does to the ships. */
 internal fun Aftermath.verb(): String = when (this) {
     Aftermath.Repair, Aftermath.SelfRepair -> "Repair"
-    Aftermath.Explosion -> "Destroy"
+    Aftermath.Raid -> "Damage"
+    Aftermath.Explosion, Aftermath.Barrage -> "Destroy"
 }
+
+/** What a roll is for, where it is not the round's own. */
+internal fun RollType.said(): String = if (this == RollType.AntiFighterBarrage) " of barrage" else ""
 
 internal fun shipsText(ships: Int) = if (ships == 1) "1 ship" else "$ships ships"
 

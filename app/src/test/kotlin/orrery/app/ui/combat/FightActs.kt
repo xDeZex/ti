@@ -8,7 +8,7 @@ import orrery.combat.Side
 
 // The commands of the players, for whoever's turn it is.
 
-internal fun Fight.roll(): Fight = perform(FightCommand.Roll(round, (step as FightStep.Roll).side))
+internal fun Fight.roll(): Fight = (step as FightStep.Roll).let { perform(FightCommand.Roll(round, it.side, it.roll)) }
 
 internal fun Fight.take(losses: Losses): Fight = perform(taking(losses))
 

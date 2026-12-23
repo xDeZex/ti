@@ -315,11 +315,11 @@ class PlayTest {
 
     @Test
     fun `a removed unit is no loss, may end the battle and can come back`() {
-        val start = fight(party(Cruiser to 2), party(Destroyer to 1))
+        val start = fight(party(Cruiser to 2), party(Carrier to 1))
         val alone = start.play(Play.Remove(Attacker, setOf(start.onlyHit(Cruiser, Attacker))))
         assertEquals(1, alone.attacker.single().ships.size)
         val half = alone.roll()
-        val won = half.play(Play.Remove(Defender, half.ids(Defender, Destroyer).toSet()))
+        val won = half.play(Play.Remove(Defender, half.ids(Defender, Carrier).toSet()))
         assertEquals(Ending.Won(Attacker), won.ending)
         val cruiser = catalog.arrivals(won, Defender).single { it.type == Cruiser }
         val back = won.play(Play.Add(Defender, cruiser))
@@ -421,7 +421,7 @@ class PlayTest {
             val fleet = party(Dreadnought to 2, Cruiser to 1, Fighter to 3).copy(damaged = mapOf(Dreadnought to 1))
             val foe = party(Dreadnought to 1, Carrier to 2, Fighter to 4)
             val (attacker, defender) = when (seed % 3) {
-                0 -> fleet to foe
+                0 -> fleet.with(Destroyer, 3).of("argent") to foe.with(Destroyer, 1)
                 1 -> fleet.with(Flagship, 1).of("letnev").using("nes", "da") to foe.with(Flagship, 1).of("yin")
                 else -> fleet.with(Flagship, 1).of("l1z1x").using("da") to foe.with(Flagship, 1).of("mentak")
             }
@@ -445,14 +445,15 @@ private fun Fight.anyPlay(random: kotlin.random.Random): Play {
     val side = Side.entries[random.nextInt(2)]
     fun some(ships: List<Ship>) = ships.filter { random.nextInt(3) == 0 }.map { it.id }.toSet()
     fun die() = random.nextInt(6)
+    val roll = if (random.nextInt(3) == 0) RollType.AntiFighterBarrage else RollType.Combat
     return when (random.nextInt(12)) {
-        0 -> Play.Bonus(side, random.nextInt(-2, 3), wholeBattle = random.nextBoolean())
+        0 -> Play.Bonus(side, random.nextInt(-2, 3), setOf(roll), wholeBattle = random.nextBoolean())
 
         1 -> Play.Reroll(side, setOf(die(), die()))
 
         2 -> Play.ChangeDie(side, die(), random.nextInt(-5, 6))
 
-        3 -> Play.ExtraDie(side, some(standing(side)).firstOrNull() ?: 0)
+        3 -> Play.ExtraDie(side, some(standing(side)).firstOrNull() ?: 0, roll)
 
         4 -> Play.CancelHits(side, random.nextInt(1, 4))
 

@@ -2,6 +2,7 @@ package orrery.combat
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import orrery.catalog.RollType
 
 /**
  * What a player does in a [Fight]. It names the round and the step the player saw, so that a second tap, or a command
@@ -19,7 +20,7 @@ sealed interface FightCommand {
 
     @Serializable
     @SerialName("roll")
-    data class Roll(override val round: Int, val side: Side) : FightCommand
+    data class Roll(override val round: Int, val side: Side, val roll: RollType = RollType.Combat) : FightCommand
 
     @Serializable
     @SerialName("take")
