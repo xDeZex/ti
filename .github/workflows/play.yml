@@ -26,16 +26,7 @@ jobs:
         with:
           job: release
       - name: Build the release with a throwaway key
-        env:
-          SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/throwaway.p12
-          SIGNING_STORE_PASSWORD: throwaway
-          SIGNING_KEY_ALIAS: throwaway
-          SIGNING_KEY_PASSWORD: throwaway
-        run: |
-          keytool -genkeypair -storetype PKCS12 -keystore "$SIGNING_KEYSTORE_FILE" \
-            -storepass "$SIGNING_STORE_PASSWORD" -keypass "$SIGNING_KEY_PASSWORD" -alias "$SIGNING_KEY_ALIAS" \
-            -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
-          ./gradlew assembleRelease -x lintVitalRelease "-PversionCode=$(git rev-list --count HEAD)"
+        run: tools/ci/build-throwaway.sh "$(git rev-list --count HEAD)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: play-apk
