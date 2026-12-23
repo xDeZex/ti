@@ -127,7 +127,7 @@ The versions are pinned in `gradle/libs.versions.toml`, Gradle in its wrapper, k
 
 `main` is linear and **never force-pushed**: the version code is its commit count.
 
-**From a pushed change to a release the devices can fetch: 15 minutes at most**, both workflows together, when no other release is running. What is required of a change is a green `ci.yml` on its branch (a change of only `*.md` needs none) and the gates in `release.yml`, nothing else. The whole-game playthrough (`play.yml`) is not a gate. It runs beside the work, after a redesign or a change to navigation or to the texts it taps, and now and then on `main`; what it finds becomes a new change. Whoever adds a step to the way to `main` or to a release says what it costs in minutes, and puts it after publishing or beside the rest unless it must hold a release back.
+**From a pushed change to a release the devices can fetch: 15 minutes at most**, both workflows together, when no other release is running. What is required of a change is a green `ci.yml` on its branch (a change of only `*.md` and `docs/` needs none) and the gates in `release.yml`, nothing else. The whole-game playthrough (`play.yml`) is not a gate. It runs beside the work, after a redesign or a change to navigation or to the texts it taps, and now and then on `main`; what it finds becomes a new change. Whoever adds a step to the way to `main` or to a release says what it costs in minutes, and puts it after publishing or beside the rest unless it must hold a release back.
 
 ## Build plugins
 
@@ -162,7 +162,7 @@ After a withdrawal:
 - To check the same release again, for a failure that was not its fault, re-run the **publish** job: it marks the release latest and runs the check and the withdrawal after it. "Re-run failed jobs" leaves it withdrawn, so its check fails.
 - Never re-run a build job alone: the smokes would not have tried the new file, and `publish` refuses it.
 
-`tools/ci/previous-release.sh` tells these scripts which release came before. Every push to `main` releases, except one that changes only `*.md`: its commits are listed with the next release.
+`tools/ci/previous-release.sh` tells these scripts which release came before. Every push to `main` releases, except one that changes only `*.md` and `docs/`: its commits are listed with the next release.
 
 `versionName` is `0.<version code>`. Local and branch builds have version code 1; `play.yml` takes 9999, above every release, so that Home offers no update.
 

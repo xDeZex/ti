@@ -2,7 +2,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md'] # words alone make no release; the next one lists them in its notes
+    paths-ignore: ['**.md', 'docs/**'] # words and their pictures alone make no release; the next one lists them in its notes
 
 permissions:
   contents: read
