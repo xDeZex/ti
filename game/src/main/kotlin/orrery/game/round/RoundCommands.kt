@@ -18,6 +18,7 @@ import orrery.game.log.keepingTurn
 import orrery.game.score.isOver
 import orrery.game.setup.seat
 import orrery.game.sheet.readyCards
+import orrery.game.sheet.readyPlanets
 
 // Every command gives nothing where it makes no sense: on a repeated tap, and once the game is over.
 
@@ -77,9 +78,14 @@ fun GameState.finishStatus(next: Phase = phaseAfterStatus()): List<GameEvent> {
     return if (leave.isNotEmpty() && StatusStep.ReadyCards in stepsToDo()) leave + readyCards() else leave
 }
 
-/** On to the next round. Nothing in a strategy phase or while a seat is active, so a repeat skips no round. */
-fun GameState.nextRound(): List<GameEvent> =
-    enter(Phase.Strategy, round.phase != Phase.Strategy && activeSeat() == null)
+/**
+ * On to the next round. Nothing in a strategy phase or while a seat is active, so a repeat skips no round. Leaving the
+ * agenda phase readies the planets.
+ */
+fun GameState.nextRound(): List<GameEvent> {
+    val leave = enter(Phase.Strategy, round.phase != Phase.Strategy && activeSeat() == null)
+    return if (leave.isNotEmpty() && round.phase == Phase.Agenda) leave + readyPlanets() else leave
+}
 
 private fun GameState.enter(phase: Phase, allowed: Boolean): List<GameEvent> =
     if (allowed && !isOver()) listOf(PhaseEntered(phase)) else emptyList()

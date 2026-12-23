@@ -136,6 +136,26 @@ class ReadyCardsTest {
     }
 
     @Test
+    fun `the end of the agenda phase readies the planets voted with, and no leader`() {
+        val play = status()
+        play.act { listOf(PhaseEntered(Phase.Agenda)) }
+        play.exhaust(ANNA, ARRETZE)
+        play.leader(ANNA, 0, LeaderStatus.Exhausted)
+        val before = play.state
+
+        play.act { nextRound() }
+
+        assertEquals(0, play.exhaustedPlanets())
+        assertEquals(LeaderStatus.Exhausted, play.leaders(ANNA).first())
+        assertEquals(Phase.Strategy, play.state.round.phase)
+        assertEquals("Round 2 began", summary(before, play.log.liveActs.last()))
+
+        play.undo()
+        assertEquals(before.sheets, play.state.sheets)
+        assertEquals(Phase.Agenda, play.state.round.phase)
+    }
+
+    @Test
     fun `readying one planet by hand still names it`() {
         val play = status { exhaust(ANNA, ARRETZE) }
         val before = play.state
