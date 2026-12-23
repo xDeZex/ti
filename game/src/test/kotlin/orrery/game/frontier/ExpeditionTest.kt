@@ -2,12 +2,16 @@ package orrery.game.frontier
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import orrery.catalog.ExpeditionSliceId
+import orrery.catalog.FactionId
 import orrery.game.SeatId
 import orrery.game.event.SliceClaimed
 import orrery.game.log.advise
 import orrery.game.log.fold
 import orrery.game.log.summary
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CATALOG
@@ -116,6 +120,17 @@ class ExpeditionTest {
             act { listOf(SliceClaimed(ANNA, ExpeditionSliceId("nowhere"))) }
         }
         assertEquals(FrontierState(), play.state.frontier)
+    }
+
+    @Test
+    fun `the Cabal's breakthrough opens the Fracture without a roll`() {
+        val seats = defaultSeats(3).map { if (it.id == BEN) it.copy(faction = FactionId("cabal")) else it }
+        val play = Script(createGame(seats, EDGE_GAME))
+        play.claim(BEN, "resources")
+        assertEquals(true, play.state.isFractureOpen())
+        assertNull(play.state.fractureRoller())
+        play.undo()
+        assertEquals(false, play.state.isFractureOpen())
     }
 
     @Test

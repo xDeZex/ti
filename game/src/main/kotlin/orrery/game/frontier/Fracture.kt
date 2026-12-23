@@ -1,6 +1,7 @@
 package orrery.game.frontier
 
 import orrery.catalog.FactionBreakthrough
+import orrery.catalog.FactionId
 import orrery.game.SeatId
 import orrery.game.event.BreakthroughSet
 import orrery.game.event.FractureOpenSet
@@ -8,6 +9,9 @@ import orrery.game.event.FractureRolled
 import orrery.game.event.GameEvent
 import orrery.game.log.GameState
 import orrery.game.sheet.faction
+
+/** Its breakthrough puts the Fracture into play itself, with no die. */
+private val Cabal = FactionId("cabal")
 
 /** The breakthrough of the seat's faction, gained or not; null while no faction is chosen. */
 fun GameState.breakthrough(seat: SeatId): FactionBreakthrough? = faction(seat)?.breakthrough
@@ -20,13 +24,14 @@ fun GameState.hasBreakthrough(seat: SeatId): Boolean {
         ?: (rules.startsMobilized || faction(seat)?.startsWithBreakthrough == true)
 }
 
-/** Nothing when it is so already, or in a game without breakthroughs. */
-fun GameState.setBreakthrough(seat: SeatId, owned: Boolean): List<GameEvent> =
-    if (!setup.ruleset.hasBreakthroughs || hasBreakthrough(seat) == owned) {
-        emptyList()
-    } else {
-        listOf(BreakthroughSet(seat, owned))
-    }
+/**
+ * Nothing when it is so already, or in a game without breakthroughs. The Cabal gaining theirs also opens the Fracture.
+ */
+fun GameState.setBreakthrough(seat: SeatId, owned: Boolean): List<GameEvent> {
+    if (!setup.ruleset.hasBreakthroughs || hasBreakthrough(seat) == owned) return emptyList()
+    val opens = owned && faction(seat)?.id == Cabal && !isFractureOpen()
+    return listOfNotNull(BreakthroughSet(seat, owned), FractureOpenSet(true).takeIf { opens })
+}
 
 /** Never in a game without the box, also when the box was taken out after the Fracture had opened. */
 fun GameState.isFractureOpen(): Boolean =
