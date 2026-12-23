@@ -43,9 +43,8 @@ internal fun BallotSheet(
     val cast = open.votes.firstOrNull { it.seat == voter }
     val draft = rememberBallotDraft(state, open, voter, cast)
     val tick = rememberTick()
-    // As it was is no act, so the sheet closes by itself.
     val change = { choice: Choice?, votes: Int ->
-        if (cast?.choice == choice && cast?.votes == votes) onClose() else onAct { changeVote(choice, votes, voter) }
+        state.actOrClose({ changeVote(choice, votes, voter) }, onAct, onClose)
     }
     val acts = @Composable {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -78,3 +77,7 @@ internal fun BallotSheet(
         }
     }
 }
+
+/** A sheet closes when the agenda changes; a [command] that finds nothing to do would leave it open, so it closes. */
+internal fun GameState.actOrClose(command: Command, onAct: (Command) -> Unit, onClose: () -> Unit) =
+    if (command().isEmpty()) onClose() else onAct(command)

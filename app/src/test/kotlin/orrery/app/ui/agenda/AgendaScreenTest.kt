@@ -67,6 +67,7 @@ import orrery.testkit.game
 import orrery.testkit.openAgenda
 import orrery.testkit.openCard
 import orrery.testkit.resolve
+import orrery.testkit.rider
 import orrery.testkit.vote
 
 @RunWith(RobolectricTestRunner::class)
@@ -465,6 +466,32 @@ class AgendaScreenTest {
         sheetAct("Cast").performClick()
         noSheet()
         sees("For 3")
+    }
+
+    @Test
+    fun `a vote changed only in the case of its name closes the sheet`() {
+        show(
+            game(seats = 3) {
+                agendaPhase()
+                openAgenda("Test motion", outcome = AgendaOutcome.ElectPlanet)
+                vote(Choice.Named("Jord"), 3)
+            },
+        )
+        changeVote("Ben")
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performScrollTo().performTextInput("jord")
+        sheetAct("Cast").performClick()
+        noSheet()
+        sees("Cleo votes")
+    }
+
+    @Test
+    fun `a rider the seat already has closes the sheet`() {
+        show(motion { rider(CLEO, Choice.For, bars = true) })
+        tap("Rider or prediction")
+        sheet("Cleo").performClick()
+        sheet("For").performClick()
+        sheetAct("Add").performClick()
+        noSheet()
     }
 
     @Test

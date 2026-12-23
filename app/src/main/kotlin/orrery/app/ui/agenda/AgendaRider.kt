@@ -55,7 +55,11 @@ internal fun RiderSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> 
         awaited?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         PrimaryButton(
             "Add",
-            { if (rider != null && outcome != null) onAct { playRider(rider, outcome, imperial, bars = bars) } },
+            {
+                if (rider != null && outcome != null) {
+                    state.actOrClose({ playRider(rider, outcome, imperial, bars = bars) }, onAct, onClose)
+                }
+            },
             Modifier.fillMaxWidth(),
             enabled = awaited == null,
         )
