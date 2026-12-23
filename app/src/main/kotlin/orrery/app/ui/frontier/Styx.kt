@@ -16,7 +16,9 @@ import orrery.game.frontier.loseStyx
 import orrery.game.frontier.styxHolder
 import orrery.game.log.Command
 import orrery.game.log.GameState
+import orrery.game.setup.isEliminated
 import orrery.game.setup.seat
+import orrery.game.setup.seatsPlaying
 
 /** Who holds Styx; a tap on another player hands it over, point and all. */
 @Composable
@@ -28,10 +30,10 @@ internal fun Styx(state: GameState, onAct: (Command) -> Unit) {
         if (holder == null) {
             Text("Nobody holds it", style = MaterialTheme.typography.titleMedium)
         } else {
-            SeatName(holder)
+            SeatName(holder, state.isEliminated(holder.id))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.setup.seats.filter { it != holder }.forEach { seat ->
+            state.seatsPlaying().filter { it != holder }.forEach { seat ->
                 SeatChoice(seat, "Styx goes to ${seat.name}") { onAct { giveStyx(seat.id) } }
             }
             if (holder != null) {

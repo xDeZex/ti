@@ -1,8 +1,9 @@
 package orrery.game.score
 
-import orrery.catalog.Objective
 import orrery.catalog.ObjectiveId
 import orrery.catalog.Ruleset
+import orrery.catalog.imperialRiderSource
+import orrery.catalog.secretCap
 import orrery.game.GrantId
 import orrery.game.SeatId
 import orrery.game.event.GameEnded
@@ -20,8 +21,12 @@ import orrery.game.log.plus
 import orrery.game.round.Phase
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
+import orrery.game.sheet.relicsOf
 
-/** [round], [phase] and [at] say when the point was given. */
+/**
+ * [points] are as given, and [moved] is how far they took the score the table sees. [round], [phase] and [at] say when
+ * the point was given. [capped] is that of the `VpGranted`.
+ */
 data class Grant(
     val id: GrantId,
     val seat: SeatId,
@@ -30,13 +35,23 @@ data class Grant(
     val round: Int,
     val phase: Phase,
     val at: Long,
+    val moved: Int,
+    val capped: Boolean,
 )
+
+/**
+ * A step of a seat's score: the [sum] it came to in [round] and [phase], at the time [at]. The sum can lie past 0 and
+ * the target, as a grant that is not capped takes it there and the target can be edited. [grant] is the one that made
+ * the step or, where a card was lost, the last one before it. With [rider] it was a rider's point on an agenda, which comes
+ * after what the card itself moves in the same act.
+ */
+data class Mark(val sum: Int, val grant: GrantId, val round: Int, val phase: Phase, val at: Long, val rider: Boolean)
 
 /**
  * [grants] are the live ones, oldest first. [lastGrant] was the highest id given out, also when revoked since.
  * [revealed] are the public objectives face up, in the order they were turned. [secretCounts] holds the seats whose
  * count was set. [winner] is set
- * while the game is over.
+ * while the game is over. [tracks] holds the way each seat's score has come, oldest first.
  */
 data class ScoreState(
     val grants: List<Grant> = emptyList(),
@@ -44,30 +59,23 @@ data class ScoreState(
     val revealed: List<ObjectiveId> = emptyList(),
     val secretCounts: Map<SeatId, Int> = emptyMap(),
     val winner: SeatId? = null,
-)
+    val tracks: Map<SeatId, List<Mark>> = emptyMap(),
+) {
+    internal fun track(seat: SeatId): List<Mark> = tracks[seat].orEmpty()
+
+    internal fun sum(seat: SeatId): Int = track(seat).lastOrNull()?.sum ?: 0
+}
 
 internal fun reduce(state: GameState, event: ScoreEvent, at: Long): ScoreState {
     val score = state.score
     return when (event) {
         is VpGranted -> if (state.seat(event.seat) != null && event.grant.number > score.lastGrant.number) {
-            score.copy(
-                grants = score.grants +
-                    Grant(
-                        event.grant,
-                        event.seat,
-                        event.source,
-                        event.points,
-                        state.round.number,
-                        state.round.phase,
-                        at,
-                    ),
-                lastGrant = event.grant,
-            )
+            state.granted(event, at)
         } else {
             score
         }
 
-        is VpRevoked -> score.copy(grants = score.grants.filter { it.id != event.grant })
+        is VpRevoked -> score.grants.find { it.id == event.grant }?.let { state.withdrawn(it, at) } ?: score
 
         is ObjectiveRevealed -> if (event.objective in score.revealed) {
             score
@@ -93,12 +101,66 @@ internal fun reduce(state: GameState, event: ScoreEvent, at: Long): ScoreState {
     }
 }
 
+private fun GameState.granted(event: VpGranted, at: Long): ScoreState {
+    val before = points(event.seat)
+    val sum = if (event.capped) shown(before + event.points) else score.sum(event.seat) + event.points
+    val moved = shown(sum) - before
+    val grant = Grant(
+        event.grant,
+        event.seat,
+        event.source,
+        event.points,
+        round.number,
+        round.phase,
+        at,
+        moved,
+        event.capped,
+    )
+    val given = score.copy(grants = score.grants + grant, lastGrant = event.grant)
+    // One that changes nothing leaves the track alone, also where a lowered target hides a part of the sum.
+    return if (event.capped && moved == 0) given else given.marked(this, event.seat, sum, at, isRider(event.source))
+}
+
+private fun GameState.isRider(source: VpSource): Boolean =
+    round.phase == Phase.Agenda && source == VpSource.Named(setup.ruleset.imperialRiderSource())
+
+/**
+ * The score without [grant]. A card that leaves the player costs its points there and then. Anything else is a mistake
+ * taken back: the track becomes what it would have been, so that it does not change when the target was reached.
+ */
+private fun GameState.withdrawn(grant: Grant, at: Long): ScoreState {
+    val left = score.copy(grants = score.grants - grant)
+    val track = score.track(grant.seat)
+    val before = points(grant.seat)
+    return when {
+        !grant.capped -> left.withTrack(grant.seat, track.from(grant.id) { it - grant.points })
+
+        isMovable(grant) && grant.points > 0 -> {
+            val sum = shown(before - grant.points)
+            if (sum == before) left else left.marked(this, grant.seat, sum, at)
+        }
+
+        grant.moved == 0 -> left
+
+        else -> left.withTrack(grant.seat, track.from(grant.id) { shown(shown(it) - grant.moved) })
+    }
+}
+
+private fun ScoreState.marked(state: GameState, seat: SeatId, sum: Int, at: Long, rider: Boolean = false): ScoreState =
+    withTrack(seat, track(seat) + Mark(sum, lastGrant, state.round.number, state.round.phase, at, rider))
+
+private fun ScoreState.withTrack(seat: SeatId, track: List<Mark>) = copy(tracks = tracks + (seat to track))
+
+/** The marks with the sums from that of [grant] on changed. */
+private fun List<Mark>.from(grant: GrantId, change: (Int) -> Int): List<Mark> =
+    map { if (it.grant.number >= grant.number) it.copy(sum = change(it.sum)) else it }
+
 internal fun advise(state: GameState, ruleset: Ruleset, event: ScoreEvent): List<Advice> {
     val ended = state.score.winner != null && event !is VpRevoked && event != GameReopened
     val broken = when (event) {
         is VpGranted -> adviseGrant(state, ruleset, event)
         is ObjectiveRevealed -> adviseReveal(state, ruleset, event.objective)
-        is SecretCountSet -> listOfNotNull(SECRET_CAP.takeIf { event.count > ruleset.limits().secretCap })
+        is SecretCountSet -> listOfNotNull(SECRET_CAP.takeIf { event.count > ruleset.capFor(state, event.seat) })
         else -> emptyList()
     }
     return listOfNotNull(GAME_OVER.takeIf { ended }) + broken
@@ -111,6 +173,7 @@ private val SECRET_LIMIT = Advice("secret-limit", "This seat has scored its secr
 private val SECRET_CAP = Advice("secret-cap", "That is more secrets than one seat may hold.")
 private val SECRET_TAKEN = Advice("secret-taken", "Another seat has already scored this secret.")
 private val CUSTODIANS_TWICE = Advice("custodians-twice", "The custodians point has already been taken.")
+private val POINT_HELD = Advice("point-held", "There is only one of this point, and it is already held.")
 private val OVER_TARGET = Advice("over-target", "This seat is already at the target.")
 private val GAME_OVER = Advice("game-over", "The game has already ended.")
 
@@ -120,38 +183,51 @@ private fun adviseReveal(state: GameState, ruleset: Ruleset, id: ObjectiveId): L
     val stage = ruleset.objective(id)?.stage
     if (stage == null || id in state.score.revealed) return emptyList()
     val up = state.score.revealed.mapNotNull { ruleset.objective(it)?.stage }
+    val extras = state.extraPublicStages()
+    fun upOf(stage: Int) = up.count { it == stage }
+    fun sizeOf(stage: Int) = STAGE_SIZE + extras.count { it == stage }
+    // An extra stage II card is on top of the deck's order, so it may come before the stage I are all up.
+    val early = stage == 2 && upOf(2) >= extras.count { it == 2 } && upOf(1) < sizeOf(1)
     return listOfNotNull(
-        STAGE_ORDER.takeIf { !ruleset.publicsOpenFromSetup && stage == 2 && up.count { it == 1 } < STAGE_SIZE },
-        TOO_MANY_STAGE.takeIf { up.count { it == stage } >= STAGE_SIZE },
+        STAGE_ORDER.takeIf { !ruleset.publicsOpenFromSetup && early },
+        TOO_MANY_STAGE.takeIf { upOf(stage) >= sizeOf(stage) },
     )
 }
 
 private fun adviseGrant(state: GameState, ruleset: Ruleset, event: VpGranted): List<Advice> = listOfNotNull(
-    OVER_TARGET.takeIf { event.points > 0 && state.granted(event.seat) >= ruleset.config.vpTarget },
+    OVER_TARGET.takeIf { event.points > 0 && state.points(event.seat) >= ruleset.config.vpTarget },
     CUSTODIANS_TWICE.takeIf { event.source == VpSource.Custodians && event.points > 0 && state.custodiansTaken() },
+    POINT_HELD.takeIf { event.points > 0 && state.holdsSinglePoint(ruleset, event.source) },
 ) + adviseObjective(state, ruleset, event)
+
+private fun GameState.holdsSinglePoint(ruleset: Ruleset, source: VpSource) =
+    source is VpSource.Named && ruleset.isSinglePoint(source.id) &&
+        score.grants.any { it.source == source && it.points > 0 }
 
 private fun adviseObjective(state: GameState, ruleset: Ruleset, event: VpGranted): List<Advice> {
     val source = event.source as? VpSource.Objective ?: return emptyList()
     val card = ruleset.objective(source.id) ?: return emptyList()
-    val secret = card.type == Objective.Type.Secret
+    val secret = state.isSecret(card)
     val limits = ruleset.limits()
     val limit = if (secret) limits.secretsPerStatus else limits.publicsPerStatus
     val scoredNow = state.ledger(event.seat).count {
-        it.round == state.round.number && it.phase == Phase.Status && state.isOfType(it.source, card.type)
+        it.round == state.round.number && it.phase == Phase.Status && state.countsAsSecret(it.source) == secret
     }
     val atLimit = state.round.phase == Phase.Status && limit != null && scoredNow >= limit
     val others = state.score.grants.any { it.seat != event.seat && it.source == source }
     val held = (state.scoredSecrets(event.seat) + card).distinct().size
     return listOfNotNull(
         (if (secret) SECRET_LIMIT else PUBLIC_LIMIT).takeIf { atLimit },
-        SECRET_CAP.takeIf { secret && held > limits.secretCap },
+        SECRET_CAP.takeIf { secret && held > ruleset.capFor(state, event.seat) },
         SECRET_TAKEN.takeIf { secret && others },
     )
 }
 
-private fun GameState.isOfType(source: VpSource, type: Objective.Type) =
-    source is VpSource.Objective && setup.ruleset.objective(source.id)?.type == type
+private fun Ruleset.capFor(state: GameState, seat: SeatId) = secretCap(state.relicsOf(seat))
+
+/** Null for points that are not from an objective. */
+private fun GameState.countsAsSecret(source: VpSource): Boolean? =
+    (source as? VpSource.Objective)?.let { setup.ruleset.objective(it.id) }?.let { isSecret(it) }
 
 internal fun summarize(state: GameState, event: ScoreEvent): String = when (event) {
     is VpGranted -> when (val source = event.source) {

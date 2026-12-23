@@ -248,6 +248,13 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
 
     fun vpSource(id: VpSourceId): VpSourceEntry? = catalog.vpSources.find { it.id == id }
 
+    /** Whether there is only one such point: it can move, and it hangs on one card, a relic, planet or agenda. */
+    fun isSinglePoint(id: VpSourceId): Boolean = vpSource(id)?.losable == true && (
+        catalog.relics.any { it.vpSourceId == id } ||
+            catalog.planets.any { it.vpSourceId == id } ||
+            catalog.agendas.any { it.vpSourceId == id }
+        )
+
     override fun equals(other: Any?): Boolean = other is Ruleset && other.config == config
 
     override fun hashCode(): Int = config.hashCode()

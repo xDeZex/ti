@@ -16,15 +16,18 @@ import orrery.game.event.VpRevoked
 import orrery.game.log.Act
 import orrery.game.log.GameState
 import orrery.game.log.plus
+import orrery.game.setup.isPlaying
 import orrery.game.setup.seat
+
+// An eliminated seat gets no points, but it can lose those it has.
 
 /** Points [seat] is to get, or to lose when negative. */
 data class PointChange(val seat: SeatId, val points: Int, val source: VpSource)
 
 /**
  * The grants of one act. Each is made with those before it counted, so their ids differ; a seat that is not at the
- * table is left out. With [clamp] a change moves the visible score only as far as 0 and the target allow, and one that
- * cannot move it is left out.
+ * table is left out, and so is a point for an eliminated one. With [clamp] a change moves the visible score only as far
+ * as 0 and the target allow, and one that cannot move it is left out.
  */
 fun GameState.grants(changes: List<PointChange>, clamp: Boolean = false): List<GameEvent> {
     var state = this
@@ -46,8 +49,9 @@ fun GameState.toggleScore(seat: SeatId, objective: ObjectiveId): List<GameEvent>
     val source = VpSource.Objective(objective)
     val held = score.grants.filter { it.seat == seat && it.source == source }
     if (held.isNotEmpty()) return held.map { VpRevoked(it.id) }
-    val card = setup.ruleset.objective(objective) ?: return emptyList()
-    return listOf(VpGranted(nextGrant(), seat, source, card.vp))
+    val card = setup.ruleset.objective(objective)
+    if (card == null || !isPlaying(seat)) return emptyList()
+    return listOf(VpGranted(nextGrant(), seat, source, card.vp, capped = true))
 }
 
 /** Takes a public objective out of play, and the points scored on it with it. */
@@ -61,7 +65,8 @@ fun GameState.unreveal(objective: ObjectiveId): List<GameEvent> {
 fun GameState.setSecretCount(seat: SeatId, count: Int): List<GameEvent> {
     if (seat(seat) == null || count < 0) return emptyList()
     val then = maxOf(count, scoredSecrets(seat).size)
-    return if (then == secretCount(seat)) emptyList() else listOf(SecretCountSet(seat, then))
+    val now = secretCount(seat)
+    return if (then == now || (then > now && !isPlaying(seat))) emptyList() else listOf(SecretCountSet(seat, then))
 }
 
 /**
@@ -70,7 +75,7 @@ fun GameState.setSecretCount(seat: SeatId, count: Int): List<GameEvent> {
  */
 fun GameState.addPoints(seat: SeatId, source: VpSourceId, sign: Int = 1): List<GameEvent> {
     val entry = addableSources().find { it.id == source }
-    if (entry == null || seat(seat) == null) return emptyList()
+    if (entry == null || !isPlaying(seat)) return emptyList()
     val from = when (source.value) {
         "custodians" -> VpSource.Custodians
         "imperial" -> VpSource.Imperial
@@ -80,35 +85,33 @@ fun GameState.addPoints(seat: SeatId, source: VpSourceId, sign: Int = 1): List<G
         is VpValue.Fixed -> value.points
         is VpValue.Varies -> 1
     }
-    return listOf(VpGranted(nextGrant(), seat, from, points * sign))
+    return listOf(VpGranted(nextGrant(), seat, from, points * sign, capped = true))
 }
 
 /** Moves a point to [to], in one act. */
 fun GameState.transferPoint(grant: GrantId, to: SeatId): List<GameEvent> {
     val held = score.grants.find { it.id == grant }
-    if (held == null || held.seat == to || seat(to) == null) return emptyList()
-    return listOf(VpRevoked(grant), VpGranted(nextGrant(), to, held.source, held.points))
+    if (held == null || held.seat == to || !isPlaying(to)) return emptyList()
+    return listOf(VpRevoked(grant), VpGranted(nextGrant(), to, held.source, held.points, capped = true))
 }
 
 fun GameState.losePoint(grant: GrantId): List<GameEvent> =
     if (score.grants.any { it.id == grant }) listOf(VpRevoked(grant)) else emptyList()
 
 private fun GameState.grantFor(change: PointChange, clamp: Boolean): VpGranted? {
-    if (seat(change.seat) == null) return null
+    if (seat(change.seat) == null || (change.points > 0 && !isPlaying(change.seat))) return null
     var points = change.points
     if (clamp) {
         val now = points(change.seat)
-        val then = (now + points).coerceIn(0, setup.ruleset.config.vpTarget)
-        if (then == now) return null
-        // Measured from the unclamped sum, or a change at the edge would vanish in what was cut off.
-        points = then - granted(change.seat)
+        points = shown(now + points) - now
+        if (points == 0) return null
     }
-    return VpGranted(nextGrant(), change.seat, change.source, points)
+    return VpGranted(nextGrant(), change.seat, change.source, points, capped = true)
 }
 
 /** [seat] wins. The phase stays as it is, so that reopening simply continues. */
 fun GameState.endGame(seat: SeatId): List<GameEvent> =
-    if (isOver() || seat(seat) == null) emptyList() else listOf(GameEnded(seat))
+    if (isOver() || !isPlaying(seat)) emptyList() else listOf(GameEnded(seat))
 
 /** Takes the end back. */
 fun GameState.reopenGame(): List<GameEvent> = if (isOver()) listOf(GameReopened) else emptyList()

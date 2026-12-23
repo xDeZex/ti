@@ -8,6 +8,7 @@ import orrery.game.event.PlanetExhaustedSet
 import orrery.game.event.PlanetGained
 import orrery.game.event.PlanetLost
 import orrery.game.log.GameState
+import orrery.game.setup.isPlaying
 
 fun GameState.planetName(id: PlanetId): String = setup.ruleset.planet(id)?.name ?: id.value
 
@@ -53,21 +54,25 @@ private fun String.plain() = filter { it.isLetterOrDigit() }.lowercase()
 /** Takes the planet from whoever has it, and it arrives exhausted; nothing when the seat has it already. */
 fun GameState.gainPlanet(seat: SeatId, planet: PlanetId): List<GameEvent> {
     val holder = holderOf(planet)
-    if (holder == seat) return emptyList()
+    if (holder == seat || !isPlaying(seat)) return emptyList()
     // The loss is said too: without it a home planet would go back home once the taker loses it.
     // Exhausting is its own event, so that a PlanetGained in a saved game keeps meaning what it did.
     return listOfNotNull(
         holder?.let { PlanetLost(it, planet) },
         PlanetGained(seat, planet),
         PlanetExhaustedSet(seat, planet, true),
-    )
+    ) + pointGained(seat, setup.ruleset.planet(planet)?.vpSourceId)
 }
 
-fun GameState.losePlanet(seat: SeatId, planet: PlanetId): List<GameEvent> =
-    if (holderOf(planet) == seat) listOf(PlanetLost(seat, planet)) else emptyList()
+fun GameState.losePlanet(seat: SeatId, planet: PlanetId): List<GameEvent> = if (holderOf(planet) == seat) {
+    listOf(PlanetLost(seat, planet)) + pointLost(seat, setup.ruleset.planet(planet)?.vpSourceId)
+} else {
+    emptyList()
+}
 
 /** Exhausts or readies a planet of the seat; nothing when it is so already. */
 fun GameState.setPlanetExhausted(seat: SeatId, planet: PlanetId, exhausted: Boolean): List<GameEvent> {
     val held = planetsOf(seat).find { it.planet.id == planet } ?: return emptyList()
-    return if (held.exhausted == exhausted) emptyList() else listOf(PlanetExhaustedSet(seat, planet, exhausted))
+    if (held.exhausted == exhausted || !isPlaying(seat)) return emptyList()
+    return listOf(PlanetExhaustedSet(seat, planet, exhausted))
 }

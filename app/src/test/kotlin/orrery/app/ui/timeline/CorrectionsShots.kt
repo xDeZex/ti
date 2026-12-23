@@ -54,6 +54,14 @@ class CorrectionsShots {
     @Config(qualifiers = TABLET)
     fun `strategy cards on tablet`() = shootCards("corrections-cards-tablet")
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `back in after the last pass on phone`() {
+        show(game(seats = 6) { everyonePasses() })
+        compose.onNodeWithContentDescription("Finn back in").performScrollTo()
+        compose.shoot("corrections-back-in-phone")
+    }
+
     private fun shootCards(name: String) {
         show(
             game(seats = 6, startIn = Phase.Strategy) {

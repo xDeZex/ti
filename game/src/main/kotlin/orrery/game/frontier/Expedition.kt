@@ -10,6 +10,7 @@ import orrery.game.log.Advice
 import orrery.game.log.GameState
 import orrery.game.round.Phase
 import orrery.game.round.activeSeat
+import orrery.game.setup.isPlaying
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 
@@ -29,7 +30,7 @@ fun GameState.claimant(slice: ExpeditionSliceId): SeatId? = frontier.claims[slic
  */
 fun GameState.claimSlice(seat: SeatId, slice: ExpeditionSliceId): List<GameEvent> {
     val holder = claimant(slice)
-    if (holder == seat) return emptyList()
+    if (holder == seat || !isPlaying(seat)) return emptyList()
     val first = frontier.claims.values.none { it.seat == seat }
     return holder?.let { takeBackBreakthrough(it) }.orEmpty() +
         SliceClaimed(seat, slice) +

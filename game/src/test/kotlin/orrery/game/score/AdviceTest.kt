@@ -7,14 +7,17 @@ import orrery.catalog.ObjectiveId
 import orrery.catalog.VpSourceId
 import orrery.game.event.GameEvent
 import orrery.game.event.PhaseEntered
+import orrery.game.frontier.giveStyx
 import orrery.game.log.GameState
 import orrery.game.log.advise
 import orrery.game.round.Phase
 import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.Script
 import orrery.testkit.game
+import orrery.testkit.styx
 
 private val STAGE_ONE = listOf("corner", "develop", "diversify", "monument", "expand_borders", "lead")
     .map(::ObjectiveId)
@@ -124,5 +127,24 @@ class AdviceTest {
         }
         val id = play.state.ledger(ANNA).last().id
         assertEquals(emptyList(), codes(play.state, play.state.transferPoint(id, CLEO)))
+    }
+
+    @Test
+    fun `a second point of a source there is one of`() {
+        val edge = BASE_GAME.copy(pok = true, thundersEdge = true)
+        listOf("styx", "shard").forEach { source ->
+            val play = game(seats = 3, ruleset = edge) { addPoints(BEN, source) }
+            play.advised("point-held") { addPoints(ANNA, VpSourceId(source)) }
+        }
+    }
+
+    @Test
+    fun `moving such a point, or a second Support for the Throne, gives no advice`() {
+        val play = game(seats = 3, ruleset = BASE_GAME.copy(thundersEdge = true)) {
+            styx(ANNA)
+            addPoints(ANNA, "sftt")
+        }
+        play.advised { giveStyx(BEN) }
+        play.advised { addPoints(BEN, VpSourceId("sftt")) }
     }
 }

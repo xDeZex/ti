@@ -8,6 +8,7 @@ import orrery.game.event.FractureOpenSet
 import orrery.game.event.FractureRolled
 import orrery.game.event.GameEvent
 import orrery.game.log.GameState
+import orrery.game.setup.isPlaying
 import orrery.game.sheet.faction
 
 /** Its breakthrough puts the Fracture into play itself, with no die. */
@@ -29,6 +30,7 @@ fun GameState.hasBreakthrough(seat: SeatId): Boolean {
  */
 fun GameState.setBreakthrough(seat: SeatId, owned: Boolean): List<GameEvent> {
     if (!setup.ruleset.hasBreakthroughs || hasBreakthrough(seat) == owned) return emptyList()
+    if (owned && !isPlaying(seat)) return emptyList()
     val opens = owned && faction(seat)?.id == Cabal && !isFractureOpen()
     return listOfNotNull(BreakthroughSet(seat, owned), FractureOpenSet(true).takeIf { opens })
 }
@@ -52,12 +54,13 @@ internal fun GameState.takeBackBreakthrough(seat: SeatId): List<GameEvent> {
 fun GameState.isFractureOpen(): Boolean =
     setup.ruleset.hasExpedition && (frontier.fractureOpen ?: setup.ruleset.startsMobilized)
 
-/** Who is to roll for the Fracture now; null when nobody is. */
-fun GameState.fractureRoller(): SeatId? = frontier.rollsOwed.firstOrNull().takeIf { setup.ruleset.hasExpedition }
+/** Who is to roll for the Fracture now; null when nobody still playing is. */
+fun GameState.fractureRoller(): SeatId? =
+    frontier.rollsOwed.firstOrNull(::isPlaying).takeIf { setup.ruleset.hasExpedition }
 
 /** What the seat's die showed, rolled before the command is made. Nothing unless it owes a roll, so a repeat is none. */
 fun GameState.rollFracture(seat: SeatId, value: Int): List<GameEvent> =
-    if (seat in frontier.rollsOwed && value in setup.ruleset.fractureDie) {
+    if (isPlaying(seat) && seat in frontier.rollsOwed && value in setup.ruleset.fractureDie) {
         listOf(FractureRolled(seat, value))
     } else {
         emptyList()

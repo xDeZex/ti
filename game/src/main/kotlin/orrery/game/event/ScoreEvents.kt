@@ -10,10 +10,20 @@ import orrery.game.score.VpSource
 @Serializable
 sealed interface ScoreEvent : GameEvent
 
-/** [points] may be negative, for a point that is lost without a grant to revoke. */
+/**
+ * [points] may be negative, for a point that is lost without a grant to revoke. With [capped] the score moves from what
+ * the table sees and stops at 0 and the target. Without it, as in games from before the field, the points add to a sum
+ * that goes past both.
+ */
 @Serializable
 @SerialName("vpGranted")
-data class VpGranted(val grant: GrantId, val seat: SeatId, val source: VpSource, val points: Int) : ScoreEvent
+data class VpGranted(
+    val grant: GrantId,
+    val seat: SeatId,
+    val source: VpSource,
+    val points: Int,
+    val capped: Boolean = false,
+) : ScoreEvent
 
 @Serializable
 @SerialName("vpRevoked")

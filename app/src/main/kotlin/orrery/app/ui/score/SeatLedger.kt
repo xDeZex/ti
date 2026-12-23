@@ -40,6 +40,8 @@ import orrery.game.score.setSecretCount
 import orrery.game.score.sourceName
 import orrery.game.score.toggleScore
 import orrery.game.score.transferPoint
+import orrery.game.setup.isEliminated
+import orrery.game.setup.seatsPlaying
 
 /** Above the cap on purpose: going past it is advice, not a wall. */
 private const val MOST_SECRETS = 9
@@ -50,20 +52,22 @@ internal fun SeatLedger(state: GameState, seat: Seat, onAct: (Command) -> Unit, 
     BackHandler(onBack = onClose)
     ScrollingPane {
         QuietButton("Back", onClose)
-        Heading(seat, state.points(seat.id))
+        val out = state.isEliminated(seat.id)
+        Heading(seat, state.points(seat.id), out)
         state.ledger(seat.id).forEach { LedgerLine(state, it, onAct) }
-        Secrets(state, seat, onAct)
-        AddPoints(state, seat, onAct)
+        Secrets(state, seat, out, onAct)
+        if (!out) AddPoints(state, seat, onAct)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Heading(seat: Seat, points: Int) {
+private fun Heading(seat: Seat, points: Int, out: Boolean) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         SeatGlyph(seat.color, Modifier.size(28.dp))
         Text(seat.name, style = MaterialTheme.typography.headlineLarge)
         Text("$points VP", style = MaterialTheme.typography.headlineLarge)
+        if (out) Text("Eliminated", style = MaterialTheme.typography.titleLarge)
     }
 }
 
@@ -84,7 +88,7 @@ private fun LedgerLine(state: GameState, grant: Grant, onAct: (Command) -> Unit)
         )
         if (state.isMovable(grant)) {
             Text("Move to", style = MaterialTheme.typography.bodyLarge)
-            state.setup.seats.filter { it.id != grant.seat }.forEach { other ->
+            state.seatsPlaying().filter { it.id != grant.seat }.forEach { other ->
                 SeatButton(
                     other,
                     other.name,
@@ -97,18 +101,21 @@ private fun LedgerLine(state: GameState, grant: Grant, onAct: (Command) -> Unit)
 }
 
 @Composable
-private fun Secrets(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
+private fun Secrets(state: GameState, seat: Seat, out: Boolean, onAct: (Command) -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     val scored = state.scoredSecrets(seat.id)
-    Stepper(
-        "${seat.name} secrets",
-        state.secretCount(seat.id),
-        { onAct { setSecretCount(seat.id, it) } },
-        scored.size..MOST_SECRETS,
-    )
+    if (!out) {
+        Stepper(
+            "${seat.name} secrets",
+            state.secretCount(seat.id),
+            { onAct { setSecretCount(seat.id, it) } },
+            scored.size..MOST_SECRETS,
+        )
+    }
     if (scored.isNotEmpty()) {
         Text("Scored: ${scored.joinToString { it.name }}", style = MaterialTheme.typography.bodyLarge)
     }
+    if (out) return
     if (choosing) {
         CardSearch(
             "Search secrets",

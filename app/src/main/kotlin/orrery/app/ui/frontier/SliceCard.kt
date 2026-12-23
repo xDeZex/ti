@@ -18,11 +18,15 @@ import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.frontier.SliceOnBoard
 
-/** One slice: its cost, who has it, and while [asking] a button for every seat that could have it instead. */
+/**
+ * One slice: its cost, who has it, and while [asking] a button for each of [seats], those that could have it.
+ * [claimantOut] says its claimant is eliminated.
+ */
 @Composable
 internal fun SliceCard(
     shown: SliceOnBoard,
     seats: List<Seat>,
+    claimantOut: Boolean,
     asking: Boolean,
     onAsk: () -> Unit,
     onClaim: (SeatId) -> Unit,
@@ -35,7 +39,7 @@ internal fun SliceCard(
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(slice.name, style = type.titleLarge)
                 Text(slice.cost, style = type.bodyMedium)
-                if (claimant != null) SeatName(claimant, Modifier.padding(top = 8.dp))
+                if (claimant != null) SeatName(claimant, claimantOut, Modifier.padding(top = 8.dp))
             }
             val verb = if (claimant == null) "Claim" else "Change"
             QuietButton(

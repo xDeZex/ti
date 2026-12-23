@@ -5,6 +5,7 @@ import orrery.game.SeatId
 import orrery.game.event.GameEvent
 import orrery.game.event.LeaderSet
 import orrery.game.log.GameState
+import orrery.game.setup.isPlaying
 
 enum class LeaderKind { Agent, Commander, Hero }
 
@@ -50,7 +51,7 @@ fun GameState.leadersOf(seat: SeatId): List<SeatLeader> {
 /** Nothing when the seat has no such leader or it stands there already. */
 fun GameState.setLeader(seat: SeatId, leader: String, status: LeaderStatus): List<GameEvent> {
     val now = leadersOf(seat).find { it.leader.id == leader } ?: return emptyList()
-    return if (now.status == status) emptyList() else listOf(LeaderSet(seat, leader, status))
+    return if (now.status == status || !isPlaying(seat)) emptyList() else listOf(LeaderSet(seat, leader, status))
 }
 
 /** The leader's name, or the id of one this seat's faction does not have. */

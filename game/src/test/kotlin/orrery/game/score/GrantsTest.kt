@@ -13,6 +13,9 @@ private val SOURCE = VpSource.Custodians
 
 private fun change(seat: SeatId, points: Int) = PointChange(seat, points, SOURCE)
 
+/** To Ben, as every command makes it. */
+private fun granted(id: Int, points: Int) = VpGranted(GrantId(id), BEN, SOURCE, points, capped = true)
+
 class GrantsTest {
     @Test
     fun `two grants made from one state both count`() {
@@ -28,7 +31,7 @@ class GrantsTest {
     fun `without clamping the points are recorded as given`() {
         val state = game(seats = 3) { points(BEN, 9) }.state
         assertEquals(
-            listOf(VpGranted(GrantId(2), BEN, SOURCE, 4), VpGranted(GrantId(3), BEN, SOURCE, -20)),
+            listOf(granted(2, 4), granted(3, -20)),
             state.grants(listOf(change(BEN, 4), change(BEN, -20))),
         )
     }
@@ -37,16 +40,16 @@ class GrantsTest {
     fun `clamped changes count those before them and leave out what cannot move`() {
         val state = game(seats = 3) { points(BEN, 9) }.state
         assertEquals(
-            listOf(VpGranted(GrantId(2), BEN, SOURCE, 1), VpGranted(GrantId(3), BEN, SOURCE, -1)),
+            listOf(granted(2, 1), granted(3, -1)),
             state.grants(listOf(change(BEN, 2), change(BEN, 1), change(ANNA, -1), change(BEN, -1)), clamp = true),
         )
     }
 
     @Test
-    fun `a clamped change is measured from the unclamped sum`() {
+    fun `a clamped change is recorded as the change the table sees`() {
         val state = game(seats = 3) { act { grants(listOf(change(BEN, 13))) } }.state
         assertEquals(
-            listOf(VpGranted(GrantId(2), BEN, SOURCE, -4)),
+            listOf(granted(2, -1)),
             state.grants(listOf(change(BEN, -1)), clamp = true),
         )
     }
@@ -56,7 +59,7 @@ class GrantsTest {
         val state = game(seats = 3).state
         listOf(false, true).forEach { clamp ->
             assertEquals(
-                listOf(VpGranted(GrantId(1), BEN, SOURCE, 1)),
+                listOf(granted(1, 1)),
                 state.grants(listOf(change(SeatId(7), 1), change(BEN, 1)), clamp),
             )
         }

@@ -4,12 +4,14 @@ import orrery.game.SeatId
 import orrery.game.event.ActiveSeatSet
 import orrery.game.event.GameEvent
 import orrery.game.event.PassedSet
+import orrery.game.event.PhaseEntered
 import orrery.game.event.TurnKept
 import orrery.game.round.Phase
 import orrery.game.round.activeSeat
 import orrery.game.round.reduce
 import orrery.game.score.isOver
 import orrery.game.setup.isPlaying
+import orrery.game.setup.seatsPlaying
 
 // Corrections of whose turn it is. Like every command they give nothing where they would change nothing.
 
@@ -40,6 +42,21 @@ fun GameState.setPassed(seat: SeatId, passed: Boolean): List<GameEvent> {
         round.playedThisTurn -> listOf(set, ActiveSeatSet(next))
         else -> listOf(set)
     }
+}
+
+/**
+ * [seat] comes back after the last pass: the action phase again, in which everyone else has passed. Played strategy
+ * cards stay played, and its next pass leads to the status phase again. Nothing once something has been done or scored
+ * there.
+ */
+fun GameState.returnToRound(seat: SeatId): List<GameEvent> {
+    val scored = score.grants.any { it.round == round.number && it.phase == Phase.Status }
+    val untouched = round.phase == Phase.Status && round.stepsDone.isEmpty() && !scored
+    if (isOver() || !untouched || !isPlaying(seat)) return emptyList()
+    val others = seatsPlaying().filter { it.id != seat }.map { PassedSet(it.id, true) }
+    // Where everyone passed by correction, the turn the card was played in was never ended.
+    val freshTurn = listOfNotNull(ActiveSeatSet(seat).takeIf { round.playedThisTurn })
+    return listOf(PhaseEntered(Phase.Action)) + others + freshTurn
 }
 
 /** [events], which are not about turns, without the turn moving: it stays where it is even if the order changes. */

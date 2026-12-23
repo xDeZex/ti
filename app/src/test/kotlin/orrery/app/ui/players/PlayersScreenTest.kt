@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +19,9 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.TABLET
+import orrery.game.log.setEliminated
+import orrery.testkit.BEN
 import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
@@ -65,5 +69,25 @@ class PlayersScreenTest {
         app = device.start()
         tap("Ben")
         see("Ben has Sarween Tools")
+    }
+
+    private fun withoutBen() = device.start(game(seats = 3) { act { setEliminated(BEN, true) } }, Screen.Players)
+
+    @Test
+    fun `an eliminated seat is marked in the list and its sheet opens`() {
+        app = withoutBen()
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Eliminated").assertExists()
+        tap("Ben")
+        see("Trade goods plus 1")
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `an eliminated seat is marked in the seat switcher`() {
+        app = withoutBen()
+        compose.setContent { Shell(app) }
+        compose.onNodeWithContentDescription("Left: Ben").assertTextContains("Ben · eliminated")
+        compose.onNodeWithContentDescription("Left: Anna").assertTextContains("Anna")
     }
 }

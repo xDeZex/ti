@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.SeatGlyph
+import orrery.app.ui.design.label
 import orrery.catalog.Objective
 import orrery.game.Seat
 import orrery.game.log.Command
@@ -36,10 +37,11 @@ import orrery.game.score.revealedObjectives
 import orrery.game.score.toggleScore
 import orrery.game.score.unreveal
 import orrery.game.score.unrevealed
+import orrery.game.setup.isEliminated
 
 /**
- * The public objectives face up, each with one button per seat: a tap scores it, another takes it back. A seat that
- * keeps its sheet sees on its button how far it is.
+ * The public objectives face up and the secrets made public, each with one button per seat: a tap scores it, another
+ * takes it back. A seat that keeps its sheet sees on its button how far it is.
  */
 @Composable
 internal fun PublicObjectives(state: GameState, onAct: (Command) -> Unit) {
@@ -77,22 +79,39 @@ private fun ObjectiveCard(state: GameState, objective: Objective, onAct: (Comman
             state.setup.seats.forEach { seat ->
                 val scored = state.hasScored(seat.id, objective.id)
                 val progress = if (scored) null else state.objectiveProgress(seat.id, objective.check)
-                ScoreToggle(seat, objective, scored, progress?.hint()) {
+                val out = state.isEliminated(seat.id)
+                val hint = progress?.takeUnless { out }?.hint()
+                // An eliminated seat can only take back what it has scored.
+                ScoreToggle(state.label(seat), seat, objective, scored, enabled = scored || !out, hint) {
                     onAct { toggleScore(seat.id, objective.id) }
                 }
             }
         }
-        QuietButton("Remove ${objective.name}", { onAct { unreveal(objective.id) } })
+        // A secret a law made public was never turned up, so only the law can take it away.
+        if (objective.id in state.score.revealed) {
+            QuietButton("Remove ${objective.name}", { onAct { unreveal(objective.id) } })
+        } else {
+            Text("Public while its law is in play", style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
 @Composable
-private fun ScoreToggle(seat: Seat, objective: Objective, scored: Boolean, hint: String?, onToggle: () -> Unit) {
+private fun ScoreToggle(
+    name: String,
+    seat: Seat,
+    objective: Objective,
+    scored: Boolean,
+    enabled: Boolean,
+    hint: String?,
+    onToggle: () -> Unit,
+) {
     FilterChip(
         selected = scored,
         onClick = onToggle,
+        enabled = enabled,
         label = {
-            Text(listOfNotNull(seat.name, hint).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
+            Text(listOfNotNull(name, hint).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
         },
         modifier = Modifier
             .heightIn(min = 56.dp)

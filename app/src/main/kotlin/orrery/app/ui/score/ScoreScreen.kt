@@ -28,6 +28,7 @@ import orrery.game.score.adjustPoints
 import orrery.game.score.points
 import orrery.game.score.reopenGame
 import orrery.game.score.standings
+import orrery.game.setup.isEliminated
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 
@@ -54,28 +55,34 @@ private fun ScoreBoard(state: GameState, onAct: (Command) -> Unit, onOpen: (Seat
     Text("Adjust by hand", style = MaterialTheme.typography.titleLarge)
     state.setup.seats.forEach { seat ->
         val points = state.points(seat.id)
+        val out = state.isEliminated(seat.id)
         SeatTile(
             seat,
             active = seat.id == state.activeSeat(),
             passed = seat.id in state.round.passed,
             Modifier.fillMaxWidth(),
+            out = out,
         ) {
-            QuietButton(
-                "−",
-                { onAct { adjustPoints(seat.id, -1) } },
-                Modifier.semantics { contentDescription = "${seat.name} minus 1" },
-            )
+            if (!out) {
+                QuietButton(
+                    "−",
+                    { onAct { adjustPoints(seat.id, -1) } },
+                    Modifier.semantics { contentDescription = "${seat.name} minus 1" },
+                )
+            }
             Text(
                 "$points",
                 Modifier.widthIn(min = 48.dp).semantics { contentDescription = "${seat.name} has $points" },
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.headlineLarge,
             )
-            QuietButton(
-                "+",
-                { onAct { adjustPoints(seat.id, 1) } },
-                Modifier.semantics { contentDescription = "${seat.name} plus 1" },
-            )
+            if (!out) {
+                QuietButton(
+                    "+",
+                    { onAct { adjustPoints(seat.id, 1) } },
+                    Modifier.semantics { contentDescription = "${seat.name} plus 1" },
+                )
+            }
         }
     }
 }
@@ -93,6 +100,7 @@ private fun Standings(state: GameState, onOpen: (SeatId) -> Unit) {
                     contentDescription = "${index + 1}. ${standing.seat.name} ${standing.points}"
                 },
                 points = standing.points,
+                out = state.isEliminated(standing.seat.id),
             )
         }
     }

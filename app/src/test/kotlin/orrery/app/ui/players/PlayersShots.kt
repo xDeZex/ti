@@ -20,11 +20,14 @@ import orrery.app.TABLET
 import orrery.app.shoot
 import orrery.catalog.FactionId
 import orrery.game.SeatId
+import orrery.game.log.setEliminated
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
+import orrery.testkit.BEN
 import orrery.testkit.Script
+import orrery.testkit.game
 import orrery.testkit.tech
 
 @RunWith(RobolectricTestRunner::class)
@@ -66,5 +69,13 @@ class PlayersShots {
         }
         val app = Device().start(play, Screen.Players)
         compose.setContent { Shell(app) }
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `an eliminated seat on phone`() {
+        val app = Device().start(game(seats = 6) { act { setEliminated(BEN, true) } }, Screen.Players)
+        compose.setContent { Shell(app) }
+        compose.shoot("players-eliminated-phone")
     }
 }

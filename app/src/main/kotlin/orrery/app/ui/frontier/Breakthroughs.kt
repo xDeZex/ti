@@ -17,6 +17,7 @@ import orrery.game.frontier.hasBreakthrough
 import orrery.game.frontier.setBreakthrough
 import orrery.game.log.Command
 import orrery.game.log.GameState
+import orrery.game.setup.isEliminated
 
 /** Who has their breakthrough. A first slice brings it by itself; the buttons are for the other ways and mistakes. */
 @Composable
@@ -26,19 +27,22 @@ internal fun Breakthroughs(state: GameState, onAct: (Command) -> Unit) {
     Cells(state.setup.seats) { seat, modifier ->
         val owned = state.hasBreakthrough(seat.id)
         val card = state.breakthrough(seat.id)
+        val out = state.isEliminated(seat.id)
         Card(modifier) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    SeatName(seat)
+                    SeatName(seat, out)
                     val name = card?.name ?: "Breakthrough"
                     Text(if (owned) "$name ✓" else "$name, not gained yet", style = type.titleMedium)
                 }
                 val verb = if (owned) "Remove" else "Gain"
-                QuietButton(
-                    verb,
-                    { onAct { setBreakthrough(seat.id, !owned) } },
-                    Modifier.semantics { contentDescription = "$verb ${seat.name}'s breakthrough" },
-                )
+                if (owned || !out) {
+                    QuietButton(
+                        verb,
+                        { onAct { setBreakthrough(seat.id, !owned) } },
+                        Modifier.semantics { contentDescription = "$verb ${seat.name}'s breakthrough" },
+                    )
+                }
             }
             if (owned && card != null) Text(card.summary, style = type.bodyMedium)
         }

@@ -4,13 +4,18 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import orrery.catalog.ObjectiveId
 import orrery.game.SeatId
+import orrery.game.clock.seatTime
 import orrery.game.event.ActiveSeatSet
 import orrery.game.event.PassedSet
 import orrery.game.log.advise
+import orrery.game.log.returnToRound
+import orrery.game.log.setEliminated
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
+import orrery.testkit.DAN
 import orrery.testkit.Script
 import orrery.testkit.game
 
@@ -174,5 +179,103 @@ class PassingTest {
             nextRound()
         }
         assertEquals(emptySet(), table.state.round.passed)
+    }
+
+    @Test
+    fun `a seat back in the round after the last pass plays on alone until it passes again`() {
+        val table = game(seats = 3, startIn = Phase.Strategy) {
+            pick(1, 2, 3, 4, 5, 6)
+            startActionPhase()
+            play(1)
+            everyonesDone()
+            everyonePasses()
+        }
+        val before = table.state.round
+        assertEquals(emptyList(), advise(table.state, table.state.setup.ruleset, table.state.returnToRound(BEN)))
+        val records = table.log.records.size
+        table.act { returnToRound(BEN) }
+        val back = table.state.round
+        assertEquals(records + 1, table.log.records.size)
+        assertEquals(Phase.Action, back.phase)
+        assertEquals(BEN, table.state.activeSeat())
+        assertNull(table.state.nextSeat())
+        assertEquals(setOf(ANNA, CLEO), back.passed)
+        assertEquals(before.number, back.number)
+        assertEquals(before.picks, back.picks)
+        assertEquals(before.played, back.played)
+        assertEquals(before.tradeGoods, back.tradeGoods)
+        assertEquals(before.turnsEnded, back.turnsEnded)
+
+        table.endTurn()
+        assertEquals(BEN, table.state.activeSeat())
+        table.pass()
+        assertEquals(Phase.Status, table.state.round.phase)
+        assertEquals(emptySet(), table.state.round.passed)
+        assertEquals(StatusStep.entries, table.state.stepsToDo())
+    }
+
+    @Test
+    fun `the time after a seat is back in is its own, and one undo takes it out again`() {
+        val table = game(seats = 3) { everyonePasses() }
+        val before = table.state.seatTime(BEN, table.now)
+        table.act { returnToRound(BEN) }
+        assertEquals(before, table.state.seatTime(BEN, table.now - 1_000))
+        assertEquals(before + 5_000, table.state.seatTime(BEN, table.now + 4_000))
+        table.undo()
+        assertEquals(Phase.Status, table.state.round.phase)
+        assertEquals(emptySet(), table.state.round.passed)
+        table.redo()
+        assertEquals(BEN, table.state.activeSeat())
+    }
+
+    @Test
+    fun `an eliminated seat is neither put back nor marked as passed`() {
+        val table = game(seats = 4) {
+            act { setEliminated(CLEO, true) }
+            everyonePasses()
+        }
+        assertEquals(emptyList(), table.state.returnToRound(CLEO))
+        table.act { returnToRound(DAN) }
+        assertEquals(setOf(ANNA, BEN), table.state.round.passed)
+        assertEquals(DAN, table.state.activeSeat())
+    }
+
+    @Test
+    fun `a seat back in starts a fresh turn when everyone passed by correction after a strategy card`() {
+        val table = game(seats = 3, startIn = Phase.Strategy) {
+            pick(1, 2, 3, 4, 5, 6)
+            startActionPhase()
+            play(1)
+            everyonesDone()
+            listOf(ANNA, BEN, CLEO).forEach { setPassed(it) }
+            act { startStatusPhase() }
+            act { returnToRound(ANNA) }
+        }
+        assertEquals(ANNA, table.state.activeSeat())
+        assertTrue("passed-after-action" !in table.passAdvice())
+    }
+
+    @Test
+    fun `nobody is put back outside the status phase, after a step or a score, or once the game is over`() {
+        assertEquals(emptyList(), game(seats = 3) { pass() }.state.returnToRound(ANNA))
+
+        val stepped = game(seats = 3) {
+            everyonePasses()
+            act { finishStep(StatusStep.DrawActionCards) }
+        }
+        assertEquals(emptyList(), stepped.state.returnToRound(ANNA))
+
+        val scored = game(seats = 3) { everyonePasses() }
+        val objective: ObjectiveId = scored.state.setup.ruleset.objectives().first().id
+        scored.score(BEN, objective)
+        assertEquals(emptyList(), scored.state.returnToRound(ANNA))
+        scored.score(BEN, objective)
+        assertTrue(scored.state.returnToRound(ANNA).isNotEmpty())
+
+        val over = game(seats = 3) {
+            everyonePasses()
+            endGame(ANNA)
+        }
+        assertEquals(emptyList(), over.state.returnToRound(ANNA))
     }
 }

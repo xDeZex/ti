@@ -4,7 +4,9 @@ private val ARGENT = FactionId("argent")
 private val NEKRO = FactionId("nekro")
 private val MUTINY = AgendaId("mutiny")
 private val SEED_OF_AN_EMPIRE = AgendaId("seed_empire")
+private val CLASSIFIED = AgendaId("classified")
 private val MISCOUNT = AgendaId("miscount")
+private val INCENTIVE = AgendaId("incentive")
 private val CENSURE = AgendaId("censure")
 private val NEW_CONSTITUTION = AgendaId("constitution")
 private val PUBLIC_EXECUTION = AgendaId("execution")
@@ -43,6 +45,19 @@ fun Ruleset.agendaPoints(card: Agenda): AgendaPoints? = when {
 
 /** Whether electing a law discards it. Miscount Disclosed only has it voted on again. */
 fun Ruleset.repealsElectedLaw(card: AgendaId?): Boolean = card != MISCOUNT
+
+/**
+ * The stage of the public objective [card] adds on top of the deck's cards: Incentive Program adds a stage I when For
+ * wins and a stage II when Against does. Null for every other card.
+ */
+fun Ruleset.extraPublicStage(card: AgendaId?, forWon: Boolean): Int? = when {
+    card != INCENTIVE -> null
+    forWon -> 1
+    else -> 2
+}
+
+/** Whether the secret objective elected with [card] counts as public while the law is in play. */
+fun Ruleset.publicisesElectedSecret(card: AgendaId?): Boolean = card == CLASSIFIED
 
 /**
  * The source of the point that goes wherever this card goes, and with it when the card leaves play. Null for a card

@@ -3,6 +3,7 @@ package orrery.game.log
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import orrery.game.event.VpGranted
 import orrery.game.round.activeSeat
 import orrery.game.score.points
 import orrery.game.setup.isPlaying
@@ -40,12 +41,46 @@ class InvariantsTest {
     }
 
     @Test
-    fun `a score is the clamped sum of its live grants`() = games.forEach { play ->
-        val state = play.state
-        state.setup.seats.forEach { seat ->
-            val sum = state.score.grants.filter { it.seat == seat.id }.sumOf { it.points }
-            assertEquals(sum.coerceIn(0, state.setup.ruleset.config.vpTarget), state.points(seat.id))
+    fun `a new grant moves the score by its points and stops at zero and the target`() {
+        var seen = 0
+        games.forEach { play ->
+            var before = fold(CATALOG, emptyList())
+            play.log.liveActs.flatMap { it.events }.forEach { event ->
+                val after = before + Act(0, listOf(event))
+                if (event is VpGranted && event.capped && after.score.grants.size > before.score.grants.size) {
+                    val target = after.setup.ruleset.config.vpTarget
+                    val moved = (before.points(event.seat) + event.points).coerceIn(0, target)
+                    assertEquals(moved, after.points(event.seat))
+                    seen++
+                }
+                before = after
+            }
         }
+        assertTrue(seen > 0)
+    }
+
+    @Test
+    fun `with grants from before scores were capped a score is the clamped sum of the live ones`() {
+        var seen = 0
+        games.forEach { play ->
+            val old = play.log.liveActs.map { act ->
+                act.copy(events = act.events.map { if (it is VpGranted) it.copy(capped = false) else it })
+            }
+            val state = fold(CATALOG, old)
+            state.setup.seats.forEach { seat ->
+                val grants = state.score.grants.filter { it.seat == seat.id }
+                val sum = grants.sumOf { it.points }.coerceIn(0, state.setup.ruleset.config.vpTarget)
+                assertEquals(sum, state.points(seat.id))
+                seen += grants.size
+            }
+        }
+        assertTrue(seen > 0)
+    }
+
+    @Test
+    fun `a score lies between zero and the target`() = games.forEach { play ->
+        val state = play.state
+        state.setup.seats.forEach { assertTrue(state.points(it.id) in 0..state.setup.ruleset.config.vpTarget) }
     }
 
     @Test

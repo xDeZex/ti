@@ -4,38 +4,63 @@ import orrery.catalog.GalacticEvent
 import orrery.catalog.GameEnd
 import orrery.catalog.Objective
 import orrery.catalog.ObjectiveId
+import orrery.catalog.PlanetKind
 import orrery.catalog.VpSourceEntry
 import orrery.catalog.VpValue
+import orrery.catalog.extraPublicStage
+import orrery.catalog.publicisesElectedSecret
 import orrery.game.GrantId
 import orrery.game.Seat
 import orrery.game.SeatId
+import orrery.game.agenda.Choice
+import orrery.game.agenda.laws
 import orrery.game.log.GameState
 import orrery.game.round.Phase
 import orrery.game.round.initiativeOrder
 import orrery.game.round.speaker
 import orrery.game.round.stepsToDo
+import orrery.game.round.turnOrder
+import orrery.game.setup.isEliminated
+import orrery.game.setup.seatsPlaying
 import orrery.game.sheet.Counter
 import orrery.game.sheet.count
-import orrery.game.sheet.planetValues
+import orrery.game.sheet.planetsOf
 
 data class Standing(val seat: Seat, val points: Int)
 
-/** The sum of the seat's live grants, not below 0 and not above the target. */
-fun GameState.points(seat: SeatId): Int = granted(seat).coerceIn(0, setup.ruleset.config.vpTarget)
+/** Where the seat stands on the score track, not below 0 and not above the target. */
+fun GameState.points(seat: SeatId): Int = shown(score.sum(seat))
+
+/** What the table sees of a [sum]. */
+internal fun GameState.shown(sum: Int): Int = sum.coerceIn(0, setup.ruleset.config.vpTarget)
 
 /** Whether a winner has been declared and the game not reopened since. */
 fun GameState.isOver(): Boolean = score.winner != null
 
-/** Best first; equal scores in table order. */
-fun GameState.standings(): List<Standing> =
-    setup.seats.map { Standing(it, points(it.id)) }.sortedByDescending { it.points }
+/** Best first, the eliminated seats after all others; equal scores in table order. */
+fun GameState.standings(): List<Standing> = setup.seats.map { Standing(it, points(it.id)) }
+    .sortedWith(compareBy<Standing> { isEliminated(it.seat.id) }.thenByDescending { it.points })
 
 /** Public objectives of this game's boxes that are still face down. */
 fun GameState.unrevealed(): List<Objective> = setup.ruleset.objectives()
     .filter { it.type == Objective.Type.Public && it.id !in score.revealed }
 
-/** The public objectives face up, in the order they were turned. */
-fun GameState.revealedObjectives(): List<Objective> = score.revealed.mapNotNull { setup.ruleset.objective(it) }
+/** The public objectives face up, in the order they were turned, then the secrets a law has made public. */
+fun GameState.revealedObjectives(): List<Objective> =
+    score.revealed.mapNotNull { setup.ruleset.objective(it) } + publicisedSecrets()
+
+/** The secrets that count as public objectives for as long as the law that elected them is in play. */
+private fun GameState.publicisedSecrets(): List<Objective> {
+    val names = laws().filter { setup.ruleset.publicisesElectedSecret(it.card) }
+        .mapNotNull { (it.elected as? Choice.Named)?.name }
+    return setup.ruleset.objectives().filter { card ->
+        card.type == Objective.Type.Secret && names.any { it.equals(card.name, ignoreCase = true) }
+    }
+}
+
+/** Whether [card] counts as a secret objective: it is one, and no law has made it public. */
+internal fun GameState.isSecret(card: Objective): Boolean =
+    card.type == Objective.Type.Secret && card !in publicisedSecrets()
 
 fun GameState.objectiveName(id: ObjectiveId): String = setup.ruleset.objective(id)?.name ?: id.value
 
@@ -47,12 +72,11 @@ fun GameState.secretCount(seat: SeatId): Int = maxOf(score.secretCounts[seat] ?:
 
 fun GameState.scoredSecrets(seat: SeatId): List<Objective> = ledger(seat)
     .mapNotNull { grant -> (grant.source as? VpSource.Objective)?.let { setup.ruleset.objective(it.id) } }
-    .filter { it.type == Objective.Type.Secret }
+    .filter { isSecret(it) }
     .distinct()
 
-/** The secret objectives of this game's boxes. */
-fun GameState.secretObjectives(): List<Objective> =
-    setup.ruleset.objectives().filter { it.type == Objective.Type.Secret }
+/** The secret objectives of this game's boxes, without those a law has made public. */
+fun GameState.secretObjectives(): List<Objective> = setup.ruleset.objectives().filter { isSecret(it) }
 
 /** The seat's live grants, oldest first. */
 fun GameState.ledger(seat: SeatId): List<Grant> = score.grants.filter { it.seat == seat }
@@ -78,7 +102,10 @@ fun GameState.isMovable(grant: Grant): Boolean =
 /** Someone has taken the custodians token, so there are agenda phases from now on. */
 fun GameState.custodiansTaken(): Boolean = score.grants.any { it.source == VpSource.Custodians && it.points > 0 }
 
-/** Who would win if the game ended now, by the ruleset's way to end; null once it has ended or while it may not. */
+/**
+ * Who of the seats playing would win if the game ended now, by the ruleset's way to end; null once it has ended or
+ * while it may not.
+ */
 fun GameState.contender(): SeatId? = when {
     isOver() -> null
     setup.ruleset.gameEnd() == GameEnd.FirstAtTarget -> firstAtTarget()
@@ -86,15 +113,14 @@ fun GameState.contender(): SeatId? = when {
 }
 
 /**
- * The earliest to arrive at the target; among those arriving together, the first in initiative, in the agenda phase in
- * speaker order. One status phase's points count as together: they are scored in initiative order, in whatever order
- * they are tapped.
+ * The earliest to arrive at the target; among those arriving together, the first in the initiative order of the phase
+ * they arrived in, whatever has changed since. In the agenda phase no cards are held, so that is speaker order, and
+ * riders come after what the card itself gives. One status phase's points count as together: they are scored in
+ * initiative order, in whatever order they are tapped.
  */
-private fun GameState.firstAtTarget(): SeatId? {
-    val order = if (round.phase == Phase.Agenda) speakerOrder() else initiativeOrder()
-    // minByOrNull keeps the first of equals, so the order breaks ties.
-    return order.mapNotNull { seat -> arrival(seat)?.let { seat to it } }.minByOrNull { it.second }?.first
-}
+private fun GameState.firstAtTarget(): SeatId? = seatsPlaying()
+    .mapNotNull { seat -> arrival(seat.id)?.let { seat.id to it } }
+    .minWithOrNull(compareBy({ it.second.at }, { it.second.rider }, { it.second.place }))?.first
 
 /** A seat level on points with the winner, and what it has to break the tie with. */
 data class LevelSeat(val seat: SeatId, val tieBreak: Int)
@@ -105,12 +131,9 @@ data class LevelSeat(val seat: SeatId, val tieBreak: Int)
  */
 fun GameState.levelAtEnd(): List<LevelSeat> {
     val end = setup.ruleset.gameEnd() as? GameEnd.MostPointsAfterStatus ?: return emptyList()
-    if (isOver()) return emptyList()
-    val counted = grantsByStatusEnd()
+    if (isOver() || !statusIsOver()) return emptyList()
     val target = setup.ruleset.config.vpTarget
-    val points = setup.seats.associate { seat ->
-        seat.id to counted.filter { it.seat == seat.id }.sumOf { it.points }.coerceIn(0, target)
-    }
+    val points = seatsPlaying().associate { it.id to pointsAtStatusEnd(it.id) }
     val most = points.values.maxOrNull() ?: 0
     if (most < target) return emptyList()
     return points.filterValues { it == most }.keys
@@ -120,55 +143,66 @@ fun GameState.levelAtEnd(): List<LevelSeat> {
 
 private fun GameState.tieBreak(seat: SeatId, rule: GalacticEvent.TieBreak?): Int = when (rule) {
     GalacticEvent.TieBreak.PlanetInfluencePlusUnspentTradeGoods ->
-        planetValues(seat).influence + count(seat, Counter.TradeGoods)
+        // Space stations are spent like planets but are none.
+        planetsOf(seat).filter { it.planet.kind != PlanetKind.SpaceStation }.sumOf { it.planet.influence } +
+            count(seat, Counter.TradeGoods)
 
     null -> 0
 }
 
+/** A status phase is just over: its steps are done, or the table has moved on but no turn has begun. */
+private fun GameState.statusIsOver(): Boolean = when (round.phase) {
+    Phase.Action -> false
+    Phase.Status -> stepsToDo().isEmpty()
+    Phase.Agenda -> true
+    Phase.Strategy -> round.number > 1
+}
+
 /**
- * The live grants of the time up to the end of the status phase that is just over: its steps are done, or the table has
- * moved on but no turn has begun. What an agenda phase after it gave waits for the next. None at any other time.
+ * The seat's points now, less what the agenda phase after that status phase moved: that waits for the next one. A
+ * correction made since counts.
  */
-private fun GameState.grantsByStatusEnd(): List<Grant> = when (round.phase) {
-    Phase.Action -> emptyList()
-    Phase.Status -> if (stepsToDo().isEmpty()) score.grants else emptyList()
-    Phase.Agenda -> score.grants.filterNot { it.isOfAgenda(round.number) }
-    Phase.Strategy -> score.grants.filter { it.round < round.number && !it.isOfAgenda(round.number - 1) }
+private fun GameState.pointsAtStatusEnd(seat: SeatId): Int {
+    val agendaRound = if (round.phase == Phase.Strategy) round.number - 1 else round.number
+    val track = score.track(seat)
+    val first = track.indexOfFirst { it.round == agendaRound && it.phase == Phase.Agenda }
+    if (first < 0) return points(seat)
+    val before = track.getOrNull(first - 1)?.sum ?: 0
+    val after = track.last { it.round == agendaRound && it.phase == Phase.Agenda }.sum
+    return shown(points(seat) - (shown(after) - shown(before)))
 }
 
-private fun Grant.isOfAgenda(number: Int) = round == number && phase == Phase.Agenda
+/** When a seat got to the target, whether by a rider, and its [place] in the order of that phase. */
+private data class Arrival(val at: Long, val rider: Boolean, val place: Int)
 
-/** When the seat got to the target it is still at. */
-private fun GameState.arrival(seat: SeatId): Long? {
-    var sum = 0
-    var since: Grant? = null
-    ledger(seat).forEach {
-        sum += it.points
-        since = if (sum >= setup.ruleset.config.vpTarget) since ?: it else null
-    }
-    return since?.let { reached ->
-        if (reached.phase != Phase.Status) return reached.at
-        score.grants.filter { it.phase == Phase.Status && it.round == reached.round }.minOf { it.at }
-    }
+/** The seat's way to the target it is still at. */
+private fun GameState.arrival(seat: SeatId): Arrival? {
+    val target = setup.ruleset.config.vpTarget
+    val reached = score.track(seat).takeLastWhile { it.sum >= target }.firstOrNull() ?: return null
+    val place = turnOrder(reached.round, reached.phase).indexOf(seat)
+    if (reached.phase != Phase.Status) return Arrival(reached.at, reached.rider, place)
+    val scoring = score.tracks.values.flatten()
+        .filter { it.phase == Phase.Status && it.round == reached.round }
+        .minOf { it.at }
+    return Arrival(scoring, rider = false, place)
 }
-
-/** Clockwise from the speaker, whatever cards are held. */
-private fun GameState.speakerOrder(): List<SeatId> =
-    generateSequence(speaker()) { it.clockwise(setup.seats.size) }.take(setup.seats.size).toList()
 
 private const val PUBLIC_DECK = 10
+
+/** The stages of the public objectives agendas have added on top of the deck's ten, one for each. */
+fun GameState.extraPublicStages(): List<Int> = agenda.resolved.mapNotNull {
+    setup.ruleset.extraPublicStage(it.agenda.card, forWon = it.outcome == Choice.For)
+}
 
 /**
  * Whether every public objective of the deck has been turned up, so that the next reveal ends the game. Never where all
  * lie open from setup: no reveal is to come.
  */
-fun GameState.deckSpent(): Boolean = !setup.ruleset.publicsOpenFromSetup && score.revealed.size >= PUBLIC_DECK
+fun GameState.deckSpent(): Boolean =
+    !setup.ruleset.publicsOpenFromSetup && score.revealed.size >= PUBLIC_DECK + extraPublicStages().size
 
 /** The seat with the most points, the first in initiative among equals. */
 fun GameState.leader(): SeatId = initiativeOrder().maxByOrNull { points(it) } ?: speaker()
 
 /** The id for the next `VpGranted`. An act with several grants counts on from it. */
 fun GameState.nextGrant(): GrantId = GrantId(score.lastGrant.number + 1)
-
-/** The unclamped sum. */
-internal fun GameState.granted(seat: SeatId): Int = score.grants.filter { it.seat == seat }.sumOf { it.points }

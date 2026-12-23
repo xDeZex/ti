@@ -3,7 +3,9 @@ package orrery.app.ui.score
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -21,6 +23,8 @@ import orrery.catalog.GalacticEventId
 import orrery.catalog.ObjectiveId
 import orrery.catalog.TechId
 import orrery.catalog.VpSourceId
+import orrery.game.agenda.Choice
+import orrery.game.log.setEliminated
 import orrery.game.score.addPoints
 import orrery.game.score.toggleScore
 import orrery.game.setup.createGame
@@ -33,6 +37,8 @@ import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.Script
 import orrery.testkit.game
+import orrery.testkit.openCard
+import orrery.testkit.resolve
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -92,6 +98,20 @@ class ScoreShots {
 
     @Test
     @Config(qualifiers = PHONE)
+    fun `a secret made public on phone`() {
+        val play = game(seats = 3) {
+            openCard("classified")
+            resolve(Choice.Named("Form a Spy Network"))
+            score(BEN, ObjectiveId("fsn"))
+        }
+        val app = Device().start(play, Screen.Score)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Reveal objective").performScrollTo()
+        compose.shoot("score-public-secret-phone")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
     fun `progress hints on phone`() {
         val play = game(seats = 6) {
             reveal(ObjectiveId("diversify"))
@@ -136,5 +156,20 @@ class ScoreShots {
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
         compose.shoot(name)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `an eliminated seat on phone`() {
+        val play = game(seats = 6) {
+            points(ANNA, 3)
+            points(BEN, 4)
+            reveal(ObjectiveId("corner"))
+            score(BEN, ObjectiveId("corner"))
+            act { setEliminated(BEN, true) }
+        }
+        val app = Device().start(play, Screen.Score)
+        compose.setContent { Shell(app) }
+        compose.shoot("score-eliminated-phone")
     }
 }

@@ -54,12 +54,17 @@ internal fun <T> Cells(items: List<T>, cell: @Composable (T, Modifier) -> Unit) 
     }
 }
 
+/** An eliminated seat is [out] and says so under its name. */
 @Composable
-internal fun SeatName(seat: Seat, modifier: Modifier = Modifier) =
+internal fun SeatName(seat: Seat, out: Boolean, modifier: Modifier = Modifier) =
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         SeatGlyph(seat.color)
         Spacer(Modifier.width(8.dp))
-        Text(seat.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall)
+        Column {
+            val type = MaterialTheme.typography
+            Text(seat.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = type.headlineSmall)
+            if (out) Text("Eliminated", style = type.bodyMedium)
+        }
     }
 
 @Composable

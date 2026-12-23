@@ -56,7 +56,12 @@ fun GameState.seatsInOrder(): List<Seat> =
     initiativeOrder().mapNotNull(::seat) + setup.seats.filter { isEliminated(it.id) }
 
 /** Every seat by initiative, the eliminated ones too: the turn may have stood at one of them. */
-private fun GameState.turnOrder(): List<SeatId> = clockwiseFrom(speaker()).sortedBy { initiative(it) ?: Int.MAX_VALUE }
+internal fun GameState.turnOrder(): List<SeatId> = clockwiseFrom(speaker()).sortedBy { initiative(it) ?: Int.MAX_VALUE }
+
+/** The [turnOrder] in [phase] of round [number]: how it ended, or while it lasts, how it is now. */
+internal fun GameState.turnOrder(number: Int, phase: Phase): List<SeatId> =
+    round.orders[PhaseOfRound(number, phase)].takeIf { number != round.number || phase != round.phase }
+        ?: turnOrder()
 
 /** Every seat once, [first] first. */
 private fun GameState.clockwiseFrom(first: SeatId): List<SeatId> =

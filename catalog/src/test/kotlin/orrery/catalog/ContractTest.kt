@@ -117,6 +117,7 @@ class ContractTest {
         catalog.planets.forEach {
             check("planet ${it.id}", listOf(it.tileId), tiles)
             check("planet ${it.id}", listOf(it.factionHome), owners)
+            check("planet ${it.id}", listOf(it.vpSourceId), points)
         }
         catalog.systems.forEach {
             check("tile ${it.tileId}", it.planets, planets)

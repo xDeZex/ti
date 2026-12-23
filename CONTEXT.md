@@ -12,6 +12,7 @@ The code uses these words.
 | Event | One fact inside an act (`TurnEnded`, `VpGranted`) |
 | Log | A game's ordered records: acts, undo and redo markers |
 | Grant | One entry in the VP ledger: seat, source, points |
+| Track | The way a seat's score has come: a mark for every step, with when it was made |
 | Advice | A typed warning about an act that looks against the rules; never an error |
 | Ruleset | The boxes, VP target and galactic events of one game; answers "which cards, how many picks, which limits" |
 | Catalog | All game facts, loaded from data files |

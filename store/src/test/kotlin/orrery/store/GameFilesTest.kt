@@ -13,11 +13,14 @@ import okio.IOException
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import orrery.game.GameId
+import orrery.game.GrantId
+import orrery.game.event.VpGranted
 import orrery.game.log.Act
 import orrery.game.log.GameLog
 import orrery.game.log.Undo
 import orrery.game.log.plus
 import orrery.game.log.setEliminated
+import orrery.game.score.VpSource
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.FlakyFileSystem
@@ -81,11 +84,23 @@ class GameFilesTest {
         assertEquals("""{"schema":1,"gameId":"one"}""", lines[0])
         assertEquals("""{"t":"act","at":1001000,"events":[{"t":"turnEnded","seat":0}]}""", lines[2])
         assertEquals(
-            """{"t":"act","at":1002000,"events":[{"t":"vpGranted","grant":1,"seat":1,"source":{"t":"manual"},"points":1}]}""",
+            """{"t":"act","at":1002000,"events":[{"t":"vpGranted","grant":1,"seat":1,"source":{"t":"manual"},"points":1,"capped":true}]}""",
             lines[3],
         )
         assertEquals("""{"t":"undo","at":1003000}""", lines[4])
         assertEquals("""{"t":"redo","at":1004000}""", lines[5])
+    }
+
+    @Test
+    fun `a grant from before scores were capped is read and written as it was`() {
+        save()
+        val grant = """{"t":"vpGranted","grant":2,"seat":1,"source":{"t":"manual"},"points":13}"""
+        val line = """{"t":"act","at":1005000,"events":[$grant]}"""
+        append(line + "\n")
+        val act = files.load(id).log.records.last() as Act
+        assertEquals(listOf(VpGranted(GrantId(2), BEN, VpSource.Manual(), 13, capped = false)), act.events)
+        files.append(id, act)
+        assertEquals(listOf(line, line), fileSystem.read(path) { readUtf8() }.trimEnd().lines().takeLast(2))
     }
 
     @Test

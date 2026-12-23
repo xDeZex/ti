@@ -1,13 +1,13 @@
 package orrery.game.log
 
 import orrery.catalog.Catalog
-import orrery.catalog.Objective
 import orrery.catalog.VpSourceId
 import orrery.game.SeatId
 import orrery.game.clock.phaseTime
 import orrery.game.clock.seatTime
 import orrery.game.round.Phase
 import orrery.game.score.VpSource
+import orrery.game.score.isSecret
 import orrery.game.score.ledger
 import orrery.game.score.points
 
@@ -89,7 +89,7 @@ private fun GameState.pointsBySource(seat: SeatId): List<SourcePoints> {
 }
 
 private fun GameState.from(source: VpSource): PointsFrom = when (source) {
-    is VpSource.Objective -> if (setup.ruleset.objective(source.id)?.type == Objective.Type.Secret) {
+    is VpSource.Objective -> if (setup.ruleset.objective(source.id)?.let { isSecret(it) } == true) {
         PointsFrom.SecretObjectives
     } else {
         PointsFrom.PublicObjectives

@@ -15,6 +15,7 @@ import orrery.game.round.stepsToDo
 import orrery.game.sheet.Counter
 import orrery.game.sheet.adjustCounter
 import orrery.game.sheet.gainPlanet
+import orrery.game.sheet.planetValues
 import orrery.game.sheet.setPlanetExhausted
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
@@ -125,6 +126,20 @@ class CivilizedSocietyTest {
     }
 
     @Test
+    fun `a space station is no planet, so its influence breaks no tie`() {
+        val play = civilized {
+            points(ANNA, 10)
+            points(BEN, 10)
+            act { gainPlanet(ANNA, PlanetId("revelation")) }
+            act { gainPlanet(BEN, PlanetId("bereg")) }
+            everyonePasses()
+            finishSteps()
+        }
+        assertEquals(listOf(LevelSeat(BEN, 1), LevelSeat(ANNA, 0)), play.state.levelAtEnd())
+        assertEquals(2, play.state.planetValues(ANNA).influence)
+    }
+
+    @Test
     fun `without the event a tie is no matter of the sheets`() {
         val play = game(seats = 3) {
             points(ANNA, 10)
@@ -147,5 +162,33 @@ class CivilizedSocietyTest {
         assertEquals(10, play.state.score.revealed.size)
         assertFalse(play.state.deckSpent())
         assertNull(play.state.contender())
+    }
+
+    @Test
+    fun `a correction after the status phase still counts`() {
+        val play = civilized {
+            points(BEN, 10)
+            everyonePasses()
+            finishStatus()
+            points(BEN, -1)
+        }
+        assertNull(play.state.contender())
+        play.points(BEN, 1)
+        assertEquals(BEN, play.state.contender())
+    }
+
+    @Test
+    fun `a card lost in the agenda phase was still there at the end of the status phase`() {
+        val play = civilized {
+            points(BEN, 9)
+            addPoints(BEN, "sftt")
+            everyonePasses()
+            act { finishStatus(Phase.Agenda) }
+            lose(state.ledger(BEN).last().id)
+        }
+        assertEquals(9, play.state.points(BEN))
+        assertEquals(BEN, play.state.contender())
+        play.nextRound()
+        assertEquals(BEN, play.state.contender())
     }
 }

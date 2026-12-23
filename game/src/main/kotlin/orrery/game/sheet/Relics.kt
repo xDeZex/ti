@@ -7,6 +7,7 @@ import orrery.game.event.GameEvent
 import orrery.game.event.RelicGained
 import orrery.game.event.RelicLost
 import orrery.game.log.GameState
+import orrery.game.setup.isPlaying
 
 /** The relics the seat holds, in the order gained. */
 fun GameState.relicsOf(seat: SeatId): List<RelicId> = sheet(seat).relics
@@ -21,10 +22,18 @@ fun GameState.relicsFor(seat: SeatId): List<Relic> {
 }
 
 /** Takes the relic from whoever had it; nothing when the seat has it already. */
-fun GameState.gainRelic(seat: SeatId, relic: RelicId): List<GameEvent> =
-    if (relic in relicsOf(seat)) emptyList() else listOf(RelicGained(seat, relic))
+fun GameState.gainRelic(seat: SeatId, relic: RelicId): List<GameEvent> {
+    if (!isPlaying(seat) || relic in relicsOf(seat)) return emptyList()
+    return listOf(RelicGained(seat, relic)) + pointGained(seat, heldPoint(relic))
+}
 
-fun GameState.loseRelic(seat: SeatId, relic: RelicId): List<GameEvent> =
-    if (relic in relicsOf(seat)) listOf(RelicLost(seat, relic)) else emptyList()
+fun GameState.loseRelic(seat: SeatId, relic: RelicId): List<GameEvent> = if (relic in relicsOf(seat)) {
+    listOf(RelicLost(seat, relic)) + pointLost(seat, heldPoint(relic))
+} else {
+    emptyList()
+}
+
+/** The source of the point that follows the relic; none for a relic that scores only now and then. */
+private fun GameState.heldPoint(relic: RelicId) = setup.ruleset.relic(relic)?.takeIf { it.vpMovable }?.vpSourceId
 
 fun GameState.relicName(id: RelicId): String = setup.ruleset.relic(id)?.name ?: id.value

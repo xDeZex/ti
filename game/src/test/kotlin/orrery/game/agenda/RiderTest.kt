@@ -4,12 +4,15 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import orrery.catalog.FactionId
 import orrery.catalog.VpSourceId
+import orrery.game.GrantId
 import orrery.game.SeatId
 import orrery.game.event.RiderPlayed
+import orrery.game.event.VpGranted
 import orrery.game.log.Act
 import orrery.game.log.advise
 import orrery.game.log.summary
 import orrery.game.score.VpSource
+import orrery.game.score.contender
 import orrery.game.score.points
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
@@ -18,6 +21,7 @@ import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.Script
+import orrery.testkit.agendaPhase
 import orrery.testkit.game
 import orrery.testkit.openAgenda
 import orrery.testkit.openCard
@@ -162,4 +166,47 @@ class RiderTest {
     }
 
     private fun Script.scores() = (0 until 3).map { state.points(SeatId(it)) }
+
+    @Test
+    fun `the card's points reach the target before a rider's`() {
+        val play = game(seats = 4, speaker = ANNA) {
+            points(ANNA, 9)
+            points(CLEO, 9)
+            agendaPhase()
+            openCard("mutiny")
+            rider(ANNA, Choice.For, imperial = true)
+            vote(Choice.For, 3, CLEO)
+            resolve(Choice.For)
+        }
+        assertEquals(listOf(10, 0, 10), play.scores())
+        assertEquals(CLEO, play.state.contender())
+    }
+
+    @Test
+    fun `riders that reach the target together go in speaker order`() {
+        val play = game(seats = 3, speaker = BEN) {
+            points(ANNA, 9)
+            points(CLEO, 9)
+            agendaPhase()
+            openAgenda()
+            rider(ANNA, Choice.For, imperial = true)
+            rider(CLEO, Choice.For, imperial = true)
+            resolve(Choice.For)
+        }
+        assertEquals(CLEO, play.state.contender())
+    }
+
+    @Test
+    fun `a rider comes after the card in games from before scores were capped too`() {
+        val play = game(seats = 4, speaker = ANNA) {
+            agendaPhase()
+            act {
+                listOf(
+                    VpGranted(GrantId(1), CLEO, VpSource.Named(VpSourceId("mutiny")), 10),
+                    VpGranted(GrantId(2), ANNA, VpSource.Named(VpSourceId("imp_rider")), 10),
+                )
+            }
+        }
+        assertEquals(CLEO, play.state.contender())
+    }
 }

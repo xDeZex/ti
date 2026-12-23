@@ -56,7 +56,7 @@ data class LegendaryAbility(val name: String, val summary: String)
  *
  * [tileId] is null for what no tile prints. [factionHome] is the faction the home system belongs to;
  * factions that borrow another's home system are not listed here.
- * A repeated entry in [techSpecialty] is a double specialty.
+ * A repeated entry in [techSpecialty] is a double specialty. [vpSourceId] is set for a planet worth a point while held.
  */
 @Serializable
 data class Planet(
@@ -74,4 +74,5 @@ data class Planet(
     val legendaryAbility: LegendaryAbility? = null,
     val relicOnFirstControl: Boolean = false,
     val note: String? = null,
+    val vpSourceId: VpSourceId? = null,
 )

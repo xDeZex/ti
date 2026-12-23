@@ -32,11 +32,13 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Stepper
+import orrery.app.ui.design.label
 import orrery.app.ui.design.touchTarget
 import orrery.catalog.StrategyCard
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
+import orrery.game.log.returnToRound
 import orrery.game.log.setActiveSeat
 import orrery.game.log.setPassed
 import orrery.game.round.Phase
@@ -50,7 +52,6 @@ import orrery.game.round.swapCards
 import orrery.game.score.adjustPoints
 import orrery.game.score.isOver
 import orrery.game.score.points
-import orrery.game.setup.isEliminated
 import orrery.game.setup.isPlaying
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
@@ -119,7 +120,7 @@ private fun Turns(state: GameState, onAct: (Command) -> Unit) {
         return
     }
     if (state.round.phase != Phase.Action) {
-        Note("Turns and passing can be corrected in the action phase only.")
+        BackIn(state, onAct)
         return
     }
     if (state.round.strategicAction != null) Note("Moving the turn closes the open secondaries.")
@@ -146,6 +147,24 @@ private fun Turns(state: GameState, onAct: (Command) -> Unit) {
             enabled = state.isPlaying(seat.id),
         ) {
             onAct { setPassed(seat.id, !passed) }
+        }
+    }
+}
+
+/** Outside the action phase there is one thing to do here, and only right after the last pass. */
+@Composable
+private fun BackIn(state: GameState, onAct: (Command) -> Unit) {
+    val seats = state.setup.seats.filter { state.returnToRound(it.id).isNotEmpty() }
+    if (seats.isEmpty()) {
+        Note("Turns and passing can be corrected in the action phase only.")
+        return
+    }
+    Note("Everyone has passed. A seat put back in plays on alone.")
+    Choices {
+        seats.forEach { seat ->
+            SeatChoice(seat, "${seat.name} back in", "${seat.name} back in", false) {
+                onAct { returnToRound(seat.id) }
+            }
         }
     }
 }
@@ -245,8 +264,6 @@ private fun Counters(state: GameState, onAct: (Command) -> Unit) {
     counter("Fleet", Counter.Fleet)
     counter("Strategy", Counter.Strategy)
 }
-
-private fun GameState.label(seat: Seat) = if (isEliminated(seat.id)) "${seat.name} · eliminated" else seat.name
 
 @Composable
 private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleLarge)

@@ -20,14 +20,18 @@ import orrery.game.event.ActiveSeatSet
 import orrery.game.event.CounterSet
 import orrery.game.event.GameEvent
 import orrery.game.event.PassedSet
+import orrery.game.event.PhaseEntered
 import orrery.game.event.SpeakerSet
 import orrery.game.event.StrategyCardsSet
 import orrery.game.event.VpGranted
 import orrery.game.round.Phase
+import orrery.game.round.StatusStep
+import orrery.game.round.finishStep
 import orrery.game.score.VpSource
 import orrery.game.sheet.Counter
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
+import orrery.testkit.CLEO
 import orrery.testkit.Script
 import orrery.testkit.game
 
@@ -62,7 +66,7 @@ class CorrectionsTest {
 
         assertEquals(
             listOf(
-                listOf(VpGranted(GrantId(1), BEN, VpSource.Manual(), 1)),
+                listOf(VpGranted(GrantId(1), BEN, VpSource.Manual(), 1, capped = true)),
                 listOf(SpeakerSet(BEN)),
                 listOf(ActiveSeatSet(BEN)),
                 listOf(PassedSet(ANNA, true)),
@@ -105,5 +109,30 @@ class CorrectionsTest {
         compose.onNodeWithText("Turns and passing can be corrected in the action phase only.").assertExists()
         compose.onNodeWithContentDescription("Turn to Ben").assertDoesNotExist()
         compose.onNodeWithContentDescription("Anna passed").assertDoesNotExist()
+    }
+
+    @Test
+    fun `after the last pass a seat is put back in with one tap`() {
+        show(game(seats = 3) { everyonePasses() })
+
+        press("Ben back in")
+
+        assertEquals(
+            listOf<List<GameEvent>>(listOf(PhaseEntered(Phase.Action), PassedSet(ANNA, true), PassedSet(CLEO, true))),
+            sent,
+        )
+    }
+
+    @Test
+    fun `once a status step is done nobody is offered to come back`() {
+        show(
+            game(seats = 3) {
+                everyonePasses()
+                act { finishStep(StatusStep.DrawActionCards) }
+            },
+        )
+
+        compose.onNodeWithContentDescription("Ben back in").assertDoesNotExist()
+        compose.onNodeWithText("Turns and passing can be corrected in the action phase only.").assertExists()
     }
 }

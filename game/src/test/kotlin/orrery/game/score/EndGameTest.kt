@@ -10,11 +10,13 @@ import orrery.game.GrantId
 import orrery.game.SeatId
 import orrery.game.event.GameEvent
 import orrery.game.event.PhaseEntered
+import orrery.game.event.RulesetEdited
 import orrery.game.event.VpGranted
 import orrery.game.log.GameState
 import orrery.game.log.summary
 import orrery.game.round.Phase
 import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.DAN
@@ -131,5 +133,36 @@ class EndGameTest {
         assertEquals(DAN, play.state.leader())
         play.endGame(play.state.leader())
         assertEquals(DAN, play.state.score.winner)
+    }
+
+    @Test
+    fun `a minus taken back leaves the arrival where it was`() {
+        val play = game(seats = 3) {
+            points(BEN, 10)
+            points(ANNA, 10)
+            addPoints(BEN, "mutiny", -1)
+        }
+        assertEquals(ANNA, play.state.contender())
+        play.lose(play.state.ledger(BEN).last().id)
+        assertEquals(BEN, play.state.contender())
+    }
+
+    @Test
+    fun `arrival counts from the target as it is now`() {
+        val play = game(seats = 3, ruleset = BASE_GAME.copy(vpTarget = 14)) {
+            points(BEN, 13)
+            points(CLEO, 13)
+        }
+        assertNull(play.state.contender())
+        play.addPoints(CLEO, "sftt")
+        play.addPoints(BEN, "imperial")
+        assertEquals(CLEO, play.state.contender())
+        play.transfer(play.state.ledger(CLEO).last().id, ANNA)
+        assertEquals(BEN, play.state.contender())
+        play.undo()
+        assertEquals(CLEO, play.state.contender())
+        play.act { listOf(RulesetEdited(BASE_GAME)) }
+        assertEquals(10, play.state.points(BEN))
+        assertEquals(BEN, play.state.contender())
     }
 }

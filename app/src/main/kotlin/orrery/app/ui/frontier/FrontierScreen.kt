@@ -16,6 +16,8 @@ import orrery.game.frontier.claimSlice
 import orrery.game.frontier.expedition
 import orrery.game.log.Command
 import orrery.game.log.GameState
+import orrery.game.setup.isEliminated
+import orrery.game.setup.seatsPlaying
 
 /** What Thunder's Edge adds to the table. A roll that is due stays in sight below it; [random] is the app's die. */
 @Composable
@@ -57,7 +59,8 @@ private fun Expedition(state: GameState, onAct: (Command) -> Unit) {
         val id = shown.slice.id
         SliceCard(
             shown,
-            state.setup.seats,
+            state.seatsPlaying(),
+            claimantOut = shown.claimant?.let { state.isEliminated(it.id) } == true,
             asking = asking == id.value,
             onAsk = { asking = if (asking == id.value) null else id.value },
             onClaim = { seat ->

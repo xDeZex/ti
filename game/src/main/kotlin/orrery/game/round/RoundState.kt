@@ -54,6 +54,7 @@ enum class Phase {
  * @property turnsEnded how many turns of this round are over
  * @property turn the seat a correction has given the turn to, or left it with, until that turn ends
  * @property speaker null while the first speaker still holds the token; the query is `speaker()`
+ * @property orders every seat by initiative as each phase of the game ended, for the ties of that phase
  * @property zeroToken who was given the token with initiative 0; the query is `zeroToken()`
  */
 data class RoundState(
@@ -72,7 +73,10 @@ data class RoundState(
     val stepsDone: Set<StatusStep> = emptySet(),
     val speaker: SeatId? = null,
     val zeroToken: SeatId? = null,
+    val orders: Map<PhaseOfRound, List<SeatId>> = emptyMap(),
 )
+
+data class PhaseOfRound(val round: Int, val phase: Phase)
 
 /** [seat] plays [card]. [answers] says for each follower who has spoken whether they used the secondary. */
 data class StrategicAction(
@@ -153,7 +157,7 @@ internal fun reduce(state: GameState, event: RoundEvent, at: Long): RoundState {
 
             // Passing was about turns, and there are none now.
             Phase.Status -> round.copy(phase = Phase.Status, strategicAction = null, passed = emptySet())
-        }
+        }.copy(orders = round.orders + (PhaseOfRound(round.number, round.phase) to state.turnOrder()))
 
         is StatusStepDone -> if (event.step in state.stepsToDo()) {
             round.copy(stepsDone = round.stepsDone + event.step)

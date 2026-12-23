@@ -88,6 +88,28 @@ class GameSummaryTest {
     }
 
     @Test
+    fun `points stopped at the target or at zero are counted as given`() {
+        val play = game(seats = 3) {
+            points(ANNA, 9)
+            reveal(ObjectiveId("conquer"))
+            score(ANNA, ObjectiveId("conquer"))
+            addPoints(BEN, "mutiny", -1)
+            addPoints(BEN, "custodians")
+        }
+        val sources = play.summed().sources
+        assertEquals(
+            listOf(
+                SourcePoints(PointsFrom.ByHand, 9),
+                SourcePoints(PointsFrom.PublicObjectives, 2),
+                SourcePoints(PointsFrom.Limit, -1),
+            ),
+            sources.getValue(ANNA),
+        )
+        assertEquals(1, sources.getValue(BEN).last { it.from == PointsFrom.Limit }.points)
+        assertEquals(1, sources.getValue(BEN).sumOf { it.points })
+    }
+
+    @Test
     fun `the time up to an act belongs to the seat that was on the clock`() {
         val play = game(seats = 3) {
             after(2 * MINUTE)

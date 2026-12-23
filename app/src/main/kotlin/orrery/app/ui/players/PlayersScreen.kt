@@ -26,11 +26,13 @@ import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatTile
+import orrery.app.ui.design.label
 import orrery.app.ui.design.touchTarget
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
+import orrery.game.setup.isEliminated
 import orrery.game.sheet.Counter
 import orrery.game.sheet.count
 import orrery.game.sheet.ownedTechs
@@ -61,6 +63,7 @@ private fun SeatEntry(state: GameState, seat: Seat, onOpen: () -> Unit) {
         active = seat.id == state.activeSeat(),
         passed = seat.id in state.round.passed,
         Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        out = state.isEliminated(seat.id),
     ) {
         val goods = state.count(seat.id, Counter.TradeGoods)
         val techs = state.ownedTechs(seat.id).size
@@ -94,7 +97,7 @@ private fun SeatColumn(
                 FilterChip(
                     selected = it.id == seat.id,
                     onClick = { onShow(it.id.index) },
-                    label = { Text(it.name, style = MaterialTheme.typography.titleMedium) },
+                    label = { Text(state.label(it), style = MaterialTheme.typography.titleMedium) },
                     modifier = Modifier
                         .heightIn(min = touchTarget())
                         .semantics { contentDescription = "$side: ${it.name}" },

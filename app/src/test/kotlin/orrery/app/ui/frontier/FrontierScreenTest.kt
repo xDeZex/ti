@@ -3,8 +3,10 @@ package orrery.app.ui.frontier
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,9 +29,12 @@ import orrery.catalog.GalacticEventId
 import orrery.game.SeatId
 import orrery.game.frontier.FractureRoll
 import orrery.game.frontier.claimant
+import orrery.game.frontier.giveStyx
 import orrery.game.frontier.isFractureOpen
+import orrery.game.frontier.setFractureOpen
 import orrery.game.log.Act
 import orrery.game.log.plus
+import orrery.game.log.setEliminated
 import orrery.game.score.points
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
@@ -199,5 +204,32 @@ class FrontierScreenTest {
     fun `without a galactic event there is no word of them`() {
         show(game(seats = 3, ruleset = EDGE_GAME))
         compose.onNodeWithText("Galactic events").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an eliminated seat keeps what it has and can be given nothing`() {
+        show(
+            game(seats = 3, ruleset = EDGE_GAME) {
+                claim(BEN, "resources")
+                act { setFractureOpen(true) }
+                act { giveStyx(BEN) }
+                act { setEliminated(BEN, true) }
+            },
+        )
+        // On its slice, its breakthrough and Styx.
+        compose.onAllNodesWithText("Eliminated").assertCountEquals(3)
+        compose.onNodeWithContentDescription("Remove Ben's breakthrough").assertExists()
+        compose.onNodeWithContentDescription("Gain Ben's breakthrough").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Gain Anna's breakthrough").assertExists()
+        compose.onNodeWithContentDescription("Styx goes to Anna").assertExists()
+
+        tap("Claim Influence")
+        compose.onNodeWithContentDescription("Anna claims Influence").assertExists()
+        compose.onNodeWithContentDescription("Ben claims Influence").assertDoesNotExist()
+
+        tap("Styx goes to Anna")
+        compose.onNodeWithContentDescription("Styx goes to Ben").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Remove Ben's breakthrough").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Gain Ben's breakthrough").assertDoesNotExist()
     }
 }
