@@ -1,0 +1,43 @@
+{"schema":1,"gameId":"v34-edge"}
+{"t":"act","at":1000000,"events":[{"t":"gameCreated","seats":[{"id":0,"name":"Anna","color":"red"},{"id":1,"name":"Ben","color":"blue"},{"id":2,"name":"Cleo","color":"green"},{"id":3,"name":"Dan","color":"yellow"}],"ruleset":{"pok":true,"thundersEdge":true,"vpTarget":10,"galacticEvents":["age_commerce"]},"speaker":3}]}
+{"t":"act","at":1001000,"events":[{"t":"seatEdited","seat":0,"name":"Anna","color":"red","faction":"sol"}]}
+{"t":"act","at":1002000,"events":[{"t":"seatEdited","seat":1,"name":"Ben","color":"blue","faction":"hacan"}]}
+{"t":"act","at":1003000,"events":[{"t":"strategyCardPicked","seat":3,"card":"leadership"}]}
+{"t":"act","at":1004000,"events":[{"t":"strategyCardPicked","seat":0,"card":"diplomacy"}]}
+{"t":"act","at":1005000,"events":[{"t":"strategyCardPicked","seat":1,"card":"politics"}]}
+{"t":"act","at":1006000,"events":[{"t":"strategyCardPicked","seat":2,"card":"construction-te"}]}
+{"t":"act","at":1007000,"events":[{"t":"strategyCardPicked","seat":3,"card":"trade"}]}
+{"t":"act","at":1008000,"events":[{"t":"strategyCardPicked","seat":0,"card":"warfare-te"}]}
+{"t":"act","at":1009000,"events":[{"t":"strategyCardPicked","seat":1,"card":"technology"}]}
+{"t":"act","at":1010000,"events":[{"t":"strategyCardPicked","seat":2,"card":"imperial"}]}
+{"t":"act","at":1011000,"events":[{"t":"phaseEntered","phase":"action"}]}
+{"t":"act","at":1012000,"events":[{"t":"sliceClaimed","seat":0,"slice":"resources"},{"t":"breakthroughSet","seat":0,"owned":true}]}
+{"t":"act","at":1013000,"events":[{"t":"fractureRolled","seat":0,"value":1}]}
+{"t":"act","at":1014000,"events":[{"t":"sliceClaimed","seat":1,"slice":"influence"},{"t":"breakthroughSet","seat":1,"owned":true}]}
+{"t":"act","at":1015000,"events":[{"t":"sliceClaimed","seat":2,"slice":"trade_goods"},{"t":"breakthroughSet","seat":2,"owned":true}]}
+{"t":"act","at":1016000,"events":[{"t":"sliceClaimed","seat":3,"slice":"resources"},{"t":"breakthroughSet","seat":3,"owned":true}]}
+{"t":"act","at":1017000,"events":[{"t":"breakthroughSet","seat":2,"owned":false}]}
+{"t":"act","at":1018000,"events":[{"t":"breakthroughSet","seat":2,"owned":true}]}
+{"t":"act","at":1019000,"events":[{"t":"fractureOpenSet","open":false}]}
+{"t":"act","at":1020000,"events":[{"t":"fractureOpenSet","open":true}]}
+{"t":"act","at":1021000,"events":[{"t":"vpGranted","grant":1,"seat":0,"source":{"t":"named","id":"styx"},"points":1}]}
+{"t":"act","at":1022000,"events":[{"t":"vpRevoked","grant":1},{"t":"vpGranted","grant":2,"seat":1,"source":{"t":"named","id":"styx"},"points":1}]}
+{"t":"act","at":1023000,"events":[{"t":"vpRevoked","grant":2}]}
+{"t":"act","at":1024000,"events":[{"t":"vpGranted","grant":3,"seat":2,"source":{"t":"named","id":"styx"},"points":1}]}
+{"t":"act","at":1025000,"events":[{"t":"turnEnded","seat":3}]}
+{"t":"act","at":1026000,"events":[{"t":"turnEnded","seat":0}]}
+{"t":"act","at":1027000,"events":[{"t":"vpGranted","grant":4,"seat":1,"source":{"t":"manual"},"points":2}]}
+{"t":"act","at":1028000,"events":[{"t":"vpGranted","grant":5,"seat":2,"source":{"t":"manual"},"points":1}]}
+{"t":"undo","at":1029000,"acts":2}
+{"t":"redo","at":1030000}
+{"t":"redo","at":1031000}
+{"t":"act","at":1032000,"events":[{"t":"vpGranted","grant":6,"seat":3,"source":{"t":"manual"},"points":4}]}
+{"t":"undo","at":1033000}
+{"t":"act","at":1034000,"events":[{"t":"vpGranted","grant":6,"seat":3,"source":{"t":"manual"},"points":1}]}
+{"t":"act","at":1035000,"events":[{"t":"phaseEntered","phase":"agenda"}]}
+{"t":"act","at":1036000,"events":[{"t":"agendaOpened","name":"Which planet","type":"law","outcome":"elect_planet"}]}
+{"t":"act","at":1037000,"events":[{"t":"voteCast","seat":0,"choice":{"t":"named","name":"Bereg"},"votes":3}]}
+{"t":"act","at":1038000,"events":[{"t":"voteCast","seat":1,"choice":{"t":"named","name":"Jord"},"votes":1}]}
+{"t":"act","at":1039000,"events":[{"t":"agendaResolved","outcome":{"t":"named","name":"Bereg"}},{"t":"lawEnacted","law":1,"name":"Which planet","elected":{"t":"named","name":"Bereg"}}]}
+{"t":"act","at":1040000,"events":[{"t":"agendaOpened","name":"Keep it"}]}
+{"t":"act","at":1041000,"events":[{"t":"riderPlayed","seat":0,"prediction":{"t":"against"}}]}
