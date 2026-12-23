@@ -807,6 +807,10 @@ def turned(p):
     p.tool("Table view")
     p.shot("turned-table")
     p.key("KEYCODE_BACK")
+
+
+def turn_back(p):
+    """A step of its own: it runs whatever became of `turned`, whose failure is still photographed as it lay."""
     adb("shell", "settings", "put", "system", "user_rotation", "0")
     time.sleep(3)
 
@@ -972,6 +976,7 @@ def evening(p):
         p.step("expedition", expedition, p),
         p.step("restart", restart, p),
         p.step("turned", turned, p),
+        p.step("turned back", turn_back, p),
         p.step("timeline", timeline, p, "running"),
         p.step("rewind", rewind, p),
     ])
