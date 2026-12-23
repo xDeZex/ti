@@ -342,14 +342,18 @@ Memory on the dev machine is limited. So:
   1. `tools/ci/arch.sh` and ktlint.
   2. `./gradlew test testDebugUnitTest lintDebug` with screenshots rendered; upload `screens` and test reports.
   3. `./gradlew assembleRelease` signed with a key generated in the job, so R8 runs on every branch.
-- **`release.yml`**, on push to `main`, one at a time, a running release is never cancelled. Default permissions read; only the publish job has `contents: write`.
+- **`release.yml`**, on push to `main`, one at a time, a running release is never cancelled. Default permissions read; only the publish and withdraw jobs have `contents: write`. Only the build job, which signs, runs in the environment `release`.
   1. The same checks as `ci.yml` (a reusable workflow).
   2. Decode the keystore to `$RUNNER_TEMP`, build the signed release APK with `-PversionCode=$(git rev-list --count HEAD)` (checkout with full history).
   3. `apksigner verify`, and compare the certificate SHA-256 with `signing/cert-sha256.txt`.
   4. **Smoke on the runner's emulator** (API 36, KVM): `tools/ci/smoke.sh`. Install the previous release if one exists, start a game, give a point, force-stop, install the new APK over it, start, and find the same score. The script drives `adb` and taps by text from `uiautomator dump`; its screenshots are uploaded as an artifact. The same script can run against `emu.sh` on the dev machine (**DEFERRED**).
      Beside it, the same code built as version 1 updates itself in the app to the release now published, so a broken updater is never released.
-  5. Publish release `v<versionCode>`, marked latest, with `orrery.apk`, `update.json` and `mapping.txt`. Notes are the commit subjects since the previous release.
-  6. **After publishing**, on a fresh emulator: the previous release, installed from GitHub, updates itself in the app to the new one. Screenshots are the artifact `smoke-update`.
+  5. Publish release `v<versionCode>`, marked latest, with `orrery.apk`, `update.json` and `mapping.txt`. Notes are the commit subjects since the previous release that was not withdrawn.
+  6. **After publishing**, on a fresh emulator: the previous release, installed from GitHub, updates itself in the app to the new one. Screenshots are the artifact `smoke-update`. The new release is latest while this runs, because the app asks for `releases/latest`.
+  7. **Withdraw** (`tools/ci/withdraw.sh`) if step 5 started and step 6 did not pass, failure, cancellation and timeout included: the new release is marked a prerelease and the one before it latest again (with none before it, there is no latest). A forced cancellation or a lost runner can skip this; then it is done by hand.
+     - A withdrawn release is not updated from and does not start a notes range, but its version code stays taken.
+     - Devices that already installed it keep it (Android takes no downgrade). The repair is a newer release; if its updater is what broke, the newer APK is installed by hand over it.
+     - To check the same release again, for a failure that was not its fault: re-run the **publish** job, which marks it latest and runs the check and the withdrawal after it. "Re-run failed jobs" leaves it withdrawn, so its check fails.
 - Lint: errors fail, no baseline file.
 
 ### Versioning
@@ -363,6 +367,7 @@ Memory on the dev machine is limited. So:
 Done by the **coordinator** before S0.1 needs it, not by an implementer:
 
 - One PKCS12 key, RSA 4096, valid 30 years, alias `orrery`. Secrets set with `gh secret set` from stdin: `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`. Nothing of it enters the repo except `signing/cert-sha256.txt`.
+- The four secrets are in the GitHub environment `release`, which only `main` may use; the build job of `release.yml` is the one that names it. A run that used it shows a deployment to `release`. Environment secrets take the place of repository secrets of the same name, but a secret missing from the environment falls back to the repository's one without a sign: only once the repository-level secrets are deleted does a green run prove that the environment holds all four.
 - The keystore and password are also kept by the owner outside GitHub. Losing the key means every device uninstalls and loses its games.
 - The release build reads the four values from the environment; without them it fails, except in `ci.yml`, which passes its throwaway key the same way.
 

@@ -15,9 +15,11 @@ jobs:
   checks:
     uses: ./.github/workflows/checks.yml
 
+  # The only job with the signing secrets, so the only one in the environment `release`, which only main may use.
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    environment: release
     outputs:
       code: ${{ steps.version.outputs.code }}
     steps:
@@ -125,7 +127,8 @@ jobs:
           CODE: ${{ needs.build.outputs.code }}
         run: tools/ci/publish.sh build/release/app-release.apk build/release/mapping.txt "$CODE"
 
-  # The release is out; this proves that the one before it can fetch and install it.
+  # The release is out; this proves that the one before it can fetch and install it. It has to be latest for that, because
+  # the app asks for releases/latest; `withdraw` takes that back if this does not pass.
   update:
     needs: [build, publish]
     runs-on: ubuntu-24.04
@@ -139,3 +142,21 @@ jobs:
           args: update ${{ needs.build.outputs.code }}
           artifact: smoke-update
           token: ${{ github.token }}
+
+  # Runs after anything but a passed `update` once `publish` has started: failure, cancellation and timeout included.
+  # Apart from `update`, so that the job with the emulator cannot write.
+  withdraw:
+    needs: [build, publish, update]
+    if: always() && needs.publish.result != 'skipped' && needs.update.result != 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ needs.build.outputs.code }}
+        run: tools/ci/withdraw.sh "$CODE"
