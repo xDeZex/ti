@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -33,7 +32,7 @@ import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Stepper
 import orrery.app.ui.design.label
-import orrery.app.ui.design.touchTarget
+import orrery.app.ui.design.tappable
 import orrery.catalog.StrategyCard
 import orrery.game.Seat
 import orrery.game.log.Command
@@ -296,7 +295,7 @@ private fun SeatChoice(
 ) {
     OutlinedButton(
         onClick,
-        Modifier.heightIn(min = touchTarget()).semantics {
+        Modifier.tappable().semantics {
             contentDescription = description
             selected = chosen
         },

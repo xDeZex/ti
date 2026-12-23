@@ -87,6 +87,8 @@ class SheetExtrasTest {
         open()
         tap("Add relic")
         tap("Shard of the Throne")
+        compose.onNodeWithText("Done").assertDoesNotExist()
+        compose.onNodeWithText("Add relic").assertExists()
         press("Anna has Shard of the Throne")
 
         compose.onNodeWithContentDescription("Anna has Shard of the Throne").assertDoesNotExist()

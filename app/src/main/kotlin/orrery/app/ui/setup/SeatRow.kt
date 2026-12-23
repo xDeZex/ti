@@ -1,11 +1,11 @@
 package orrery.app.ui.setup
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.tappable
 import orrery.game.PlayerColor
 import orrery.game.Seat
 
@@ -47,8 +48,14 @@ internal fun SeatRow(
             ColorButton(seat.color, "Colour of player $number: ${seat.color.name}", coloring, onColoring)
             Column(Modifier.weight(1f)) {
                 name()
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Action(faction ?: "Choose faction", "Faction of player $number: ${faction ?: "none"}", onFaction)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        Action(
+                            faction ?: "Choose faction",
+                            "Faction of player $number: ${faction ?: "none"}",
+                            onFaction,
+                        )
+                    }
                     if (faction != null) Action("Checklist", "Setup checklist of player $number", onChecklist)
                 }
             }
@@ -81,7 +88,7 @@ internal fun NameInput(
     OutlinedTextField(
         name,
         onName,
-        modifier.fillMaxWidth().semantics { contentDescription = description },
+        modifier.fillMaxWidth().tappable().semantics { contentDescription = description },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = imeAction),
         keyboardActions = keyboardActions,
@@ -92,7 +99,7 @@ internal fun NameInput(
 private fun Action(text: String, description: String, onClick: () -> Unit) {
     TextButton(
         onClick,
-        Modifier.heightIn(min = 48.dp).semantics { contentDescription = description },
+        Modifier.tappable().semantics { contentDescription = description },
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge)

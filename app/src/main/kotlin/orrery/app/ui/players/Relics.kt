@@ -42,7 +42,12 @@ internal fun RelicList(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
     if (adding) {
         state.relicsFor(seat.id).forEach { relic ->
             val holder = state.relicHolder(relic.id)?.let { " (${state.nameOf(it)} has it)" }.orEmpty()
-            QuietButton(relic.name + holder, { onAct { gainRelic(seat.id, relic.id) } }, Modifier.fillMaxWidth())
+            val gain = {
+                onAct { gainRelic(seat.id, relic.id) }
+                // Relics come one at a time, and the list is longer than the screen.
+                adding = false
+            }
+            QuietButton(relic.name + holder, gain, Modifier.fillMaxWidth())
         }
     }
 }

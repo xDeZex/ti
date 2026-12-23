@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -25,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Page
 import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.tappable
 import orrery.catalog.Faction
 import orrery.catalog.FactionId
 
@@ -50,7 +50,7 @@ internal fun FactionPicker(
         onRandom?.let { QuietButton("Random faction", it) }
         OutlinedTextField(search, {
             search = it
-        }, Modifier.fillMaxWidth(), label = { Text("Search") }, singleLine = true)
+        }, Modifier.fillMaxWidth().tappable(), label = { Text("Search") }, singleLine = true)
         val item = if (expanded) Modifier.width(360.dp) else Modifier.fillMaxWidth()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (chosen != null && wanted.isEmpty()) Entry("No faction", false, item) { onChoose(null) }
@@ -69,7 +69,7 @@ internal fun FactionPicker(
 private fun Entry(text: String, selected: Boolean, modifier: Modifier, note: String? = null, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier.heightIn(min = 56.dp).selectable(selected, role = Role.Button, onClick = onClick),
+        modifier.tappable(height = 56.dp).selectable(selected, role = Role.Button, onClick = onClick),
         shape = MaterialTheme.shapes.small,
         color = if (selected) colors.surfaceContainerHighest else colors.surfaceContainer,
     ) {

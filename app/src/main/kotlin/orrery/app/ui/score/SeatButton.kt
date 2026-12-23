@@ -2,7 +2,6 @@ package orrery.app.ui.score
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -15,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.SeatGlyph
-import orrery.app.ui.design.touchTarget
+import orrery.app.ui.design.tappable
 import orrery.game.Seat
 
 /**
@@ -33,7 +32,7 @@ internal fun SeatButton(
 ) {
     OutlinedButton(
         onClick,
-        modifier.heightIn(min = touchTarget()),
+        modifier.tappable(),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
     ) {
         SeatGlyph(seat.color, Modifier.size(20.dp))
@@ -41,7 +40,7 @@ internal fun SeatButton(
         Column {
             Text(
                 name,
-                Modifier.widthIn(max = 80.dp),
+                Modifier.widthIn(max = 160.dp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium,

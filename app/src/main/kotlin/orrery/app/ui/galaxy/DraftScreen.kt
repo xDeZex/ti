@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -32,6 +31,8 @@ import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import orrery.app.ui.design.Page
+import orrery.app.ui.design.Window
+import orrery.app.ui.design.tappable
 import orrery.galaxy.Atlas
 import orrery.galaxy.Draft
 import orrery.galaxy.DraftSettings
@@ -90,27 +91,29 @@ internal fun DraftScreen(
     val running = draft?.takeIf { state.started }
     val leave = { state = state.copy(picks = emptyList(), started = false) }
 
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f)) {
-            // Setup, picking and the result each start at their top.
-            key(running == null, running?.complete) {
-                Page { expanded ->
-                    val result = running?.result(atlas)
-                    if (running == null) {
-                        DraftSetup(atlas, state.settings, draft, expanded, onBack, {
-                            state = state.copy(settings = it)
-                        }) { state = state.copy(started = true) }
-                    } else if (result == null) {
-                        DraftPicks(atlas, running, expanded, onBack, {
-                            state = state.copy(picks = running.pick(it).picks)
-                        }, leave)
-                    } else {
-                        DraftedMap(atlas, running, result, expanded, onBack, leave) { onStartGame(running) }
+    Window {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                // Setup, picking and the result each start at their top.
+                key(running == null, running?.complete) {
+                    Page { expanded ->
+                        val result = running?.result(atlas)
+                        if (running == null) {
+                            DraftSetup(atlas, state.settings, draft, expanded, onBack, {
+                                state = state.copy(settings = it)
+                            }) { state = state.copy(started = true) }
+                        } else if (result == null) {
+                            DraftPicks(atlas, running, expanded, onBack, {
+                                state = state.copy(picks = running.pick(it).picks)
+                            }, leave)
+                        } else {
+                            DraftedMap(atlas, running, result, expanded, onBack, leave) { onStartGame(running) }
+                        }
                     }
                 }
             }
+            if (running != null) TurnBar(running, onUndo = { state = state.copy(picks = running.undo().picks) })
         }
-        if (running != null) TurnBar(running, onUndo = { state = state.copy(picks = running.undo().picks) })
     }
 }
 
@@ -158,7 +161,7 @@ internal fun Heading(text: String) {
 /** A choice that stays in place, greyed, once it cannot be made. */
 @Composable
 internal fun PickButton(text: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(onClick, modifier.heightIn(min = 56.dp), enabled = enabled) {
+    OutlinedButton(onClick, modifier.tappable(height = 56.dp), enabled = enabled) {
         val color = MaterialTheme.colorScheme.onSurface
         Text(
             text,

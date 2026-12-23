@@ -9,6 +9,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import orrery.app.Device
 import orrery.app.PHONE
+import orrery.app.PHONE_SIDEWAYS
+import orrery.app.PHONE_SIDEWAYS_INSET
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
@@ -104,6 +106,23 @@ class TableShots {
     @Test
     @Config(qualifiers = PHONE)
     fun flatPhone3() = shoot("table-flat-3-phone", seats = 3, look = Flat.copy(turn = 1))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun flatTurnedPhone6() = shoot("table-flat-6-turned-phone", seats = 6, look = Flat.copy(turn = 1))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun flatTurnedPhone8() = shoot("table-flat-8-turned-phone", seats = 8, look = Flat.copy(turn = 3))
+
+    /** No room to lie flat, so it stands. */
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun flatSidewaysPhone() = shoot("table-flat-6-sideways-phone", seats = 6, look = Flat)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun pausedSidewaysPhone() = shoot("table-paused-sideways-phone", seats = 6, paused = true)
 
     /** An eliminated seat is shown as out. */
     @Test

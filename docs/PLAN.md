@@ -282,7 +282,7 @@ Layout:
 - **Update**: newer, same, older, bad hash, wrong size, offline; with canned `Http` and a fake clock.
 - **Screens** (`:app`, Robolectric at SDK 36): a tap sends the expected events; found by text or content description, never by position. One test file per feature.
 - **Screenshots** (Roborazzi on Robolectric, in `<Feature>Shots.kt`): each screen with fixed state at phone 411x914 dp 420 dpi portrait and tablet 1280x800 dp 240 dpi landscape, inside the real app shell. Extra variants only where they can break: 8 seats with long names, day theme for Table view, font scale 1.3 on dense phone screens.
-  - **During the build there are no committed goldens.** CI renders the images and uploads them as the artifact `screens`. The author looks at their own images before pushing, and the reviewer looks at the artifact. Z1 commits CI-rendered goldens and switches CI to verify.
+  - The goldens are pictures CI rendered, in `app/src/test/screens/`; CI verifies them. How a change is accepted: `docs/dev-environment.md`. The author looks at their own images before pushing, and the reviewer looks at the artifact `screens-changed`.
 - **Tap budgets and target sizes** are screen tests (Z1 completes them).
 - Kotlin warnings are errors in every module. A suppression carries its reason on the same line.
 
@@ -340,7 +340,7 @@ Memory on the dev machine is limited. So:
 
 - **`ci.yml`**, on push to `wp/**`, newer pushes cancel older runs. No secrets.
   1. `tools/ci/arch.sh` and ktlint.
-  2. `./gradlew test testDebugUnitTest lintDebug` with screenshots rendered; upload `screens` and test reports.
+  2. `./gradlew test testDebugUnitTest lintDebug` with screenshots verified; upload `screens`, `screens-changed` and test reports.
   3. `./gradlew assembleRelease` signed with a key generated in the job, so R8 runs on every branch.
 - **`release.yml`**, on push to `main`, one at a time, a running release is never cancelled. Default permissions read; only the publish and withdraw jobs have `contents: write`. Only the build job, which signs, runs in the environment `release`.
   1. The same checks as `ci.yml` (a reusable workflow).

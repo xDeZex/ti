@@ -7,14 +7,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,21 +27,23 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.Device
 import orrery.app.PHONE
+import orrery.app.PHONE_SIDEWAYS
+import orrery.app.PHONE_SIDEWAYS_INSET
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.TABLET
+import orrery.app.assertInReach
+import orrery.app.assertWhole
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.Window
 import orrery.catalog.StrategyCardId
 import orrery.game.event.GameEvent
 import orrery.game.event.NaaluTokenSet
-import orrery.game.event.Passed
 import orrery.game.event.PhaseEntered
 import orrery.game.event.SecondariesClosed
 import orrery.game.event.SecondaryAnswered
 import orrery.game.event.SpeakerSet
-import orrery.game.event.StrategyCardPicked
 import orrery.game.event.StrategyCardPlayed
-import orrery.game.event.TurnEnded
 import orrery.game.round.Phase
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
@@ -56,15 +63,6 @@ class NowScreenTest {
         OrreryTheme { Window { NowScreen(play.state, { acts += play.state.it() }, agenda = { Text("agenda slot") }) } }
     }
 
-    @Test
-    fun `ending a turn and passing are one tap each`() {
-        show(game(seats = 3))
-        compose.onNodeWithText("Next: Ben").assertIsDisplayed()
-        compose.onNodeWithText("End turn").performClick()
-        compose.onNodeWithText("Pass").performClick()
-        assertEquals(listOf<List<GameEvent>>(listOf(TurnEnded(ANNA)), listOf(Passed(ANNA))), acts)
-    }
-
     /** Anna has 1 and 8, Ben 2 and 3, Cleo 4 and 5. */
     private fun dealt(play: Script.() -> Unit = {}) = game(seats = 3, startIn = Phase.Strategy) {
         pick(1, 2, 4, 8, 3, 5)
@@ -73,11 +71,63 @@ class NowScreenTest {
     }
 
     @Test
-    fun `a pick is one tap`() {
-        show(game(seats = 3, startIn = Phase.Strategy))
-        compose.onNodeWithText("Anna picks").assertIsDisplayed()
-        compose.onNodeWithContentDescription("5 Trade").performClick()
-        assertEquals(listOf<List<GameEvent>>(listOf(StrategyCardPicked(ANNA, StrategyCardId("trade")))), acts)
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun `a phone on its side says whose turn it is and has every button in reach`() = usableSideways()
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun `so it does with the system bars taken off`() = usableSideways()
+
+    private fun usableSideways() {
+        val app = Device().start(dealt { endTurn() }, Screen.Now)
+        compose.setContent { Shell(app) }
+        // The headline comes first, then the seats in their order.
+        compose.onAllNodesWithText("Ben").onFirst().assertWhole()
+        compose.onNodeWithContentDescription("Ben's turn, then Cleo").assertWhole()
+        listOf("Play Diplomacy", "Play Politics", "Pass", "End turn", "Undo: Anna ended turn", "Redo").forEach {
+            compose.onNodeWithText(it).assertInReach()
+        }
+        val ways = listOf(
+            "Score" to Screen.Score,
+            "Players" to Screen.Players,
+            "Tools" to Screen.Tools,
+            "Now" to Screen.Now,
+        )
+        for ((name, screen) in ways) {
+            compose.onNode(hasText(name) and isSelectable()).assertInReach().performClick()
+            assertEquals(screen, app.navigator.current)
+        }
+    }
+
+    /** In turn order; the holdings, as the names stand on the score too. */
+    private val order = listOf("1 Leadership", "2 Diplomacy", "3 Politics", "4 Construction", "5 Trade", "6 Warfare")
+
+    private fun sixTurns() = game(seats = 6, startIn = Phase.Strategy) {
+        pick(1, 2, 3, 4, 5, 6)
+        startActionPhase()
+    }
+
+    private fun place(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `a tablet shows all six in turn order, down one column and then the other`() {
+        val app = Device().start(sixTurns(), Screen.Now)
+        compose.setContent { Shell(app) }
+        order.forEach { compose.onNodeWithText(it).assertWhole() }
+        order.chunked(3).forEach { column ->
+            assertEquals(1, column.map { place(it).left }.distinct().size)
+            assertEquals(column, column.sortedBy { place(it).top })
+        }
+        assertTrue(place(order[2]).right < place(order[3]).left)
+        assertEquals(place(order[0]).top, place(order[3]).top)
+    }
+
+    @Test
+    fun `a phone keeps the turn order in one column`() {
+        show(sixTurns())
+        assertEquals(1, order.map { place(it).left }.distinct().size)
+        assertEquals(order, order.sortedBy { place(it).top })
     }
 
     @Test

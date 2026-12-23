@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +15,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Page
 import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.tappable
 import orrery.catalog.GalacticEvent
 import orrery.catalog.GalacticEventId
 
@@ -35,7 +35,7 @@ internal fun EventPicker(
             val on = event.id in chosen
             val colors = MaterialTheme.colorScheme
             Surface(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Checkbox) {
+                Modifier.fillMaxWidth().tappable(height = 56.dp).toggleable(on, role = Role.Checkbox) {
                     onChoose(if (it) chosen + event.id else chosen - event.id)
                 },
                 shape = MaterialTheme.shapes.small,

@@ -13,9 +13,9 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.shoot
-import orrery.app.ui.design.OrreryTheme
 import orrery.catalog.Catalog
 import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
@@ -97,7 +97,7 @@ class CombatShots {
 
     private fun shoot(name: String, matchup: Matchup) {
         val catalog = Catalog.load()
-        compose.setContent { OrreryTheme { CombatScreen(catalog, matchup, onChange = {}, onBack = {}) } }
+        compose.setContent { StillTheme { CombatScreen(catalog, matchup, onChange = {}, onBack = {}) } }
         compose.waitUntilAtLeastOneExists(hasContentDescription("Attacker wins", substring = true), 10_000)
         compose.shoot(name)
     }

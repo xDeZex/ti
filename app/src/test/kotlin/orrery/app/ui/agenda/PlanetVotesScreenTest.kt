@@ -34,6 +34,9 @@ class PlanetVotesScreenTest {
     private fun tap(text: String) =
         compose.onNode(hasText(text) and hasClickAction() and !hasSetTextAction()).performScrollTo().performClick()
 
+    /** A button that stands below the scrolling pane. */
+    private fun pinned(text: String) = compose.onNode(hasText(text) and hasClickAction())
+
     private fun sees(text: String) = compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
 
     private fun entered(votes: Int) =
@@ -63,7 +66,7 @@ class PlanetVotesScreenTest {
         sees("From tracked planets: 3")
         entered(3)
         tap("For")
-        tap("Cast")
+        pinned("Cast").performClick()
         sees("For 3")
 
         sees("Cleo votes")
@@ -96,7 +99,7 @@ class PlanetVotesScreenTest {
         seesNoPlanetNumber()
         tap("For")
         tap("4")
-        tap("Cast")
+        pinned("Cast").performClick()
         sees("For 4")
     }
 }

@@ -41,6 +41,7 @@ import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.Page
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.Window
+import orrery.app.ui.design.tappable
 import orrery.catalog.Catalog
 import orrery.galaxy.Atlas
 import orrery.galaxy.Tile
@@ -170,7 +171,7 @@ private fun MapStringInput(text: String, onChange: (String) -> Unit, actions: @C
     OutlinedTextField(
         value = text,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().tappable(),
         label = { Text("Map string") },
         maxLines = 3,
     )

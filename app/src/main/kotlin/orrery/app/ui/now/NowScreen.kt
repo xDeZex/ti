@@ -2,8 +2,11 @@ package orrery.app.ui.now
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -66,11 +69,12 @@ private fun WinnerPanel(state: GameState, winner: SeatId) = ScrollingPane {
 }
 
 /** The way out of the agenda phase stands below its panel, and is the thing to tap once the agendas are done. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AgendaPhase(state: GameState, onAct: (Command) -> Unit, agenda: @Composable () -> Unit) = Column {
     Box(Modifier.weight(1f)) { agenda() }
-    // In the middle of a vote it would only be in the way.
-    if (state.agenda.open != null) return@Column
+    // In the middle of a vote it would only be in the way, and under what is typed a slip would end the phase.
+    if (state.agenda.open != null || WindowInsets.isImeVisible) return@Column
     val text = "Start round ${state.round.number + 1}"
     val start = { onAct { nextRound() } }
     val place = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)

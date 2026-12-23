@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -30,8 +29,10 @@ fun UndoBar(undo: String?, redo: String?, onUndo: () -> Unit, onRedo: () -> Unit
             }
         } else {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Step("Undo", undo, onUndo, Modifier.weight(1f, fill = false))
-                Step("Redo", redo, onRedo, Modifier.weight(1f, fill = false))
+                // One that names no act is short; the other then has the rest of the width.
+                fun share(act: String?) = if (act == null) Modifier else Modifier.weight(1f, fill = false)
+                Step("Undo", undo, onUndo, share(undo))
+                Step("Redo", redo, onRedo, share(redo))
             }
         }
     }
@@ -41,7 +42,7 @@ fun UndoBar(undo: String?, redo: String?, onUndo: () -> Unit, onRedo: () -> Unit
 private fun Step(verb: String, act: String?, onClick: () -> Unit, modifier: Modifier) {
     TextButton(
         onClick,
-        modifier.heightIn(min = 56.dp),
+        modifier.tappable(height = 56.dp),
         enabled = act != null,
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
     ) {

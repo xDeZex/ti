@@ -19,8 +19,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import orrery.app.PHONE
 import orrery.app.SessionState
+import orrery.app.StillTheme
+import orrery.app.golden
 import orrery.app.shoot
-import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.Window
 import orrery.testkit.game
@@ -38,7 +39,7 @@ class SummarySectionTest {
 
     private fun show(session: SessionState) = compose.setContent {
         view = LocalView.current
-        OrreryTheme { Window { ScrollingPane { SummarySection(session, onShare = { shared = it }) } } }
+        StillTheme { Window { ScrollingPane { SummarySection(session, onShare = { shared = it }) } } }
     }
 
     /** Robolectric draws no frame on its own, and the picture to share is recorded as it is drawn. */
@@ -82,6 +83,6 @@ class SummarySectionTest {
         compose.onNodeWithText("Share as image").performScrollTo().performClick()
         compose.waitUntil { shared != null }
         assertTrue(shared!!.height > shared!!.width)
-        shared!!.captureRoboImage("build/outputs/roborazzi/summary-shared.png")
+        shared!!.captureRoboImage(golden("summary-shared"))
     }
 }

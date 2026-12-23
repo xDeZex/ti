@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import orrery.app.ui.design.PinnedPane
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.SeatTile

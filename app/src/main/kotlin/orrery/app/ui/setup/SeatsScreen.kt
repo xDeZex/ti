@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ScrollingPane
-import orrery.app.ui.design.touchTarget
+import orrery.app.ui.design.tappable
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -143,7 +142,7 @@ private fun EliminatedChip(seat: Seat, out: Boolean, enabled: Boolean, onClick: 
     out,
     onClick,
     { Text("Eliminated") },
-    Modifier.heightIn(min = touchTarget()).semantics { contentDescription = "${seat.name} eliminated" },
+    Modifier.tappable().semantics { contentDescription = "${seat.name} eliminated" },
     enabled,
 )
 

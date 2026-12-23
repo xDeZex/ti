@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.PinnedPane
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.QuietButton
 import orrery.catalog.StrategyCard

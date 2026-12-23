@@ -111,7 +111,7 @@ class PlayTest {
         repeat(2) {
             compose.onNodeWithText("Open agenda").performScrollTo().performClick()
             compose.onNodeWithText("Start round 2").assertDoesNotExist()
-            repeat(3) { compose.onNodeWithText("Abstain").performScrollTo().performClick() }
+            repeat(3) { compose.onNodeWithText("Abstain").performClick() }
             compose.onNodeWithText("Speaker: For").performScrollTo().performClick()
         }
         tap("Start round 2")

@@ -16,6 +16,7 @@ import orrery.app.ui.design.Page
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.Problem
 import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.tappable
 import orrery.game.GameId
 import orrery.game.log.GameState
 import orrery.game.score.standings
@@ -92,7 +93,7 @@ private fun GameCard(entry: GameEntry, onOpen: (GameId) -> Unit) {
     val game = entry.game
     Surface(
         onClick = { onOpen(entry.id) },
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().tappable(),
         enabled = game != null,
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainer,

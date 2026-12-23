@@ -5,7 +5,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,6 +81,6 @@ class TimelineShots {
         show()
         // The third button down: any will do for a picture.
         compose.onAllNodesWithContentDescription("Rewind to here: ", substring = true)[2].performClick()
-        compose.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/$name.png")
+        compose.shoot(name, compose.onNode(isDialog()))
     }
 }

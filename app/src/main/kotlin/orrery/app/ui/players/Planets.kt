@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Key
 import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.SearchField
 import orrery.app.ui.design.touchTarget
 import orrery.catalog.Planet
 import orrery.game.Seat
@@ -101,13 +101,7 @@ private fun AddPlanet(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
         )
         return
     }
-    OutlinedTextField(
-        query,
-        { query = it },
-        Modifier.fillMaxWidth(),
-        label = { Text("Planet name") },
-        singleLine = true,
-    )
+    SearchField("Planet name", query, { query = it })
     val found = state.searchPlanets(query).filter { state.holderOf(it.id) != seat.id }
     found.take(MATCHES).forEach { planet ->
         val holder = state.holderOf(planet.id)?.let { " · held by ${state.nameOf(it)}" }.orEmpty()

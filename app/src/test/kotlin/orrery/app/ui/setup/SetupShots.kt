@@ -1,5 +1,7 @@
 package orrery.app.ui.setup
 
+import android.view.View
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,9 +19,10 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.shoot
-import orrery.app.ui.design.OrreryTheme
+import orrery.app.typeOnPhone
 import orrery.game.log.setEliminated
 import orrery.game.round.startActionPhase
 import orrery.game.setup.createGame
@@ -47,7 +50,7 @@ class SetupShots {
     fun notSaved() {
         val catalog = Device().start().catalog
         compose.setContent {
-            OrreryTheme {
+            StillTheme {
                 SetupScreen(catalog, emptyList(), onStart = { "The game was not saved: no space left." }, onBack = {})
             }
         }
@@ -71,7 +74,7 @@ class SetupShots {
         compose.onNodeWithContentDescription("Faction of player 1: none").performScrollTo().performClick()
         compose.shoot("setup-faction-picker-$device")
         compose.onNodeWithText("The Federation of Sol").performScrollTo().performClick()
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        compose.onNodeWithText("Start").performClick()
         app.session.perform { startActionPhase() }
         compose.onNodeWithText("The Federation of Sol").assertExists()
         compose.shoot("setup-faction-now-$device")
@@ -133,6 +136,41 @@ class SetupShots {
         compose.onNodeWithText("Same group as last time").assertIsDisplayed()
         compose.onNodeWithText("Start").assertIsDisplayed()
         compose.shoot("setup-same-group-phone")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun lastPlayerPhone() = lastPlayer("phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun lastPlayerTablet() = lastPlayer("tablet")
+
+    /** Seven players without the box they need: advice above Start, the form at its end. */
+    private fun lastPlayer(device: String) {
+        val app = Device().start()
+        app.navigator.open(Screen.Setup)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("7 players").performClick()
+        compose.onNodeWithText("Random factions").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Drag player 7").performScrollTo()
+        compose.shoot("setup-last-player-$device")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun typing() {
+        lateinit var view: View
+        val app = Device().start()
+        app.navigator.open(Screen.Setup)
+        compose.setContent {
+            view = LocalView.current
+            Shell(app)
+        }
+        compose.onNodeWithContentDescription("Name of player 5").performScrollTo().performClick()
+        compose.runOnIdle { view.typeOnPhone() }
+        compose.onNodeWithContentDescription("Name of player 5").assertIsDisplayed()
+        compose.shoot("setup-typing-phone")
     }
 
     /** Seats in a running game, one of them eliminated. */

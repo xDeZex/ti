@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.PinnedPane
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.QuietButton
 import orrery.game.log.Command

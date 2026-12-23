@@ -1,11 +1,14 @@
 package orrery.app.ui.setup
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,10 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 import orrery.app.DraftedTable
-import orrery.app.ui.design.Page
+import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.Problem
 import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.ScrollingPane
+import orrery.app.ui.design.Window
 import orrery.catalog.Catalog
 import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
@@ -43,7 +48,7 @@ private val OFFERS = listOf(2, 3)
  * [onStart] gets the first act of the new game and answers with null, or with why the game did not start. [lastGroup]
  * holds the seats of the game started last, empty before the first. [saved] is what [onDraft] was given last, so that
  * what was entered is there again; [onDraft] hears null when nothing is entered. [drafted] fills the form in from a
- * finished galaxy draft, before [saved].
+ * finished galaxy draft; the form in [saved] is then kept aside, and is what [onDraft] hears last once the game starts.
  */
 @Composable
 fun SetupScreen(
@@ -57,11 +62,13 @@ fun SetupScreen(
     drafted: DraftedTable? = null,
 ) {
     var draft by rememberSaveable(stateSaver = Draft.Saver) {
-        mutableStateOf(drafted?.let(Draft()::drafted) ?: Draft.read(saved, catalog) ?: Draft())
+        val kept = Draft.read(saved, catalog) ?: Draft()
+        mutableStateOf(drafted?.let(kept::drafted) ?: kept)
     }
     // Kept as it is entered, so that neither leaving nor a killed process loses it.
     LaunchedEffect(draft) { onDraft(draft.takeIf { it != Draft() }?.write()) }
     var startedOver by remember { mutableStateOf<Draft?>(null) }
+    var wentBack by remember { mutableStateOf<Draft?>(null) } // the form left for the one before the draft
     var coloring by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var picking by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var listing by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
@@ -85,14 +92,25 @@ fun SetupScreen(
         QuietButton("Back", onBack)
         Text("New game", style = MaterialTheme.typography.displaySmall)
         val before = startedOver
-        if (draft != Draft()) {
+        if (draft.entered) {
             QuietButton("Start over", {
                 startedOver = draft
-                draft = Draft()
+                draft = Draft(replaced = draft.replaced)
                 coloring = null
             })
         } else if (before != null) {
             QuietButton("Undo start over", { draft = before })
+        }
+        val earlier = draft.replaced
+        val left = wentBack
+        if (left != null && draft == left.replaced) {
+            QuietButton("Undo going back", { draft = left })
+        } else if (earlier != null) {
+            QuietButton("Back to the form before the draft", {
+                wentBack = draft
+                draft = earlier
+                coloring = null
+            })
         }
         if (lastGroup.isNotEmpty()) {
             QuietButton("Same group as last time", {
@@ -163,8 +181,9 @@ fun SetupScreen(
     } else if (seat == null) {
         pages.SaveableStateProvider("form") {
             SetupForm(options, players, tableAdvice(draft.players, ruleset), failure) {
-                failure =
-                    onStart(draft.create())
+                failure = onStart(draft.create())
+                // Starting clears what setup kept; what the draft pushed aside is for the next time.
+                if (failure == null) draft.replaced?.let { onDraft(it.write()) }
             }
         }
     } else {
@@ -187,11 +206,17 @@ fun SetupScreen(
     listing?.let { draft.seats[it].faction }?.let(ruleset::checklist)?.let { ChecklistDialog(it) { listing = null } }
 }
 
-/** Below Start: what the table may want to know never stands in its way. */
+/** Start, always in reach below what scrolls; above it why there is no game yet and what the table may want to know. */
 @Composable
-private fun Notes(advice: List<Advice>, failure: String?) {
-    failure?.let { Problem(it) }
-    advice.forEach { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
+private fun Start(advice: List<Advice>, failure: String?, onStart: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = if (LocalExpanded.current) 32.dp else 16.dp, vertical = 8.dp),
+        Arrangement.spacedBy(8.dp),
+    ) {
+        failure?.let { Problem(it) }
+        advice.forEach { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
+        PrimaryButton("Start", onStart, Modifier.fillMaxWidth())
+    }
 }
 
 @Composable
@@ -202,22 +227,19 @@ private fun SetupForm(
     failure: String?,
     onStart: () -> Unit,
 ) {
-    Page { expanded ->
-        if (expanded) {
-            Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-                Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) {
-                    options()
-                    PrimaryButton("Start", onStart)
-                    Notes(advice, failure)
+    Window {
+        Row(Modifier.safeDrawingPadding()) {
+            val expanded = LocalExpanded.current
+            Column(Modifier.weight(1f)) {
+                Box(Modifier.weight(1f)) {
+                    ScrollingPane {
+                        options()
+                        if (!expanded) players()
+                    }
                 }
-                Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { players() }
+                Start(advice, failure, onStart)
             }
-        } else {
-            options()
-            // Above the names: with the defaults nobody has to scroll.
-            PrimaryButton("Start", onStart, Modifier.fillMaxWidth())
-            Notes(advice, failure)
-            players()
+            if (expanded) Box(Modifier.weight(1f)) { ScrollingPane { players() } }
         }
     }
 }

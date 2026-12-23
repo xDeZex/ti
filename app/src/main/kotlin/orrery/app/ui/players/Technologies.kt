@@ -1,5 +1,6 @@
 package orrery.app.ui.players
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -8,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,8 +68,11 @@ private fun Offered(state: GameState, seat: Seat, options: List<ResearchOption>,
     options.groupBy { it.tech.color }.toSortedMap().forEach { (color, ofColor) ->
         Text(color.label(), style = MaterialTheme.typography.labelLarge)
         ofColor.forEach { option ->
-            QuietButton(option.tech.name, { onAct { gainTech(seat.id, option.tech.id) } }, Modifier.fillMaxWidth())
-            option.note()?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            // Without the sheet's spacing, so that a note is read with the button above it.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                QuietButton(option.tech.name, { onAct { gainTech(seat.id, option.tech.id) } }, Modifier.fillMaxWidth())
+                option.note()?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            }
         }
     }
 }

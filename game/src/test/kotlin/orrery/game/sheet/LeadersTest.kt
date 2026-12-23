@@ -2,7 +2,10 @@ package orrery.game.sheet
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import orrery.catalog.FactionId
+import orrery.catalog.GalacticEventId
+import orrery.catalog.RulesetConfig
 import orrery.game.log.advise
 import orrery.game.log.summary
 import orrery.game.setup.createGame
@@ -16,13 +19,13 @@ import orrery.testkit.Script
 private val POK = BASE_GAME.copy(pok = true)
 
 /** Anna plays the Hacan and Ben the Nomad; Cleo has not chosen. */
-internal fun factionGame(pok: Boolean = true): Script {
+internal fun factionGame(pok: Boolean = true, ruleset: RulesetConfig = if (pok) POK else BASE_GAME): Script {
     val factions = listOf("hacan", "nomad")
     val seats = defaultSeats(3).map { seat ->
         val faction = factions.getOrNull(seat.id.index)?.let(::FactionId)
         seat.copy(name = listOf("Anna", "Ben", "Cleo")[seat.id.index], faction = faction)
     }
-    return Script(createGame(seats, if (pok) POK else BASE_GAME, ANNA))
+    return Script(createGame(seats, ruleset, ANNA))
 }
 
 class LeadersTest {
@@ -96,5 +99,14 @@ class LeadersTest {
         assertEquals(listOf("commodities.overCap"), codes(Counter.Commodities, 7))
         assertEquals(emptyList(), codes(Counter.Tactic, 8))
         assertEquals(listOf("tokens.overLimit"), codes(Counter.Tactic, 9))
+    }
+
+    @Test
+    fun `Age of Commerce lifts the commodity cap and its advice`() {
+        val events = setOf(GalacticEventId("age_commerce"))
+        val state = factionGame(ruleset = POK.copy(thundersEdge = true, galacticEvents = events)).state
+
+        assertNull(state.commodityCap(ANNA))
+        assertNull(state.commodityAdvice(ANNA, 20))
     }
 }

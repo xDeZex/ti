@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -50,8 +51,8 @@ internal fun StandView(state: GameState, now: Long, onAct: (Command) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
         if (maxWidth > maxHeight) {
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(24.dp)) {
-                Column(Modifier.weight(3f).fillMaxHeight(), Arrangement.SpaceBetween) {
-                    Turn(state, active, now)
+                Column(Modifier.weight(3f).fillMaxHeight()) {
+                    Turn(state, active, now, Modifier.weight(1f))
                     TurnButtons(state, active, onAct)
                 }
                 Seats(state, now, Modifier.weight(2f).fillMaxHeight())
@@ -67,19 +68,24 @@ internal fun StandView(state: GameState, now: Long, onAct: (Command) -> Unit) {
 }
 
 @Composable
-private fun Turn(state: GameState, active: Seat, now: Long) = Column {
+private fun Turn(state: GameState, active: Seat, now: Long, modifier: Modifier = Modifier) = Column(modifier) {
     val expanded = LocalExpanded.current
     val type = MaterialTheme.typography
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        SeatGlyph(active.color, Modifier.size(if (expanded) 96.dp else 56.dp))
-        Text(
-            active.name,
-            color = MaterialTheme.colorScheme.primary,
-            autoSize = if (expanded) TextAutoSize.StepBased(72.sp, 220.sp) else TextAutoSize.StepBased(40.sp, 96.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = type.displayLarge.copy(lineHeight = 1.em),
-        )
+    BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+        val (least, most) = if (expanded) 72.sp to 220.sp else 40.sp to 96.sp
+        // By itself a name that may end in dots minds only its width.
+        val height = with(LocalDensity.current) { maxHeight.toSp() }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            SeatGlyph(active.color, Modifier.size(if (expanded) 96.dp else 56.dp))
+            Text(
+                active.name,
+                color = MaterialTheme.colorScheme.primary,
+                autoSize = TextAutoSize.StepBased(least, height.value.coerceIn(least.value, most.value).sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = type.displayLarge.copy(lineHeight = 1.em),
+            )
+        }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         val glance = if (expanded) type.displayLarge.copy(fontSize = 72.sp, lineHeight = 80.sp) else type.displaySmall

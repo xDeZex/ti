@@ -1,0 +1,113 @@
+package orrery.app
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
+/** Shows every [Shell] in the day theme, whatever the app has chosen. */
+internal var auditDay by mutableStateOf(false)
+
+private const val CONTRAST = 4.5f
+
+/** A pixel lost where a layout shares out its space is not a fault. */
+private const val ROUNDING = 1f
+
+/** What is smaller to tap than PLAN section 6 asks: 48 dp, or 64 in an expanded window. One line each. */
+internal fun SemanticsNodeInteraction.smallTargets(): List<String> = smallTargets(fetchSemanticsNode())
+
+/**
+ * The texts that stand out less than 4.5 to 1, one line each. Read from the pixels, so it holds for whatever is really
+ * drawn behind the text. [covered] is left out.
+ */
+internal fun SemanticsNodeInteraction.faintTexts(covered: String? = null): List<String> =
+    // Unmerged: in a tile of several texts each is judged for itself.
+    (fetchSemanticsNode().root as RootForTest).let {
+        faintTexts(it.drawn(), it.semanticsOwner.unmergedRootSemanticsNode, covered)
+    }
+
+/** The view this is in, drawn anew: `captureToImage` waits for a frame that never comes under Robolectric. */
+private fun RootForTest.drawn(): PixelMap {
+    val view = (this as ViewRootForTest).view
+    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+    view.draw(Canvas(bitmap))
+    return bitmap.asImageBitmap().toPixelMap()
+}
+
+private fun SemanticsNode.all(): List<SemanticsNode> = listOf(this) + children.flatMap { it.all() }
+
+private val SemanticsNode.density get() = Density(layoutInfo.density.density)
+
+private val SemanticsNode.label: String
+    get() = config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+        ?: config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
+        ?: config.getOrNull(SemanticsProperties.EditableText)?.text
+        ?: "unnamed"
+
+private fun smallTargets(root: SemanticsNode): List<String> {
+    val density = root.density
+    val width = with(density) { root.size.width.toDp() }
+    val height = with(density) { root.size.height.toDp() }
+    val least = with(density) { (if (width >= 840.dp && height >= 480.dp) 64.dp else 48.dp).toPx() }
+    return root.all()
+        .filter { it.config.contains(SemanticsActions.OnClick) && !it.boundsInRoot.isEmpty }
+        .filter { it.size.width < least - ROUNDING || it.size.height < least - ROUNDING }
+        .map { node ->
+            val (w, h) = with(density) { node.size.width.toDp().value to node.size.height.toDp().value }
+            "target \"${node.label}\" is " + "%.0f x %.0f dp".format(w, h)
+        }
+}
+
+private fun faintTexts(pixels: PixelMap, root: SemanticsNode, covered: String?): List<String> = root.enabled()
+    // A strip at the edge of what scrolls shows too little of a text to judge it.
+    .filter { SemanticsProperties.Text in it.config && it.isWhole && it.label != covered }
+    .mapNotNull { node ->
+        val ratio = pixels.contrast(node.boundsInRoot) ?: return@mapNotNull null
+        ("text \"${node.label}\" has contrast " + "%.1f".format(ratio)).takeIf { ratio < CONTRAST }
+    }
+
+/** Everything but what cannot be used now: that is faint on purpose. */
+private fun SemanticsNode.enabled(): List<SemanticsNode> =
+    if (SemanticsProperties.Disabled in config) emptyList() else listOf(this) + children.flatMap { it.enabled() }
+
+/** Whether all of it is in sight; its area is the same when it is turned. */
+private val SemanticsNode.isWhole: Boolean
+    get() = boundsInRoot.run { width * height } >= 0.98f * size.width * size.height
+
+/** Between the commonest colour in [area], its ground, and the one furthest from it; null when there is one colour. */
+private fun PixelMap.contrast(area: Rect): Float? {
+    val counts = HashMap<Color, Int>()
+    for (y in max(0, floor(area.top).toInt()) until min(height, ceil(area.bottom).toInt())) {
+        for (x in max(0, floor(area.left).toInt()) until min(width, ceil(area.right).toInt())) {
+            counts.merge(this[x, y], 1, Int::plus)
+        }
+    }
+    val ground = counts.maxByOrNull { it.value }?.key ?: return null
+    return counts.keys.maxOf { it.against(ground) }.takeIf { counts.size > 1 }
+}
+
+/** The contrast ratio of WCAG 2. */
+internal fun Color.against(other: Color): Float {
+    val (dark, light) = listOf(luminance(), other.luminance()).sorted()
+    return (light + 0.05f) / (dark + 0.05f)
+}

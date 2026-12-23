@@ -1,5 +1,7 @@
 package orrery.app.ui.agenda
 
+import android.view.View
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -18,6 +20,7 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
 import orrery.app.TABLET
+import orrery.app.cover
 import orrery.app.shoot
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
@@ -25,9 +28,12 @@ import orrery.catalog.PlanetId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.openAgenda
 import orrery.game.agenda.playRider
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
 import orrery.game.sheet.gainPlanet
 import orrery.game.sheet.setPlanetExhausted
 import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.DAN
@@ -77,6 +83,32 @@ class AgendaShots {
         compose.setContent { Shell(app) }
         compose.onNode(hasText("Ben") and isSelectable()).performClick()
         compose.shoot("agenda-elect-phone")
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun tabletElect() = shootElection("agenda-elect-tablet", AgendaOutcome.ElectPlayer)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun tabletElectPlanet() = shootElection("agenda-planet-tablet", AgendaOutcome.ElectPlanet)
+
+    /** The first of six to vote, with long names among them and the bars of a 10" tablet. */
+    private fun shootElection(name: String, kind: AgendaOutcome) {
+        val names = listOf("Alexandra", "Ben", "Christopher", "Dana", "Elisabeth", "Finn")
+        val seats = defaultSeats(6).map { it.copy(name = names[it.id.index]) }
+        val play = Script(createGame(seats, BASE_GAME, ANNA)).apply {
+            agendaPhase()
+            act { openAgenda("Minister of War", AgendaType.Law, kind) }
+        }
+        val app = Device().start(play)
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            Shell(app)
+        }
+        compose.runOnIdle { view.cover(top = 36, bottom = 48) }
+        compose.shoot(name)
     }
 
     @Test

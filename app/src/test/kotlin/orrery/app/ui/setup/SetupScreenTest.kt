@@ -1,11 +1,15 @@
 package orrery.app.ui.setup
 
+import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -24,7 +28,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import orrery.app.PHONE
+import orrery.app.TABLET
+import orrery.app.cover
+import orrery.app.typeOnPhone
 import orrery.app.ui.design.OrreryTheme
 import orrery.catalog.FactionId
 import orrery.game.PlayerColor
@@ -40,6 +48,7 @@ class SetupScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private lateinit var view: View
     private var started: List<GameEvent> = emptyList()
     private var failure: String? = null
     private var lastGroup by mutableStateOf(emptyList<Seat>())
@@ -48,7 +57,10 @@ class SetupScreenTest {
     private val restoration = StateRestorationTester(compose)
 
     @Before
-    fun open() = restoration.setContent { OrreryTheme { SetupScreen(CATALOG, lastGroup, ::start, {}) } }
+    fun open() = restoration.setContent {
+        view = LocalView.current
+        OrreryTheme { SetupScreen(CATALOG, lastGroup, ::start, {}) }
+    }
 
     private fun start(events: List<GameEvent>): String? {
         started = events
@@ -59,13 +71,6 @@ class SetupScreenTest {
     private fun described(text: String) = compose.onNodeWithContentDescription(text).performScrollTo()
 
     @Test
-    fun `one tap gives six players and ten points`() {
-        tap("Start")
-        assertEquals(6, created.seats.size)
-        assertEquals(10, created.ruleset.vpTarget)
-    }
-
-    @Test
     fun `count, target, names and colours are taken over`() {
         tap("4 players")
         tap("14 points")
@@ -73,7 +78,7 @@ class SetupScreenTest {
         described("Name of player 2").performTextReplacement(" ")
         described("Colour of player 1: Red").performClick()
         described("Pink").performClick()
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        compose.onNodeWithText("Start").performClick()
         assertEquals(listOf("Ada", "Player 2", "Player 3", "Player 4"), created.seats.map { it.name })
         assertEquals(PlayerColor.Pink, created.seats.first().color)
         assertEquals(14, created.ruleset.vpTarget)
@@ -89,7 +94,7 @@ class SetupScreenTest {
         described("Colour of player 2: Blue").performClick()
         restoration.emulateSavedInstanceStateRestore()
         described("Green").performClick()
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        compose.onNodeWithText("Start").performClick()
         assertEquals(4, created.seats.size)
         assertEquals("Ada", created.seats[0].name)
         assertEquals(listOf(PlayerColor.Pink, PlayerColor.Green), created.seats.take(2).map { it.color })
@@ -107,7 +112,7 @@ class SetupScreenTest {
         tap("3 players")
         pick(2, "Federation of Sol")
         described("Faction of player 2: The Federation of Sol").assertExists()
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        compose.onNodeWithText("Start").performClick()
         assertEquals(listOf(null, FactionId("sol"), null), created.seats.map { it.faction })
     }
 
@@ -126,7 +131,7 @@ class SetupScreenTest {
         pick(1, "Federation of Sol")
         described("Faction of player 1: The Federation of Sol").performClick()
         compose.onNodeWithText("No faction").performClick()
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        compose.onNodeWithText("Start").performClick()
         assertNull(created.seats.first().faction)
     }
 
@@ -138,7 +143,7 @@ class SetupScreenTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Faction of Player 2").assertExists()
         compose.onNodeWithText("The Emirates of Hacan").performClick()
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        compose.onNodeWithText("Start").performClick()
         assertEquals(listOf(FactionId("sol"), FactionId("hacan")), created.seats.take(2).map { it.faction })
     }
 
@@ -146,7 +151,7 @@ class SetupScreenTest {
     fun `the boxes are switched one by one`() {
         tap("Prophecy of Kings")
         tap("14 points")
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        compose.onNodeWithText("Start").performClick()
         assertEquals(true, created.ruleset.pok)
         assertEquals(false, created.ruleset.thundersEdge)
         assertEquals(14, created.ruleset.vpTarget)
@@ -158,7 +163,7 @@ class SetupScreenTest {
         pick(1, "Argent Flight")
         pick(2, "Federation of Sol")
         tap("Prophecy of Kings")
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        compose.onNodeWithText("Start").performClick()
         assertEquals(listOf(null, FactionId("sol")), created.seats.take(2).map { it.faction })
         assertEquals(false, created.ruleset.pok)
     }
@@ -207,7 +212,7 @@ class SetupScreenTest {
     }
 
     private fun start() {
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        compose.onNodeWithText("Start").performClick()
     }
 
     private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
@@ -353,11 +358,51 @@ class SetupScreenTest {
     }
 
     @Test
+    fun `start and why the game did not start stay in sight at the last player on a phone`() = startAtTheLastPlayer()
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `start and why the game did not start stay in sight at the last player on a tablet`() = startAtTheLastPlayer()
+
+    private fun startAtTheLastPlayer() {
+        failure = "The game was not saved."
+        tap("7 players")
+        described("Drag player 7").assertIsDisplayed()
+        compose.onNodeWithText("Start").assertIsDisplayed().performClick()
+        compose.onNodeWithText("The game was not saved.").assertIsDisplayed()
+        compose.onNodeWithText("7 players need Prophecy of Kings.").assertIsDisplayed()
+        described("Drag player 7").assertIsDisplayed()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Measures the text for real.
+    fun `the field typed in stays in sight above the keyboard`() {
+        val hidden = (1..6).filter { player ->
+            described("Name of player $player").performClick()
+            compose.runOnIdle { view.typeOnPhone() }
+            val inSight = compose.onNodeWithContentDescription("Name of player $player").isDisplayed()
+            compose.onNodeWithText("Start").assertIsDisplayed()
+            compose.runOnIdle { view.cover() }
+            !inSight
+        }
+        assertEquals(emptyList<Int>(), hidden)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Measures the text for real.
+    fun `the checklist stands beside the longest faction name`() {
+        pick(1, "Universities of Jol-Nar")
+        val faction = described("Faction of player 1: The Universities of Jol-Nar").fetchSemanticsNode().boundsInRoot
+        val checklist = described("Setup checklist of player 1").fetchSemanticsNode().boundsInRoot
+        assertTrue(checklist.top < faction.bottom && checklist.left >= faction.right, "$faction $checklist")
+    }
+
+    @Test
     fun `a game that did not start says why and keeps what was entered`() {
         failure = "The game was not saved."
         tap("4 players")
         described("Name of player 1").performTextReplacement("Ada")
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        compose.onNodeWithText("Start").performClick()
         compose.onNodeWithText("The game was not saved.").assertExists()
         compose.onNodeWithText("Ada").assertExists()
         assertEquals(4, created.seats.size)

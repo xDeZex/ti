@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.shoot
 import orrery.game.PlayerColor
@@ -58,7 +59,7 @@ class DesignShots {
     fun tabletDay() = shoot("design-tablet-day", day = true)
 
     private fun shoot(name: String, day: Boolean) {
-        compose.setContent { OrreryTheme(day) { Window { Sheet() } } }
+        compose.setContent { StillTheme(day) { Window { Sheet() } } }
         compose.shoot(name)
     }
 }

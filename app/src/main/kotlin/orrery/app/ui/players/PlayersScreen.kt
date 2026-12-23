@@ -2,13 +2,11 @@ package orrery.app.ui.players
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,7 +25,7 @@ import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatTile
 import orrery.app.ui.design.label
-import orrery.app.ui.design.touchTarget
+import orrery.app.ui.design.tappable
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -92,14 +90,14 @@ private fun SeatColumn(
 ) {
     val seat = state.setup.seats.getOrNull(shown) ?: return
     Column(modifier, Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.setup.seats.forEach {
                 FilterChip(
                     selected = it.id == seat.id,
                     onClick = { onShow(it.id.index) },
                     label = { Text(state.label(it), style = MaterialTheme.typography.titleMedium) },
                     modifier = Modifier
-                        .heightIn(min = touchTarget())
+                        .tappable()
                         .semantics { contentDescription = "$side: ${it.name}" },
                     leadingIcon = { SeatGlyph(it.color) },
                 )

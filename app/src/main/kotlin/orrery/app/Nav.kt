@@ -99,6 +99,7 @@ fun OrreryApp(
             lastGroup = app.lastGroup,
             onStart = app::startGame,
             onBack = navigator::back,
+            random = app.random,
             saved = app.setupDraft,
             onDraft = app::keepSetupDraft,
             drafted = drafted,

@@ -2,17 +2,26 @@ package orrery.app.ui.agenda
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,15 +31,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.NumberPad
+import orrery.app.ui.design.PinnedPane
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.ScrollingPane
+import orrery.app.ui.design.SearchField
 import orrery.app.ui.design.SeatGlyph
-import orrery.app.ui.design.touchTarget
+import orrery.app.ui.design.tappable
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
 import orrery.game.SeatId
@@ -73,16 +85,24 @@ private const val SHORT_LIST = 8
 
 private const val MOST_OFFERED = 6
 
+/** The least a pane needs for a whole ballot to stand below what scrolls, and the most choices it then has. */
+private val RoomyWidth = 560.dp
+private val RoomyHeight = 640.dp
+private const val MOST_PINNED = 6
+
 /** What was played before the vote. A rider of either kind keeps its player from voting. */
 private enum class Played { Imperial, Rider, Prediction }
 
 /** The agendas of a round, one at a time. The way to the next round is not here but below it, on Now. */
 @Composable
-fun AgendaPanel(state: GameState, onAct: (Command) -> Unit) = ScrollingPane {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val open = state.agenda.open
-        if (open == null) BetweenAgendas(state, onAct) else OnTheTable(state, open, onAct)
-    }
+fun AgendaPanel(state: GameState, onAct: (Command) -> Unit) {
+    val open = state.agenda.open
+    if (open == null) Scrolling { BetweenAgendas(state, onAct) } else OnTheTable(state, open, onAct)
+}
+
+@Composable
+private fun Scrolling(content: @Composable ColumnScope.() -> Unit) = ScrollingPane {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
 
 @Composable
@@ -99,7 +119,7 @@ private fun BetweenAgendas(state: GameState, onAct: (Command) -> Unit) {
     again?.let { law ->
         PrimaryButton("Vote again on ${law.name}", { onAct { openSecondVote() } }, Modifier.fillMaxWidth())
     }
-    Field("Card or name", name) { name = it }
+    SearchField("Card or name", name) { name = it }
     if (name.isNotBlank()) {
         state.agendaCards(name.trim()).take(MOST_OFFERED).forEach { card ->
             QuietButton(card.name, { onAct { openAgenda(card) } }, Modifier.fillMaxWidth())
@@ -137,54 +157,76 @@ private fun BetweenAgendas(state: GameState, onAct: (Command) -> Unit) {
 
 @Composable
 private fun OnTheTable(state: GameState, open: OpenAgenda, onAct: (Command) -> Unit) {
-    val type = MaterialTheme.typography
-    Text(title(open.name, state.agendasDone() + 1), style = type.titleLarge)
-    open.card
-        ?.let { id -> state.agendaCards("").firstOrNull { it.id == id } }
-        ?.let { Text(it.summary, style = type.bodyMedium) }
-    Tally(state, open)
     var riding by remember(open) { mutableStateOf(false) }
     // A seat that is not asked and is voting all the same.
     var anyway by remember(open) { mutableStateOf<SeatId?>(null) }
     // A vote already cast, opened again.
     var changing by remember(open) { mutableStateOf<Vote?>(null) }
-    Riders(state, open)
-    if (riding) {
-        RiderForm(state, open, onAct) { riding = false }
-        return
-    }
     val cast = changing
-    val voter = anyway ?: state.voter()
+    val voter = cast?.seat ?: anyway ?: state.voter()
+    // Riders come before the first vote.
+    val onRide = { riding = true }.takeIf { open.votes.isEmpty() }
     val votes = @Composable {
         CastVotes(state, open) {
             anyway = null
             changing = it
         }
     }
-    // Above the result, but below an open ballot, which a late voter would otherwise have to scroll to.
-    val balloting = cast != null || voter != null
-    if (!balloting) votes()
+    val nonVoters = @Composable {
+        NonVoters(state, open, except = anyway) {
+            changing = null
+            anyway = it
+        }
+    }
     when {
-        cast != null -> Ballot(state, open, cast.seat, onAct, onCancel = { changing = null }, cast)
-        voter == null -> Result(state, open, onAct)
-        else -> Ballot(state, open, voter, onAct, onCancel = anyway?.let { { anyway = null } })
-    }
-    if (balloting) votes()
-    // Riders come before the first vote; down here the button costs the voting nothing.
-    if (open.votes.isEmpty()) {
-        QuietButton("Rider or prediction", { riding = true }, Modifier.fillMaxWidth())
-    }
-    val voted = open.votes.map { it.seat }
-    state.nonVoters().filter { it != anyway && it !in voted }.forEach { seat ->
-        QuietButton(
-            "${state.nameOf(seat)} votes anyway",
-            {
+        riding -> Scrolling {
+            About(state, open)
+            RiderForm(state, open, onAct) { riding = false }
+        }
+
+        voter == null -> Scrolling {
+            About(state, open)
+            votes()
+            Result(state, open, onAct)
+            onRide?.let { RiderButton(it) }
+            nonVoters()
+        }
+
+        else -> {
+            val back = {
                 changing = null
-                anyway = seat
-            },
-            Modifier.fillMaxWidth(),
-        )
-        state.voteBar(seat)?.let { Text(it.text, style = type.bodyMedium) }
+                anyway = null
+            }
+            Ballot(state, open, voter, onAct, onCancel = back.takeIf { cast != null || anyway != null }, onRide, cast) {
+                votes()
+                nonVoters()
+            }
+        }
+    }
+}
+
+/** What is voted on and how it stands. */
+@Composable
+private fun About(state: GameState, open: OpenAgenda) {
+    val type = MaterialTheme.typography
+    Text(title(open.name, state.agendasDone() + 1), style = type.titleLarge)
+    open.card
+        ?.let { id -> state.agendaCards("").firstOrNull { it.id == id } }
+        ?.let { Text(it.summary, style = type.bodyMedium) }
+    Tally(state, open)
+    Riders(state, open)
+}
+
+@Composable
+private fun RiderButton(onRide: () -> Unit) = QuietButton("Rider or prediction", onRide, Modifier.fillMaxWidth())
+
+/** The seats that are not asked for a vote, and why, that have not voted all the same. */
+@Composable
+private fun NonVoters(state: GameState, open: OpenAgenda, except: SeatId?, onAnyway: (SeatId) -> Unit) {
+    val voted = open.votes.map { it.seat }
+    state.nonVoters().filter { it != except && it !in voted }.forEach { seat ->
+        QuietButton("${state.nameOf(seat)} votes anyway", { onAnyway(seat) }, Modifier.fillMaxWidth())
+        state.voteBar(seat)?.let { Text(it.text, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -238,7 +280,7 @@ private fun RiderForm(state: GameState, open: OpenAgenda, onAct: (Command) -> Un
             Modifier.fillMaxWidth(),
         )
     } else {
-        QuietButton("Add", {}, Modifier.fillMaxWidth())
+        QuietButton("Add", {}, Modifier.fillMaxWidth(), enabled = false)
     }
     QuietButton("Cancel", onCancel, Modifier.fillMaxWidth())
 }
@@ -272,14 +314,19 @@ private fun CastVotes(state: GameState, open: OpenAgenda, onChange: (Vote) -> Un
             AssistChip(
                 { onChange(vote) },
                 { Text("${state.nameOf(vote.seat)}: $backed") },
-                Modifier.heightIn(min = touchTarget()),
+                Modifier.tappable(),
                 leadingIcon = { state.seat(vote.seat)?.let { SeatGlyph(it.color) } },
             )
         }
     }
 }
 
-/** The ballot of [voter]. With the vote it has [cast], it opens filled in and replaces that one. */
+/**
+ * The ballot of [voter]. With the vote it has [cast], it opens filled in and replaces that one. Cast and Abstain stand
+ * below what scrolls; where there is room for it the whole ballot does. The keyboard, up for a name, gets that room.
+ * [below] comes last of what scrolls.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Ballot(
     state: GameState,
@@ -287,53 +334,121 @@ private fun Ballot(
     voter: SeatId,
     onAct: (Command) -> Unit,
     onCancel: (() -> Unit)?,
-    cast: Vote? = null,
-) {
+    onRide: (() -> Unit)?,
+    cast: Vote?,
+    below: @Composable () -> Unit,
+) = BoxWithConstraints {
     // Keyed on the agenda, so both start over after each vote and after an undo.
-    var choice by remember(open, voter) { mutableStateOf(cast?.choice) }
+    var choice by remember(open, voter, cast) { mutableStateOf(cast?.choice) }
     // A vote opened again starts from what was cast, a new one or an abstention from the planets.
-    var typed by remember(open, voter) { mutableStateOf(cast?.votes?.takeIf { it > 0 }) }
+    var typed by remember(open, voter, cast) { mutableStateOf(cast?.votes?.takeIf { it > 0 }) }
     val fromPlanets = state.votesFromPlanets(voter)
     val votes = typed ?: fromPlanets ?: 0
-    val type = MaterialTheme.typography
+    val onVotes = { padded: Int -> typed = if (typed == null) typedOver(votes, padded) else padded }
+    val typing = WindowInsets.isImeVisible
+    // Names to vote for grow in number and have a field, so they scroll.
+    val named = open.isNamed()
+    val choices = state.choices().size
+    val roomy = !typing && maxWidth >= RoomyWidth && maxHeight >= RoomyHeight && (named || choices <= MOST_PINNED)
 
-    fun name(seat: SeatId) = state.nameOf(seat) + if (seat == state.speaker()) " (speaker)" else ""
-
-    Marked(state, voter, "${name(voter)} ${if (cast == null) "votes" else "changes the vote"}", type.displaySmall)
-    val voted = open.votes.map { it.seat }.toSet()
-    val waiting = if (cast == null) state.votingOrder().filter { it != voter && it !in voted } else emptyList()
-    if (waiting.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("then", style = type.bodyLarge)
-            waiting.forEach { Marked(state, it, name(it), type.bodyLarge) }
+    val choosing = @Composable { perRow: Int -> Choosing(state, open, choice, perRow) { choice = it } }
+    val waiting = @Composable { if (cast == null) Waiting(state, open, voter) }
+    val planets = @Composable {
+        fromPlanets?.let { Text("From tracked planets: $it", style = MaterialTheme.typography.bodyMedium) }
+    }
+    val buttons = @Composable { CastOrAbstain(voter, choice, votes, cast, onAct, onCancel) }
+    PinnedPane(
+        buttons = {
+            if (roomy) {
+                Voter(state, voter, cast)
+                if (!named) choosing(if (choices > 4) 3 else 2)
+                Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(8.dp)) {
+                        // No height of its own, so that the pad beside it sets the row's.
+                        Column(Modifier.weight(1f).height(0.dp).verticalScroll(rememberScrollState())) {
+                            planets()
+                            waiting()
+                        }
+                        onRide?.let { RiderButton(it) }
+                        buttons()
+                    }
+                    NumberPad(votes, onVotes)
+                }
+            } else if (!typing) {
+                buttons()
+            }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            About(state, open)
+            if (!roomy) {
+                Voter(state, voter, cast)
+                waiting()
+            }
+            // The same call with and without the keyboard, which would close if its field were a new one.
+            if (named || !roomy) choosing(2)
+            if (!roomy) {
+                planets()
+                NumberPad(votes, onVotes, Modifier.fillMaxWidth())
+                onRide?.let { RiderButton(it) }
+            }
+            below()
         }
     }
+}
 
-    Choosing(state, open, choice) { choice = it }
-    fromPlanets?.let { Text("From tracked planets: $it", style = type.bodyMedium) }
-    NumberPad(votes, { typed = if (typed == null) typedOver(votes, it) else it }, Modifier.fillMaxWidth())
+@Composable
+private fun Voter(state: GameState, voter: SeatId, cast: Vote?) {
+    val does = if (cast == null) "votes" else "changes the vote"
+    Marked(state, voter, "${state.nameInVote(voter)} $does", MaterialTheme.typography.displaySmall)
+}
+
+/** Who votes after [voter]. */
+@Composable
+private fun Waiting(state: GameState, open: OpenAgenda, voter: SeatId) {
+    val voted = open.votes.map { it.seat }.toSet()
+    val waiting = state.votingOrder().filter { it != voter && it !in voted }
+    if (waiting.isEmpty()) return
+    val style = MaterialTheme.typography.bodyLarge
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("then", style = style)
+        waiting.forEach { Marked(state, it, state.nameInVote(it), style) }
+    }
+}
+
+/** With the vote already [cast], both replace it; as it was is no act, and the ballot just closes. */
+@Composable
+private fun CastOrAbstain(
+    voter: SeatId,
+    choice: Choice?,
+    votes: Int,
+    cast: Vote?,
+    onAct: (Command) -> Unit,
+    onCancel: (() -> Unit)?,
+) {
+    val narrow = PaddingValues(horizontal = 8.dp)
+    if (cast != null) onCancel?.let { QuietButton("Back", it, Modifier.fillMaxWidth(), narrow) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val chosen = choice
-        val count = votes
-        val wide = Modifier.weight(1f)
+        val half = Modifier.weight(1f)
         // Brass only once a tap on it will do something.
-        if (chosen != null && count > 0) {
+        if (choice != null && votes > 0) {
             // The seat drawn here: a second tap cannot vote for the next one.
             val confirm = {
                 if (cast == null) {
-                    onAct { castVote(chosen, count, voter) }
+                    onAct { castVote(choice, votes, voter) }
                 } else {
-                    // The vote as it was is no act; the ballot just closes.
-                    if (chosen == cast.choice && count == cast.votes) onCancel?.invoke()
-                    onAct { changeVote(chosen, count, voter) }
+                    if (choice == cast.choice && votes == cast.votes) onCancel?.invoke()
+                    onAct { changeVote(choice, votes, voter) }
                 }
             }
-            PrimaryButton("Cast", confirm, wide)
+            PrimaryButton("Cast", confirm, half)
         } else {
-            QuietButton("Cast", {}, wide)
+            QuietButton("Cast", {}, half, enabled = false)
         }
         // Who does not vote cannot abstain either: the way out is back to the one whose turn it is.
-        if (onCancel == null || cast != null) {
+        if (cast == null && onCancel != null) {
+            QuietButton("Back", onCancel, half, narrow)
+        } else {
             val abstaining = {
                 if (cast == null) {
                     onAct { abstain(voter) }
@@ -342,9 +457,8 @@ private fun Ballot(
                     onAct { changeVote(null, 0, voter) }
                 }
             }
-            QuietButton("Abstain", abstaining, Modifier.weight(1f))
+            QuietButton("Abstain", abstaining, half, narrow)
         }
-        onCancel?.let { QuietButton("Back", it, Modifier.weight(1f)) }
     }
 }
 
@@ -356,11 +470,17 @@ private fun typedOver(filledIn: Int, padded: Int) = if (filledIn > 0 && padded /
 
 /** What the voter can back: the two sides, the seats, or a name. */
 @Composable
-private fun Choosing(state: GameState, open: OpenAgenda, chosen: Choice?, onChoose: (Choice?) -> Unit) {
+private fun Choosing(
+    state: GameState,
+    open: OpenAgenda,
+    chosen: Choice?,
+    perRow: Int = 2,
+    onChoose: (Choice?) -> Unit,
+) {
     when (open.kind) {
-        AgendaOutcome.ForAgainst, AgendaOutcome.ElectPlayer -> state.choices().chunked(2).forEach { pair ->
+        AgendaOutcome.ForAgainst, AgendaOutcome.ElectPlayer -> state.choices().chunked(perRow).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { Option(state, it, it == chosen, Modifier.weight(1f)) { onChoose(it) } }
+                row.forEach { Option(state, it, it == chosen, Modifier.weight(1f)) { onChoose(it) } }
             }
         }
 
@@ -384,12 +504,18 @@ private fun Choosing(state: GameState, open: OpenAgenda, chosen: Choice?, onChoo
 /** A field for a name nobody has voted for yet, with what it may be. */
 @Composable
 private fun NameEntry(state: GameState, typed: String, named: List<Choice>, onType: (String) -> Unit) {
-    Field("Name", typed, onType)
+    val keyboard = LocalSoftwareKeyboardController.current
+    SearchField("Name", typed, onType)
     if (typed.isBlank() && state.suggestions("").size > SHORT_LIST) return
     val taken = named.map { state.word(it) } + typed
     val offered = state.suggestions(typed.trim()).filter { it !in taken }.take(MOST_OFFERED)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        offered.forEach { QuietButton(it, { onType(it) }) }
+        offered.forEach {
+            QuietButton(it, {
+                keyboard?.hide() // The keyboard makes way for the votes.
+                onType(it)
+            })
+        }
     }
 }
 
@@ -476,14 +602,14 @@ private fun WhoControls(state: GameState, planet: Choice, onPoint: (SeatId?) -> 
 private fun Option(state: GameState, choice: Choice, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier.heightIn(min = touchTarget()).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        modifier.tappable().selectable(selected, role = Role.RadioButton, onClick = onClick),
         shape = MaterialTheme.shapes.medium,
         color = if (selected) colors.onSurface else colors.surface,
         contentColor = if (selected) colors.surface else colors.onSurface,
         border = BorderStroke(1.dp, colors.outline),
     ) {
         Row(
-            Modifier.heightIn(min = touchTarget()).padding(horizontal = 12.dp),
+            Modifier.tappable().padding(horizontal = 12.dp),
             Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             Alignment.CenterVertically,
         ) {
@@ -513,23 +639,14 @@ internal fun Marked(state: GameState, seat: SeatId?, text: String, style: TextSt
 private fun <T> Chips(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (value, label) ->
-            FilterChip(value == chosen, { onChoose(value) }, { Text(label) }, Modifier.heightIn(min = touchTarget()))
+            FilterChip(value == chosen, { onChoose(value) }, { Text(label) }, Modifier.tappable())
         }
     }
 }
 
-@Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value,
-        onChange,
-        Modifier.fillMaxWidth().heightIn(min = touchTarget()),
-        label = { Text(label) },
-        singleLine = true,
-    )
-}
-
 private fun title(name: String, number: Int) = name.ifEmpty { "Agenda $number" }
+
+private fun GameState.nameInVote(seat: SeatId) = nameOf(seat) + if (seat == speaker()) " (speaker)" else ""
 
 internal fun GameState.word(choice: Choice) = when (choice) {
     Choice.For -> "For"

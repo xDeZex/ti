@@ -1,22 +1,37 @@
 package orrery.app.ui.table
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import orrery.app.Device
 import orrery.app.PHONE
+import orrery.app.PHONE_INSET
+import orrery.app.PHONE_SIDEWAYS
+import orrery.app.PHONE_SIDEWAYS_INSET
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.TABLET
+import orrery.app.assertInReach
 import orrery.game.clock.timeSinceLastAct
 import orrery.game.event.PassedSet
 import orrery.game.round.Phase
@@ -95,6 +110,84 @@ class TableScreenTest {
 
         assertEquals(TableLook(flat = true, shift = 1, turn = 2), device.start().table)
     }
+
+    @Test
+    fun `in the flat view on a phone the way out and undo are in reach whichever way the middle is turned`() =
+        flatControlsInReach()
+
+    @Test
+    @Config(qualifiers = PHONE_INSET)
+    fun `the system bars take nothing of the flat view's controls`() = flatControlsInReach()
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `in the flat view on a tablet the way out and undo are in reach, too`() = flatControlsInReach()
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Measures the text for real.
+    fun `in the flat view on a phone the longest card to play breaks between words only`() {
+        val state = game(seats = 5, startIn = Phase.Strategy) {
+            pick(4, 5, 6, 7, 8)
+            startActionPhase()
+        }
+        val app = device.start(state, Screen.Table)
+        app.chooseTable(TableLook(flat = true))
+        compose.setContent { Shell(app) }
+        val layout = compose.onNodeWithText("Play Construction", useUnmergedTree = true).textLayout()
+        assertEquals(listOf("Play ", "Construction"), layout.lines())
+    }
+
+    private fun TextLayoutResult.lines() =
+        (0 until lineCount).map { layoutInput.text.text.substring(getLineStart(it), getLineEnd(it)) }
+
+    private fun flatControlsInReach() {
+        var app by mutableStateOf(device.start())
+        compose.setContent { Shell(app) }
+        for (seats in listOf(6, 8)) {
+            app = Device().start(midRound(seats), Screen.Table)
+            app.chooseTable(TableLook(flat = true))
+            repeat(4) { turn ->
+                compose.waitForIdle()
+                assertEquals(turn, app.table.turn)
+                listOf("Back", "Stand", "Shift the seats", "Turn the middle").forEach {
+                    compose.onNodeWithContentDescription(it).assertInReach()
+                }
+                compose.onNodeWithText("Undo: Ben passed").assertInReach()
+                compose.onNodeWithText("Redo").assertInReach()
+                compose.onNodeWithContentDescription("Turn the middle").performClick()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun `a phone on its side stands, and lies again when it is turned back`() = standsWithoutRoom()
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun `the system bars take nothing of a standing phone's buttons`() = standsWithoutRoom()
+
+    private fun standsWithoutRoom() {
+        val app = device.start(midRound(6), Screen.Table)
+        val lying = TableLook(flat = true, shift = 1, turn = 1)
+        app.chooseTable(lying)
+        compose.setContent { Shell(app) }
+
+        assertFalse(compose.onAllNodesWithText("Cleo").onFirst().textLayout().hasVisualOverflow, "the name is cut")
+        listOf("Back", "Pause", "Day", "Play Politics", "Pass", "Next: Dan", "Undo: Ben passed", "Redo").forEach {
+            compose.onNodeWithText(it).assertInReach()
+        }
+        listOf("Flat", "Stand", "Turn", "Shift").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        compose.onNodeWithText("Pause").performClick()
+        compose.onNodeWithText("Resume").assertInReach()
+        compose.onNodeWithText("Back").performClick()
+        assertEquals(Screen.Now, app.navigator.current)
+        assertEquals(lying, app.table)
+    }
+
+    private fun SemanticsNodeInteraction.textLayout() = mutableListOf<TextLayoutResult>().also { results ->
+        performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+    }.single()
 
     @Test
     fun `the clock runs for whoever has the turn and stands still while paused`() {

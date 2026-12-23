@@ -35,7 +35,7 @@ class FrontierAppTest {
         scrollAndTap("Galactic events: none")
         scrollAndTap("Total War")
         scrollAndTap("Done")
-        scrollAndTap("Start")
+        tap("Start")
         tap("Tools")
         scrollAndTap("Expedition")
         compose.onNodeWithContentDescription("Claim Resources").performScrollTo().assertIsDisplayed()
@@ -46,7 +46,7 @@ class FrontierAppTest {
     fun `a game set up without the box has no way there until the box is added`() {
         compose.setContent { Shell(app) }
         tap("New game")
-        scrollAndTap("Start")
+        tap("Start")
         tap("Tools")
         compose.onNodeWithText("Expedition").assertDoesNotExist()
 

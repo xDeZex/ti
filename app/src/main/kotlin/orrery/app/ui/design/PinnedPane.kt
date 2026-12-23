@@ -1,4 +1,4 @@
-package orrery.app.ui.now
+package orrery.app.ui.design
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import orrery.app.ui.design.LocalExpanded
-import orrery.app.ui.design.ScrollingPane
 
 /** [content] scrolls; what is tapped every turn stays in reach below it. */
 @Composable

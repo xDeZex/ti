@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.Window
+import orrery.app.ui.design.tappable
 import orrery.catalog.Box
 import orrery.catalog.Catalog
 import orrery.catalog.Ruleset
@@ -91,7 +93,7 @@ fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ru
             OutlinedTextField(
                 query,
                 { query = it },
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().tappable(),
                 label = { Text("Search") },
                 singleLine = true,
             )
@@ -104,7 +106,7 @@ fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ru
         }
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Window {
         BoxWithConstraints(Modifier.safeDrawingPadding()) {
             if (maxWidth >= ExpandedWidth) {
                 Row(Modifier.padding(32.dp), Arrangement.spacedBy(32.dp)) {
@@ -144,6 +146,7 @@ private fun <T : Any> Filters(options: List<T>, chosen: T?, label: (T) -> String
                 selected = option == chosen,
                 onClick = { onChoose(option.takeIf { it != chosen }) },
                 label = { Text(label(option)) },
+                modifier = Modifier.tappable(),
             )
         }
     }

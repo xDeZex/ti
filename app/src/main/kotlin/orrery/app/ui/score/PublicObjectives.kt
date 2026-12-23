@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.label
+import orrery.app.ui.design.tappable
 import orrery.catalog.Objective
 import orrery.game.Seat
 import orrery.game.log.Command
@@ -114,7 +114,7 @@ private fun ScoreToggle(
             Text(listOfNotNull(name, hint).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
         },
         modifier = Modifier
-            .heightIn(min = 56.dp)
+            .tappable(height = 56.dp)
             .semantics { contentDescription = "${seat.name}: ${objective.name}" },
         leadingIcon = { SeatGlyph(seat.color, Modifier.size(20.dp)) },
         trailingIcon = if (scored) ({ Text("✓") }) else null,

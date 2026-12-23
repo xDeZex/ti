@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.tappable
 import orrery.catalog.Catalog
 import orrery.catalog.FactionId
 import orrery.catalog.label
@@ -207,7 +208,7 @@ internal fun NotCounted(catalog: Catalog, matchup: Matchup) {
                 "flagships and war suns last. Nobody retreats.",
             style = MaterialTheme.typography.bodyMedium,
         )
-        TextButton({ open = !open }) {
+        TextButton({ open = !open }, Modifier.tappable()) {
             Text("Not counted: ${left.size} effects", color = MaterialTheme.colorScheme.onSurface)
         }
         if (open) {

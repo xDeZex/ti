@@ -9,7 +9,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.now.NowScreen
 import orrery.game.log.Advice
 import orrery.testkit.game
@@ -33,7 +32,7 @@ class AdviceGateShots {
         val app = Device().start(game(seats = 6) { endTurn() }, Screen.Now)
         val session = app.session.state.value!!
         compose.setContent {
-            OrreryTheme {
+            StillTheme {
                 AdviceGate(
                     app.session,
                     Screen.Now,
@@ -44,6 +43,6 @@ class AdviceGateShots {
             }
         }
         compose.onNodeWithText("Pass").performClick()
-        compose.shoot(name)
+        compose.shoot(name, covered = "Undo: Anna ended turn")
     }
 }

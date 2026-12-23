@@ -17,8 +17,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import orrery.app.DraftedTable
 import orrery.app.PHONE
+import orrery.app.StillTheme
 import orrery.app.shoot
-import orrery.app.ui.design.OrreryTheme
 import orrery.catalog.FactionId
 import orrery.catalog.RulesetConfig
 import orrery.game.SeatId
@@ -36,6 +36,8 @@ class DraftedSetupTest {
     val compose = createComposeRule()
 
     private var started: List<GameEvent> = emptyList()
+    private var kept: String? = null
+    private var failure: String? = null
     private val created get() = started.filterIsInstance<GameCreated>().single()
 
     private val table = DraftedTable(
@@ -48,16 +50,23 @@ class DraftedSetupTest {
     private fun described(text: String) = compose.onNodeWithContentDescription(text).performScrollTo()
 
     private fun open(saved: String? = null) = compose.setContent {
-        OrreryTheme {
+        StillTheme {
             SetupScreen(CATALOG, emptyList(), {
                 started = it
-                null
-            }, {}, saved = saved, drafted = table)
+                failure
+            }, {}, saved = saved, onDraft = { kept = it }, drafted = table)
         }
     }
 
+    private val earlier = Draft(count = 8, seats = defaultSeats(8).map { it.copy(name = "Old ${it.id.index}") })
+    private val back = "Back to the form before the draft"
+
+    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
+    private fun form() = checkNotNull(Draft.read(kept, CATALOG))
+
     private fun start() {
-        compose.onNodeWithText("Start").performScrollTo().performClick()
+        compose.onNodeWithText("Start").performClick()
     }
 
     @Test
@@ -94,5 +103,75 @@ class DraftedSetupTest {
         described("Name of player 1").assertTextContains("Ada")
         start()
         assertEquals(table.seats, created.seats)
+    }
+
+    @Test
+    fun `the earlier form is kept aside and can be had back, and that can be taken back`() {
+        open(saved = earlier.write())
+        compose.waitForIdle()
+        assertEquals(earlier, form().replaced)
+        tap(back)
+        described("Name of player 1").assertTextContains("Old 0")
+        compose.waitForIdle()
+        assertEquals(earlier, form())
+        tap("Undo going back")
+        described("Name of player 1").assertTextContains("Ada")
+        compose.waitForIdle()
+        assertEquals(earlier, form().replaced)
+    }
+
+    @Test
+    fun `starting over keeps the earlier form`() {
+        open(saved = earlier.write())
+        tap("Start over")
+        compose.onNodeWithText("Start over").assertDoesNotExist()
+        compose.waitForIdle()
+        assertEquals(Draft(replaced = earlier), form())
+        tap(back)
+        described("Name of player 1").assertTextContains("Old 0")
+    }
+
+    @Test
+    fun `an empty earlier form is not kept`() {
+        open(saved = Draft().write())
+        compose.onNodeWithText(back).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the same drafted form opened again keeps what it pushed aside`() {
+        val saved = Draft().drafted(table).copy(replaced = earlier)
+        open(saved = saved.write())
+        compose.waitForIdle()
+        assertEquals(saved, form())
+    }
+
+    @Test
+    fun `a drafted form that was changed is kept aside whole`() {
+        val changed = Draft().drafted(table).copy(count = 5, replaced = earlier)
+        open(saved = changed.write())
+        compose.waitForIdle()
+        assertEquals(changed, form().replaced)
+    }
+
+    @Test
+    fun `an empty form passes on what it holds aside`() {
+        open(saved = Draft(replaced = earlier).write())
+        compose.waitForIdle()
+        assertEquals(earlier, form().replaced)
+    }
+
+    @Test
+    fun `a game that does not start leaves the forms as they are`() {
+        failure = "No."
+        open(saved = earlier.write())
+        start()
+        compose.waitForIdle()
+        assertEquals(Draft().drafted(table).copy(replaced = earlier), form())
+    }
+
+    @Test
+    fun `the form kept aside is made fit for the catalog`() {
+        val unknown = earlier.copy(seats = earlier.seats.map { it.copy(faction = FactionId("nobody")) })
+        assertEquals(earlier, Draft.read(Draft(replaced = unknown).write(), CATALOG)?.replaced)
     }
 }

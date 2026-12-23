@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
@@ -27,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.Stepper
+import orrery.app.ui.design.tappable
 import orrery.galaxy.Atlas
 import orrery.galaxy.Draft
 import orrery.galaxy.DraftSettings
@@ -66,7 +66,7 @@ internal fun DraftSetup(
                     val names = List(PLAYERS) { settings.names.getOrElse(it) { "" } }
                     onChange(settings.copy(names = names.toMutableList().also { it[player] = name }))
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().tappable(),
                 label = { Text("Player ${player + 1}") },
                 singleLine = true,
             )
@@ -94,7 +94,7 @@ internal fun DraftSetup(
 private fun BoxSwitch(name: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
+        Modifier.fillMaxWidth().tappable(height = 56.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -113,7 +113,7 @@ private fun SeedInput(seed: Long, onChange: (Long) -> Unit, onNew: () -> Unit) {
         OutlinedTextField(
             value = if (seed == 0L) "" else seed.toString(),
             onValueChange = { typed -> onChange(typed.filter(Char::isDigit).take(SEED_DIGITS).toLongOrNull() ?: 0) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).tappable(),
             label = { Text("Seed") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -151,7 +151,7 @@ private fun Bans(settings: DraftSettings, factions: List<Faction>, onChange: (Dr
                     onChange(settings.copy(bans = bans))
                 },
                 label = { Text(if (banned) "Banned: ${faction.name}" else faction.name) },
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.tappable(),
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = colors.onSurface,
                     selectedLabelColor = colors.surface,

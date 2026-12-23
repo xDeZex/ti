@@ -9,6 +9,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import orrery.app.Device
 import orrery.app.PHONE
+import orrery.app.PHONE_SIDEWAYS
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
@@ -39,6 +40,18 @@ class NowShots {
     @Test
     @Config(qualifiers = TABLET)
     fun tablet() = shoot("now-tablet", turns)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun sixTablet() = shoot("now-six-tablet", six)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun sidewaysPhone() = shoot("now-sideways-phone", turns)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun crowdedSidewaysPhone() = shoot("now-crowded-sideways-phone", crowded())
 
     @Test
     @Config(qualifiers = PHONE)
@@ -95,6 +108,15 @@ class NowShots {
         pass()
         points(ANNA, 3)
         points(BEN, 5)
+    }
+
+    private val six = game(seats = 6, startIn = Phase.Strategy) {
+        pick(1, 2, 3, 4, 5, 6)
+        startActionPhase()
+        play(1)
+        everyonesDone()
+        endTurn()
+        endTurn()
     }
 
     private val politics = game(seats = 6, startIn = Phase.Strategy) {

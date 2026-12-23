@@ -1,10 +1,25 @@
 package orrery.app
 
+import android.view.View
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsCompat.Type
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlin.math.abs
 import kotlin.random.Random
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import okio.FileSystem
 import okio.ForwardingFileSystem
@@ -24,6 +39,12 @@ import orrery.testkit.FakeClock
 import orrery.testkit.Script
 
 const val PHONE = "w411dp-h914dp-port-420dpi"
+
+/** The phone on its side, and what its status bar, navigation bar and camera leave of either. */
+const val PHONE_SIDEWAYS = "w914dp-h411dp-land-420dpi"
+const val PHONE_SIDEWAYS_INSET = "w865dp-h363dp-land-420dpi"
+const val PHONE_INSET = "w411dp-h838dp-port-420dpi"
+
 const val TABLET = "w1280dp-h800dp-land-hdpi"
 
 /** A device's files. Each [start] is a new process that finds what the last one left. */
@@ -65,12 +86,75 @@ class Device {
     }
 }
 
+/** The theme for pictures: Android's ripple sparkles at random, so a picture after a tap would never be the same twice. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StillTheme(day: Boolean = false, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalRippleConfiguration provides null) { OrreryTheme(day, content) }
+}
+
 /** The app as the activity shows it. */
 @Composable
 fun Shell(app: AppState, update: UpdateState = UpdateState.Idle, onCheck: () -> Unit = {}, onUpdate: () -> Unit = {}) {
-    OrreryTheme(day = app.theme == Theme.Day) {
+    StillTheme(day = auditDay || app.theme == Theme.Day) {
         OrreryApp("Orrery", "0.56", app, update, Dispatchers.Unconfined, onCheck, onUpdate)
     }
 }
 
-fun ComposeContentTestRule.shoot(name: String) = onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+/** What the system lays over an edge-to-edge window, in pixels; a [keyboard] of 0 is down. */
+fun View.cover(top: Int = 0, bottom: Int = 0, keyboard: Int = 0) {
+    val insets = WindowInsetsCompat.Builder()
+        .setInsets(Type.statusBars(), Insets.of(0, top, 0, 0))
+        .setInsets(Type.navigationBars(), Insets.of(0, 0, 0, bottom))
+        .setInsets(Type.ime(), Insets.of(0, 0, 0, keyboard))
+        .setVisible(Type.ime(), keyboard > 0)
+        .build()
+    ViewCompat.dispatchApplyWindowInsets(this, insets)
+}
+
+/** The bars and the keyboard of the emulator's phone, as measured on it. */
+fun View.typeOnPhone() = cover(top = 136, bottom = 63, keyboard = 883)
+
+/** The golden picture of this name; without one, or with another picture, CI fails (docs/dev-environment.md). */
+fun golden(name: String) = "src/test/screens/$name.png"
+
+/** Phones at half their pixels: sharp enough to compare and read, and a third of the bytes in the repo. */
+private fun SemanticsNodeInteraction.pictured(): RoborazziOptions {
+    val phone = fetchSemanticsNode().layoutInfo.density.density > 2
+    return RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = if (phone) 0.5 else 1.0))
+}
+
+/**
+ * The picture of [node] against its golden, and what every screen must hold: targets large enough, and text that reads
+ * in both themes. [covered] is a text that something floats over, so that its pixels say nothing. A cursor's handle is a
+ * root of its own, after the screen's.
+ */
+fun ComposeContentTestRule.shoot(
+    name: String,
+    node: SemanticsNodeInteraction = onAllNodes(isRoot()).onFirst(),
+    covered: String? = null,
+) {
+    val picture = runCatching { node.captureRoboImage(golden(name), roborazziOptions = node.pictured()) }
+    val faults = (node.smallTargets() + node.faintTexts(covered)).map { "$name: $it" }.toMutableList()
+    runOnIdle { auditDay = true }
+    waitForIdle()
+    faults += node.faintTexts(covered).map { "$name by day: $it" }
+    runOnIdle { auditDay = false }
+    assertTrue(faults.isEmpty(), faults.distinct().joinToString("\n", prefix = "\n"))
+    picture.getOrThrow()
+}
+
+/** All of it, whichever way it is turned: [assertIsDisplayed] is content with one row of pixels. */
+fun SemanticsNodeInteraction.assertWhole() = assertIsDisplayed().also {
+    val node = fetchSemanticsNode()
+    val seen = node.boundsInRoot.run { width * height }
+    val whole = node.size.run { width * height }.toFloat()
+    assertTrue(abs(seen - whole) <= whole * 0.02f, "$seen of $whole square pixels in sight: ${node.config}")
+}
+
+/** Something to tap that is there without scrolling, and large enough for a finger. */
+fun SemanticsNodeInteraction.assertInReach() = assertWhole().also {
+    val node = fetchSemanticsNode()
+    val least = with(node.layoutInfo.density) { 47.5.dp.toPx() }
+    assertTrue(node.size.run { minOf(width, height) } >= least, "${node.size} is too small: ${node.config}")
+}

@@ -26,16 +26,33 @@ jobs:
           cache-provider: basic # the open-source one
       - name: Build plugins
         run: tools/ci/fetch-plugins.sh
+      # A picture that differs from its golden fails its test, and is then written over the golden for the upload below.
       - name: Tests, screenshots, lint
-        run: ./gradlew test testDebugUnitTest lintDebug --continue -Proborazzi.test.record=true
+        id: tests
+        run: >-
+          ./gradlew test testDebugUnitTest lintDebug --continue
+          -Proborazzi.test.verify=true -Proborazzi.test.record=true
+      - name: Goldens without a test
+        if: always() && steps.tests.outcome != 'skipped'
+        run: tools/ci/unused-goldens.sh
+      # Every picture as this run rendered it: what tools/dev/goldens.sh takes as the new goldens.
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens
-          path: app/build/outputs/roborazzi
+          path: app/src/test/screens
           # Green tests without images mean the screenshot tests did not run.
           if-no-files-found: ${{ job.status == 'success' && 'error' || 'warn' }}
+          overwrite: true
+      # Golden, difference and new picture side by side, for each that differs.
+      - name: Upload differences
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens-changed
+          path: app/build/outputs/roborazzi
+          if-no-files-found: ignore
           overwrite: true
       - name: Upload reports
         if: always()

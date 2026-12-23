@@ -2,7 +2,6 @@ package orrery.app.ui.setup
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -12,6 +11,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.tappable
 import orrery.catalog.UnitType
 import orrery.game.setup.FactionChecklist
 import orrery.game.setup.UnitLine
@@ -23,7 +23,7 @@ internal fun ChecklistDialog(checklist: FactionChecklist, onDismiss: () -> Unit)
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         confirmButton = {
-            TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text("Close") }
+            TextButton(onDismiss, Modifier.tappable()) { Text("Close") }
         },
         title = { Text(checklist.name) },
         text = { Contents(checklist) },

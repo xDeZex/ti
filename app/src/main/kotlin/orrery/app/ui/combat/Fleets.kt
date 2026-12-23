@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonDefaults
@@ -49,7 +49,7 @@ internal fun Header(matchup: Matchup, targets: Dp, onChange: (Matchup) -> Unit, 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tall = Modifier.heightIn(min = targets)
+        val tall = Modifier.sizeIn(minWidth = targets, minHeight = targets)
         if (onBack != null) {
             TextButton(onBack, tall) { Text("Back", color = MaterialTheme.colorScheme.onSurface) }
         }

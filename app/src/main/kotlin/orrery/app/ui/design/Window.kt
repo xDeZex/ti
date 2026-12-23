@@ -12,15 +12,32 @@ import androidx.compose.ui.unit.dp
 
 private val ExpandedWidth = 840.dp
 
-/** Whether the window is wide enough for two panes; the width decides, never the kind of device. */
+/** Below this, as on a phone on its side, a tablet's type and a bar at the bottom leave nothing to read. */
+private val LowHeight = 480.dp
+
+/** Whether the window has room for two panes; its size decides, never the kind of device. */
 val LocalExpanded = compositionLocalOf { false }
 
-/** The whole window. Everything below it can read [LocalExpanded]. */
+/** Whether the way around a game stands beside the content: in an expanded window, and in a wide one that is low. */
+val LocalRail = compositionLocalOf { false }
+
+/** See [touchTarget]. */
+internal val LocalTouchTarget = compositionLocalOf { 48.dp }
+
+/** The whole window. Everything below it can read [LocalExpanded] and [LocalRail]. */
 @Composable
 fun Window(content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints {
-            CompositionLocalProvider(LocalExpanded provides (maxWidth >= ExpandedWidth), content = content)
+            val low = maxHeight < LowHeight
+            val expanded = maxWidth >= ExpandedWidth && !low
+            CompositionLocalProvider(
+                LocalExpanded provides expanded,
+                // A part of a tablet that counts as a window of its own is still a tablet's.
+                LocalTouchTarget provides if (expanded) 64.dp else LocalTouchTarget.current,
+                LocalRail provides (expanded || (low && maxWidth > maxHeight)),
+                content = content,
+            )
         }
     }
 }

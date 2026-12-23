@@ -1,6 +1,7 @@
 package orrery.app.ui.design
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -11,10 +12,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 
 /** The smallest a thing to tap may be in this window. */
 @Composable
-internal fun touchTarget(): Dp = if (LocalExpanded.current) 64.dp else 48.dp
+internal fun touchTarget(): Dp = LocalTouchTarget.current
+
+/** At least a [touchTarget] each way, or as high as [height] where that is more. */
+@Composable
+internal fun Modifier.tappable(height: Dp = 0.dp): Modifier =
+    touchTarget().let { sizeIn(minWidth = it, minHeight = max(it, height)) }
 
 /** A key of a pad or a stepper; [modifier] gives its size. */
 @Composable

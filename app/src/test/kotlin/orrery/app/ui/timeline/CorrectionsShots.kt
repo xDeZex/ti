@@ -12,9 +12,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import orrery.app.PHONE
+import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.shoot
-import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.Window
 import orrery.game.round.Phase
@@ -88,7 +88,7 @@ class CorrectionsShots {
     private fun show(play: Script) {
         val state = play.state
         compose.setContent {
-            OrreryTheme { Window { ScrollingPane { Corrections(state) {} } } }
+            StillTheme { Window { ScrollingPane { Corrections(state) {} } } }
         }
     }
 

@@ -1,6 +1,7 @@
 package orrery.app.ui.table
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,10 +23,15 @@ import orrery.store.Clock
 import orrery.store.TableLook
 import orrery.store.Theme
 
+/** The least window with room for a middle between the seats. */
+private val FlatWidth = 360.dp
+private val FlatHeight = 560.dp
+
 /**
  * Fills the window: the table view has no navigation around it, so it shows the file's problem and the undo bar
- * itself. A pause covers the game. While somebody has the turn it shows the turn; [panel], the phase's own panel, takes its place whenever there
- * is something else to do. [clock] is for the time per seat, [theme] and [onTheme] for the switch against lamp glare.
+ * itself. A pause covers the game. While somebody has the turn it shows the turn; [panel], the phase's own panel,
+ * takes its place whenever there is something else to do. A window too small to lie flat stands, whatever [look] says.
+ * [clock] is for the time per seat, [theme] and [onTheme] for the switch against lamp glare.
  */
 @Composable
 fun TableScreen(
@@ -44,24 +50,26 @@ fun TableScreen(
     val game = session.game
     val now = rememberNow(clock, game)
     val paused = game.clock.paused && !game.isOver() && !session.readOnly
-    val controls = @Composable { Controls(game, now, onAct, theme, onTheme, look, onLook, onBack) }
     val problem = @Composable {
         session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp)) }
         Unit
     }
     val undoBar = @Composable { UndoBar(session.undo, session.redo, onUndo, onRedo) }
-    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-        if (look.flat && game.isTurn() && !paused) {
-            FlatView(game, now, onAct, look, undoBar) {
-                controls()
-                problem()
-            }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val room = maxWidth >= FlatWidth && maxHeight >= FlatHeight
+        val flat = look.flat && room
+        val controls = @Composable { way: Boolean, rest: Boolean ->
+            Controls(game, now, onAct, theme, onTheme, look, onLook, onBack, room, way, rest)
+        }
+        val inside = Modifier.fillMaxSize().safeDrawingPadding()
+        if (flat && game.isTurn() && !paused) {
+            Box(inside) { FlatView(game, now, onAct, look, controls, problem, undoBar) }
         } else {
-            Rotated(if (look.flat) look.turn else 0, Modifier.fillMaxSize()) {
+            Rotated(if (flat) look.turn else 0, inside) {
                 // Turned sideways it has another width.
                 Window {
                     Column {
-                        controls()
+                        controls(true, true)
                         problem()
                         Box(Modifier.weight(1f)) {
                             when {

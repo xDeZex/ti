@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,10 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.LocalExpanded
@@ -40,15 +44,22 @@ import orrery.game.setup.isEliminated
 import orrery.game.setup.nameOf
 import orrery.store.TableLook
 
-/** For a screen that lies on the table: every seat on an edge, turned to its player. [middle] follows `look.turn`. */
+/** Below this, either way, the middle cannot show everything at once. */
+private val RoomyMiddle = 320.dp
+
+/** The controls of the way out fit in one row here, and undo beside redo. */
+private val PinnedWidth = 296.dp
+
+/** For a screen that lies on the table: every seat on an edge, turned to its player. The middle follows `look.turn`. */
 @Composable
 internal fun FlatView(
     state: GameState,
     now: Long,
     onAct: (Command) -> Unit,
     look: TableLook,
+    controls: @Composable (way: Boolean, rest: Boolean) -> Unit,
+    problem: @Composable () -> Unit,
     undoBar: @Composable () -> Unit,
-    middle: @Composable ColumnScope.() -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp)) {
     val seats = state.setup.seats
     val edges = Edges.of(seats.indices.map { seats[(it + look.shift) % seats.size] }, wide = maxWidth >= maxHeight)
@@ -70,11 +81,7 @@ internal fun FlatView(
                 }
             }
             Rotated(look.turn, Modifier.weight(1f).fillMaxHeight()) {
-                Column {
-                    Middle(state, onAct, Modifier.weight(1f), middle)
-                    // Outside what scrolls: undo is always in sight.
-                    undoBar()
-                }
+                Middle(state, onAct, controls, problem, undoBar)
             }
             if (edges.right.isNotEmpty()) {
                 Column(Modifier.width(depth), gap) {
@@ -155,8 +162,44 @@ private fun EdgeButtons(state: GameState, seat: Seat, onAct: (Command) -> Unit) 
         )
     }
 
+/** Undo stays outside what scrolls, and so does the way out where the middle is small. */
 @Composable
 private fun Middle(
+    state: GameState,
+    onAct: (Command) -> Unit,
+    controls: @Composable (way: Boolean, rest: Boolean) -> Unit,
+    problem: @Composable () -> Unit,
+    undoBar: @Composable () -> Unit,
+) = BoxWithConstraints {
+    val roomy = minOf(maxWidth, maxHeight) >= RoomyMiddle
+    val scrolling = @Composable { modifier: Modifier ->
+        Round(state, onAct, modifier) {
+            controls(roomy, true)
+            problem()
+        }
+    }
+    val pinned = @Composable { modifier: Modifier ->
+        Column(modifier) {
+            if (!roomy) controls(true, false)
+            undoBar()
+        }
+    }
+    if (!roomy && maxWidth > maxHeight) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            scrolling(Modifier.weight(1f).fillMaxHeight())
+            pinned(Modifier.width(PinnedWidth))
+        }
+    } else {
+        Column {
+            scrolling(Modifier.weight(1f))
+            pinned(Modifier)
+        }
+    }
+}
+
+/** Whose turn it is in which round, and the cards still to play. */
+@Composable
+private fun Round(
     state: GameState,
     onAct: (Command) -> Unit,
     modifier: Modifier,
@@ -167,13 +210,21 @@ private fun Middle(
     val glance = if (expanded) type.displayLarge.copy(fontSize = 72.sp, lineHeight = 80.sp) else type.displaySmall
     FlowRow(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(48.dp)) {
         state.activeSeat()?.let {
-            Text(state.nameOf(it), color = MaterialTheme.colorScheme.primary, maxLines = 1, style = glance)
+            Text(
+                state.nameOf(it),
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = glance,
+            )
         }
         Text("Round ${state.round.number}", maxLines = 1, style = glance)
     }
-    FlowRow(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+    // Between the tiles of an upright phone the longest card name just fits.
+    FlowRow(Modifier.padding(horizontal = if (expanded) 16.dp else 4.dp), Arrangement.spacedBy(8.dp)) {
         state.activeSeat()?.let(state::unplayedCards).orEmpty().forEach { card ->
-            QuietButton("Play ${card.name}", { onAct { play(card.id) } })
+            val padding = if (expanded) ButtonDefaults.ContentPadding else PaddingValues(12.dp)
+            QuietButton("Play ${card.name}", { onAct { play(card.id) } }, padding = padding)
         }
     }
     rest()

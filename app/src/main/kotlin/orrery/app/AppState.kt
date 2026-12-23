@@ -36,7 +36,8 @@ class AppState(
     private val files: GameFiles,
     private val settings: SettingsFile,
     val clock: Clock,
-    private val random: Random,
+    /** What chance decides, a new game's id or a faction, is drawn from this. */
+    val random: Random,
     /** When the process before this one died of a crash, in epoch milliseconds; 0 when it did not. */
     crashedAt: Long = 0,
 ) {

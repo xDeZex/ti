@@ -173,7 +173,7 @@ class DraftScreenTest {
         shows("Draft complete")
 
         tap(start)
-        tap("Start")
+        compose.onNodeWithText("Start").performClick()
         compose.waitForIdle()
         val setup = checkNotNull(app.session.state.value).game.setup
         assertEquals(6, setup.seats.mapNotNull { it.faction }.toSet().size)

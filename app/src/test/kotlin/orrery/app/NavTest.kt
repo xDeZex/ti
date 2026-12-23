@@ -71,7 +71,7 @@ class NavTest {
         show()
         tap("New game")
         typeName("Ada")
-        tap("Start")
+        compose.onNodeWithText("Start").performClick()
         compose.runOnUiThread { app.navigator.home() }
         tap("New game")
         compose.onNodeWithText("Ada").assertDoesNotExist()

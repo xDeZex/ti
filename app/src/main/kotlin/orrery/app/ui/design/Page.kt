@@ -1,6 +1,7 @@
 package orrery.app.ui.design
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,21 +15,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** A whole scrolling screen outside a game, clear of the system bars. */
+/** A whole scrolling screen outside a game; it scrolls between the system bars, not under them. */
 @Composable
 fun Page(content: @Composable ColumnScope.(expanded: Boolean) -> Unit) = Window {
-    ScrollingPane(Modifier.safeDrawingPadding(), content)
+    Box(Modifier.safeDrawingPadding()) { ScrollingPane(content) }
 }
 
 /** The scrolling content of a screen inside a game's frame. */
 @Composable
-fun ScrollingPane(modifier: Modifier = Modifier, content: @Composable ColumnScope.(expanded: Boolean) -> Unit) {
+fun ScrollingPane(content: @Composable ColumnScope.(expanded: Boolean) -> Unit) {
     val expanded = LocalExpanded.current
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .then(modifier)
             .padding(if (expanded) 32.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

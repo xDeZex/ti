@@ -38,7 +38,12 @@ internal data class Draft(
     val offers: Map<SeatId, List<FactionId>> = emptyMap(),
     /** Factions given up to the rules, each back with its box unless its seat holds another by then. */
     val shelved: Map<SeatId, FactionId> = emptyMap(),
+    /** The form a finished draft pushed aside, kept until the user wants it back. */
+    val replaced: Draft? = null,
 ) {
+    /** Whether anything is entered; [replaced] does not count. */
+    val entered: Boolean get() = copy(replaced = null) != Draft()
+
     /** The seats of the players at the table. */
     val table: List<Seat> get() = seats.take(count)
 
@@ -56,8 +61,15 @@ internal data class Draft(
     /** The players of [group] in their places again, without factions; places beyond them get the colours left. */
     fun seating(group: List<Seat>): Draft = sitting(group.sameGroup(), SeatId(0))
 
-    /** What a finished draft gave: its players, factions, speaker and boxes. */
-    fun drafted(from: DraftedTable): Draft = sitting(from.seats, from.speaker).copy(config = from.config)
+    /**
+     * What a finished draft gave: its players, factions, speaker and boxes, with this form kept in [replaced]. This
+     * form itself when it already is just that.
+     */
+    fun drafted(from: DraftedTable): Draft {
+        val form = Draft().sitting(from.seats, from.speaker).copy(config = from.config)
+        if (copy(replaced = null) == form) return this
+        return form.copy(replaced = if (entered) this else replaced)
+    }
 
     /** [again] in the first places; places beyond them get the colours left. */
     private fun sitting(again: List<Seat>, speaker: SeatId): Draft {
@@ -154,11 +166,14 @@ internal data class Draft(
                 // Not only bad JSON: the values check themselves too.
                 return null
             }
-            val whole = draft.count in SEAT_COUNTS &&
-                draft.seats.map { it.id.index } == (0 until SEAT_COUNTS.last).toList()
+            return draft.fit(catalog)
+        }
+
+        private fun Draft.fit(catalog: Catalog): Draft? {
+            val whole = count in SEAT_COUNTS && seats.map { it.id.index } == (0 until SEAT_COUNTS.last).toList()
             if (!whole) return null
             // A faction this version does not have is given up.
-            return draft.copy(seats = draft.seats.playable(Ruleset(draft.config, catalog)))
+            return copy(seats = seats.playable(Ruleset(config, catalog)), replaced = replaced?.fit(catalog))
         }
     }
 }

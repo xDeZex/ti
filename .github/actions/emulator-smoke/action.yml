@@ -1,9 +1,15 @@
 name: Emulator smoke
-description: Runs tools/ci/smoke.sh on a fresh emulator and uploads its screenshots and logcat.
+description: Runs a script (tools/ci/smoke.sh) on a fresh emulator and uploads its screenshots and logcat.
 inputs:
+  script:
+    description: The script to run
+    default: tools/ci/smoke.sh
   args:
-    description: Arguments for smoke.sh
+    description: Its arguments
     required: true
+  profile:
+    description: The device to emulate
+    default: pixel_6 # 1080x2400 at 420 dpi; the runner's tools know no later one of that size
   artifact:
     description: Name of the uploaded artifact
     required: true
@@ -20,19 +26,20 @@ runs:
           sudo tee /etc/udev/rules.d/99-kvm.rules
         sudo udevadm control --reload-rules
         sudo udevadm trigger --name-match=kvm
-    # The action runs each line of `script` in a shell of its own, so everything is in smoke.sh.
+    # The action runs each line of `script` in a shell of its own, so everything is in one script.
     - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
       env:
         GH_TOKEN: ${{ inputs.token }}
         SMOKE_OUT: ${{ runner.temp }}/smoke
+        PLAY_OUT: ${{ runner.temp }}/smoke
       with:
         api-level: 36
         target: google_apis
         arch: x86_64
-        profile: pixel_6 # 1080x2400 at 420 dpi; the runner's tools know no later one of that size
+        profile: ${{ inputs.profile }}
         cores: 4
         ram-size: 4096M
-        script: tools/ci/smoke.sh ${{ inputs.args }}
+        script: ${{ inputs.script }} ${{ inputs.args }}
     - if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:

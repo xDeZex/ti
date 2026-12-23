@@ -6,7 +6,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -140,7 +139,7 @@ class ScoreShots {
     private fun shootEndGame(name: String, play: Script = game(seats = 6) { points(BEN, 10) }) {
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
-        compose.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/$name.png")
+        compose.shoot(name, compose.onNode(isDialog()))
     }
 
     private fun shoot(name: String) {

@@ -1,0 +1,78 @@
+# A whole game on the minified app, by hand or from a wp/play branch. Look at the pictures: green only means that every
+# screen could be reached.
+name: Play
+on:
+  workflow_dispatch:
+  push:
+    branches: ['wp/play*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the version code is the commit count, so no update is on offer
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+      - name: Build plugins
+        run: tools/ci/fetch-plugins.sh
+      - name: Build the release with a throwaway key
+        env:
+          SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/throwaway.p12
+          SIGNING_STORE_PASSWORD: throwaway
+          SIGNING_KEY_ALIAS: throwaway
+          SIGNING_KEY_PASSWORD: throwaway
+        run: |
+          keytool -genkeypair -storetype PKCS12 -keystore "$SIGNING_KEYSTORE_FILE" \
+            -storepass "$SIGNING_STORE_PASSWORD" -keypass "$SIGNING_KEY_PASSWORD" -alias "$SIGNING_KEY_ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
+          ./gradlew assembleRelease "-PversionCode=$(git rev-list --count HEAD)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: play-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          overwrite: true
+
+  play:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: phone
+            profile: pixel_6
+          - device: tablet
+            profile: Nexus 10 # 10.1", 1280x800 dp, lying on its long side
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: play-apk
+          path: build/release
+      - uses: ./.github/actions/emulator-smoke
+        with:
+          script: tools/ci/play.py
+          args: build/release/app-release.apk
+          profile: ${{ matrix.profile }}
+          artifact: play-${{ matrix.device }}
+          token: ${{ github.token }}

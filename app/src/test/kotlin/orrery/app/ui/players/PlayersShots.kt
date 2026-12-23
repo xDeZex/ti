@@ -3,6 +3,7 @@ package orrery.app.ui.players
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -56,13 +57,18 @@ class PlayersShots {
     @Test
     @Config(qualifiers = TABLET)
     fun tablet() {
-        show()
+        show(listOf("Alexandra", "Ben", "Christopher", "Dana", "Elisabeth", "Frederick", "Gabriella", "Henry"))
         compose.shoot("players-tablet")
+        compose.onAllNodesWithText("Add technology")[0].performScrollTo().performClick()
+        compose.onNodeWithText("Fleet Logistics").performScrollTo()
+        compose.shoot("players-tablet-research")
     }
 
-    private fun show() {
-        val factions = listOf("arborec", "hacan", "sol", "ghost", "xxcha", "yin")
-        val seats = defaultSeats(6).mapIndexed { index, seat -> seat.copy(faction = FactionId(factions[index])) }
+    private fun show(names: List<String> = defaultSeats(6).map { it.name }) {
+        val factions = listOf("arborec", "hacan", "sol", "ghost", "xxcha", "yin", "saar", "winnu")
+        val seats = defaultSeats(names.size).mapIndexed { index, seat ->
+            seat.copy(name = names[index], faction = FactionId(factions[index]))
+        }
         val play = Script(createGame(seats, BASE_GAME.copy(pok = true), ANNA)).apply {
             tech(SeatId(1), "gd")
             tech(SeatId(1), "cv2")

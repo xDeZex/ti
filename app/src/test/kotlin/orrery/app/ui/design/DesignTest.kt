@@ -1,6 +1,10 @@
 package orrery.app.ui.design
 
+import android.view.View
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -9,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -16,10 +21,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -28,8 +36,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import orrery.app.PHONE
+import orrery.app.PHONE_SIDEWAYS
 import orrery.app.TABLET
+import orrery.app.against
+import orrery.app.cover
 import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.SeatId
@@ -70,6 +82,36 @@ class DesignTest {
         compose.onNodeWithContentDescription("Fleet plus 1").assertWidthIsAtLeast(64.dp).assertHeightIsAtLeast(64.dp)
     }
 
+    /** Upright and turned a quarter, as the middle of the table view nests it. */
+    private fun expandedWays(): List<Boolean> {
+        val ways = mutableMapOf<Int, Boolean>()
+        show {
+            Box(Modifier.fillMaxSize()) {
+                for (turns in 0..1) {
+                    Rotated(turns, Modifier.matchParentSize()) {
+                        Window {
+                            ways[turns] =
+                                LocalExpanded.current
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        return ways.toSortedMap().values.toList()
+    }
+
+    @Test
+    fun `an upright phone is compact, also what is turned in it`() = assertEquals(listOf(false, false), expandedWays())
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun `a phone on its side is wide but too low for two panes`() = assertEquals(listOf(false, false), expandedWays())
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `a tablet is expanded, but not what is turned in it`() = assertEquals(listOf(true, false), expandedWays())
+
     @Test
     fun `the number pad types, deletes and clears`() {
         var value by mutableIntStateOf(0)
@@ -87,6 +129,38 @@ class DesignTest {
         assertEquals(4099, value)
         tap("Clear")
         assertEquals(0, value)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Measures the text for real.
+    fun `an undo label takes the width while there is nothing to redo`() {
+        var redo by mutableStateOf<String?>(null)
+        val undo = "Ben played Politics as a secondary"
+        show { UndoBar(undo, redo, {}, {}) }
+        val alone = compose.onNodeWithText("Undo: $undo").bounds().width
+        val room = compose.onRoot().bounds().width
+        assertTrue(alone > room / 2, "$alone of $room")
+        redo = "Anna ended the action phase"
+        compose.waitForIdle()
+        assertTrue(compose.onNodeWithText("Undo: $undo").bounds().width <= room / 2)
+        compose.onNodeWithText("Redo: $redo").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a page scrolls between the system bars, not under them`() {
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            OrreryTheme { Page { repeat(60) { QuietButton("Row $it", {}) } } }
+        }
+        compose.runOnIdle { view.cover(top = 100, bottom = 80) }
+        val height = compose.onRoot().bounds().height
+        for (row in listOf(30, 59, 0)) {
+            compose.onNodeWithText("Row $row").performScrollTo()
+            val seen = compose.onAllNodesWithText("Row", substring = true).fetchSemanticsNodes()
+                .map { it.boundsInRoot }.filter { it.height > 0 }
+            assertTrue(seen.minOf { it.top } >= 100 && seen.maxOf { it.bottom } <= height - 80, "$row: $seen")
+        }
     }
 
     @Test
@@ -156,5 +230,23 @@ class DesignTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `every player's mark stands out 3 to 1 on every ground, by night and by day`() {
+        val faint = mutableListOf<String>()
+        compose.setContent {
+            for (day in listOf(false, true)) {
+                OrreryTheme(day) {
+                    val colors = MaterialTheme.colorScheme
+                    val grounds = listOf(colors.background, colors.surfaceContainer, colors.surfaceContainerHighest)
+                    for (color in PlayerColor.entries) {
+                        val ratio = grounds.minOf { color.shade(day).against(it) }
+                        if (ratio < 3) faint += "$color, day $day: $ratio"
+                    }
+                }
+            }
+        }
+        compose.runOnIdle { assertEquals(emptyList(), faint) }
     }
 }

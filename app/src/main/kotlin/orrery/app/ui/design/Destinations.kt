@@ -19,14 +19,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
-/** The way around a game: a rail on the left of an expanded window, a bar at the bottom of a compact one. */
+/** The way around a game: a rail on the left where [LocalRail] says so, a bar at the bottom elsewhere. */
 @Composable
 fun Destinations(names: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        if (LocalExpanded.current) {
+        if (LocalRail.current) {
             Column(Modifier.width(120.dp).fillMaxHeight().padding(vertical = 16.dp), Arrangement.spacedBy(8.dp)) {
                 names.forEachIndexed { index, name ->
-                    Destination(name, index == selected, Modifier.fillMaxWidth().height(72.dp)) { onSelect(index) }
+                    // Less than its height where the window is too low for all of them.
+                    val place = Modifier.weight(1f, fill = false).fillMaxWidth().height(72.dp)
+                    Destination(name, index == selected, place) { onSelect(index) }
                 }
             }
         } else {

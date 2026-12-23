@@ -5,7 +5,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +42,6 @@ class SeatsShots {
         compose.setContent { Shell(app) }
         compose.shoot("seats-$device")
         compose.onNodeWithContentDescription("Setup checklist of player 1").performScrollTo().performClick()
-        compose.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/seats-checklist-$device.png")
+        compose.shoot("seats-checklist-$device", compose.onNode(isDialog()))
     }
 }

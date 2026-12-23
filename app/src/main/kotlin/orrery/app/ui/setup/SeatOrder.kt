@@ -23,8 +23,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import orrery.app.ui.design.touchTarget
 
 /** A row being dragged to another place in the table order. */
 internal class SeatDrag {
@@ -93,7 +93,7 @@ internal fun MoveControls(place: Int, rows: Int, drag: SeatDrag, onMove: (from: 
         }
     }
     Surface(
-        gesture.size(48.dp).semantics { contentDescription = "Drag player $number" },
+        gesture.size(touchTarget()).semantics { contentDescription = "Drag player $number" },
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
@@ -105,7 +105,7 @@ internal fun MoveControls(place: Int, rows: Int, drag: SeatDrag, onMove: (from: 
 private fun Step(sign: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     TextButton(
         onClick,
-        Modifier.size(48.dp).semantics { contentDescription = description },
+        Modifier.size(touchTarget()).semantics { contentDescription = description },
         enabled,
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
     ) {

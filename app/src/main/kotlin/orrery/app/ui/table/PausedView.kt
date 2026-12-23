@@ -30,7 +30,8 @@ internal fun PausedView(onAct: (Command) -> Unit) = Column(
     val type = MaterialTheme.typography
     Text(
         "Paused",
-        Modifier.fillMaxWidth(),
+        // The button first: in a low window the word would take all the height.
+        Modifier.weight(1f, fill = false).fillMaxWidth(),
         autoSize = TextAutoSize.StepBased(72.sp, 220.sp),
         maxLines = 1,
         style = type.displayLarge.copy(lineHeight = 1.em, textAlign = TextAlign.Center),

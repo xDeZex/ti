@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -22,7 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.SessionState
 import orrery.app.ui.design.LocalExpanded
-import orrery.app.ui.design.touchTarget
+import orrery.app.ui.design.tappable
 import orrery.game.log.Command
 import orrery.game.score.isOver
 
@@ -51,7 +50,7 @@ fun TimelineScreen(
         Text("Timeline", style = MaterialTheme.typography.headlineLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             tabs.forEach {
-                FilterChip(it == tab, { chosen = it }, { Text(it.label) }, Modifier.heightIn(min = touchTarget()))
+                FilterChip(it == tab, { chosen = it }, { Text(it.label) }, Modifier.tappable())
             }
         }
         val page = Modifier.weight(1f).widthIn(max = 720.dp)

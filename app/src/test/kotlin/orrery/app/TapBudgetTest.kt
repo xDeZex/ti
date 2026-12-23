@@ -1,0 +1,264 @@
+package orrery.app
+
+import android.content.res.Resources
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import orrery.game.SeatId
+import orrery.game.agenda.Choice
+import orrery.game.agenda.Vote
+import orrery.game.log.GameState
+import orrery.game.round.Phase
+import orrery.game.round.activeSeat
+import orrery.game.score.points
+import orrery.game.score.unrevealed
+import orrery.game.sheet.ownedTechs
+import orrery.game.sheet.techName
+import orrery.store.TableLook
+import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
+import orrery.testkit.BEN
+import orrery.testkit.CATALOG
+import orrery.testkit.Script
+import orrery.testkit.agendaPhase
+import orrery.testkit.game
+import orrery.testkit.openAgenda
+import orrery.testkit.tech
+
+/**
+ * The tap budgets of PLAN section 1, on a phone and (below) a tablet: from a state, an outcome in so many taps. A
+ * target that has to be scrolled to costs more than its tap, so every one must be whole on the screen as it is.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = PHONE)
+open class TapBudgetTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val device = Device()
+    private lateinit var app: AppState
+    private var taps = 0
+    private val tablet get() = Resources.getSystem().configuration.screenWidthDp >= 840
+
+    private val game: GameState get() = checkNotNull(app.session.state.value).game
+
+    private fun show(start: AppState) {
+        app = start
+        compose.setContent { Shell(app) }
+    }
+
+    protected fun show(play: Script, screen: Screen.InGame = Screen.Now) = show(device.start(play, screen))
+
+    private fun tap(target: SemanticsNodeInteraction) {
+        target.assertWhole().performClick()
+        taps++
+    }
+
+    private fun button(text: String) = compose.onNode(hasText(text) and hasClickAction() and !hasSetTextAction())
+
+    private fun tap(text: String) = tap(button(text))
+
+    private fun tapDescribed(description: String) =
+        tap(compose.onNode(hasContentDescription(description) and hasClickAction()))
+
+    /** What [moves] does takes exactly [budget] taps. */
+    private fun inTaps(budget: Int, moves: () -> Unit) {
+        taps = 0
+        moves()
+        compose.waitForIdle()
+        assertEquals(budget, taps, "taps")
+    }
+
+    /** Six seats, a card each in seat order, Anna's turn. */
+    private fun sixTurns(play: Script.() -> Unit = {}) = game(seats = 6, startIn = Phase.Strategy) {
+        pick(1, 2, 3, 4, 5, 6)
+        startActionPhase()
+        play()
+    }
+
+    @Test
+    fun `ending a turn is one tap`() {
+        show(sixTurns())
+        inTaps(1) { tap("End turn") }
+        assertEquals(BEN, game.activeSeat())
+    }
+
+    @Test
+    fun `ending a turn is one tap in the standing table view`() {
+        show(sixTurns(), Screen.Table)
+        inTaps(1) { tap("Next: Ben") }
+        assertEquals(BEN, game.activeSeat())
+    }
+
+    @Test
+    fun `ending a turn is one tap in the flat table view`() {
+        show(sixTurns(), Screen.Table)
+        compose.runOnIdle { app.chooseTable(TableLook(flat = true)) }
+        inTaps(1) { tap(if (tablet) "Next: Ben" else "Next") }
+        assertEquals(BEN, game.activeSeat())
+    }
+
+    @Test
+    fun `passing is one tap when no advice applies`() {
+        // Anna played the card a turn ago: passing in the same turn would be advised against.
+        show(
+            sixTurns {
+                play(1)
+                everyonesDone()
+                repeat(6) { endTurn() }
+            },
+        )
+        inTaps(1) { tap("Pass") }
+        assertEquals(setOf(ANNA), game.round.passed)
+        assertEquals(BEN, game.activeSeat())
+    }
+
+    @Test
+    fun `a strategy pick is one tap, whichever card`() {
+        show(game(seats = 6, startIn = Phase.Strategy))
+        val cards = game.setup.ruleset.strategyCards()
+        cards.forEach {
+            compose.onNodeWithContentDescription("${it.initiative} ${it.name}").assertWhole()
+        }
+        val last = cards.last()
+        inTaps(1) { tapDescribed("${last.initiative} ${last.name}") }
+        assertEquals(mapOf(last.id to ANNA), game.round.picks)
+    }
+
+    @Test
+    fun `everyone's done with the secondaries is one tap`() {
+        show(sixTurns { play(1) })
+        inTaps(1) { tap("Everyone's done") }
+        assertNull(game.round.strategicAction)
+        assertEquals(ANNA, game.activeSeat())
+    }
+
+    /** The status phase of the first round: two public objectives face up, six seats. */
+    protected fun statusWithObjectives(): Script {
+        val two = game(seats = 6).state.unrevealed().take(2)
+        return game(seats = 6) {
+            two.forEach { reveal(it.id) }
+            everyonePasses()
+        }
+    }
+
+    protected fun scoresInOneTap() {
+        val revealed = game.score.revealed.map { id -> game.setup.ruleset.objectives().single { it.id == id } }
+        val chips = revealed.flatMap { objective -> game.setup.seats.map { "${it.name}: ${objective.name}" } }
+        chips.forEach { compose.onNodeWithContentDescription(it).assertWhole() }
+        inTaps(1) { tapDescribed(chips.last()) }
+        assertEquals(revealed.last().vp, game.points(game.setup.seats.last().id))
+    }
+
+    @Test
+    fun `scoring a public objective is one tap on the score screen`() {
+        show(statusWithObjectives(), Screen.Score)
+        scoresInOneTap()
+    }
+
+    @Test
+    fun `casting a vote is three taps`() {
+        show(
+            game(seats = 6) {
+                agendaPhase()
+                openAgenda()
+            },
+        )
+        val voter = SeatId(1)
+        inTaps(3) {
+            tap(compose.onNode(hasText("For") and isSelectable()))
+            tap("3")
+            tap("Cast")
+        }
+        assertEquals(listOf(Vote(voter, Choice.For, 3)), checkNotNull(game.agenda.open).votes)
+    }
+
+    @Test
+    fun `undo and redo are one tap each from every screen of a game`() {
+        show(game(seats = 6, ruleset = BASE_GAME.copy(thundersEdge = true)) { endTurn() })
+        val screens = listOf(
+            Screen.Now,
+            Screen.Score,
+            Screen.Players,
+            Screen.Tools,
+            Screen.Seats,
+            Screen.Combat,
+            Screen.Reference,
+            Screen.Laws,
+            Screen.Timeline,
+            Screen.Frontier,
+            Screen.Table,
+        )
+        val looks = screens.map { it to TableLook() } + (Screen.Table to TableLook(flat = true))
+        for ((screen, look) in looks) {
+            compose.runOnIdle {
+                app.chooseTable(look)
+                app.navigator.switchTo(Screen.Now)
+                if (screen != Screen.Now) app.navigator.open(screen)
+            }
+            val here = "on $screen, $look"
+            inTaps(1) { tap("Undo: Anna ended turn") }
+            assertEquals(ANNA, game.activeSeat(), here)
+            inTaps(1) { tap("Redo: Anna ended turn") }
+            assertEquals(BEN, game.activeSeat(), here)
+            assertEquals(screen, app.navigator.current)
+        }
+    }
+
+    @Test
+    fun `any seat's technologies are two taps from Now`() {
+        val tech = CATALOG.technologies.first { it.factionId == null && it.current }.id
+        show(sixTurns { (0..5).forEach { tech(SeatId(it), tech.value) } })
+        val name = game.techName(tech)
+        for (seat in game.setup.seats) {
+            assertEquals(listOf(tech), game.ownedTechs(seat.id).toList())
+            compose.runOnIdle { app.navigator.switchTo(Screen.Now) }
+            inTaps(if (tablet && seat.id.index < 2) 1 else 2) {
+                tap(compose.onNode(hasText("Players") and isSelectable()))
+                when {
+                    !tablet -> tap(compose.onNode(hasText(seat.name) and hasClickAction()))
+                    seat.id.index >= 2 -> tapDescribed("Left: ${seat.name}")
+                }
+            }
+            compose.onNodeWithContentDescription("${seat.name} has $name").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `a six-seat game is created with the defaults in under 20 taps`() {
+        show(device.start())
+        taps = 0
+        tap("New game")
+        tap("Start")
+        assertTrue(taps < 20, "$taps taps")
+        assertEquals(Screen.Now, app.navigator.current)
+        assertEquals(6, game.setup.seats.size)
+        assertEquals(10, game.setup.ruleset.config.vpTarget)
+        assertEquals(Phase.Strategy, game.round.phase)
+    }
+}
+
+/** The same budgets on a tablet, where the score also stands beside Now. */
+@Config(qualifiers = TABLET)
+class TapBudgetTabletTest : TapBudgetTest() {
+    @Test
+    fun `scoring a public objective is one tap from Now in the status phase`() {
+        show(statusWithObjectives())
+        scoresInOneTap()
+    }
+}
