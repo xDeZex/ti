@@ -222,6 +222,7 @@ What a picture does not tell:
 - **Combat:** the sides are asked before the units, and the result is in view at every scroll position.
 - **Combat, the way to a battle** stands in the result: the odds and playing it out are two answers to the same question. On a phone on its side it is beside the odds, so that the sides still show below.
 - **Battle, whose loss:** which ships are lost is a decision of play. The app chooses nothing, in Fast either; "Suggest" fills in an answer and still waits for the brass. Only where the hits take everything that side has is it filled in from the start.
+- **Battle, a ship's fate:** taps lead a ship through what can become of it, and each says how many hits it takes. A ship that can sustain may also be given up unhurt, for one hit instead of two; that is the last choice, because it wastes a hit the fleet could have taken. TalkBack says the fate in full, and what the next tap does.
 - **Battle, the dice:** a phone has the dice of one side open, those thrown last, and one line for the other; both sides' dice and the ships do not fit. More than a dozen dice close while hits are placed. Dice lie until the next roll and say "from round 1" once the round has moved on.
 - **Battle, the suspense:** while dice tumble nothing gives the outcome away: no hit count, no next round, no ending, no brass. "Show all" stands where the brass was.
 - **Battle, a step back** gives the same dice again, so it corrects a slip and never buys a better roll. "Start over" and "Fight again" can be stepped back from as well (R13).

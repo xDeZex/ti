@@ -4,14 +4,16 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -134,25 +136,29 @@ private fun Pips(squad: Squad) {
     }
 }
 
-/** The ships of a [squad] for their owner to say what becomes of each. What the hits change has the outline. */
+/**
+ * The ships of a [squad] for their owner to say what becomes of each. One that takes hits has the outline and says how
+ * many: a ship that is lost without sustaining takes one, and another that sustains first takes two.
+ */
 @Composable
 private fun Ships(side: Side, squad: Squad, losing: Losing, onLosing: (Losing) -> Unit) = FlowRow(
     horizontalArrangement = Arrangement.spacedBy(8.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     squad.ships.zip(squad.after(losing.losses).ships).forEachIndexed { index, (ship, then) ->
+        val fate = losing.fate(ship)
+        val chosen = fate != Fate.Spared
         val next = losing.next(squad, ship)
-        val gone = ship.state == ShipState.Lost
-        val chosen = then != ship
+        val able = squad.card.abilities.sustainDamage && ship.state == ShipState.Whole
         val name = "${side.label} ${squad.card.name} ${index + 1}"
-        val tile = if (gone) {
+        val tile = if (ship.state == ShipState.Lost) {
             Modifier.clearAndSetSemantics { contentDescription = "$name: lost" }
         } else {
             Modifier.tile(chosen)
-                .clickable(enabled = next != losing, role = Role.Button) { onLosing(next) }
+                .clickable(next != losing, next.fate(ship).act(able), Role.Button) { onLosing(next) }
                 .semantics {
                     contentDescription = name
-                    stateDescription = then.state.said(chosen)
+                    stateDescription = fate.said(able) ?: ship.state.word
                     selected = chosen
                 }
         }
@@ -161,23 +167,36 @@ private fun Ships(side: Side, squad: Squad, losing: Losing, onLosing: (Losing) -
             Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             Alignment.CenterHorizontally,
         ) {
-            Pip(then.state, Modifier.size(20.dp))
-            Box(contentAlignment = Alignment.Center) {
-                val type = MaterialTheme.typography.bodySmall
-                // As wide as the longest word, so that a tap moves no ship.
-                Text(LONGEST, Modifier.alpha(0f).clearAndSetSemantics {}, style = type)
-                Text(then.state.said(chosen), style = type)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pip(then.state, Modifier.size(20.dp))
+                if (chosen) Text(hitsText(fate.hits), style = MaterialTheme.typography.bodySmall)
+            }
+            Text(if (fate == Fate.Sustains) "sustains" else then.state.word, style = MaterialTheme.typography.bodySmall)
+            // As wide as the widest it can say, so that a tap moves no ship.
+            Row(Modifier.height(0.dp).alpha(0f).clearAndSetSemantics {}) {
+                Spacer(Modifier.width(24.dp))
+                Text(hitsText(2), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
 }
 
-private const val LONGEST = "damaged"
+private val ShipState.word get() = name.lowercase()
 
-private fun ShipState.said(chosen: Boolean) = when (this) {
-    ShipState.Whole -> "whole"
-    ShipState.Damaged -> if (chosen) "sustains" else "damaged"
-    ShipState.Lost -> "lost"
+/** In full, for who hears it. [able] is whether the ship could sustain. */
+private fun Fate.said(able: Boolean): String? = when (this) {
+    Fate.Spared -> null
+    Fate.Sustains -> "sustains, takes 1 hit"
+    Fate.SustainsAndLost -> "sustains and is lost, takes 2 hits"
+    Fate.Lost -> if (able) "lost without sustaining, takes 1 hit" else "lost, takes 1 hit"
+}
+
+/** What a tap that leads here does. */
+private fun Fate.act(able: Boolean): String = when (this) {
+    Fate.Spared -> "spare it"
+    Fate.Sustains -> "sustain a hit"
+    Fate.SustainsAndLost -> "sustain a hit and lose it to another"
+    Fate.Lost -> if (able) "lose it without sustaining" else "lose it"
 }
 
 @Composable

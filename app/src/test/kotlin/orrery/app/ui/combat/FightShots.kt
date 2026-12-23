@@ -130,11 +130,15 @@ class FightShots {
         compose.shoot(name)
     }
 
-    /** One ship sustains, and one hit is left. */
+    /** Of five hits one ship sustains one, one takes two, one is given up for a single one. */
     private fun choosing(name: String) {
-        course = Course(checkNotNull(fleets.fight(CATALOG, seed = 3)).roll().roll())
+        course = (0L..5_000L).firstNotNullOf { seed ->
+            fleets.fight(CATALOG, seed)?.roll()?.roll()?.takeIf { it.step == FightStep.TakeHits(Side.Attacker, 5) }
+        }.let(::Course)
         show()
-        compose.tapDescribed("Attacker Super Dreadnought II 1")
+        compose.tapDescribed("Attacker [0.0.1] 1")
+        repeat(2) { compose.tapDescribed("Attacker Super Dreadnought II 1") }
+        repeat(3) { compose.tapDescribed("Attacker Super Dreadnought II 2") }
         compose.shoot(name)
     }
 

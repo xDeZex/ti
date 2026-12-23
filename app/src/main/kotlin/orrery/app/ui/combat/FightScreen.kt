@@ -151,9 +151,14 @@ private fun Battle(
 
             is Moment.Rolling -> "${moment.side.label} rolls"
 
-            is Moment.Hit ->
-                "${moment.side.label}: " +
-                    if (losing.left > 0) "${hitsText(losing.left)} to place" else "all hits placed"
+            is Moment.Hit -> "${moment.side.label}: " + when {
+                losing.left == 0 -> "all hits placed"
+
+                // Ships that could have sustained were given up.
+                fight.accepts(losing.losses) -> "every ship lost, ${hitsText(losing.left)} left over"
+
+                else -> "${hitsText(losing.left)} to place"
+            }
 
             is Moment.Over -> null
         },
