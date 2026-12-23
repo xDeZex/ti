@@ -1,0 +1,320 @@
+package orrery.app.update
+
+import java.net.UnknownHostException
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import okio.Buffer
+import okio.ByteString
+import okio.ByteString.Companion.encodeUtf8
+import okio.ByteString.Companion.toByteString
+import okio.ForwardingSource
+import okio.Path
+import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
+import org.junit.After
+import org.junit.Test
+import orrery.store.Http
+import orrery.store.SettingsFile
+import orrery.testkit.FakeClock
+import orrery.testkit.FakeHttp
+
+private const val HOUR = 60 * 60 * 1000L
+private const val INSTALLED = 56
+
+class UpdaterTest {
+    private val clock = FakeClock(time = 1000 * HOUR)
+    private val http = FakeHttp()
+    private val files = FakeFileSystem()
+    private val directory = "/cache/update".toPath()
+    private val settings = SettingsFile(files, "/files/settings.json".toPath())
+    private val installer = FakeInstaller()
+
+    private inner class FakeInstaller : Installer {
+        var allowed = true
+        var settingsOpened = false
+        var failure: String? = null
+        val installed = mutableListOf<ByteString>()
+
+        override fun mayInstall() = allowed
+
+        override fun openSettings() {
+            settingsOpened = true
+        }
+
+        override suspend fun install(apk: Path): String? {
+            installed += files.read(apk) { readByteString() }
+            return failure
+        }
+    }
+
+    /** A new one is a restarted app. */
+    private fun updater(
+        installed: Int = INSTALLED,
+        http: Http = this.http,
+        io: CoroutineContext = EmptyCoroutineContext,
+    ) = Updater(installed, http, clock, settings, files, directory, installer, io)
+
+    private fun publish(release: Release, apk: ByteString = APK) {
+        http.respond(LATEST_RELEASE_URL, Json.encodeToString(release).encodeUtf8())
+        http.respond(release.apkUrl, apk)
+    }
+
+    private fun goOffline() = http.fail(LATEST_RELEASE_URL, UnknownHostException("github.com"))
+
+    @After
+    fun closesEveryFile() = files.checkNoOpenFiles()
+
+    // Checking
+
+    @Test
+    fun `offers a newer release`() = runTest {
+        publish(release(57))
+        val updater = updater()
+        updater.check()
+        assertEquals(UpdateState.Available(release(57)), updater.state.value)
+    }
+
+    @Test
+    fun `is up to date with the same or an older release`() = runTest {
+        for (version in listOf(INSTALLED, INSTALLED - 1)) {
+            publish(release(version))
+            val updater = updater()
+            updater.check()
+            assertEquals(UpdateState.UpToDate, updater.state.value)
+        }
+    }
+
+    @Test
+    fun `an asked check offline gives the reason and does not count as a check`() = runTest {
+        goOffline()
+        val updater = updater()
+        updater.check()
+        assertEquals(UpdateState.Failed("The check failed: no connection to GitHub.", null), updater.state.value)
+        assertEquals(0, settings.read().lastUpdateCheck)
+    }
+
+    @Test
+    fun `an asked check that fails takes back an earlier up to date`() = runTest {
+        publish(release(INSTALLED))
+        val updater = updater()
+        updater.check()
+        goOffline()
+        updater.check()
+        assertIs<UpdateState.Failed>(updater.state.value)
+    }
+
+    @Test
+    fun `an asked check says when the description is malformed`() = runTest {
+        http.respond(LATEST_RELEASE_URL, "{\"versionCode\":".encodeUtf8())
+        val updater = updater()
+        updater.check()
+        assertEquals(
+            UpdateState.Failed("The check failed: the release description is unreadable.", null),
+            updater.state.value,
+        )
+    }
+
+    // Starting
+
+    @Test
+    fun `a start offline is silent and the next start tries again`() = runTest {
+        goOffline()
+        val updater = updater()
+        updater.start()
+        assertEquals(UpdateState.Idle, updater.state.value)
+        updater.start()
+        assertEquals(2, http.requests.size)
+    }
+
+    @Test
+    fun `a start checks again only when the last check is over 24 hours old`() = runTest {
+        publish(release(INSTALLED))
+        updater().start()
+        assertEquals(clock.time, settings.read().lastUpdateCheck)
+
+        clock.time += 24 * HOUR
+        updater().start()
+        assertEquals(1, http.requests.size)
+
+        clock.time += 1
+        updater().start()
+        assertEquals(2, http.requests.size)
+    }
+
+    @Test
+    fun `a start checks when the clock was set back`() = runTest {
+        publish(release(INSTALLED))
+        updater().start()
+        clock.time -= HOUR
+        updater().start()
+        assertEquals(2, http.requests.size)
+    }
+
+    @Test
+    fun `an asked check does not wait 24 hours`() = runTest {
+        publish(release(INSTALLED))
+        val updater = updater()
+        updater.start()
+        updater.check()
+        assertEquals(2, http.requests.size)
+    }
+
+    @Test
+    fun `a restarted app still shows the offer, also offline`() = runTest {
+        publish(release(57))
+        updater().start()
+        goOffline()
+        clock.time += 25 * HOUR
+        val restarted = updater()
+        restarted.start()
+        assertEquals(UpdateState.Available(release(57)), restarted.state.value)
+    }
+
+    @Test
+    fun `the updated app forgets the offer and its files`() = runTest {
+        publish(release(57))
+        updater().start()
+        val updated = updater(installed = 57)
+        updated.start()
+        assertEquals(UpdateState.Idle, updated.state.value)
+        assertFalse(files.exists(directory))
+    }
+
+    @Test
+    fun `a check asked for during a silent one gets its answer`() = runTest {
+        goOffline()
+        val updater = updater(io = StandardTestDispatcher(testScheduler))
+        val start = launch { updater.start() }
+        val check = launch { updater.check() }
+        start.join()
+        check.join()
+        assertIs<UpdateState.Failed>(updater.state.value)
+        assertEquals(1, http.requests.size)
+    }
+
+    // Updating
+
+    @Test
+    fun `installs the verified download and removes it`() = runTest {
+        publish(release(57))
+        val updater = updater()
+        updater.check()
+        updater.update()
+        assertEquals(listOf(APK), installer.installed)
+        assertEquals(UpdateState.Installing(release(57)), updater.state.value)
+        assertNoApkLeft()
+    }
+
+    @Test
+    fun `installs the offered release although a newer one is out`() = runTest {
+        publish(release(57))
+        val updater = updater()
+        updater.check()
+        publish(release(58, "even newer".encodeUtf8()), "even newer".encodeUtf8())
+        updater.update()
+        assertEquals(listOf(APK), installer.installed)
+    }
+
+    @Test
+    fun `reports progress`() = runTest {
+        val apk = ByteArray(256 * 1024) { it.toByte() }.toByteString()
+        publish(release(57, apk), apk)
+        lateinit var updater: Updater
+        val seen = mutableListOf<UpdateState>()
+        val watched = Http { url ->
+            object : ForwardingSource(http.get(url)) {
+                override fun read(sink: Buffer, byteCount: Long): Long {
+                    seen += updater.state.value
+                    return super.read(sink, byteCount)
+                }
+            }
+        }
+        updater = updater(http = watched)
+        updater.check()
+        updater.update()
+        val percents = seen.filterIsInstance<UpdateState.Downloading>().map { it.percent }
+        assertEquals(0, percents.first())
+        assertEquals(100, percents.last())
+        assertEquals(percents.sorted(), percents)
+        assertTrue(percents.any { it in 1..99 }, "$percents")
+    }
+
+    @Test
+    fun `refuses a download with the wrong hash`() = runTest {
+        refuses("not the new one".encodeUtf8(), "The download failed: the file is not the published one.")
+    }
+
+    @Test
+    fun `refuses a download that is too short or too long`() = runTest {
+        refuses(APK.substring(1), "The download failed: the file has the wrong size.")
+        refuses((APK.utf8() + "!").encodeUtf8(), "The download failed: the file has the wrong size.")
+    }
+
+    private suspend fun refuses(apk: ByteString, reason: String) {
+        publish(release(57), apk)
+        val updater = updater()
+        updater.check()
+        updater.update()
+        assertEquals(UpdateState.Failed(reason, release(57)), updater.state.value)
+        assertEquals(emptyList(), installer.installed)
+        assertNoApkLeft()
+    }
+
+    @Test
+    fun `a failed download can be tried again`() = runTest {
+        publish(release(57))
+        http.fail(release(57).apkUrl, UnknownHostException("github.com"))
+        val updater = updater()
+        updater.check()
+        updater.update()
+        assertEquals(
+            UpdateState.Failed("The download failed: no connection to GitHub.", release(57)),
+            updater.state.value,
+        )
+
+        publish(release(57))
+        updater.update()
+        assertEquals(listOf(APK), installer.installed)
+    }
+
+    @Test
+    fun `a failed installation gives Android's reason and can be tried again`() = runTest {
+        publish(release(57))
+        installer.failure = "The installation was cancelled."
+        val updater = updater()
+        updater.check()
+        updater.update()
+        assertEquals(UpdateState.Failed("The installation was cancelled.", release(57)), updater.state.value)
+        assertNoApkLeft()
+
+        installer.failure = null
+        updater.update()
+        assertEquals(UpdateState.Installing(release(57)), updater.state.value)
+    }
+
+    @Test
+    fun `without permission to install it opens the setting before downloading`() = runTest {
+        publish(release(57))
+        installer.allowed = false
+        val updater = updater()
+        updater.check()
+        updater.update()
+        assertTrue(installer.settingsOpened)
+        assertEquals(release(57), assertIs<UpdateState.Failed>(updater.state.value).release)
+        assertFalse(release(57).apkUrl in http.requests)
+
+        installer.allowed = true
+        updater.update()
+        assertEquals(listOf(APK), installer.installed)
+    }
+
+    private fun assertNoApkLeft() = assertEquals(emptyList(), files.list(directory).filter { it.name.endsWith(".apk") })
+}

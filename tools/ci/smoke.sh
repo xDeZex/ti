@@ -1,0 +1,235 @@
+#!/usr/bin/env bash
+# The release on a booted emulator, driven through the screen.
+#   smoke.sh install CODE APK   before publishing: APK over the previous release, starts and shows its version
+#   smoke.sh update CODE        after publishing: the previous release updates itself to CODE from GitHub
+# Needs adb with one device, gh logged in, GITHUB_REPOSITORY. Screenshots, logcat and result.txt go to
+# $SMOKE_OUT (default build/smoke), also on failure.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+usage="usage: smoke.sh install CODE APK | update CODE"
+mode=${1:?$usage} code=${2:?$usage}
+pkg=io.github.xdezex.orrery
+activity=orrery.app.MainActivity
+repo=${GITHUB_REPOSITORY:?}
+out=${SMOKE_OUT:-build/smoke}
+mkdir -p "$out"
+ui=$out/ui.xml
+work=$(mktemp -d)
+shots=0
+crashes_before=0
+
+say() { echo "smoke: $*"; echo "$*" >> "$out/result.txt"; }
+# record: a finding a person wants to see without opening the log.
+record() {
+    say "$*"
+    echo "::notice title=Smoke $mode::$*"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "- $*" >> "$GITHUB_STEP_SUMMARY"; fi
+}
+die() {
+    say "FAILED: $*"
+    echo "::error title=Smoke $mode::$*"
+    exit 1
+}
+
+shot() {
+    shots=$((shots + 1))
+    adb exec-out screencap -p > "$out/$(printf %02d "$shots")-$1.png" || say "no screenshot for $1"
+}
+
+finish() {
+    local rc=$?
+    trap - EXIT
+    set +e
+    [ "$rc" -eq 0 ] || shot failure
+    adb logcat -b all -d > "$out/logcat.txt" 2>&1
+    rm -rf "$work"
+    exit "$rc"
+}
+trap finish EXIT
+
+# dump: the active window into $ui. Fails now and then while something moves, so callers poll.
+dump() {
+    rm -f "$ui"
+    adb shell 'rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml' > /dev/null 2>&1 || return 1
+    adb exec-out cat /sdcard/ui.xml > "$ui" 2> /dev/null
+}
+on_screen() {
+    local texts
+    texts=$(python3 "$here/ui.py" texts "$ui" 2>&1) || true
+    echo "${texts:-(no text)}" | paste -sd '|' | sed 's/|/ | /g'
+}
+
+# seen TEXT [SECONDS]: wait for the exact text; its centre is then in $at.
+seen() {
+    local deadline=$((SECONDS + ${2:-60}))
+    while :; do
+        if dump && at=$(python3 "$here/ui.py" find "$ui" "$1"); then return 0; fi
+        [ "$SECONDS" -lt "$deadline" ] || return 1
+        sleep 1
+    done
+}
+expect() {
+    seen "$@" || die "expected \"$1\" within ${2:-60} s; on screen: $(on_screen)"
+    say "saw \"$1\""
+}
+tap() {
+    expect "$@"
+    # shellcheck disable=SC2086 # two numbers
+    adb shell input tap $at
+}
+
+version_code() {
+    local info
+    info=$(adb shell dumpsys package "$pkg")
+    sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' <<<"$info" | head -n 1
+}
+expect_code() {
+    local installed
+    installed=$(version_code)
+    [ "$installed" = "$1" ] || die "expected version code $1 installed, found '$installed'"
+    say "dumpsys: version code $installed"
+}
+
+# crashes: how often the app has crashed since boot, Java or native.
+crashes() {
+    local log
+    log=$(adb logcat -b crash -d)
+    grep -cE "Process: $pkg(,|\$)|>>> $pkg <<<" <<<"$log" || true
+}
+start() {
+    crashes_before=$(crashes)
+    adb shell am start -W -n "$pkg/$activity" > /dev/null
+}
+expect_alive() {
+    [ "$(crashes)" -eq "$crashes_before" ] || die "$pkg crashed; see logcat.txt. On screen: $(on_screen)"
+    adb shell pidof "$pkg" > /dev/null || die "$pkg is not running. On screen: $(on_screen)"
+}
+
+fetch_previous() {
+    gh release download "$1" --repo "$repo" --pattern orrery.apk --dir "$work"
+    say "previous release: $1"
+}
+
+install_over_previous() {
+    local apk=$1 previous
+    previous=$("$here/previous-release.sh" "$code")
+    if [ -n "$previous" ]; then
+        fetch_previous "$previous"
+        adb install "$work/orrery.apk"
+        start
+        # A broken published release must not stop the release that repairs it.
+        if seen "Version 0.${previous#v}"; then
+            say "previous release runs"
+        else
+            echo "::warning title=Smoke install::$previous does not show its version; on screen: $(on_screen)"
+        fi
+        shot "previous-$previous"
+        adb shell am force-stop "$pkg"
+    else
+        record "No previous release: v$code is installed fresh, not over an older one."
+    fi
+
+    adb install -r "$apk"
+    expect_code "$code"
+    start
+    expect "Version 0.$code"
+    # From the catalog: the data files survived R8 and packaging.
+    expect "Leadership"
+    shot "new-v$code"
+    expect_alive
+    record "v$code starts${previous:+ after installing over $previous}."
+}
+
+# The published update.json, read as the app reads it. GitHub may serve the old one for a moment.
+expect_published() {
+    local url=https://github.com/$repo/releases/latest/download/update.json found='' deadline=$((SECONDS + 120))
+    while :; do
+        found=$(curl -fsSL "$url" | jq -r .versionCode) || found=''
+        [ "$found" != "$code" ] || return 0
+        [ "$SECONDS" -lt "$deadline" ] || die "$url offers version code '$found', expected $code"
+        sleep 5
+    done
+}
+
+# Until the installed version code is $code. Answers Android's own question if it comes, and records that.
+follow_update() {
+    local deadline=$((SECONDS + 240)) asked=no last='' now button
+    while [ "$(version_code)" != "$code" ]; do
+        [ "$SECONDS" -lt "$deadline" ] || die "v$code was not installed within 240 s; on screen: $(on_screen)"
+        dump || continue
+        now=$(on_screen)
+        if [ "$now" != "$last" ]; then
+            say "screen: $now"
+            last=$now
+        fi
+        if python3 "$here/ui.py" find "$ui" "Try again" > /dev/null; then
+            die "the app reports a failed update; on screen: $now"
+        fi
+        for button in Update Install Continue; do
+            at=$(python3 "$here/ui.py" find "$ui" "$button" packageinstaller) || continue
+            asked=yes
+            shot "android-asks"
+            say "Android asks; tapping \"$button\""
+            # shellcheck disable=SC2086 # two numbers
+            adb shell input tap $at
+            sleep 2
+            break
+        done
+    done
+    record "Android asked before installing the update: $asked."
+}
+
+update_from_previous() {
+    local previous old_pid new_pid
+    previous=$("$here/previous-release.sh" "$code")
+    if [ -z "$previous" ]; then
+        record "Skipped: no release before v$code, so there is nothing to update from."
+        return
+    fi
+    expect_published
+    fetch_previous "$previous"
+    adb install "$work/orrery.apk"
+    # On a real device its user allows this once by hand, in Settings: "Install unknown apps", Orrery.
+    adb shell appops set "$pkg" REQUEST_INSTALL_PACKAGES allow
+
+    start
+    expect "Version 0.${previous#v}"
+    expect_code "${previous#v}"
+    shot "previous-$previous"
+    # Found by the app's own check on its first start.
+    tap "Update available: 0.$code" 90
+    expect "Update to 0.$code"
+    shot "update-offered"
+    expect_alive
+    old_pid=$(adb shell pidof "$pkg")
+    tap "Update to 0.$code"
+    shot "update-tapped"
+    follow_update
+    shot "installed"
+
+    new_pid=$(adb shell pidof "$pkg") || new_pid=''
+    if [ "$new_pid" = "$old_pid" ]; then
+        say "the old process is still running"
+    else
+        say "the old process was replaced (now: ${new_pid:-none}); starting the app again"
+        start
+    fi
+    expect "Version 0.$code"
+    expect_code "$code"
+    shot "updated-v$code"
+    expect_alive
+    record "$previous updated itself to v$code from GitHub."
+}
+
+: > "$out/result.txt"
+adb wait-for-device
+adb logcat -G 16M
+# A slow runner makes System UI "not respond"; that dialog would cover the app.
+adb shell settings put global hide_error_dialogs 1
+
+case $mode in
+    install) install_over_previous "${3:?$usage}" ;;
+    update) update_from_previous ;;
+    *) die "$usage" ;;
+esac
+say "passed"

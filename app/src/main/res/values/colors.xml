@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only what Android draws before Compose does: the icon and the launch window. The theme is in ui/design/Theme.kt. -->
+<resources>
+    <color name="ink">#0E1116</color>
+    <color name="brass">#D9A441</color>
+</resources>

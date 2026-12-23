@@ -1,0 +1,42 @@
+name: Emulator smoke
+description: Runs tools/ci/smoke.sh on a fresh emulator and uploads its screenshots and logcat.
+inputs:
+  args:
+    description: Arguments for smoke.sh
+    required: true
+  artifact:
+    description: Name of the uploaded artifact
+    required: true
+  token:
+    description: Token for reading releases
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Allow KVM
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+          sudo tee /etc/udev/rules.d/99-kvm.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    # The action runs each line of `script` in a shell of its own, so everything is in smoke.sh.
+    - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        SMOKE_OUT: ${{ runner.temp }}/smoke
+      with:
+        api-level: 36
+        target: google_apis
+        arch: x86_64
+        profile: pixel_7a
+        cores: 4
+        ram-size: 4096M
+        script: tools/ci/smoke.sh ${{ inputs.args }}
+    - if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.artifact }}
+        path: ${{ runner.temp }}/smoke
+        if-no-files-found: warn
+        overwrite: true # by a re-run

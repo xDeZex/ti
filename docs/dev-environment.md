@@ -93,6 +93,6 @@ Differences from real devices: no vendor skin or taskbar on the tablet, software
 
 ## Projects
 
-Proven version set: _to be filled in_ (the intended set is in [PLAN.md](PLAN.md) section 8). Kotlin is built into AGP 9, so there is no `org.jetbrains.kotlin.android` plugin.
+The version set is pinned in `gradle/libs.versions.toml`: Kotlin 2.4.21, AGP 9.3.3, Gradle 9.7.0, compile and target SDK 36, Compose BOM 2026.06.01, Robolectric 4.18.1, Roborazzi 1.82.0. Later Compose BOMs require compile SDK 37. Kotlin is built into AGP 9, so there is no `org.jetbrains.kotlin.android` plugin.
 
 `gradle.sh` sets the heap (2 GB, Kotlin in-process), `--max-workers=4` and `--no-daemon` itself, overriding the project's `gradle.properties`. Do not raise the test JVMs' heap or `maxParallelForks` in the build files.

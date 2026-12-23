@@ -1,0 +1,175 @@
+package orrery.app.update
+
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import okio.FileSystem
+import okio.HashingSource
+import okio.IOException
+import okio.Path
+import okio.buffer
+import orrery.store.Clock
+import orrery.store.Http
+import orrery.store.SettingsFile
+
+private const val CHECK_INTERVAL = 24 * 60 * 60 * 1000L
+private const val CHUNK = 64 * 1024L
+
+/**
+ * Finds, downloads and installs newer releases.
+ *
+ * Call it from one thread; blocking work moves to [io].
+ *
+ * @param directory holds only the updater's files and is deleted when there is nothing to offer
+ */
+class Updater(
+    private val installedVersion: Int,
+    private val http: Http,
+    private val clock: Clock,
+    private val settings: SettingsFile,
+    private val fileSystem: FileSystem,
+    private val directory: Path,
+    private val installer: Installer,
+    private val io: CoroutineContext,
+) {
+    private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val state: StateFlow<UpdateState> = _state.asStateFlow()
+
+    /** The offer survives a restart, which the daily check alone would hide until the next day. */
+    private val offer = directory / "offer.json"
+    private val apk = directory / "update.apk"
+
+    private var looking = false
+
+    /** Someone is waiting for the answer, so a failure must be told. */
+    private var asked = false
+
+    /** For every app start: shows the known offer and checks once a day. Silent when that fails. */
+    suspend fun start() {
+        if (looking || installingOrDownloading()) return
+        looking = true
+        try {
+            val (known, due) = withContext(io) { knownOffer() to checkIsDue() }
+            if (known != null && _state.value == UpdateState.Idle) _state.value = UpdateState.Available(known)
+            if (due || asked) look()
+        } finally {
+            looking = false
+            asked = false
+        }
+    }
+
+    /** For the user's request: always ends in an answer or a reason. */
+    suspend fun check() {
+        if (installingOrDownloading()) return
+        asked = true
+        _state.value = UpdateState.Checking
+        if (looking) return // the running check now answers the user
+        looking = true
+        try {
+            look()
+        } finally {
+            looking = false
+            asked = false
+        }
+    }
+
+    /** Downloads and installs the release on offer. */
+    suspend fun update() {
+        val release = _state.value.release ?: return
+        if (installingOrDownloading()) return
+        if (!installer.mayInstall()) {
+            _state.value =
+                UpdateState.Failed("Allow this app to install apps in Android's settings, then try again.", release)
+            installer.openSettings()
+            return
+        }
+        _state.value = UpdateState.Downloading(release, 0)
+        val failure = try {
+            withContext(io) { download(release) }
+            _state.value = UpdateState.Installing(release)
+            installer.install(apk)
+        } catch (e: IOException) {
+            "The download failed: ${reason(e)}."
+        } finally {
+            withContext(io) { fileSystem.delete(apk) }
+        }
+        if (failure != null) _state.value = UpdateState.Failed(failure, release)
+    }
+
+    private fun installingOrDownloading() =
+        _state.value is UpdateState.Downloading || _state.value is UpdateState.Installing
+
+    private suspend fun look() {
+        val before = _state.value
+        val result = try {
+            withContext(io) { fetchOffer() }?.let(UpdateState::Available) ?: UpdateState.UpToDate
+        } catch (e: IOException) {
+            UpdateState.Failed("The check failed: ${reason(e)}.", release = null)
+        }
+        val silent = !asked && result is UpdateState.Failed
+        val overtaken = !asked && _state.value != before
+        if (!silent && !overtaken) _state.value = result
+    }
+
+    private fun checkIsDue(): Boolean =
+        clock.now() - settings.read().lastUpdateCheck !in 0..CHECK_INTERVAL // below 0 the clock was set back
+
+    /** The newest release if it is newer than this app. */
+    private fun fetchOffer(): Release? {
+        val text = http.get(LATEST_RELEASE_URL).buffer().use { it.readUtf8() }
+        val release = Release.parse(text)
+        if (release.versionCode > installedVersion) {
+            fileSystem.createDirectories(directory)
+            fileSystem.write(offer) { writeUtf8(text) }
+        } else {
+            fileSystem.deleteRecursively(directory)
+        }
+        settings.write(settings.read().copy(lastUpdateCheck = clock.now()))
+        return release.takeIf { it.versionCode > installedVersion }
+    }
+
+    private fun knownOffer(): Release? = try {
+        val known = Release.parse(fileSystem.read(offer) { readUtf8() })
+        if (known.versionCode > installedVersion) {
+            known
+        } else { // this app is the update
+            fileSystem.deleteRecursively(directory)
+            null
+        }
+    } catch (_: IOException) { // none, or damaged: the next check writes it again
+        null
+    }
+
+    private fun download(release: Release) {
+        fileSystem.createDirectories(directory)
+        val body = HashingSource.sha256(http.get(release.apkUrl))
+        var size = 0L
+        body.use {
+            fileSystem.write(apk) {
+                while (size <= release.size) {
+                    val count = body.read(buffer, CHUNK)
+                    if (count == -1L) break
+                    emitCompleteSegments()
+                    size += count
+                    val percent = (size * 100 / release.size).toInt().coerceAtMost(100)
+                    _state.value = UpdateState.Downloading(release, percent)
+                }
+            }
+        }
+        if (size != release.size) throw IOException("the file has the wrong size")
+        if (body.hash.hex() != release.sha256.lowercase()) throw IOException("the file is not the published one")
+    }
+}
+
+private fun reason(e: IOException): String = when (e) {
+    is UnknownHostException, is ConnectException, is NoRouteToHostException, is SocketTimeoutException ->
+        "no connection to GitHub"
+
+    else -> e.message ?: "unknown error"
+}
