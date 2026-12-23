@@ -43,7 +43,8 @@ fun OrreryApp(
     val session by app.session.state.collectAsState()
     BackHandler(enabled = navigator.canGoBack, onBack = navigator::back)
 
-    when (val screen = navigator.current) {
+    // Android closes the app when it has installed the update, so no game can be opened until then.
+    when (val screen = if (update is UpdateState.Installing) Screen.About else navigator.current) {
         Screen.Home -> {
             val games by produceState<List<GameEntry>>(emptyList()) { value = withContext(io) { app.savedGames() } }
             HomeScreen(

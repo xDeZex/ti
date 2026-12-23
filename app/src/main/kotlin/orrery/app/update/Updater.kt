@@ -27,6 +27,7 @@ private const val CHUNK = 64 * 1024L
  *
  * Call it from one thread; blocking work moves to [io].
  *
+ * @param mayClose returns when nothing is lost if the app closes, as installing makes it do
  * @param directory holds only the updater's files and is deleted when there is nothing to offer
  */
 class Updater(
@@ -37,6 +38,7 @@ class Updater(
     private val fileSystem: FileSystem,
     private val directory: Path,
     private val installer: Installer,
+    private val mayClose: suspend () -> Unit,
     private val io: CoroutineContext,
 ) {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
@@ -93,6 +95,7 @@ class Updater(
         _state.value = UpdateState.Downloading(release, 0)
         val failure = try {
             withContext(io) { download(release) }
+            mayClose()
             _state.value = UpdateState.Installing(release)
             installer.install(apk)
         } catch (e: CancellationException) {

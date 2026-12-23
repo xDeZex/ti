@@ -1,6 +1,8 @@
 package orrery.app
 
+import androidx.compose.runtime.snapshotFlow
 import kotlin.random.Random
+import kotlinx.coroutines.flow.first
 import orrery.app.ui.home.GameEntry
 import orrery.catalog.Catalog
 import orrery.game.GameId
@@ -39,6 +41,11 @@ class AppState(
 
     fun openGame(id: GameId) {
         if (session.open(id)) navigator.switchTo(Screen.Now)
+    }
+
+    /** Returns once neither a game nor anything else that is being worked on is on the screen. */
+    suspend fun awaitNothingOpen() {
+        snapshotFlow { navigator.current }.first { it == Screen.Home || it == Screen.About }
     }
 
     /** Newest first. Reads every file, so not from the main thread. */

@@ -7,6 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -59,8 +60,9 @@ class UpdaterTest {
     private fun updater(
         installed: Int = INSTALLED,
         http: Http = this.http,
+        mayClose: suspend () -> Unit = {},
         io: CoroutineContext = EmptyCoroutineContext,
-    ) = Updater(installed, http, clock, settings, files, directory, installer, io)
+    ) = Updater(installed, http, clock, settings, files, directory, installer, mayClose, io)
 
     private fun publish(release: Release, apk: ByteString = APK) {
         http.respond(LATEST_RELEASE_URL, Json.encodeToString(release).encodeUtf8())
@@ -220,6 +222,22 @@ class UpdaterTest {
         assertEquals(listOf(APK), installer.installed)
         assertEquals(UpdateState.Installing(release(57)), updater.state.value)
         assertNoApkLeft()
+    }
+
+    @Test
+    fun `installs only when the app may close`() = runTest {
+        publish(release(57))
+        val gameLeft = CompletableDeferred<Unit>()
+        val updater = updater(mayClose = gameLeft::await)
+        updater.check()
+        val update = launch { updater.update() }
+        testScheduler.advanceUntilIdle()
+        assertEquals(UpdateState.Downloading(release(57), 100), updater.state.value)
+        assertEquals(emptyList(), installer.installed)
+
+        gameLeft.complete(Unit)
+        update.join()
+        assertEquals(listOf(APK), installer.installed)
     }
 
     @Test
