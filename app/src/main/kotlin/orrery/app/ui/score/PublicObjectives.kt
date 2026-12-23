@@ -24,17 +24,23 @@ import orrery.catalog.Objective
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
+import orrery.game.score.ObjectiveProgress
 import orrery.game.score.deckSpent
 import orrery.game.score.endGame
 import orrery.game.score.hasScored
+import orrery.game.score.isCountedFromSheets
 import orrery.game.score.leader
+import orrery.game.score.objectiveProgress
 import orrery.game.score.reveal
 import orrery.game.score.revealedObjectives
 import orrery.game.score.toggleScore
 import orrery.game.score.unreveal
 import orrery.game.score.unrevealed
 
-/** The public objectives face up, each with one button per seat: a tap scores it, another takes it back. */
+/**
+ * The public objectives face up, each with one button per seat: a tap scores it, another takes it back. A seat that
+ * keeps its sheet sees on its button how far it is.
+ */
 @Composable
 internal fun PublicObjectives(state: GameState, onAct: (Command) -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -64,9 +70,14 @@ private fun ObjectiveCard(state: GameState, objective: Objective, onAct: (Comman
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("${objective.name} · ${objective.vp} VP", style = MaterialTheme.typography.titleMedium)
         Text(objective.condition, style = MaterialTheme.typography.bodyMedium)
+        if (!objective.check.isCountedFromSheets()) {
+            Text("Confirm at the table", style = MaterialTheme.typography.labelLarge)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.setup.seats.forEach { seat ->
-                ScoreToggle(seat, objective, state.hasScored(seat.id, objective.id)) {
+                val scored = state.hasScored(seat.id, objective.id)
+                val progress = if (scored) null else state.objectiveProgress(seat.id, objective.check)
+                ScoreToggle(seat, objective, scored, progress?.hint()) {
                     onAct { toggleScore(seat.id, objective.id) }
                 }
             }
@@ -76,15 +87,23 @@ private fun ObjectiveCard(state: GameState, objective: Objective, onAct: (Comman
 }
 
 @Composable
-private fun ScoreToggle(seat: Seat, objective: Objective, scored: Boolean, onToggle: () -> Unit) {
+private fun ScoreToggle(seat: Seat, objective: Objective, scored: Boolean, hint: String?, onToggle: () -> Unit) {
     FilterChip(
         selected = scored,
         onClick = onToggle,
-        label = { Text(seat.name, style = MaterialTheme.typography.titleMedium) },
+        label = {
+            Text(listOfNotNull(seat.name, hint).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
+        },
         modifier = Modifier
             .heightIn(min = 56.dp)
             .semantics { contentDescription = "${seat.name}: ${objective.name}" },
         leadingIcon = { SeatGlyph(seat.color, Modifier.size(20.dp)) },
         trailingIcon = if (scored) ({ Text("✓") }) else null,
     )
+}
+
+/** "3/4", "2+/4" where there may be more than the sheet shows, or "confirm". */
+private fun ObjectiveProgress.hint(): String = when (this) {
+    is ObjectiveProgress.Counted -> "$have${if (atLeast) "+" else ""}/$need"
+    ObjectiveProgress.Confirm -> "confirm"
 }

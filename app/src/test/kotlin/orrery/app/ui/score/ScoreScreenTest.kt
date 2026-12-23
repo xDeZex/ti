@@ -2,6 +2,7 @@ package orrery.app.ui.score
 
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -16,6 +17,10 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.catalog.ObjectiveId
+import orrery.catalog.TechId
+import orrery.game.sheet.gainTech
+import orrery.testkit.ANNA
 import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
@@ -42,5 +47,22 @@ class ScoreScreenTest {
         compose.onNodeWithContentDescription("1. Anna 0").assertExists()
         compose.onNodeWithText("Redo: Ben scored Corner the Market").performClick()
         ben.assertIsSelected()
+    }
+
+    @Test
+    fun `a kept sheet shows progress, and other cards ask the table`() {
+        val play = game(seats = 3) {
+            reveal(ObjectiveId("diversify"))
+            reveal(ObjectiveId("monument"))
+            act { gainTech(ANNA, TechId("gd")) }
+            act { gainTech(ANNA, TechId("sr")) }
+        }
+        val app = Device().start(play, Screen.Score)
+        compose.setContent { Shell(app) }
+        // Seats without a faction: the two blue ones are all Anna has.
+        compose.onNodeWithContentDescription("Anna: Diversify Research").assertTextContains("Anna · 2/4")
+        compose.onNodeWithContentDescription("Ben: Diversify Research").assertTextContains("Ben")
+        compose.onNodeWithContentDescription("Anna: Erect a Monument").assertTextContains("Anna")
+        compose.onNodeWithText("Confirm at the table").assertExists()
     }
 }

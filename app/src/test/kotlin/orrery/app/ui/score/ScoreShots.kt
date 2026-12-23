@@ -19,6 +19,7 @@ import orrery.app.TABLET
 import orrery.app.shoot
 import orrery.catalog.GalacticEventId
 import orrery.catalog.ObjectiveId
+import orrery.catalog.TechId
 import orrery.catalog.VpSourceId
 import orrery.game.score.addPoints
 import orrery.game.score.toggleScore
@@ -26,6 +27,7 @@ import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.game.sheet.Counter
 import orrery.game.sheet.adjustCounter
+import orrery.game.sheet.gainTech
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
@@ -86,6 +88,20 @@ class ScoreShots {
             finishStatus()
         }
         shootEndGame("score-end-game-tie-phone", play)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `progress hints on phone`() {
+        val play = game(seats = 6) {
+            reveal(ObjectiveId("diversify"))
+            reveal(ObjectiveId("monument"))
+            act { gainTech(ANNA, TechId("gd")) }
+            act { gainTech(ANNA, TechId("sr")) }
+        }
+        val app = Device().start(play, Screen.Score)
+        compose.setContent { Shell(app) }
+        compose.shoot("score-hints-phone")
     }
 
     private fun shootLedger(name: String) {
