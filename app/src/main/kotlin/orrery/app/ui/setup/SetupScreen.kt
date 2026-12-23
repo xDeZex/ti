@@ -260,7 +260,8 @@ fun SetupScreen(
             onBack = { choosingEvents = false },
         )
     } else if (seat == null) {
-        BackHandler(enabled = open != null) {
+        // A seat that a lower count took from the table stays open for its return, but is not there to close.
+        BackHandler(enabled = open.let { it != null && it < draft.count }) {
             focus.clearFocus()
             open = null
         }

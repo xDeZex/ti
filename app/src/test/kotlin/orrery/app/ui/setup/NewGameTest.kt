@@ -168,6 +168,16 @@ class NewGameTest {
     }
 
     @Test
+    fun `an open seat that a lower count took from the table does not hold back`() {
+        val app = open()
+        compose.openSeat(6)
+        compose.onNodeWithContentDescription("3 players").performScrollTo().performClick()
+        compose.seatRow("Player 6").assertDoesNotExist() // Also lets the lower count reach the back handler.
+        back()
+        compose.runOnIdle { assertEquals(Screen.Home, app.navigator.current) }
+    }
+
+    @Test
     fun `the draft row leads to the draft, and back keeps the form`() {
         val app = open()
         type(1, "Zed")
