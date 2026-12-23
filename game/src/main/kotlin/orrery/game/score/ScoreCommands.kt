@@ -13,9 +13,8 @@ import orrery.game.event.ObjectiveRevealed
 import orrery.game.event.SecretCountSet
 import orrery.game.event.VpGranted
 import orrery.game.event.VpRevoked
-import orrery.game.log.Act
 import orrery.game.log.GameState
-import orrery.game.log.plus
+import orrery.game.log.after
 import orrery.game.setup.isPlaying
 import orrery.game.setup.seat
 
@@ -32,7 +31,7 @@ data class PointChange(val seat: SeatId, val points: Int, val source: VpSource)
 fun GameState.grants(changes: List<PointChange>, clamp: Boolean = false): List<GameEvent> {
     var state = this
     return changes.mapNotNull { change ->
-        state.grantFor(change, clamp)?.also { state += Act(0, listOf(it)) }
+        state.grantFor(change, clamp)?.also { state = state.after(listOf(it)) }
     }
 }
 

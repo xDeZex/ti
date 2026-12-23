@@ -74,6 +74,9 @@ fun GameState.activeSeat(): SeatId? = when {
     else -> following(round.lastTurn).firstOrNull()
 }
 
+/** A turn of this round has ended or a card has been played in it, so whoever has the turn keeps it. */
+fun GameState.turnsBegun(): Boolean = round.turnsEnded > 0 || round.playedThisTurn
+
 /** Who comes after the active seat. Null when that is nobody else. */
 fun GameState.nextSeat(): SeatId? = activeSeat()?.let { active -> following(active).firstOrNull { it != active } }
 

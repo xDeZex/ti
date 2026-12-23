@@ -8,7 +8,6 @@ import orrery.game.event.PhaseEntered
 import orrery.game.event.TurnKept
 import orrery.game.round.Phase
 import orrery.game.round.activeSeat
-import orrery.game.round.reduce
 import orrery.game.score.isOver
 import orrery.game.setup.isPlaying
 import orrery.game.setup.seatsPlaying
@@ -35,7 +34,7 @@ fun GameState.setPassed(seat: SeatId, passed: Boolean): List<GameEvent> {
     if (!turnsCorrectable(seat) || (seat in round.passed) == passed) return emptyList()
     val set = PassedSet(seat, passed)
     val active = activeSeat()
-    val next = copy(round = reduce(this, set, at = 0)).activeSeat()
+    val next = after(listOf(set)).activeSeat()
     return when {
         active == null || next == null || next == active -> listOf(set)
         !passed -> listOf(set, TurnKept(active))

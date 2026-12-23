@@ -14,10 +14,9 @@ import orrery.game.event.ScoreEvent
 import orrery.game.event.SecretCountSet
 import orrery.game.event.VpGranted
 import orrery.game.event.VpRevoked
-import orrery.game.log.Act
 import orrery.game.log.Advice
 import orrery.game.log.GameState
-import orrery.game.log.plus
+import orrery.game.log.after
 import orrery.game.round.Phase
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
@@ -260,7 +259,7 @@ private fun GameState.revoked(grant: Grant, event: ScoreEvent): String = when (v
  */
 private fun GameState.moved(seat: SeatId, event: ScoreEvent, source: VpSource): String {
     val what = if (source is VpSource.Manual) "VP" else sourceName(source)
-    return "${nameOf(seat)} ${signed((this + Act(0, listOf(event))).points(seat) - points(seat))} $what"
+    return "${nameOf(seat)} ${signed(after(listOf(event)).points(seat) - points(seat))} $what"
 }
 
 private fun signed(points: Int) = if (points < 0) "−${-points}" else "+$points"

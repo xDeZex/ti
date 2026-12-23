@@ -21,9 +21,8 @@ import orrery.game.event.SpeakerSet
 import orrery.game.event.VoteCast
 import orrery.game.event.VoteChanged
 import orrery.game.event.VpRevoked
-import orrery.game.log.Act
 import orrery.game.log.GameState
-import orrery.game.log.plus
+import orrery.game.log.after
 import orrery.game.round.speaker
 import orrery.game.score.PointChange
 import orrery.game.score.VpSource
@@ -121,7 +120,7 @@ fun GameState.resolveAgenda(outcome: Choice, pointTo: SeatId? = null): List<Game
     val voted = votedOn() ?: open
     val gone = lawsLeaving(voted, result).flatMap { leaving(it) }
     // Points are measured without those that leave with a card.
-    val after = this + Act(0, gone)
+    val after = after(gone)
     val points = after.cardPoints(voted, result, pointTo) + after.riderPoints(voted, result)
     return listOf(AgendaResolved(result)) + gone + lawEnacted(voted, result) + after.grants(points, clamp = true) +
         tokenPassed(voted, result)

@@ -48,12 +48,12 @@ fun GameState.swapCards(one: StrategyCardId, other: StrategyCardId): List<GameEv
     }
 }
 
-/** Once a turn has ended or a card has been played, whoever has the turn keeps it. */
+/** Once [turnsBegun], whoever has the turn keeps it. */
 private fun GameState.setCards(holders: Map<StrategyCardId, SeatId?>): List<GameEvent> {
     val cards = setup.ruleset.strategyCards().map { it.id }
     val changes = holders.any { (card, seat) -> card in cards && round.picks[card] != seat }
     if (isOver() || round.phase == Phase.Agenda || !changes) return emptyList()
-    val keeps = activeSeat()?.takeIf { round.turnsEnded > 0 || round.playedThisTurn }
+    val keeps = activeSeat()?.takeIf { turnsBegun() }
     return listOfNotNull(StrategyCardsSet(holders), keeps?.let(::TurnKept))
 }
 
