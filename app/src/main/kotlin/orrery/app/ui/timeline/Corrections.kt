@@ -50,6 +50,7 @@ import orrery.game.round.putCardBack
 import orrery.game.round.speaker
 import orrery.game.round.speakerOwed
 import orrery.game.round.swapCards
+import orrery.game.round.turnsBegun
 import orrery.game.score.adjustPoints
 import orrery.game.score.isOver
 import orrery.game.score.points
@@ -196,7 +197,7 @@ private fun Cards(state: GameState, onAct: (Command) -> Unit) {
         Note("Nobody holds a strategy card in the agenda phase.")
         return
     }
-    if (state.round.turnsEnded > 0 || state.round.playedThisTurn) {
+    if (state.turnsBegun()) {
         Note("Whoever has the turn keeps it.")
     }
     val cards = state.setup.ruleset.strategyCards()
