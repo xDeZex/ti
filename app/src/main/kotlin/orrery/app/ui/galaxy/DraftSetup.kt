@@ -172,9 +172,9 @@ private fun Slices(atlas: Atlas, slices: List<Slice>) = Section("Slices") {
 
 internal fun Slice.sums(): String = "Resources $resources · Influence $influence"
 
-/** A line for each tile: blue ones first, as the places on the map are another matter. */
-internal fun Slice.contents(atlas: Atlas): String =
-    tiles.mapNotNull { atlas[it] }.sortedBy { it.type }.joinToString("\n") { tile ->
+/** Its tiles, [apart] from each other: blue ones first, as the places on the map are another matter. */
+internal fun Slice.contents(atlas: Atlas, apart: String = "\n"): String =
+    tiles.mapNotNull { atlas[it] }.sortedBy { it.type }.joinToString(apart) { tile ->
         val planets = tile.planets.map { "${it.name} ${it.resources}/${it.influence}" }
         val rest = tile.system.wormholes.map { "${it.name.lowercase()} wormhole" } +
             tile.system.anomalies.map { words(it.name) }

@@ -57,7 +57,7 @@ private fun Step(verb: String, icon: ImageVector, act: String?, onClick: () -> U
         Spacer(Modifier.width(8.dp))
         Text(
             if (act == null) verb else "$verb: $act",
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleMedium,
         )

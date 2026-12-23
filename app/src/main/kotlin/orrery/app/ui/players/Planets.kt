@@ -14,7 +14,6 @@ import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.SearchField
 import orrery.app.ui.design.Section
-import orrery.app.ui.design.TextAction
 import orrery.catalog.Planet
 import orrery.game.Seat
 import orrery.game.log.Command
@@ -67,14 +66,11 @@ private fun PlanetRow(seat: Seat, held: HeldPlanet, onAct: (Command) -> Unit) {
     val toggle = if (held.exhausted) "Ready" else "Exhaust"
     ListRow(
         planet.name,
-        onClick = null,
+        { onAct { setPlanetExhausted(seat.id, planet.id, !held.exhausted) } },
+        Modifier.semantics { contentDescription = "$toggle ${planet.name} for ${seat.name}" },
         support = planet.worth() + if (held.exhausted) " · exhausted" else "",
         trailing = {
-            TextAction(
-                toggle,
-                { onAct { setPlanetExhausted(seat.id, planet.id, !held.exhausted) } },
-                Modifier.semantics { contentDescription = "$toggle ${planet.name} for ${seat.name}" },
-            )
+            Text(toggle, style = MaterialTheme.typography.titleMedium)
             RemoveMenu(planet.name) { onAct { losePlanet(seat.id, planet.id) } }
         },
     )

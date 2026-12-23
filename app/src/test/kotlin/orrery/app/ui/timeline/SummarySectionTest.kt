@@ -3,6 +3,7 @@ package orrery.app.ui.timeline
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -24,9 +25,12 @@ import org.robolectric.annotation.GraphicsMode
 import orrery.app.PHONE
 import orrery.app.SessionState
 import orrery.app.StillTheme
+import orrery.app.TABLET
 import orrery.app.failAtEnd
 import orrery.app.golden
 import orrery.app.shoot
+import orrery.app.ui.design.LocalBarActs
+import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
 import orrery.testkit.game
 
@@ -43,7 +47,15 @@ class SummarySectionTest {
 
     private fun show(session: SessionState) = compose.setContent {
         view = LocalView.current
-        StillTheme { Window { SummarySection(session, onShare = { shared = it }) } }
+        val bar = LocalBarActs.current
+        StillTheme {
+            Window {
+                Column {
+                    TopBar("Timeline", null, actions = bar.acts)
+                    SummarySection(session, onShare = { shared = it })
+                }
+            }
+        }
     }
 
     /** Robolectric draws no frame on its own, and the picture to share is recorded as it is drawn. */
@@ -99,5 +111,18 @@ class SummarySectionTest {
         compose.waitUntil { shared != null }
         assertTrue(shared!!.height > shared!!.width)
         failAtEnd { shared!!.captureRoboImage(golden("summary-shared")) }
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `the picture shared from a tablet holds both columns to the end`() {
+        show(summaryGame().session())
+        drawFrame()
+        compose.onNodeWithText("Share as image").performClick()
+        compose.waitUntil { shared != null }
+
+        val whole = compose.onNodeWithTag(SUMMARY).fetchSemanticsNode().size
+        assertEquals(whole.width to whole.height, shared!!.width to shared!!.height)
+        failAtEnd { shared!!.captureRoboImage(golden("summary-shared-tablet")) }
     }
 }

@@ -23,7 +23,7 @@ private val TARGETS = listOf(10, 14)
 /** A label with its segments beside it, or below it where there is no room for both. */
 @Composable
 internal fun Setting(label: String, segments: @Composable () -> Unit) = FlowRow(
-    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     Arrangement.SpaceBetween,
     Arrangement.spacedBy(4.dp),
 ) {

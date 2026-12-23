@@ -111,11 +111,12 @@ private fun Points(state: GameState, onAct: (Command) -> Unit) = Section(null) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 SeatGlyph(seat.color)
                 Stepper(
-                    "${seat.name} VP",
+                    seat.name,
                     points,
                     { onAct { adjustPoints(seat.id, it - points) } },
                     0..state.setup.ruleset.config.vpTarget,
                     Modifier.weight(1f),
+                    name = "${seat.name} VP",
                 )
             }
         }
@@ -270,7 +271,7 @@ private fun Counters(state: GameState, onAct: (Command) -> Unit) {
         Stepper(label, value, { onAct { adjustCounter(owner.id, counter, it - value) } }, 0..Int.MAX_VALUE)
     }
 
-    Section("Counters") {
+    Section(null) {
         counter("Trade goods", Counter.TradeGoods)
         counter("Commodities", Counter.Commodities)
         counter("Tactic", Counter.Tactic)

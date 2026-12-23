@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import orrery.app.platform.rememberImageShare
@@ -20,6 +21,7 @@ import orrery.app.ui.agenda.AgendaPanel
 import orrery.app.ui.agenda.LawsScreen
 import orrery.app.ui.archive.ArchiveScreen
 import orrery.app.ui.combat.CombatScreen
+import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.frontier.FrontierScreen
 import orrery.app.ui.galaxy.GalaxyScreen
 import orrery.app.ui.home.HomeScreen
@@ -302,35 +304,42 @@ private fun Framed(
 
 /** The rows of Tools. Their names are what tests and scripts tap; the support says how things stand. */
 private fun tools(session: SessionState, navigator: Navigator): List<ToolGroup> {
-    fun tool(name: String, support: String, screen: Screen.InGame) = Tool(name, support) { navigator.open(screen) }
+    fun tool(icon: ImageVector, name: String, support: String, screen: Screen.InGame) =
+        Tool(icon, name, support) { navigator.open(screen) }
 
     val game = session.game
     val laws = game.laws().size
     val expedition = if (session.ruleset.hasExpedition) {
         val slices = game.expedition()
         val claimed = slices.count { it.claimant != null }
-        tool("Expedition", "$claimed of ${slices.size} slices claimed", Screen.Frontier)
+        tool(OrreryIcons.Expedition, "Expedition", "$claimed of ${slices.size} slices claimed", Screen.Frontier)
     } else {
         null
     }
     return listOf(
-        ToolGroup(null, listOf(tool("Table view", "Put the turn in the middle of the table", Screen.Table))),
+        ToolGroup(
+            null,
+            listOf(tool(OrreryIcons.Table, "Table view", "Put the turn in the middle of the table", Screen.Table)),
+        ),
         ToolGroup(
             "Look up",
             listOf(
-                tool("Combat odds", "Who is likely to win a fight", Screen.Combat),
-                tool("Reference", "Rules, cards and factions", Screen.Reference),
-                tool("Laws", if (laws == 0) "None in play" else "$laws in play", Screen.Laws),
+                tool(OrreryIcons.Combat, "Combat odds", "Who is likely to win a fight", Screen.Combat),
+                tool(OrreryIcons.Rules, "Reference", "Rules, cards and factions", Screen.Reference),
+                tool(OrreryIcons.Laws, "Laws", if (laws == 0) "None in play" else "$laws in play", Screen.Laws),
             ),
         ),
         ToolGroup(
             "This game",
             listOfNotNull(
                 expedition,
-                tool("Timeline", "What happened, corrections and the summary", Screen.Timeline),
-                tool("Seats", "Players and game options", Screen.Seats),
+                tool(OrreryIcons.Timeline, "Timeline", "What happened, corrections and the summary", Screen.Timeline),
+                tool(OrreryIcons.Seats, "Seats", "Players and game options", Screen.Seats),
             ),
         ),
-        ToolGroup(null, listOf(Tool("All games", "Back to Home; this game is kept", navigator::home))),
+        ToolGroup(
+            null,
+            listOf(Tool(OrreryIcons.Games, "All games", "Back to Home; this game is kept", navigator::home)),
+        ),
     )
 }

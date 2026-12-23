@@ -24,7 +24,7 @@ private const val STEPPERS = 1.3f
  */
 @Composable
 internal fun SheetView(state: GameState, seat: Seat, onAct: (Command) -> Unit, wide: Boolean) {
-    val counters = @Composable { Counters(state, seat, onAct) }
+    val counters = @Composable { Counters(state, seat, onAct, beside = wide) }
     val technologies = @Composable { Technologies(state, seat, onAct) }
     val planets = @Composable { PlanetList(state, seat, onAct) }
     val rest = @Composable {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,11 +19,13 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import orrery.game.Seat
 
 /**
- * A player at a glance. The brass frame marks the [active] seat; a [passed] one loses its ground. [detail] stands
- * under the name, [below] under the whole row. An eliminated seat is [out]: it looks like a passed one and says so.
+ * A player at a glance, to read and not to tap. The brass frame marks the [active] seat; a [passed] one loses its
+ * ground. [detail] stands under the name, [below] under the whole row. An eliminated seat is [out]: it looks like a
+ * passed one and says so.
  */
 @Composable
 fun SeatTile(
@@ -41,11 +44,14 @@ fun SeatTile(
     Surface(
         modifier.semantics { selected = active },
         shape = MaterialTheme.shapes.medium,
-        color = if (passed || out) colors.surface else colors.surfaceContainer,
+        color = if (passed || out) colors.surface else colors.surfaceContainerLow,
         border = when {
             active -> BorderStroke(4.dp, colors.primary)
+
             passed || out -> BorderStroke(1.dp, colors.outline)
-            else -> null
+
+            // By day the group ground alone hardly shows.
+            else -> itemLine()
         },
     ) {
         Column(verticalArrangement = Arrangement.SpaceBetween) {
@@ -56,12 +62,15 @@ fun SeatTile(
             ) {
                 SeatGlyph(seat.color, Modifier.size(if (expanded) 40.dp else 28.dp))
                 Column(Modifier.weight(1f)) {
+                    val style = if (expanded) type.displaySmall else type.titleLarge
                     Text(
                         seat.name,
+                        // Beside an edge of the table a tile is narrow: smaller is better than cut.
+                        autoSize = TextAutoSize.StepBased(style.fontSize * 0.6f, style.fontSize, 1.sp),
                         color = if (passed || out) colors.onSurface.copy(alpha = 0.7f) else colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = if (expanded) type.displaySmall else type.titleLarge,
+                        style = style,
                     )
                     val state = if (out) "Eliminated" else "Passed".takeIf { passed }
                     val line = listOfNotNull(state, detail).joinToString(" · ")

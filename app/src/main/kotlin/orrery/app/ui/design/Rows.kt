@@ -207,8 +207,8 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, supp
     }
 }
 
-/** One act of a menu, or of a bar. */
-data class MenuAct(val text: String, val icon: ImageVector? = null, val run: () -> Unit)
+/** One act of a menu, or of a bar. In a menu it has the glyph of the [seat] it names. */
+data class MenuAct(val text: String, val icon: ImageVector? = null, val seat: Seat? = null, val run: () -> Unit)
 
 /** What is rarely done to one [item], or undoes it: out of the way of the taps that count. */
 @Composable
@@ -230,10 +230,10 @@ internal fun Menu(description: String, acts: List<MenuAct>) {
                         act.run()
                     },
                     Modifier.heightIn(min = touchTarget()),
-                    leadingIcon = if (icon == null) {
-                        null
-                    } else {
-                        { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) }
+                    leadingIcon = when {
+                        act.seat != null -> ({ SeatGlyph(act.seat.color) })
+                        icon != null -> ({ Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface) })
+                        else -> null
                     },
                 )
             }

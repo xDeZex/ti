@@ -1,19 +1,15 @@
 package orrery.app.ui.players
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.MenuAct
-import orrery.app.ui.design.Padded
 import orrery.app.ui.design.RowMenu
 import orrery.app.ui.design.Section
-import orrery.app.ui.design.TextAction
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -32,24 +28,28 @@ internal fun LeaderList(state: GameState, seat: Seat, onAct: (Command) -> Unit) 
     }
 }
 
-/** The usual next step is a tap; the way back, which is rare, is in the leader's menu. */
+/** The usual next step is a tap on the row; the way back, which is rare, is in its menu, and so is a purge. */
 @Composable
-private fun Leader(seat: Seat, entry: SeatLeader, onAct: (Command) -> Unit) = Padded {
+private fun Leader(seat: Seat, entry: SeatLeader, onAct: (Command) -> Unit) {
     val name = entry.leader.name
     fun take(to: LeaderStatus) = onAct { setLeader(seat.id, entry.leader.id, to) }
     val verb = entry.verb(entry.next)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.typography.titleMedium)
-            Text("${entry.kind.name} · ${entry.word()}", style = MaterialTheme.typography.bodyMedium)
-        }
-        TextAction(verb, { take(entry.next) }, Modifier.semantics { contentDescription = "$verb $name" })
-        entry.back?.let { RowMenu(name, listOf(MenuAct(entry.verb(it)) { take(it) })) }
-    }
-    Text(entry.leader.summary, style = MaterialTheme.typography.bodyMedium)
-    if (entry.status == LeaderStatus.Locked) {
-        Text("To unlock: ${entry.leader.unlock}", style = MaterialTheme.typography.bodyMedium)
-    }
+    val purges = entry.next == LeaderStatus.Purged
+    val inMenu = listOfNotNull(entry.next.takeIf { purges }, entry.back)
+    ListRow(
+        name,
+        if (purges) null else ({ take(entry.next) }),
+        if (purges) Modifier else Modifier.semantics { contentDescription = "$verb $name" },
+        support = listOfNotNull(
+            "${entry.kind.name} · ${entry.word()}",
+            entry.leader.summary,
+            "To unlock: ${entry.leader.unlock}".takeIf { entry.status == LeaderStatus.Locked },
+        ).joinToString("\n"),
+        trailing = {
+            if (!purges) Text(verb, style = MaterialTheme.typography.titleMedium)
+            if (inMenu.isNotEmpty()) RowMenu(name, inMenu.map { to -> MenuAct(entry.verb(to)) { take(to) } })
+        },
+    )
 }
 
 private fun SeatLeader.word(): String =

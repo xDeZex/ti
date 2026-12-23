@@ -1,24 +1,25 @@
 package orrery.app.ui.timeline
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -39,10 +47,12 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import orrery.app.SessionState
+import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.TextAction
 import orrery.app.ui.design.grouped
+import orrery.app.ui.design.itemLine
 import orrery.app.ui.design.rowHeight
 import orrery.app.ui.design.sideMargin
 import orrery.app.ui.design.tile
@@ -54,37 +64,13 @@ import orrery.game.log.timeline
 internal const val ACT = "act"
 
 /**
- * Acts to a line. One would show half as many: a row is as high as a finger needs, so only the width is left to share.
- */
-private const val ACROSS = 2
-
-/** A round's heading, or one line of its acts. */
-private sealed interface Line {
-    data class Heading(val round: Int) : Line
-
-    data class Acts(val entries: List<TimelineEntry>) : Line
-}
-
-private fun lines(entries: List<TimelineEntry>): List<Line> = buildList {
-    var from = 0
-    while (from < entries.size) {
-        val round = entries[from].round
-        var to = from
-        while (to < entries.size && entries[to].round == round) to++
-        add(Line.Heading(round))
-        entries.subList(from, to).chunked(ACROSS).forEach { add(Line.Acts(it)) }
-        from = to
-    }
-}
-
-/**
- * Every live act by round, newest first, read from the left. A tap opens an act where it stands, with the way back to
- * it, unless the game is read-only.
+ * Every live act by round, newest first. A tap opens an act where it stands, with the way back to it, unless the game is
+ * read-only.
  */
 @Composable
 internal fun ActList(session: SessionState, onUndo: (steps: Int) -> Unit, modifier: Modifier = Modifier) {
     val entries = remember(session.log) { timeline(session.catalog, session.log.liveActs) }
-    val lines = remember(entries) { lines(entries) }
+    val rounds = remember(entries) { entries.groupBy { it.round } }
     // Both are counts of acts, which any change to the log makes meaningless: the act opened, and the rewind asked for.
     var open by remember(session.log) { mutableStateOf<Int?>(null) }
     var rewind by remember(session.log) { mutableStateOf<Int?>(null) }
@@ -95,26 +81,26 @@ internal fun ActList(session: SessionState, onUndo: (steps: Int) -> Unit, modifi
             .widthIn(max = 640.dp)
             .fillMaxSize()
             .grouped(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        contentPadding = PaddingValues(vertical = 16.dp),
     ) {
-        lines.forEach { line ->
+        rounds.entries.forEachIndexed { index, (round, acts) ->
             item {
-                when (line) {
-                    is Line.Heading -> Text(
-                        "Round ${line.round}",
-                        Modifier.padding(top = 4.dp).semantics { heading() },
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-
-                    is Line.Acts -> ActLine(
-                        line.entries,
-                        open,
-                        // The latest act has nothing after it to take back.
-                        tappable = { !session.readOnly && it.undoes > 0 },
-                        onOpen = { open = it.undoes.takeIf { undoes -> undoes != open } },
-                        onRewind = { rewind = it },
-                    )
-                }
+                Text(
+                    "Round $round",
+                    Modifier.padding(top = if (index == 0) 0.dp else 24.dp, bottom = 8.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+            itemsIndexed(acts) { place, act ->
+                ActItem(
+                    act,
+                    first = place == 0,
+                    last = place == acts.lastIndex,
+                    open = act.undoes == open,
+                    // The latest act has nothing after it to take back.
+                    onOpen = { open = act.undoes.takeIf { it != open } }.takeIf { !session.readOnly && act.undoes > 0 },
+                    onRewind = { rewind = act.undoes },
+                )
             }
         }
     }
@@ -133,72 +119,103 @@ internal fun ActList(session: SessionState, onUndo: (steps: Int) -> Unit, modifi
     }
 }
 
-/** [entries] side by side, and under them the one of them that is [open]. */
+/**
+ * One act of a round, and under it what can be done with it when it is [open]. The round looks like a `Section`, but
+ * each act draws its own part of the group's ground, so that only those in sight are composed.
+ */
 @Composable
-private fun ActLine(
-    entries: List<TimelineEntry>,
-    open: Int?,
-    tappable: (TimelineEntry) -> Boolean,
-    onOpen: (TimelineEntry) -> Unit,
-    onRewind: (steps: Int) -> Unit,
-) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(4.dp)) {
-        entries.forEach {
-            val tap = if (tappable(it)) ({ onOpen(it) }) else null
-            ActCell(it.text, it.undoes == open, tap, Modifier.weight(1f).fillMaxHeight())
-        }
-        repeat(ACROSS - entries.size) { Spacer(Modifier.weight(1f)) }
+private fun ActItem(
+    act: TimelineEntry,
+    first: Boolean,
+    last: Boolean,
+    open: Boolean,
+    onOpen: (() -> Unit)?,
+    onRewind: () -> Unit,
+) {
+    val shape = MaterialTheme.shapes.medium.let {
+        val flat = CornerSize(0.dp)
+        it.copy(
+            topStart = if (first) it.topStart else flat,
+            topEnd = if (first) it.topEnd else flat,
+            bottomEnd = if (last) it.bottomEnd else flat,
+            bottomStart = if (last) it.bottomStart else flat,
+        )
     }
-    entries.firstOrNull { it.undoes == open && tappable(it) }?.let { entry ->
-        Opened(entry) { onRewind(entry.undoes) }
+    Column(
+        Modifier
+            // The background shows between two rows.
+            .padding(top = if (first) 0.dp else 1.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        val ground = when {
+            onOpen == null -> Modifier
+            open -> Modifier.tile(selected = true)
+            else -> Modifier.background(MaterialTheme.colorScheme.surfaceContainer).outlined(itemLine(), shape, first)
+        }
+        ActRow(act, open, onOpen, ground)
+        if (open) Opened(act, onRewind)
     }
 }
 
-/** One act. Without an [onClick] it only informs, and stands on no tappable ground. */
-@Composable
-private fun ActCell(text: String, open: Boolean, onClick: (() -> Unit)?, modifier: Modifier) {
-    val ground = if (onClick == null) {
-        Modifier.tile(ground = MaterialTheme.colorScheme.surfaceContainerLow, line = null)
-    } else {
-        Modifier.tile(open).clickable(role = Role.Button, onClick = onClick).semantics { selected = open }
+/** Half of the stroke falls outside the [shape], where the group cuts it off. */
+private fun Modifier.outlined(line: BorderStroke?, shape: Shape, first: Boolean): Modifier {
+    if (line == null) return this
+    return drawWithContent {
+        drawContent()
+        val stroke = 2 * line.width.toPx()
+        // The row above has drawn the line between the two.
+        val above = if (first) 0f else stroke
+        val outline = shape.createOutline(Size(size.width, size.height + above), layoutDirection, this)
+        translate(top = -above) { drawOutline(outline, line.brush, style = Stroke(stroke)) }
     }
-    Box(
-        modifier
+}
+
+/** Without an [onClick] the act only informs. */
+@Composable
+private fun ActRow(act: TimelineEntry, open: Boolean, onClick: (() -> Unit)?, ground: Modifier) {
+    val tap = if (onClick == null) {
+        Modifier.semantics(mergeDescendants = true) {}
+    } else {
+        Modifier.clickable(role = Role.Button, onClick = onClick).semantics { selected = open }
+    }
+    Row(
+        Modifier
             .testTag(ACT)
+            .fillMaxWidth()
             .heightIn(min = rowHeight())
             .then(ground)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        contentAlignment = Alignment.CenterStart,
+            .then(tap)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
     ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge)
+        Text(act.text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        if (act.undoes == 0) Text("Latest", style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 /** What can be done with the act that was tapped. */
 @Composable
-private fun Opened(entry: TimelineEntry, onRewind: () -> Unit) {
+private fun Opened(act: TimelineEntry, onRewind: () -> Unit) {
     val view = remember { BringIntoViewRequester() }
-    // Under the last line in sight it would open out of sight.
+    // Under the last row in sight it would open out of sight.
     LaunchedEffect(Unit) { view.bringIntoView() }
-    Row(
-        Modifier
-            .bringIntoViewRequester(view)
-            .fillMaxWidth()
-            .tile(ground = MaterialTheme.colorScheme.surfaceContainerLow, line = null)
-            .padding(12.dp),
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterVertically,
-    ) {
-        Text(
-            "Takes back ${acts(entry.undoes)}",
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        SecondaryButton(
-            "Rewind to here",
-            onRewind,
-            Modifier.semantics { contentDescription = "Rewind to here: ${entry.text}" },
-        )
+    Box(Modifier.bringIntoViewRequester(view)) {
+        Padded {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Text(
+                    "Takes back ${acts(act.undoes)}",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                SecondaryButton(
+                    "Rewind to here",
+                    onRewind,
+                    Modifier.semantics { contentDescription = "Rewind to here: ${act.text}" },
+                )
+            }
+        }
     }
 }
 

@@ -22,7 +22,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -95,7 +99,7 @@ fun ChoiceTile(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SeatGlyph(seat.color, Modifier.size(18.dp))
-                    Text(seat.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = type.bodyMedium)
+                    Text(seat.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = type.bodyMedium)
                 }
             }
         }
@@ -114,6 +118,8 @@ private fun Chip(
     leading: (@Composable () -> Unit)? = null,
 ) = Row(
     Modifier
+        // As wide as it needs, also in a row that scrolls: that gives a weight no width to share out.
+        .width(IntrinsicSize.Max)
         .tappable()
         .tile(chosen)
         .selectable(chosen, enabled = enabled, role = Role.Checkbox, onClick = onClick)
@@ -168,13 +174,17 @@ fun <T> Segments(
     // The intrinsic widths make the weights share the widest one's width, and not all there is.
     modifier.width(IntrinsicSize.Max).height(IntrinsicSize.Min).tile().selectableGroup(),
 ) {
-    options.forEach { option ->
+    val line = MaterialTheme.colorScheme.outline
+    options.forEachIndexed { index, option ->
         val on = option == selected
+        // The outline of the chosen one parts it from its neighbours.
+        val parted = index > 0 && !on && options[index - 1] != selected
         Box(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
                 .tappable()
+                .drawBehind { if (parted) divider(line) }
                 .tile(on, ground = Color.Transparent, line = null)
                 .selectable(on, enabled, Role.RadioButton) { onSelect(option) }
                 .described(description(option))
@@ -187,6 +197,12 @@ fun <T> Segments(
             Text(label(option), textAlign = TextAlign.Center, style = chipText(on))
         }
     }
+}
+
+/** Between two options, on the left edge of the second. */
+private fun DrawScope.divider(color: Color) {
+    val inset = 12.dp.toPx()
+    drawRect(color, Offset(0f, inset), Size(1.dp.toPx(), size.height - 2 * inset))
 }
 
 /** A setting on or off among others of its kind. */

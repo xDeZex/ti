@@ -6,7 +6,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -172,10 +171,7 @@ private fun <T : Any> Filters(options: List<T>, chosen: T?, label: (T) -> String
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).horizontalScroll(scroll), Arrangement.spacedBy(8.dp)) {
             options.forEach { option ->
-                // A chip shares out the width it is given, and a row that scrolls gives none.
-                Column(Modifier.width(IntrinsicSize.Max)) {
-                    ToggleChip(label(option), option == chosen) { onChoose(option.takeIf { it != chosen }) }
-                }
+                ToggleChip(label(option), option == chosen) { onChoose(option.takeIf { it != chosen }) }
             }
         }
         MoreFilters(scroll)

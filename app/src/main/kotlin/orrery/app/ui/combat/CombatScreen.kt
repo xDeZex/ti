@@ -4,10 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -19,16 +17,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import orrery.app.ui.design.ActsInBar
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.MenuAct
-import orrery.app.ui.design.RowMenu
 import orrery.app.ui.design.Segments
-import orrery.app.ui.design.TextAction
 import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
 import orrery.app.ui.design.grouped
@@ -48,7 +44,7 @@ private val PaneWidth = 640.dp
 
 /**
  * The odds stay in view; the sides, their units and what modifies them scroll. Outside a game [onBack] leads away
- * from a bar of its own. In a game the frame has that bar, so the acts stand beside the battlefield.
+ * from a bar of its own. In a game the frame has that bar.
  * With a [game], a side can be given to one of its seats.
  */
 @Composable
@@ -76,34 +72,28 @@ fun CombatScreen(
         value = withContext(oneAtATime) { matchup.odds(catalog) }
     }
     if (onBack == null) {
-        Fight(catalog, matchup, odds, change, game, acts)
+        ActsInBar(acts)
+        Fight(catalog, matchup, odds, change, game)
     } else {
         Window {
             Column(Modifier.safeDrawingPadding()) {
                 TopBar("Combat odds", onBack, actions = acts)
-                Fight(catalog, matchup, odds, change, game, emptyList())
+                Fight(catalog, matchup, odds, change, game)
             }
         }
     }
 }
 
-/** The screen under its bar. [acts] are those that no bar holds. */
+/** The screen under its bar. */
 @Composable
-private fun Fight(
-    catalog: Catalog,
-    matchup: Matchup,
-    odds: Odds?,
-    onChange: (Matchup) -> Unit,
-    game: GameState?,
-    acts: List<MenuAct>,
-) {
+private fun Fight(catalog: Catalog, matchup: Matchup, odds: Odds?, onChange: (Matchup) -> Unit, game: GameState?) {
     if (LocalExpanded.current) {
         Row(
             Modifier.fillMaxSize().padding(horizontal = sideMargin()),
             Arrangement.spacedBy(sideMargin()),
         ) {
             Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(8.dp)) {
-                Controls(matchup, onChange, acts)
+                Field(matchup, onChange)
                 Scrolling {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                         Side.entries.forEach {
@@ -128,7 +118,7 @@ private fun Fight(
         }
     } else {
         Column(Modifier.fillMaxSize().padding(horizontal = sideMargin()), Arrangement.spacedBy(8.dp)) {
-            Controls(matchup, onChange, acts)
+            Field(matchup, onChange)
             Result(odds, matchup.rounds)
             Scrolling {
                 Side.entries.forEach { SideSection(catalog, matchup, it, onChange, game) }
@@ -141,23 +131,15 @@ private fun Fight(
     }
 }
 
-/** Where the fight is, and the acts on the whole screen: with their words where there is room, else in a menu. */
+/** Where the fight is. */
 @Composable
-private fun Controls(matchup: Matchup, onChange: (Matchup) -> Unit, acts: List<MenuAct>) {
-    Row(Modifier.fillMaxWidth().grouped(), verticalAlignment = Alignment.CenterVertically) {
-        Segments(Battlefield.entries, matchup.field, { it.label }, { onChange(matchup.copy(field = it)) })
-        Spacer(Modifier.weight(1f))
-        if (LocalExpanded.current) {
-            acts.forEach { TextAction(it.text, it.run) }
-        } else if (acts.isNotEmpty()) {
-            RowMenu("combat", acts)
-        }
-    }
+private fun Field(matchup: Matchup, onChange: (Matchup) -> Unit) = Box(Modifier.grouped()) {
+    Segments(Battlefield.entries, matchup.field, { it.label }, { onChange(matchup.copy(field = it)) })
 }
 
 @Composable
 private fun Scrolling(content: @Composable () -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
-        Column(Modifier.widthIn(max = PaneWidth).padding(bottom = 16.dp), Arrangement.spacedBy(24.dp)) { content() }
+        Column(Modifier.widthIn(max = PaneWidth).padding(vertical = 16.dp), Arrangement.spacedBy(24.dp)) { content() }
     }
 }

@@ -131,7 +131,11 @@ private fun RevealStep(
         if (!beside) Then(state, StatusStep.RevealObjective)
         LeaveEarly(state, onAct) {
             // A card turned up on Score is face up, but this step does not know it.
-            if (!allOpen) ListRow("Already revealed", tick, support = "Go on without another card")
+            if (!allOpen) {
+                ListRow("Already revealed", tick, support = "Go on without another card", trailing = {
+                    Chevron()
+                })
+            }
         }
     }
     if (choosing) {

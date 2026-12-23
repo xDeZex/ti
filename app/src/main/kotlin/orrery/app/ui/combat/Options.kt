@@ -101,6 +101,7 @@ internal fun SideOptions(
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Combat rolls", style = MaterialTheme.typography.titleMedium)

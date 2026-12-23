@@ -24,6 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.PHONE_SIDEWAYS
+import orrery.app.PHONE_SIDEWAYS_INSET
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
@@ -119,7 +120,7 @@ class AgendaShots {
     }
 
     /** Six to vote, with long names among them and the bars of a 10" tablet. */
-    private fun election(kind: AgendaOutcome, votes: Script.() -> Unit = {}) {
+    private fun election(kind: AgendaOutcome, covered: Boolean = true, votes: Script.() -> Unit = {}) {
         val names = listOf("Alexandra", "Ben", "Christopher", "Dana", "Elisabeth", "Finn")
         val seats = defaultSeats(6).map { it.copy(name = names[it.id.index]) }
         val play = Script(createGame(seats, BASE_GAME, ANNA)).apply {
@@ -133,7 +134,7 @@ class AgendaShots {
             view = LocalView.current
             Shell(app)
         }
-        compose.runOnIdle { view.cover(top = 36, bottom = 48) }
+        if (covered) compose.runOnIdle { view.cover(top = 36, bottom = 48) }
     }
 
     /** Everyone but the speaker has voted, each for somebody else: the longest tally. */
@@ -262,7 +263,7 @@ class AgendaShots {
         compose.onNodeWithText("Ben votes anyway").performScrollTo().performClick()
         inSheet("For").performClick()
         compose.onNode(hasText("4") and hasAnyAncestor(isDialog())).performClick()
-        compose.onNode(hasText("Cast") and hasAnyAncestor(isDialog())).performScrollTo().performClick()
+        compose.onNode(hasText("Cast") and hasAnyAncestor(isDialog())).performClick()
         compose.shoot("agenda-anyway-phone", compose.onAllNodes(isDialog()).onLast())
     }
 
@@ -271,6 +272,29 @@ class AgendaShots {
     fun phoneSideways() {
         show { vote(Choice.For, 14) }
         compose.shoot("agenda-sideways-phone")
+    }
+
+    /** The least room of all: a phone on its side with its bars, and a player to elect. */
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun phoneSidewaysElect() {
+        election(AgendaOutcome.ElectPlayer, covered = false) { vote(Choice.Player(CLEO), 14) }
+        compose.onNode(hasText("Dana") and isSelectable()).performClick()
+        compose.shoot("agenda-sideways-elect-phone")
+    }
+
+    /** More than a phone has room for, with Add below it all the same. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneRiderElection() {
+        val play = game(seats = 8) {
+            agendaPhase()
+            openCard("minister_war")
+        }
+        val app = Device().start(play)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Rider or prediction").performScrollTo().performClick()
+        compose.shoot("agenda-rider-election-phone", compose.onNode(isDialog()))
     }
 
     /** Six choices and a hint on a tablet leave the least room for Add. */

@@ -24,11 +24,11 @@ internal fun Result(odds: Odds?, rounds: Int?) {
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
             if (odds == null) {
-                Text("Add units to both sides", style = MaterialTheme.typography.titleLarge)
+                Text("Add units to both sides", style = MaterialTheme.typography.bodyLarge)
                 return@Column
             }
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {

@@ -635,7 +635,7 @@ def agenda(p, number):
             p.pages("agenda-voting", most=3)
         p.tap("Cast")
     p.pages("agenda-result", most=3)
-    p.tap(re.compile(r"Record .*|Speaker: .*"))
+    p.tap(re.compile(r"Record .*"))
     p.wait("Second agenda")
     p.pages("agenda-second", most=2)
     p.tap("Agenda not listed")
@@ -645,7 +645,7 @@ def agenda(p, number):
             break
         p.tap("Abstain")
     p.pages("agenda-nobody-voted", most=2)
-    p.tap(re.compile("Speaker: .*"))
+    p.tap(re.compile(r"Record .*"))
     p.shot("agendas-done")
     p.tap(re.compile(r"Start round \d"))
 
@@ -738,7 +738,7 @@ def combat(p):
     p.tool("Combat odds")
     # A phone holds the acts in a menu.
     if not p.sees("Swap sides"):
-        p.tap("More: combat")
+        p.tap("More")
     p.tap("Swap sides")
     p.shot("combat-swapped")
     p.tap("Ground")

@@ -3,8 +3,13 @@ package orrery.app
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.disabled
@@ -22,20 +27,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import orrery.app.ui.design.IconAction
+import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.Section
+import orrery.app.ui.design.TextAction
 import orrery.app.ui.design.Window
-import orrery.game.round.Phase
-import orrery.game.round.StatusStep
-import orrery.game.round.activeSeat
-import orrery.game.round.finishStep
-import orrery.game.score.unrevealed
-import orrery.testkit.ANNA
-import orrery.testkit.Script
-import orrery.testkit.agendaPhase
-import orrery.testkit.game
-import orrery.testkit.openAgenda
 
 /** The audit of the screens finds what it is there to find. */
 @RunWith(RobolectricTestRunner::class)
@@ -113,82 +111,40 @@ class AuditTest {
         assertEquals(listOf("\"loose\" stands in no group"), compose.onRoot().ungrouped())
         assertFailsWith<AssertionError> { compose.assertGrouped() }
     }
-}
 
-/** One brass button and nothing to tap on the bare background, on the screens of package T, in every phase. */
-@RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = PHONE)
-open class ScreenRulesTest {
-    @get:Rule
-    val compose = createComposeRule()
-
-    private val device = Device()
-
-    private fun holds(play: Script, screen: Screen.InGame = Screen.Now) {
-        val app = device.start(play, screen)
-        compose.setContent { Shell(app) }
-        compose.waitForIdle()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `an icon that says nothing, and a way back that is written`() {
+        show {
+            Column {
+                IconAction(OrreryIcons.Back, "Back", {})
+                IconAction(OrreryIcons.Undo, "Undo", {})
+                TextAction("Back", {})
+                TextAction("Undo", {}, icon = OrreryIcons.Undo)
+            }
+        }
+        val faults = listOf("\"Undo\" is an icon without a label", "\"Back\" is written on a button")
+        assertEquals(faults, compose.onRoot().unlabelledIcons())
+        assertFailsWith<AssertionError> { compose.assertIconsLabelled() }
     }
 
     @Test
-    fun `picking strategy cards`() = holds(game(startIn = Phase.Strategy))
-
-    @Test
-    fun `every card picked`() = holds(game(startIn = Phase.Strategy) { pick(1, 2, 3, 4, 5, 6) })
-
-    @Test
-    fun `a turn`() = holds(
-        game(startIn = Phase.Strategy) {
-            pick(1, 2, 3, 4, 5, 6)
-            startActionPhase()
-        },
-    )
-
-    @Test
-    fun `the secondaries, with a speaker owed`() = holds(
-        game(startIn = Phase.Strategy) {
-            pick(3, 2, 1, 4, 5, 6)
-            startActionPhase()
-            while (state.activeSeat() != ANNA) endTurn()
-            play(3)
-        },
-    )
-
-    private fun status(steps: Int) = game(seats = 6) {
-        state.unrevealed().take(2).forEach { reveal(it.id) }
-        everyonePasses()
-        StatusStep.entries.take(steps).forEach { step -> act { finishStep(step) } }
+    @Config(qualifiers = PHONE)
+    fun `brass that scrolls with the screen, and brass where nothing is to be done, but not in a dialog`() {
+        var scrolls by mutableStateOf(true)
+        show {
+            if (scrolls) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { PrimaryButton("moves", {}) }
+            } else {
+                Dialog(onDismissRequest = {}) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) { PrimaryButton("asked", {}) }
+                }
+            }
+        }
+        assertFailsWith<AssertionError> { compose.assertBrassStandsStill() }
+        assertFailsWith<AssertionError> { compose.assertNoBrass() }
+        scrolls = false
+        compose.assertBrassStandsStill()
+        compose.assertNoBrass()
     }
-
-    @Test
-    fun `scoring in the status phase`() = holds(status(steps = 0))
-
-    @Test
-    fun `revealing in the status phase`() = holds(status(steps = 1))
-
-    @Test
-    fun `the steps at the table`() = holds(status(steps = 2))
-
-    @Test
-    fun `the agenda phase before a card is found`() = holds(game { agendaPhase() })
-
-    @Test
-    fun `a ballot`() = holds(
-        game {
-            agendaPhase()
-            openAgenda()
-        },
-    )
-
-    @Test
-    fun `a game that is over`() = holds(game { endGame(ANNA) })
-
-    @Test
-    fun tools() = holds(game(), Screen.Tools)
 }
-
-/** The same on a tablet, where the side pane stands beside Now. */
-@Config(qualifiers = TABLET)
-class ScreenRulesTabletTest : ScreenRulesTest()

@@ -37,6 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import orrery.app.Device
 import orrery.app.PHONE
+import orrery.app.PHONE_SIDEWAYS_INSET
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
@@ -130,6 +131,10 @@ class AgendaScreenTest {
     private fun sheet(text: String) =
         compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(isDialog())).performScrollTo()
 
+    /** The act of a sheet, which is there without scrolling. */
+    private fun sheetAct(text: String) =
+        compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(isDialog())).assertInReach()
+
     private fun back() {
         compose.waitForIdle()
         compose.runOnUiThread {
@@ -195,7 +200,7 @@ class AgendaScreenTest {
             compose.onNodeWithText("No votes: Anna, the speaker, decides").assertIsDisplayed()
             assertNoBrass()
             assertRules()
-            tap("Speaker: $outcome")
+            tap("Record $outcome")
         }
         sees("Agendas done")
         sees("Agenda 1")
@@ -320,7 +325,7 @@ class AgendaScreenTest {
         sees("Tie, 3 to 3")
         assertNoBrass()
         assertRules()
-        tap("Speaker: Against")
+        tap("Record Against")
         sees("Test motion")
         sees("Against wins")
     }
@@ -428,12 +433,12 @@ class AgendaScreenTest {
         assertRules()
         sheet("Clear").performClick()
         sheet("5").performClick()
-        sheet("Cast").performClick()
+        sheetAct("Cast").performClick()
         noSheet()
         sees("For 5")
         sees("Cleo votes")
         changeVote("Ben")
-        sheet("Abstain").performClick()
+        sheetAct("Abstain").performClick()
         noSheet()
         sees("For 0")
         sees("abstains")
@@ -443,7 +448,7 @@ class AgendaScreenTest {
     fun `a vote left as it was closes the sheet`() {
         show(motion { vote(Choice.For, 3) })
         changeVote("Ben")
-        sheet("Cast").performClick()
+        sheetAct("Cast").performClick()
         noSheet()
         sees("For 3")
     }
@@ -471,7 +476,7 @@ class AgendaScreenTest {
         changeVote("Ben")
         assertRules()
         sheet("Against").performClick()
-        sheet("Cast").performClick()
+        sheetAct("Cast").performClick()
         noSheet()
         compose.onNodeWithText("3 Against").assertIsDisplayed()
     }
@@ -489,7 +494,7 @@ class AgendaScreenTest {
         compose.onNodeWithText("3 For").assertIsDisplayed()
         assertRules()
         changeVote("Ben")
-        sheet("Abstain").performClick()
+        sheetAct("Abstain").performClick()
         noSheet()
         assertBrass("Record Against")
     }
@@ -504,7 +509,7 @@ class AgendaScreenTest {
                 abstain()
             },
         )
-        sees("Speaker: For")
+        sees("Record For")
         compose.onNodeWithText("Votes").assertDoesNotExist()
         assertRules()
     }
@@ -517,7 +522,7 @@ class AgendaScreenTest {
         sees("Votes so far")
         changeVote("Ben")
         sheet("Against").performClick()
-        sheet("Cast").performClick()
+        sheetAct("Cast").performClick()
         noSheet()
         sees("3 Against")
     }
@@ -587,7 +592,7 @@ class AgendaScreenTest {
         sheet("Cleo").performClick()
         sheet("Against").performClick()
         sheet("Imperial Rider").performClick()
-        sheet("Add").performClick()
+        sheetAct("Add").performClick()
         noSheet()
         compose.onNodeWithText("Cleo predicts Against", substring = true).performScrollTo().assertIsDisplayed()
 
@@ -609,7 +614,7 @@ class AgendaScreenTest {
         tap("Rider or prediction")
         sheet("Ben").performClick()
         sheet("For").performClick()
-        sheet("Add").performClick()
+        sheetAct("Add").performClick()
         sees("Cleo votes")
         sees("Ben played a rider and cannot vote on this agenda.")
         assertRules()
@@ -617,7 +622,7 @@ class AgendaScreenTest {
         assertRules()
         sheet("For").performClick()
         sheet("4").performClick()
-        sheet("Cast").performClick()
+        sheetAct("Cast").performClick()
         compose.onNodeWithText("Anyway").performClick()
         noSheet()
         sees("For 4")
@@ -636,7 +641,7 @@ class AgendaScreenTest {
         sheet("Ben").performClick()
         sheet("For").performClick()
         sheet("Prediction only").performClick()
-        sheet("Add").performClick()
+        sheetAct("Add").performClick()
         sees("Ben votes")
     }
 
@@ -654,7 +659,7 @@ class AgendaScreenTest {
         val ballot = ShadowDialog.getLatestDialog()
         sheet("For").performClick()
         sheet("4").performClick()
-        sheet("Cast").performClick()
+        sheetAct("Cast").performClick()
         // In a window opened after the sheet's, so above it: in the screen's own it would be covered.
         compose.onNode(hasText("Anyway") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         assertNotSame(ballot, ShadowDialog.getLatestDialog())
@@ -662,9 +667,9 @@ class AgendaScreenTest {
         // Held back: back and Cancel keep the vote as typed.
         back()
         compose.onNodeWithText("Anyway").assertDoesNotExist()
-        sheet("Cast").performClick()
+        sheetAct("Cast").performClick()
         compose.onNodeWithText("Cancel").performClick()
-        sheet("Cast").assertIsEnabled().performClick()
+        sheetAct("Cast").assertIsEnabled().performClick()
         compose.onNodeWithText("Anyway").performClick()
         noSheet()
         sees("For 4")
@@ -688,7 +693,7 @@ class AgendaScreenTest {
         compose.assertGrouped()
         press("Vote again on Fleet Regulations")
         repeat(3) { pinned("Abstain").performClick() }
-        tap("Speaker: Against")
+        tap("Record Against")
         compose.onNodeWithText("Vote again on Fleet Regulations").assertDoesNotExist()
         // Miscount was the second agenda of the two, and its second vote does not make a third.
         sees("Agendas done")
@@ -797,6 +802,38 @@ class AgendaScreenTest {
         pinned("Abstain").assertInReach()
     }
 
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun `on a phone on its side the number pad and Cast are in reach`() {
+        show(sixVoting(AgendaOutcome.ForAgainst))
+        assertRules()
+        assertPadInReach()
+        pinned("Cast").assertInReach()
+        pinned("Abstain").assertInReach()
+        pinned("For").assertInReach()
+        pinned("Against").assertInReach()
+    }
+
+    @Test
+    fun `on a phone a choice brings the number pad in reach, and the next voter the top`() {
+        show(
+            game(seats = 8) {
+                agendaPhase()
+                openCard("minister_war")
+                act { playRider(CLEO, Choice.Player(BEN)) }
+            },
+        )
+        compose.onNode(hasText("Ben") and isSelectable()).assertInReach().performClick()
+        assertPadInReach()
+        pinned("3").performClick()
+        press("Cast")
+        compose.onNodeWithText("Cleo votes").assertWhole()
+        compose.onNodeWithText("Ben 3").assertWhole()
+    }
+
+    private fun assertPadInReach() =
+        (listOf("Clear", "Delete") + (0..9).map { "$it" }).forEach { pinned(it).assertInReach() }
+
     private fun sixVoting(kind: AgendaOutcome) = game(seats = 6) {
         agendaPhase()
         act { openAgenda("Test motion", AgendaType.Law, kind) }
@@ -816,11 +853,11 @@ class AgendaScreenTest {
     fun `a rider is added once it has a player and an outcome`() {
         show(sixVoting(AgendaOutcome.ForAgainst))
         tap("Rider or prediction")
-        sheet("Add").assertIsNotEnabled()
+        sheetAct("Add").assertIsNotEnabled()
         sheet("Cleo").performClick()
-        sheet("Add").assertIsNotEnabled()
+        sheetAct("Add").assertIsNotEnabled()
         sheet("Against").performClick()
-        sheet("Add").assertIsEnabled()
+        sheetAct("Add").assertIsEnabled()
         assertRules()
     }
 

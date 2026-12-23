@@ -19,7 +19,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -62,10 +68,30 @@ private fun Bar(modifier: Modifier = Modifier, content: @Composable RowScope.() 
     content = content,
 )
 
-/** With their words where there is room for a rail beside the content, in a menu elsewhere. */
+/** What the screen that is shown puts in the bar above it, when another has drawn that bar. */
+@Stable
+class BarActs {
+    var acts by mutableStateOf(emptyList<MenuAct>())
+        internal set
+}
+
+val LocalBarActs = staticCompositionLocalOf { BarActs() }
+
+/** Puts [acts] in the [TopBar] of the frame around this screen, for as long as the screen is there. */
+@Composable
+fun ActsInBar(acts: List<MenuAct>) {
+    val bar = LocalBarActs.current
+    SideEffect { bar.acts = acts }
+    DisposableEffect(bar) { onDispose { bar.acts = emptyList() } }
+}
+
+/**
+ * With their words where there is room for a rail beside the content, in a menu elsewhere; but one that stands alone
+ * and has an icon is not worth a menu.
+ */
 @Composable
 private fun BarActions(actions: List<MenuAct>) {
-    if (LocalExpanded.current) {
+    if (LocalExpanded.current || actions.singleOrNull()?.icon != null) {
         actions.forEach { TextAction(it.text, it.run, icon = it.icon) }
     } else {
         Menu("More", actions)

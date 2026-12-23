@@ -17,7 +17,11 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.unit.Density
@@ -29,6 +33,7 @@ import kotlin.math.min
 import kotlin.test.assertTrue
 import orrery.app.ui.design.Brass
 import orrery.app.ui.design.Grouped
+import orrery.game.PlayerColor
 
 /** Shows every [Shell] in the day theme, whatever the app has chosen. */
 internal var auditDay by mutableStateOf(false)
@@ -65,8 +70,41 @@ internal fun SemanticsNodeInteraction.ungrouped(): List<String> =
 /** A dialog and a sheet of its own are windows of their own, so each root is judged by itself. */
 fun ComposeContentTestRule.assertOneBrass() = assertInEveryWindow { it.extraBrass() }
 
+/**
+ * R20 and R21: what can be tapped has words on it, but for the few signs everybody knows, and the way back is one of
+ * those, not a button that says so. The players' marks are what is chosen, not icons for it.
+ */
+internal fun SemanticsNodeInteraction.unlabelledIcons(): List<String> = unmergedRoot().all()
+    .filter { SemanticsActions.OnClick in it.config && SemanticsActions.SetText !in it.config }
+    .mapNotNull { node ->
+        val said = node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
+        val written = node.all().mapNotNull { it.config.getOrNull(SemanticsProperties.Text) }.flatten()
+        when {
+            written.any { it.text == "Back" } -> "\"Back\" is written on a button"
+            written.isEmpty() && !signs.matches(said) -> "\"$said\" is an icon without a label"
+            else -> null
+        }
+    }
+
+private val signs = Regex("Back|Close|Cancel|More(: .*)?|.* (plus|minus) \\d+|" + PlayerColor.entries.joinToString("|"))
+
 /** See [ungrouped]. */
 fun ComposeContentTestRule.assertGrouped() = assertInEveryWindow { it.ungrouped() }
+
+/** R6 of docs/UX.md: a screen to look things up on has no brass. What a dialog over it asks is another matter. */
+fun ComposeContentTestRule.assertNoBrass() =
+    onAllNodes(brass and !inDialog, useUnmergedTree = true).assertCountEquals(0)
+
+/** R4: brass stands still in its dock, so that it is always in the same place; it does not scroll with the screen. */
+fun ComposeContentTestRule.assertBrassStandsStill() =
+    onAllNodes(brass and !inDialog and hasAnyAncestor(scrolls), useUnmergedTree = true).assertCountEquals(0)
+
+/** See [unlabelledIcons]. */
+fun ComposeContentTestRule.assertIconsLabelled() = assertInEveryWindow { it.unlabelledIcons() }
+
+private val brass = SemanticsMatcher.keyIsDefined(Brass)
+private val inDialog = hasAnyAncestor(isDialog())
+private val scrolls = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
 
 private fun ComposeContentTestRule.assertInEveryWindow(faults: (SemanticsNodeInteraction) -> List<String>) {
     val windows = onAllNodes(isRoot())
@@ -88,7 +126,7 @@ private val SemanticsNode.spoken: String
     get() = all().map { it.label }.firstOrNull { it != "unnamed" } ?: "unnamed"
 
 /** The view this is in, drawn anew: `captureToImage` waits for a frame that never comes under Robolectric. */
-private fun RootForTest.drawn(): PixelMap {
+internal fun RootForTest.drawn(): PixelMap {
     val view = (this as ViewRootForTest).view
     val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
     view.draw(Canvas(bitmap))

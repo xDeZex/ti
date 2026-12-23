@@ -72,13 +72,14 @@ class SheetExtrasTest {
     }
 
     @Test
-    fun `a leader takes its next step with one tap`() {
+    fun `a leader takes its next step with one tap, and is purged from the menu`() {
         open()
         press("Exhaust Carth of Golden Sands")
         see("Ready Carth of Golden Sands")
 
         press("Unlock Harrugh Gefhara")
-        press("Purge Harrugh Gefhara")
+        press("More: Harrugh Gefhara")
+        compose.onNodeWithText("Purge").performClick()
         see("Bring back Harrugh Gefhara")
     }
 

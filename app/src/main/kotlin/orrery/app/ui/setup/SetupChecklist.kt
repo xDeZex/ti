@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.TextAction
+import orrery.app.ui.design.grouped
 import orrery.catalog.UnitType
 import orrery.game.setup.FactionChecklist
 import orrery.game.setup.UnitLine
@@ -20,6 +21,7 @@ import orrery.game.setup.UnitLine
 internal fun ChecklistDialog(checklist: FactionChecklist, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.grouped(),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         confirmButton = {
             TextAction("Close", onDismiss)

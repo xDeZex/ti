@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -45,11 +43,4 @@ fun ScrollingPane(
             content(expanded)
         }
     }
-}
-
-/** Says what will be here, until the package that owns the screen has built it. */
-@Composable
-fun Placeholder(title: String, text: String) = ScrollingPane {
-    Text(title, style = MaterialTheme.typography.headlineLarge)
-    Text(text, style = MaterialTheme.typography.bodyLarge)
 }

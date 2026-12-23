@@ -17,7 +17,6 @@ import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
-import orrery.app.ui.design.TextAction
 import orrery.app.ui.design.touchTarget
 import orrery.game.SeatId
 import orrery.game.frontier.FractureRoll
@@ -40,6 +39,9 @@ internal fun Fracture(state: GameState, onAct: (Command) -> Unit) {
             onClick = null,
             support = state.frontier.lastRoll?.let { state.outcome(it) },
         )
+        if (state.fractureRoller() != null) {
+            ListRow("No roll", { onAct { setFractureOpen(false) } }, support = "Go on without the roll that is due")
+        }
         ListRow(if (open) "Close Fracture" else "Open Fracture", { onAct { setFractureOpen(!open) } })
     }
     if (open || state.styxHolder() != null) Styx(state, onAct)
@@ -89,7 +91,6 @@ internal fun rollDock(state: GameState, onAct: (Command) -> Unit, random: Random
         }
     }
     return RollDock(hint) {
-        Tiles { TextAction("No roll", { onAct { setFractureOpen(false) } }) }
         Acts({ SecondaryButton("Real die", { typing = true }) }) {
             // Thrown in the tap: a command may be run more than once.
             PrimaryButton("Roll", { roll(roller, rules.fractureDie.random(random)) })

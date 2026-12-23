@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.SeatChips
 import orrery.app.ui.design.SeatGlyph
@@ -50,7 +52,11 @@ internal fun Expedition(state: GameState, onAct: (Command) -> Unit) {
                 slice.name,
                 onClick = { asking = if (asking == id.value) null else id.value },
                 support = slice.cost,
-                trailing = { Holder(claimant, claimant != null && state.isEliminated(claimant.id)) },
+                trailing = {
+                    Holder(claimant, claimant != null && state.isEliminated(claimant.id))
+                    Icon(OrreryIcons.ChevronDown, contentDescription = null, Modifier.size(20.dp))
+                },
+                selected = asking == id.value,
             )
             if (asking == id.value) {
                 Padded {

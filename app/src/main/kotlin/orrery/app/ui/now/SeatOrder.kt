@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.SeatRow
 import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.Section
@@ -52,6 +53,7 @@ internal fun SeatOrder(state: GameState, onPlayer: ((SeatId) -> Unit)?, title: S
                 support = state.holdings(seat.id),
                 points = state.points(seat.id),
                 onClick = onPlayer?.let { open -> { open(seat.id) } },
+                trailing = if (onPlayer == null) null else ({ Chevron() }),
                 pointsDescription = true,
             )
         }

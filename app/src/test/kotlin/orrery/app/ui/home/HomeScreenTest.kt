@@ -1,8 +1,8 @@
 package orrery.app.ui.home
 
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -107,7 +107,7 @@ class HomeScreenTest {
         val app = device.start()
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Ben 4").assertIsDisplayed()
-        compose.onNodeWithText("Unreadable game").performScrollTo().assertIsNotEnabled().performClick()
+        compose.onNodeWithText("Unreadable game").performScrollTo().assertHasNoClickAction()
         compose.onNodeWithText("New game").assertIsDisplayed()
     }
 
@@ -144,7 +144,7 @@ class HomeScreenTest {
         fails = true
         compose.onNodeWithText("Continue").performClick()
         compose.onNodeWithText("Continue").assertDoesNotExist()
-        compose.onNodeWithText("Unreadable game").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Unreadable game").performScrollTo().assertHasNoClickAction()
     }
 
     @Test

@@ -130,12 +130,12 @@ private fun Verdict(state: GameState, open: OpenAgenda, winner: Choice?, nobody:
 @Composable
 private fun SpeakerDecides(state: GameState, open: OpenAgenda, leading: List<Choice>, onRecord: (Choice) -> Unit) {
     val offered = leading.ifEmpty { state.choices() }
-    Section("Outcome") {
-        offered.forEach { OutcomeRow(state, "Speaker: ", it, onRecord) }
+    Section("The speaker decides") {
+        offered.forEach { OutcomeRow(state, it, onRecord) }
         if (leading.isNotEmpty()) {
             OtherOutcomes(state, open, offered, onRecord)
         } else if (open.isNamed()) {
-            NamedOutcome(state, open, "Speaker: ", offered, onRecord)
+            NamedOutcome(state, open, offered, onRecord)
         }
     }
 }
@@ -155,28 +155,22 @@ private fun OtherOutcomes(state: GameState, open: OpenAgenda, offered: List<Choi
         },
     )
     if (!shown) return
-    others.forEach { OutcomeRow(state, "Record ", it, onRecord) }
-    if (open.isNamed()) NamedOutcome(state, open, "Record ", offered + others, onRecord)
+    others.forEach { OutcomeRow(state, it, onRecord) }
+    if (open.isNamed()) NamedOutcome(state, open, offered + others, onRecord)
 }
 
 /** A name nobody voted for, typed in. */
 @Composable
-private fun NamedOutcome(
-    state: GameState,
-    open: OpenAgenda,
-    lead: String,
-    known: List<Choice>,
-    onRecord: (Choice) -> Unit,
-) {
+private fun NamedOutcome(state: GameState, open: OpenAgenda, known: List<Choice>, onRecord: (Choice) -> Unit) {
     var typed by remember(open) { mutableStateOf("") }
     Padded { NameEntry(state, typed, known) { typed = it } }
-    if (typed.isNotBlank()) OutcomeRow(state, lead, Choice.Named(typed.trim()), onRecord)
+    if (typed.isNotBlank()) OutcomeRow(state, Choice.Named(typed.trim()), onRecord)
 }
 
 @Composable
-private fun OutcomeRow(state: GameState, lead: String, choice: Choice, onRecord: (Choice) -> Unit) {
+private fun OutcomeRow(state: GameState, choice: Choice, onRecord: (Choice) -> Unit) {
     val seat = (choice as? Choice.Player)?.let { state.seat(it.seat) }
-    ListRow(lead + state.word(choice), { onRecord(choice) }, leading = seat?.let { { SeatGlyph(it.color) } })
+    ListRow("Record ${state.word(choice)}", { onRecord(choice) }, leading = seat?.let { { SeatGlyph(it.color) } })
 }
 
 @Composable

@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -43,6 +45,7 @@ import orrery.app.table
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
+import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.Section
@@ -112,7 +115,7 @@ internal fun GalaxyTop(drafting: Boolean, onMode: (Boolean) -> Unit, onBack: () 
     } else {
         Column {
             title()
-            modes(Modifier)
+            modes(Modifier.padding(bottom = 8.dp))
         }
     }
 }
@@ -146,7 +149,13 @@ private fun MapScreen(atlas: Atlas, onBack: () -> Unit, onMode: (Boolean) -> Uni
                             },
                         ) {
                             if (map.spaces.isNotEmpty()) {
-                                ListRow(if (showPull) "Hide pull list" else "Pull list", { showPull = !showPull })
+                                ListRow(
+                                    if (showPull) "Hide pull list" else "Pull list",
+                                    { showPull = !showPull },
+                                    trailing = {
+                                        Icon(OrreryIcons.ChevronDown, contentDescription = null, Modifier.size(20.dp))
+                                    },
+                                )
                             }
                         }
                         if (pull.unknown.isNotEmpty()) {
@@ -190,7 +199,7 @@ private fun MapScreen(atlas: Atlas, onBack: () -> Unit, onMode: (Boolean) -> Uni
 /** The details pinned under the page, which scrolls above them, so the map stays usable. */
 @Composable
 private fun TileSheet(tile: Tile, maxHeight: Dp, onClose: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.heightIn(max = maxHeight)) {
             HorizontalDivider()
             // Another tile starts at its top.

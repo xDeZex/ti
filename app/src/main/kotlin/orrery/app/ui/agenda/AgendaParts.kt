@@ -2,11 +2,16 @@ package orrery.app.ui.agenda
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,14 +52,6 @@ private const val SHORT_LIST = 8
 
 internal const val MOST_OFFERED = 6
 
-/** What is voted on and how it stands. */
-@Composable
-internal fun About(state: GameState, open: OpenAgenda) {
-    Standing(state, open)
-    Summary(state, open)
-    Riders(state, open)
-}
-
 /** What the card does, when it was picked from the catalog. */
 @Composable
 internal fun Summary(state: GameState, open: OpenAgenda) {
@@ -77,7 +74,10 @@ internal fun Riders(state: GameState, open: OpenAgenda) {
     }
 }
 
-/** The agenda and its votes so far, on one line where they fit. */
+/**
+ * The agenda and its votes so far: For and Against beside its name, who or what is elected below it, the most votes
+ * first. What does not fit in two lines scrolls, under a chevron.
+ */
 @Composable
 internal fun Standing(
     state: GameState,
@@ -89,19 +89,33 @@ internal fun Standing(
     val shown = if (open.kind == AgendaOutcome.ForAgainst) {
         listOf(Choice.For, Choice.Against)
     } else {
-        tally.keys.toList()
+        tally.keys.sortedByDescending { tally[it] }
     }
     val type = MaterialTheme.typography
     val style = type.titleMedium
-    FlowRow(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(16.dp, align),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title(open.name, state.agendasDone() + 1), style = type.titleLarge)
-        if (shown.isEmpty()) Text("No votes yet", style = style)
+    val name = @Composable { Text(title(open.name, state.agendasDone() + 1), style = type.titleLarge) }
+    val votes = @Composable {
         shown.forEach {
             Marked(state, (it as? Choice.Player)?.seat, "${state.word(it)} ${tally[it] ?: 0}", style)
+        }
+    }
+    val apart = Arrangement.spacedBy(16.dp, align)
+    if (open.kind == AgendaOutcome.ForAgainst || shown.isEmpty()) {
+        FlowRow(modifier, apart, itemVerticalAlignment = Alignment.CenterVertically) {
+            name()
+            if (shown.isEmpty()) Text("No votes yet", style = style)
+            votes()
+        }
+        return
+    }
+    val scroll = rememberScrollState()
+    Column(modifier, horizontalAlignment = align) {
+        name()
+        Box(Modifier.fillMaxWidth()) {
+            FlowRow(Modifier.fillMaxWidth().heightIn(max = 48.dp).verticalScroll(scroll), apart) { votes() }
+            if (scroll.canScrollForward) {
+                Icon(OrreryIcons.ChevronDown, null, Modifier.align(Alignment.BottomStart).size(20.dp))
+            }
         }
     }
 }

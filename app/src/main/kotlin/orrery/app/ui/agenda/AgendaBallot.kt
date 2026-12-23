@@ -1,6 +1,8 @@
 package orrery.app.ui.agenda
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,15 +11,20 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +45,7 @@ import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.DockScope
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.NumberPad
 import orrery.app.ui.design.Padded
@@ -46,8 +58,10 @@ import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Sheet
 import orrery.app.ui.design.StageHead
+import orrery.app.ui.design.grouped
 import orrery.app.ui.design.rememberHandover
 import orrery.app.ui.design.rememberTick
+import orrery.app.ui.design.sideMargin
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
@@ -72,6 +86,9 @@ private val RoomyWidth = 560.dp
 private val RoomyWidthInFours = 700.dp
 private val RoomyHeight = 600.dp
 private const val MOST_IN_THREES = 6
+
+/** The least a low pane needs for three to choose from on a line beside the number pad. */
+private val LowWidthInThrees = 800.dp
 
 /** Rows of a group: the seats that are not asked for a vote, and why, that have not voted all the same. */
 @Composable
@@ -134,8 +151,9 @@ private fun rememberDraft(state: GameState, open: OpenAgenda, voter: SeatId, cas
 
 /**
  * The ballot of [voter]. Cast and Abstain stand below what scrolls; where there is room for it the whole ballot does,
- * and what else there is to tap stands beside the number pad. The keyboard, up for a name, gets that room. The [votes]
- * cast so far and who is next are left out when they stand [beside] this.
+ * and what else there is to tap stands beside the number pad. A phone on its side has the pad beside all the rest, and
+ * one upright scrolls to it once an outcome is chosen. The keyboard, up for a name, gets that room. The [votes] cast so
+ * far and who is next are left out when they stand [beside] this.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -158,7 +176,10 @@ internal fun Ballot(
     val count = if (named) 0 else state.choices().size
     val roomy = !typing && maxHeight >= RoomyHeight &&
         maxWidth >= if (count > MOST_IN_THREES) RoomyWidthInFours else RoomyWidth
+    val low = LocalLow.current && maxWidth >= RoomyWidth
     val perRow = when {
+        low -> if (count > 4 && maxWidth >= LowWidthInThrees) 3 else 2
+        !roomy -> 2
         count > MOST_IN_THREES -> 4
         count > 4 -> 3
         else -> 2
@@ -168,6 +189,15 @@ internal fun Ballot(
         if (!beside) {
             if (open.votes.isNotEmpty()) Section("Votes so far") { votes() }
             Waiting(state, open, voter)
+        }
+    }
+    val head = remember { BringIntoViewRequester() }
+    val pad = remember { BringIntoViewRequester() }
+    LaunchedEffect(draft, draft.choice != null, typing) {
+        when {
+            typing -> Unit
+            draft.choice != null -> pad.bringIntoView()
+            else -> head.bringIntoView()
         }
     }
     val barred = state.nonVoters().isNotEmpty()
@@ -184,57 +214,105 @@ internal fun Ballot(
             },
         )
     }
-    ActionPane(
-        dock = when {
-            typing -> null
+    Row(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) {
+            ActionPane(
+                dock = when {
+                    typing -> null
 
-            !roomy -> acts
+                    // On the line of the acts, which are too narrow here for half of it to go to the hint.
+                    low -> {
+                        {
+                            Awaited(draft, Modifier.widthIn(max = 88.dp))
+                            acts()
+                        }
+                    }
 
-            else -> {
-                {
-                    if (!named) Choosing(state, open, draft.choice, perRow) { draft.choice = it }
-                    BesidePad(draft, { acts() }) {
-                        if (onRide != null || barred) {
-                            Section(null) {
-                                onRide?.let { RiderButton(it) }
-                                nonVoters()
+                    !roomy -> acts
+
+                    else -> {
+                        {
+                            if (!named) Choosing(state, open, draft.choice, perRow) { draft.choice = it }
+                            val informs = !beside || open.card != null || open.riders.isNotEmpty()
+                            BesidePad(draft, { acts() }, informs) {
+                                if (onRide != null || barred) {
+                                    Section(null) {
+                                        onRide?.let { RiderButton(it) }
+                                        nonVoters()
+                                    }
+                                }
+                                soFar()
+                                Summary(state, open)
+                                Riders(state, open)
                             }
                         }
-                        soFar()
-                        Riders(state, open)
+                    }
+                },
+                hint = draft.awaited?.takeIf { !typing && !roomy && !low },
+                busy = busy,
+                head = if (roomy) ({ RoomyHead(state, open, seat) }) else null,
+                scrolls = !roomy || named,
+            ) {
+                // Close together, and what only informs last, to have the number pad in sight whenever it can be.
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!roomy) {
+                        Column(Modifier.bringIntoViewRequester(head), Arrangement.spacedBy(8.dp)) {
+                            if (low) {
+                                RoomyHead(state, open, seat)
+                            } else {
+                                Standing(state, open)
+                                val speaker = "Speaker".takeIf { voter == state.speaker() }
+                                StageHead(seat.copy(name = "${seat.name} votes"), support = speaker, next = null)
+                            }
+                        }
+                    }
+                    // The same call with and without the keyboard, which would close if its field were a new one.
+                    if (named || !roomy) {
+                        Section(open.question().takeIf { !roomy && !low }) {
+                            Padded {
+                                Choosing(state, open, draft.choice, perRow) { draft.choice = it }
+                                when {
+                                    roomy -> Unit
+
+                                    low -> FromPlanets(draft)
+
+                                    else -> Votes(
+                                        draft,
+                                        Modifier.fillMaxWidth().bringIntoViewRequester(pad).padding(bottom = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (!roomy) {
                         Summary(state, open)
+                        Riders(state, open)
                     }
                 }
-            }
-        },
-        hint = draft.awaited?.takeIf { !typing && !roomy },
-        busy = busy,
-        head = if (roomy) ({ RoomyHead(state, open, seat) }) else null,
-        scrolls = !roomy || named,
-    ) {
-        // Close together, for the number pad to be in sight below six to choose from.
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!roomy) {
-                About(state, open)
-                val speaker = "Speaker".takeIf { voter == state.speaker() }
-                StageHead(seat.copy(name = "${seat.name} votes"), support = speaker, next = null)
-            }
-            // The same call with and without the keyboard, which would close if its field were a new one.
-            if (named || !roomy) {
-                Section(open.question().takeIf { !roomy }) {
-                    Padded {
-                        Choosing(state, open, draft.choice) { draft.choice = it }
-                        if (!roomy) Votes(draft)
-                    }
+                if (!roomy) {
+                    onRide?.let { Section("Before the first vote") { RiderButton(it) } }
+                    soFar()
+                    if (barred) Section("Not asked to vote") { nonVoters() }
                 }
             }
         }
-        if (!roomy) {
-            onRide?.let { Section("Before the first vote") { RiderButton(it) } }
-            soFar()
-            if (barred) Section("Not asked to vote") { nonVoters() }
-        }
+        if (low && !typing) LowPad(draft)
     }
+}
+
+/** The number pad as high as the pane and its dock, on the dock's ground, its number small for all keys to be whole. */
+@Composable
+private fun LowPad(draft: Draft) = Column(
+    Modifier
+        .fillMaxHeight()
+        .grouped()
+        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 16.dp),
+    Arrangement.Center,
+) {
+    val type = MaterialTheme.typography
+    MaterialTheme(typography = type.copy(displayMedium = type.headlineMedium)) { NumberPad(draft.votes, draft::type) }
 }
 
 /** On what, and who votes. An election needs the height for its choices, so there the two stand side by side. */
@@ -253,11 +331,10 @@ private fun RoomyHead(state: GameState, open: OpenAgenda, voter: Seat) {
             Voter(voter)
             Text(question, style = MaterialTheme.typography.titleLarge)
         }
-        // More than this only when nearly everyone has been voted for.
         Standing(
             state,
             open,
-            Modifier.weight(1f).heightIn(max = 76.dp).verticalScroll(rememberScrollState()),
+            Modifier.weight(1f),
             Alignment.End,
         )
     }
@@ -276,14 +353,33 @@ private fun Voter(voter: Seat) = rememberHandover(voter).content {
     }
 }
 
-/** The number pad on the right; on the left, as high as the pad, [content], what is awaited and the [acts]. */
+/**
+ * The number pad on the right; on the left, as high as the pad, [content], what is awaited and the [acts]. Content that
+ * [informs] stands on the screen's background, which the dock leaves open there.
+ */
 @Composable
-private fun BesidePad(draft: Draft, acts: @Composable () -> Unit, content: @Composable () -> Unit) =
+private fun BesidePad(
+    draft: Draft,
+    acts: @Composable () -> Unit,
+    informs: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val margin = sideMargin()
+    val open = if (informs) MaterialTheme.colorScheme.background else Color.Transparent
     Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(8.dp)) {
             // No height of its own, so that the pad beside it sets the row's.
             Column(
-                Modifier.weight(1f).height(0.dp).verticalScroll(rememberScrollState()),
+                Modifier
+                    .weight(1f)
+                    .height(0.dp)
+                    .drawBehind {
+                        // From the edge of the screen to halfway to the pad.
+                        val left = margin.toPx()
+                        drawRect(open, Offset(-left, 0f), Size(left + size.width + 8.dp.toPx(), size.height))
+                    }
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = if (informs) 8.dp else 0.dp),
                 Arrangement.spacedBy(8.dp),
             ) { content() }
             FromPlanets(draft)
@@ -292,13 +388,15 @@ private fun BesidePad(draft: Draft, acts: @Composable () -> Unit, content: @Comp
         }
         NumberPad(draft.votes, draft::type)
     }
+}
 
 /** The number of votes, typed, under what the planets say. */
 @Composable
-private fun Votes(draft: Draft) {
-    FromPlanets(draft)
-    NumberPad(draft.votes, draft::type, Modifier.fillMaxWidth())
-}
+private fun Votes(draft: Draft, modifier: Modifier) =
+    Column(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+        FromPlanets(draft)
+        NumberPad(draft.votes, draft::type)
+    }
 
 @Composable
 private fun FromPlanets(draft: Draft) {
@@ -306,8 +404,8 @@ private fun FromPlanets(draft: Draft) {
 }
 
 @Composable
-private fun Awaited(draft: Draft) {
-    draft.awaited?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+private fun Awaited(draft: Draft, modifier: Modifier = Modifier) {
+    draft.awaited?.let { Text(it, modifier, style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable
@@ -368,18 +466,22 @@ internal fun BallotSheet(
         }
     }
     val does = if (cast == null) "votes anyway" else "changes the vote"
-    Sheet("${seat.name} $does", onClose, glyph = { SeatGlyph(seat.color) }) {
+    val wide = LocalExpanded.current
+    val act: (@Composable () -> Unit)? = if (wide) {
+        null
+    } else {
+        {
+            Awaited(draft)
+            acts()
+        }
+    }
+    Sheet("${seat.name} $does", onClose, glyph = { SeatGlyph(seat.color) }, act) {
         if (cast == null) state.voteBar(voter)?.let { Text(it.text, style = MaterialTheme.typography.bodyMedium) }
-        val wide = LocalExpanded.current
         Section(open.question()) {
             Padded { Choosing(state, open, draft.choice, if (wide) 3 else 2) { draft.choice = it } }
             Padded {
-                if (wide) BesidePad(draft, acts) {} else Votes(draft)
+                if (wide) BesidePad(draft, acts) {} else Votes(draft, Modifier.fillMaxWidth())
             }
-        }
-        if (!wide) {
-            Awaited(draft)
-            acts()
         }
     }
 }

@@ -3,15 +3,13 @@ package orrery.app.ui.timeline
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,10 +30,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import orrery.app.SessionState
+import orrery.app.ui.design.ActsInBar
+import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.SeatGlyph
-import orrery.app.ui.design.TextAction
-import orrery.app.ui.design.grouped
 import orrery.app.ui.design.sideMargin
 import orrery.game.Seat
 import orrery.game.log.GameSummary
@@ -50,8 +49,8 @@ internal const val SUMMARY = "summary"
 
 /**
  * The game in numbers: the winner, standings, points by round and by source, and where the time went. It fills the
- * height it gets and scrolls in it, above a bar with the act that shares it. [onShare] gets a picture of everything
- * above that bar, also of what is scrolled out of sight.
+ * height it gets and scrolls in it, in two columns where the window is expanded; the act that shares it stands in the
+ * bar above. [onShare] gets a picture of all of it, also of what is scrolled out of sight.
  */
 @Composable
 fun SummarySection(session: SessionState, onShare: (Bitmap) -> Unit, modifier: Modifier = Modifier) {
@@ -60,6 +59,11 @@ fun SummarySection(session: SessionState, onShare: (Bitmap) -> Unit, modifier: M
     val standings = session.game.standings().sortedByDescending { it.seat.id == session.game.score.winner }
     val picture = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
+    val share = MenuAct("Share as image", OrreryIcons.Share) {
+        scope.launch { onShare(picture.toImageBitmap().asAndroidBitmap()) }
+    }
+    ActsInBar(listOf(share))
+    val expanded = LocalExpanded.current
     Column(modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -68,9 +72,9 @@ fun SummarySection(session: SessionState, onShare: (Bitmap) -> Unit, modifier: M
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = sideMargin(), vertical = 8.dp),
         ) {
-            Column(
+            Box(
                 Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = if (expanded) 1304.dp else 640.dp)
                     .fillMaxWidth()
                     .testTag(SUMMARY)
                     .drawWithContent {
@@ -80,31 +84,41 @@ fun SummarySection(session: SessionState, onShare: (Bitmap) -> Unit, modifier: M
                     // Inside what is recorded, or the picture would have no ground.
                     .background(MaterialTheme.colorScheme.background)
                     .padding(8.dp),
-                Arrangement.spacedBy(16.dp),
             ) {
-                Headline(session)
-                Standings(standings)
-                Title("Points by round")
-                RoundChart(summary.rounds, standings.map { it.seat }, session.ruleset.config.vpTarget)
-                Title("Points by source")
-                Sources(session, standings, summary)
-                Title("Time")
-                Times(standings.map { it.seat }, summary)
+                val seats = standings.map { it.seat }
+                val result = @Composable {
+                    Headline(session)
+                    Standings(standings)
+                }
+                val rounds = @Composable {
+                    Title("Points by round")
+                    RoundChart(summary.rounds, seats, session.ruleset.config.vpTarget)
+                }
+                val sources = @Composable {
+                    Title("Points by source")
+                    Sources(session, standings, summary)
+                }
+                val time = @Composable {
+                    Title("Time")
+                    Times(seats, summary)
+                }
+                if (expanded) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        Parts(Modifier.weight(1f), result, sources)
+                        Parts(Modifier.weight(1f), rounds, time)
+                    }
+                } else {
+                    Parts(Modifier, result, rounds, sources, time)
+                }
             }
-        }
-        // The frame's top bar takes no act from a screen, so the share stands in a bar of its own.
-        Row(
-            Modifier.padding(horizontal = sideMargin()).widthIn(max = 640.dp).fillMaxWidth().grouped(),
-            Arrangement.End,
-        ) {
-            TextAction(
-                "Share as image",
-                { scope.launch { onShare(picture.toImageBitmap().asAndroidBitmap()) } },
-                icon = OrreryIcons.Share,
-            )
         }
     }
 }
+
+/** Parts of the summary under one another. */
+@Composable
+private fun Parts(modifier: Modifier, vararg parts: @Composable () -> Unit) =
+    Column(modifier, Arrangement.spacedBy(16.dp)) { parts.forEach { it() } }
 
 @Composable
 private fun Title(text: String) = Text(text, style = MaterialTheme.typography.titleLarge)
@@ -146,12 +160,11 @@ internal fun SeatLine(seat: Seat, value: String, description: String, modifier: 
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Sources(session: SessionState, standings: List<Standing>, summary: GameSummary) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         standings.forEach { (seat, points) ->
-            Column(Modifier.width(260.dp), Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SeatLine(seat, "$points", "${seat.name}: $points points")
                 val rows = summary.sources[seat.id].orEmpty()
                 if (rows.isEmpty()) Text("No points", style = MaterialTheme.typography.bodyLarge)

@@ -1,8 +1,8 @@
 package orrery.app.ui.setup
 
 import androidx.compose.runtime.Composable
-import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.Section
+import orrery.app.ui.design.SwitchRow
 import orrery.catalog.GalacticEvent
 import orrery.catalog.GalacticEventId
 
@@ -18,12 +18,11 @@ internal fun EventPicker(
     Section(null) {
         events.forEach { event ->
             val on = event.id in chosen
-            ListRow(
+            SwitchRow(
                 event.name,
-                onClick = { onChoose(if (on) chosen - event.id else chosen + event.id) },
+                checked = on,
+                onChange = { onChoose(if (it) chosen + event.id else chosen - event.id) },
                 support = event.summary,
-                trailing = if (on) ({ Tick() }) else null,
-                selected = on,
             )
         }
     }

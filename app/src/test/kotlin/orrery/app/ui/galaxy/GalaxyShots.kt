@@ -126,10 +126,10 @@ class GalaxyShots {
         compose.setContent { Shell(app) }
         compose.openDraft()
         compose.onNodeWithText("Start draft").performClick()
-        compose.choose("Position", "1 · Speaker")
-        compose.choose("Position", "3")
+        compose.choose("Position", "Position 1 · Speaker")
+        compose.choose("Position", "Position 3")
         compose.choose("Slice", "Slice 2")
-        compose.choose("Position", "4")
+        compose.choose("Position", "Position 4")
     }
 
     @Test

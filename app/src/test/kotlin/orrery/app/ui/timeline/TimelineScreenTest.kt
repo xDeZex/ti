@@ -3,7 +3,11 @@ package orrery.app.ui.timeline
 import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -13,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -92,14 +97,15 @@ class TimelineScreenTest {
     }
 
     @Test
-    fun `twice as many acts are in sight as with a button on every row`() {
+    fun `more acts are in sight than with a button on every row, each a full row high`() {
         show(device.start(game(seats = 6) { repeat(30) { endTurn() } }, Screen.Timeline))
 
-        val whole = compose.onAllNodesWithTag(ACT).fetchSemanticsNodes()
-            .count { it.boundsInRoot.height >= it.size.height - 1 }
+        val acts = compose.onAllNodesWithTag(ACT)
+        val whole = acts.fetchSemanticsNodes().count { it.boundsInRoot.height >= it.size.height - 1 }
+        acts[1].assertHeightIsAtLeast(56.dp)
 
-        // Eight were in sight.
-        assertTrue(whole >= 16, "$whole acts in sight")
+        // Eight were in sight; as rows of 56 dp no more than this fit under the heading.
+        assertTrue(whole >= 10, "$whole acts in sight")
     }
 
     @Test
@@ -110,6 +116,7 @@ class TimelineScreenTest {
         checks()
 
         openAct(2)
+        compose.onAllNodesWithTag(ACT)[2].assertIsSelected()
         compose.onNodeWithContentDescription("Rewind to here: ${texts[2]}").assertIsDisplayed()
         sees("Takes back 2 acts")
         checks()
@@ -121,6 +128,21 @@ class TimelineScreenTest {
 
         openAct(1)
         offersRewind().assertDoesNotExist()
+    }
+
+    @Test
+    fun `the latest act only informs`() {
+        show()
+        sees("Latest")
+        compose.onAllNodesWithTag(ACT)[0].assertHasNoClickAction()
+        compose.onAllNodesWithTag(ACT)[1].assertHasClickAction()
+    }
+
+    @Test
+    fun `the acts stand under one another, newest first`() {
+        show()
+        val tops = compose.onAllNodesWithTag(ACT).fetchSemanticsNodes().map { it.boundsInRoot.top }
+        assertEquals(tops.distinct().sorted(), tops)
     }
 
     @Test

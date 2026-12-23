@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.SeatGlyph
@@ -122,8 +123,10 @@ private fun Turn(draft: Draft, turn: Int) {
 
 @Composable
 private fun SliceChoices(atlas: Atlas, draft: Draft, onPick: (Pick) -> Unit) = Section("Slices") {
+    // To compare them, as many as can be must be in sight: a wide row holds several tiles on a line.
+    val apart = if (LocalExpanded.current) " · " else "\n"
     draft.slices.forEachIndexed { index, slice ->
-        Choice(draft, SlicePick(index), "Slice ${index + 1}", onPick, slice.sums(), "\n${slice.contents(atlas)}")
+        Choice(draft, SlicePick(index), "Slice ${index + 1}", onPick, slice.sums(), "\n${slice.contents(atlas, apart)}")
     }
 }
 
@@ -145,7 +148,18 @@ private fun FactionChoices(draft: Draft, onPick: (Pick) -> Unit) = Section("Fact
 @Composable
 private fun PositionChoices(draft: Draft, onPick: (Pick) -> Unit) = Section("Table position") {
     (1..PLAYERS).forEach { position ->
-        Choice(draft, PositionPick(position), if (position == 1) "1 · Speaker" else "$position", onPick)
+        Choice(
+            draft,
+            PositionPick(position),
+            if (position ==
+                1
+            ) {
+                "Position 1 · Speaker"
+            } else {
+                "Position $position"
+            },
+            onPick,
+        )
     }
 }
 

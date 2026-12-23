@@ -3,6 +3,7 @@ package orrery.app.ui.players
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import orrery.app.ui.design.NoAction
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Stepper
@@ -18,14 +19,14 @@ import orrery.game.sheet.commodityCap
 import orrery.game.sheet.count
 
 @Composable
-internal fun Counters(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
+internal fun Counters(state: GameState, seat: Seat, onAct: (Command) -> Unit, beside: Boolean) {
     @Composable
     fun counter(label: String, counter: Counter) {
         val value = state.count(seat.id, counter)
         Stepper(label, value, { onAct { adjustCounter(seat.id, counter, it - value) } }, 0..Int.MAX_VALUE)
     }
 
-    Section("Trade goods and tokens") {
+    Section("Trade goods and tokens", action = if (beside) ({ NoAction() }) else null) {
         counter("Trade goods", Counter.TradeGoods)
         counter("Commodities", Counter.Commodities)
         val limit = state.commodityCap(seat.id)?.let { "Commodity limit $it" }

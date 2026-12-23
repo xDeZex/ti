@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,9 @@ import orrery.app.DraftedTable
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.MenuAct
+import orrery.app.ui.design.NoAction
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.Problem
@@ -153,7 +156,7 @@ fun SetupScreen(
         }
     }
     val game: @Composable () -> Unit = {
-        Section("Game") {
+        Section("Game", action = if (LocalExpanded.current) ({ NoAction() }) else null) {
             Setting("Players") {
                 Segments(
                     options = SEAT_COUNTS.toList(),
@@ -232,10 +235,13 @@ fun SetupScreen(
                         ListRow(
                             "Speaker",
                             { draft = draft.copy(speaker = seat.id) },
-                            Modifier.semantics { contentDescription = "Speaker: player $number" },
+                            // Said, and shown by the tick: the outline is the open seat's.
+                            Modifier.semantics {
+                                contentDescription = "Speaker: player $number"
+                                selected = speaker
+                            },
                             support = if (speaker) "Picks first" else null,
                             trailing = if (speaker) ({ Tick() }) else null,
-                            selected = speaker,
                         )
                         Moves(number, draft.count) { by -> move(index, index + by) }
                         if (faction != null) ChecklistRow(number) { listing = index }
@@ -366,6 +372,7 @@ private fun DrawLots(acts: List<MenuAct>) = Box {
 /** What "Pick from N" dealt to a seat: a tap takes one. */
 @Composable
 private fun Offers(factions: List<String>, onTake: (Int) -> Unit) = Padded {
+    Text("Take one:", style = MaterialTheme.typography.bodyMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         factions.forEachIndexed { index, name -> ToggleChip(name, on = false) { onTake(index) } }
     }

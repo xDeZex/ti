@@ -1,6 +1,6 @@
 # Orrery UX: structure, hierarchy and flow
 
-This is the binding UX spec: structure, hierarchy and flow. [PLAN.md](PLAN.md) section 6 keeps the identity, type, glyphs, sizes, contrast and the "never" list. The work packages of section 8 are delivered except S, the sweep.
+This is the binding UX spec: structure, hierarchy and flow. [PLAN.md](PLAN.md) section 6 keeps the identity, type, glyphs, sizes, contrast and the "never" list. The work packages of section 8 are delivered.
 
 **The idea in one paragraph.** A game screen has four fixed places: the **stage bar** on top says where in the evening we are, the **stage** says who or what it is about, the **dock** at the bottom holds what can be done now with the one brass button in it, and the **undo bar and destinations** stay below. Everything else on the screen is a row, a segment or a choice inside a titled group. Nothing tappable lies on the bare background.
 
@@ -80,7 +80,7 @@ Decide by what the thing **is**, top to bottom; the first that fits wins.
 - **R7.** At most two buttons (brass and tonal) in a dock row, and at most two dock rows. Strategy cards to play are `ChoiceTile`s in the upper row.
 - **R8.** Three or more like items are rows or tiles in one group, never buttons.
 - **R9.** A row has one tap target for its whole width and at most one trailing control. Two exceptions: Done/Skip segments and steppers.
-- **R10.** Outlined pills are gone. `QuietButton` has no call sites at the end of the redesign.
+- **R10.** There are no outlined pills.
 - **R11.** A thing that only informs has no tappable ground (R14) and no button shape.
 - **R12.** Nothing is removed by a tap on its name. Removal is in the row's menu, or in an explicit Edit mode.
 - **R13.** No confirmation where undo covers it. Where it does not (section 6, draft), the act keeps the old state instead of asking.
@@ -107,6 +107,40 @@ Decide by what the thing **is**, top to bottom; the first that fits wins.
 - **R25.** When the phase changes, the marker in the stage bar moves in the same 200 ms.
 - **R26.** While the 200 ms run, the dock takes no taps, so a double tap cannot skip a player. Nothing else is locked.
 - **R27.** With the system's animations off everything switches at once. The headline is a polite live region, so TalkBack says who is next.
+
+### How each rule is held
+
+Tests are in `app/src/test`, pictures in `app/src/test/screens`. `ScreenRulesTest` and `ScreenRulesTabletTest` look at every screen in every state it can show; a new `Screen` does not compile there until its states are listed. A rule with pictures alone is for the eye: look at them when they change.
+
+| Rule | Test | Picture |
+|---|---|---|
+| R1 | `ScreenRulesTest` | |
+| R2 | `AgendaScreenTest`: no brass while nothing is found; a tie waits for the speaker, with nothing in the dock. `NowScreenTest`: with the speaker named, everyone's done is the next thing | `secondaries-tablet`, `agenda-elect-phone` |
+| R3 | `NowScreenTest`: the action phase can start with picks to come, at the end of the screen | `advice-phone` |
+| R4 | `ScreenRulesTest` (brass does not scroll, but on Home) | `now-phone`, `now-tablet`, `table-flat-6-tablet`, `home-tablet` |
+| R5 | `StatusPanelTest`: finishing leads to the next round; finishing leads to the agenda once the custodians are gone | |
+| R6 | `ScreenRulesTest` | `tools-tablet` |
+| R7 | `DesignTest`: two cards to play stand side by side above the button; four cards to play take two lines on a phone; Pass is to the left of a wider End turn | `design-frame-phone` |
+| R8 | | `tools-tablet`, `corrections-tablet`, `agenda-elect-phone` |
+| R9 | `DesignTest`: the menu of a row does not open the row; a switch row is switched anywhere on it | `design-rows-phone-day` |
+| R10 | `tools/ci/arch.sh` | |
+| R11 | `NowScreenTest`: an answered row stays as it was, shows its answer and takes no tap. `StatusPanelTest`: a done step says so and cannot be tapped | `design-rows-phone-day` ("This only informs") |
+| R12 | `PlayersScreenTest`: a tap on a technology's name removes nothing, its menu does, and that can be undone. `LedgerTest`: a revealed objective is removed only in edit mode | |
+| R13 | `DraftScreenTest`: a changed setting and start draft drops the picks, which undo brings back | |
+| R14 | | `design-rows-tablet`, `design-rows-phone-day`, `design-choices-phone` |
+| R15 | `ScreenRulesTest` | |
+| R16 | | `design-rows-phone-day`, `design-rows-tablet` |
+| R17 | `DesignTest`: seat chips tell who is chosen, and one that is out cannot be; segments have one answer or none yet, and keep their places | `design-choices-phone`, `design-rows-tablet` |
+| R18 | | `tools-tablet`, `corrections-tablet` |
+| R19 | `NavTest`: round and phase stand on the four destinations and on every tool. `TableScreenTest`: outside a turn the stage bar still says round and phase, standing and flat | |
+| R20 | `ScreenRulesTest` (no button says "Back"). `NavTest`: the back gesture and the back button both return home | `setup-open-seat-phone` |
+| R21 | `ScreenRulesTest` | `now-tablet` |
+| R22 | | `secondaries-tablet`, `agenda-elect-phone`, `design-choices-phone` |
+| R23 | `NowScreenTest`: a phone on its side says whose turn it is and has every button in reach; eight long names can be told apart, and End turn is whole. `NewGameTest`: Start, the Players heading and two seats stand at the top, six rows at most one scroll away. `AgendaScreenTest`: on a phone Cast and Abstain are in reach whoever is elected | `design-frame-phone` (chevron) |
+| R24 | `HandoverTest`: End turn and Pass are felt. `DesignTest`: during a handover only the new name is there to be read out | `now-phone` (outline and arc, at rest) |
+| R25 | `StageMotionTest`: the marker moves to the next phase within the time of a handover | |
+| R26 | `HandoverTest`: a second tap while the turn moves on ends nobody's turn. `TableScreenTest`: a second tap within the handover does not end the next player's turn | |
+| R27 | `HandoverWithoutMotionTest`: the next name is there at once, and so is its End turn. `StageMotionTest`: whose turn it is is read out when it changes | |
 
 ---
 
@@ -142,7 +176,6 @@ New files unless noted. All honour `touchTarget()`.
 @Composable fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     icon: ImageVector? = null)
 @Composable fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit)
-// QuietButton stays, marked in its KDoc as going away, until package S removes it.
 
 // Icons.kt: our own ImageVectors, 24 dp, 2 dp stroke, no dependency
 object OrreryIcons { val Back; Close; More; Chevron; ChevronDown; Tick; Undo; Redo; Now; Score; Players;
@@ -150,9 +183,10 @@ object OrreryIcons { val Back; Close; More; Chevron; ChevronDown; Tick; Undo; Re
     Pause; Sun; Moon; Turn; Shift; Search; Add; Share; Delete; Export }
 
 // Section.kt
-@Composable fun Section(title: String?, modifier: Modifier = Modifier,
+@Composable fun Section(title: String?, modifier: Modifier = Modifier, note: String? = null,
     action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit)
 // title, 8 dp, then one rounded group; children are divided by 1 dp of background
+@Composable fun NoAction()   // as action: the heading lines up with one beside it that has an action
 @Composable fun Padded(content: @Composable ColumnScope.() -> Unit)   // a group child that is not a row
 
 // Rows.kt
@@ -167,7 +201,7 @@ enum class SeatState { Active, Next, Waiting, Passed, Out }     // Active: brass
                                                                 // Out also say so as the first support word
 @Composable fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, support: String? = null)
 @Composable fun RowMenu(item: String, acts: List<MenuAct>)       // description "More: $item"
-data class MenuAct(val text: String, val icon: ImageVector? = null, val run: () -> Unit)
+data class MenuAct(val text: String, val icon: ImageVector? = null, val seat: Seat? = null, val run: () -> Unit)
 
 // Choices.kt
 @Composable fun ChoiceTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier,
@@ -185,13 +219,15 @@ data class MenuAct(val text: String, val icon: ImageVector? = null, val run: () 
     actions: List<MenuAct> = emptyList())
 // "Round 2", then the phases in order, the current one bold with a 3 dp line under it. Not tappable.
 // One semantics node: "Round 2, Action phase". Large text or no room: only the current phase is written,
-// the others are dots. note: "Paused". actions: labelled icons on expanded, in one More menu on compact.
+// the others are dots. note: "Paused". actions: labelled icons on expanded, in one More menu on compact;
+// a lone action that has an icon is written out too.
 @Composable fun TopBar(title: String, onBack: (() -> Unit)?, support: String? = null,
     actions: List<MenuAct> = emptyList())
+@Composable fun ActsInBar(acts: List<MenuAct>)     // a screen in the game frame hands its acts to the bar there
 @Composable fun StageHead(seat: Seat, support: String?, next: String?)       // glyph, name, moves per R24
 @Composable fun StageTitle(title: String, support: String? = null)
 
-// ActionPane.kt (replaces PinnedPane)
+// ActionPane.kt
 @Composable fun ActionPane(dock: (@Composable DockScope.() -> Unit)?, hint: String? = null,
     busy: Boolean = false, content: @Composable ColumnScope.(expanded: Boolean) -> Unit)
 interface DockScope { @Composable fun Tiles(content: @Composable RowScope.() -> Unit)
@@ -425,7 +461,7 @@ Players phone: SeatRows "0 TG · 4 technologies" >
 Sheet:  ← ◯ Ben  · The Emirates of Hacan            fixed while the sheet scrolls
 Trade goods and tokens   ┌ steppers ┐
 Technologies       Add   ┌ Antimass Deflectors  blue  : ┐   menu: Remove
-Planets            Add   ┌ Mecatol Rex 1/6   Exhaust  : ┐
+Planets            Add   ┌ Mecatol Rex 1/6   Exhaust  : ┐   the row is the act
 Leaders | Relics Add | Note
 ```
 
@@ -552,7 +588,7 @@ Checked in review: one tap for a turn with Pass to the left of a wider End turn;
 - `ui/design`, `GameFrame.kt`, `Navigator.kt` and `AdviceGate.kt` belong to T. A later package that needs a change there asks the coordinator for a small commit on `main` first.
 - `Nav.kt`: a package edits only the call of its own screen.
 - `PlayTest`, `TapBudgetTest`, `NavTest`, `TypingTest`, `tools/ci/smoke.sh`, `tools/ci/play.py`, `docs/on-real-devices.md`: a package edits only the lines that tap its own screens. Texts used there are kept wherever this spec does not name a new one, and stay a text node of their own (`smoke.sh` matches whole texts: "Next: Player 3" on Now, "Version 0.N" on Home).
-- Every package: its goldens accepted by the documented route, looked at by the author on phone and tablet, night and day; `shoot()` audits (targets, contrast) pass; no new `QuietButton`; the items of section 7 on its screens still there.
+- Every package: its goldens accepted by the documented route, looked at by the author on phone and tablet, night and day; `shoot()` audits (targets, contrast) pass; the items of section 7 on its screens still there.
 - Shared checks from T, applied to every screen a package owns: `assertOneBrass()` (at most one enabled brass node per window, tagged by `PrimaryButton`) and `assertGrouped()` (every clickable node has a `Section`, dock or bar as ancestor, by semantics tag).
 
 ### T. Tracer bullet: components, frame, turn, status

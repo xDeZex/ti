@@ -178,7 +178,7 @@ class CombatScreenTest {
 
         tap("More")
         compose.onNodeWithText("Combat odds").performClick()
-        tap("More: combat")
+        tap("More")
         compose.onNodeWithText("Swap sides").assertIsDisplayed()
         compose.onNodeWithText("Swap sides").performClick()
         tap("Back")
@@ -194,7 +194,7 @@ class CombatScreenTest {
     fun `one brass at most and everything in a group, outside a game on a tablet`() = audit()
 
     @Test
-    fun `one brass at most and everything in a group, in a game on a phone`() = auditInGame("More: combat")
+    fun `one brass at most and everything in a group, in a game on a phone`() = auditInGame("More")
 
     @Test
     @Config(qualifiers = TABLET)

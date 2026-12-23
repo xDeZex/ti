@@ -72,5 +72,8 @@ for dir in app/src/*/kotlin/orrery/app/ui/*/; do
         "\borrery\.app\.ui\.(?!(?:$feature|design)\b)[a-z]\w*" < <(code "$dir")
 done
 
+forbid "R10 of docs/UX.md: an outlined button (Key is the one place for it)" '\b(OutlinedButton|QuietButton)\s*\(' \
+    < <(code app/src/main | grep -v '/ui/design/')
+
 [ "$failed" -eq 0 ] || exit 1
 echo "arch: module rules hold"

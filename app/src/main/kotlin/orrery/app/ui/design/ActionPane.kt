@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
@@ -57,12 +61,12 @@ fun ActionPane(
     content: @Composable ColumnScope.(expanded: Boolean) -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
     val edge = if (LocalLow.current) 8.dp else 16.dp
-    if (head !=
-        null
-    ) {
+    if (head != null) {
         Box(Modifier.padding(start = sideMargin(), end = sideMargin(), top = edge, bottom = 4.dp)) { head() }
     }
     val scroll = rememberScrollState()
+    // The space under the last group is nothing to scroll to.
+    val below = with(LocalDensity.current) { edge.roundToPx() }
     val expanded = LocalExpanded.current
     Column(
         Modifier
@@ -72,7 +76,11 @@ fun ActionPane(
             .padding(horizontal = sideMargin(), vertical = edge),
         Arrangement.spacedBy(24.dp),
     ) { content(expanded) }
-    if (dock != null || hint != null) Dock(dock, hint, busy, continues = { scrolls && scroll.canScrollForward })
+    if (dock != null ||
+        hint != null
+    ) {
+        Dock(dock, hint, busy, continues = { scrolls && scroll.maxValue - scroll.value > below })
+    }
 }
 
 @Composable
@@ -149,10 +157,12 @@ private fun TileLines(modifier: Modifier, content: @Composable RowScope.() -> Un
 
 @Composable
 private fun ActLine(modifier: Modifier, secondary: (@Composable () -> Unit)?, primary: @Composable () -> Unit) =
-    Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        // Each fills its share, whatever its own modifier says.
-        if (secondary != null) Box(Modifier.weight(2f), propagateMinConstraints = true) { secondary() }
-        Box(Modifier.weight(5f), propagateMinConstraints = true) { primary() }
+    Row(modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+        // Each fills its share, whatever its own modifier says, and is as high as the other.
+        if (secondary != null) {
+            Box(Modifier.weight(2f).fillMaxHeight(), propagateMinConstraints = true) { secondary() }
+        }
+        Box(Modifier.weight(5f).fillMaxHeight(), propagateMinConstraints = true) { primary() }
     }
 
 /** Takes the taps before anything inside sees them. */

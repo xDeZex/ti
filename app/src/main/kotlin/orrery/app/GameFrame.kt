@@ -11,9 +11,13 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.BarActs
 import orrery.app.ui.design.Destinations
+import orrery.app.ui.design.LocalBarActs
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalRail
 import orrery.app.ui.design.MenuAct
@@ -56,6 +60,7 @@ fun GameFrame(
         val selected = DESTINATIONS.indexOfFirst { it.second == destination }
         Destinations(DESTINATIONS.map { it.first }, selected) { onSwitch(DESTINATIONS[it].second) }
     }
+    val bar = remember { BarActs() }
     Window {
         val rail = LocalRail.current
         val typing = WindowInsets.isImeVisible
@@ -64,9 +69,9 @@ fun GameFrame(
         Row(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (rail) destinations()
             Column(Modifier.weight(1f)) {
-                if (!crowded) TopOfGame(session.game, screen, onOpen, onBack)
+                if (!crowded) TopOfGame(session.game, screen, bar, onOpen, onBack)
                 session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp)) }
-                Box(Modifier.weight(1f)) { content() }
+                Box(Modifier.weight(1f)) { CompositionLocalProvider(LocalBarActs provides bar, content = content) }
                 if (!typing) UndoBar(session.undo, session.redo, onUndo, onRedo)
                 if (!rail && !typing) destinations()
             }
@@ -76,12 +81,18 @@ fun GameFrame(
 
 /** Every screen says the round and the phase: a destination in the stage bar, a tool under its title. */
 @Composable
-private fun TopOfGame(game: GameState, screen: Screen.InGame, onOpen: (Screen.InGame) -> Unit, onBack: () -> Unit) {
+private fun TopOfGame(
+    game: GameState,
+    screen: Screen.InGame,
+    bar: BarActs,
+    onOpen: (Screen.InGame) -> Unit,
+    onBack: () -> Unit,
+) {
     val round = game.round.number
     val phase = game.round.phase
     val title = toolTitle(screen)
     if (title != null) {
-        TopBar(title, onBack, support = "Round $round · ${phase.name}")
+        TopBar(title, onBack, support = "Round $round · ${phase.name}", actions = bar.acts)
     } else {
         val phases = stagePhases(game)
         StageBar(

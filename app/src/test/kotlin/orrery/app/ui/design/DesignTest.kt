@@ -178,7 +178,7 @@ class DesignTest {
         lateinit var view: View
         compose.setContent {
             view = LocalView.current
-            OrreryTheme { Page { repeat(60) { QuietButton("Row $it", {}) } } }
+            OrreryTheme { Page { repeat(60) { SecondaryButton("Row $it", {}) } } }
         }
         compose.runOnIdle { view.cover(top = 100, bottom = 80) }
         val height = compose.onRoot().bounds().height
@@ -208,8 +208,8 @@ class DesignTest {
         show {
             Rotated(turns, Modifier.testTag("turned")) {
                 Row {
-                    QuietButton("First", { tapped = "First" })
-                    QuietButton("Second", { tapped = "Second" })
+                    SecondaryButton("First", { tapped = "First" })
+                    SecondaryButton("Second", { tapped = "Second" })
                 }
             }
         }

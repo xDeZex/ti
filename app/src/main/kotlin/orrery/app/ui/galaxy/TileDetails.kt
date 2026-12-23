@@ -46,10 +46,10 @@ internal fun TileDetails(tile: Tile, onClose: () -> Unit, modifier: Modifier = M
 
 @Composable
 private fun Cards(title: String, cards: List<Planet>) {
-    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     cards.forEach { card ->
         Column {
-            Text(card.name, style = MaterialTheme.typography.titleLarge)
+            Text(card.name, style = MaterialTheme.typography.titleMedium)
             Text("Resources ${card.resources} · Influence ${card.influence}")
             if (card.traits.isNotEmpty()) Text("Traits: ${card.traits.joinToString { words(it.name) }}")
             if (card.techSpecialty.isNotEmpty()) {

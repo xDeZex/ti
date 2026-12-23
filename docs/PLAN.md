@@ -269,11 +269,11 @@ Identity **Orrery**: a brass instrument on deep ink. No space art and no imitati
 Sizes and windows:
 
 - Layout follows window width, never device type: **compact** below 600 dp (bottom bar, one task per screen), **expanded** from 840 dp (left rail, two panes). Between them, compact rules with wider margins. Own three-line helper, no adaptive library.
-- On expanded, glance text (active player, VP, round) at least 72 sp, seat names at least 36 sp, touch targets at least 64 dp. On compact, targets at least 48 dp. Text contrast at least 4.5:1.
+- On expanded, glance text (active player, VP, round) at least 72 sp, seat names at least 36 sp (a name too long for its tile shrinks, to six tenths at most, rather than being cut), touch targets at least 64 dp. On compact, targets at least 48 dp. Text contrast at least 4.5:1.
 - In a game the screen stays on; after 2 minutes without touch the window dims; any touch restores it. Battery below 25 % shows a quiet mark.
 - Target SDK 36 on Android 16 means edge to edge is forced and large screens ignore orientation locks: every screen handles insets and both orientations.
 
-A feature that needs a new shared component asks the coordinator; a component used by one feature stays in that feature.
+A component that several features use is in `ui/design` and in [UX.md](UX.md) section 3; one that a single feature uses stays in that feature. `ui/design/Key.kt` alone draws an outlined button: the keys of steppers and number pads.
 
 ## 7. Testing rules
 

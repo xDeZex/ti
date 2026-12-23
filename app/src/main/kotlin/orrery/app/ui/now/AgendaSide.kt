@@ -65,15 +65,15 @@ internal fun AgendaSide(state: GameState, onChangeVote: (SeatId) -> Unit) {
     }
 }
 
-/** What [seat] has cast; before that, what there is to know about its vote. */
+/** What [seat] has cast or that it does not vote, and whether it is the speaker, who decides a tie. */
 private fun GameState.ballot(seat: SeatId, asked: Boolean): String? {
     val vote = agenda.open?.votes?.firstOrNull { it.seat == seat }
-    return when {
+    val said = when {
         vote != null -> vote.choice?.let { backing(it, vote.votes) } ?: "abstains"
         !asked -> "does not vote"
-        seat == speaker() -> "speaker"
         else -> null
     }
+    return listOfNotNull(said, "speaker".takeIf { seat == speaker() }).joinToString(" · ").ifEmpty { null }
 }
 
 private fun GameState.word(choice: Choice) = when (choice) {

@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -38,13 +36,13 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.NoAction
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatRow
 import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.Section
-import orrery.app.ui.design.touchTarget
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.log.Command
@@ -76,7 +74,7 @@ fun ScoreScreen(state: GameState, onAct: (Command) -> Unit) {
         LedgerPane(state, seat, onAct, close)
     } else {
         ScrollingPane {
-            Section("Standings", action = { Target(state) }) {
+            Section("Standings", note = state.target()) {
                 state.standings().forEachIndexed { index, standing ->
                     StandingRow(state, index, standing) { open = standing.seat.id.index }
                 }
@@ -122,8 +120,8 @@ private fun OpenStandings(state: GameState, open: Seat?, onAct: (Command) -> Uni
         row.bringIntoView(size.run { Rect(0f, 0f, width.toFloat(), height * LEDGER_IN_SIGHT) })
     }
     // As high as "Edit" beside it, so that the two headings stand on one line.
-    val beside = if (state.score.revealed.isEmpty()) Modifier else Modifier.heightIn(min = touchTarget())
-    Section("Standings", action = { Target(state, beside.wrapContentHeight()) }) {
+    val beside: (@Composable () -> Unit)? = if (state.score.revealed.isEmpty()) null else ({ NoAction() })
+    Section("Standings", note = state.target(), action = beside) {
         standings.take(upTo + 1).forEachIndexed { index, standing ->
             if (standing.seat.id == open?.id) {
                 val here = Modifier.bringIntoViewRequester(row).onSizeChanged { size = it }
@@ -147,9 +145,7 @@ private fun OpenStandings(state: GameState, open: Seat?, onAct: (Command) -> Uni
 /** How much of the ledger to scroll to when it opens, in heights of the seat's row. */
 private const val LEDGER_IN_SIGHT = 5f
 
-@Composable
-private fun Target(state: GameState, modifier: Modifier = Modifier) =
-    Text("to ${state.setup.ruleset.config.vpTarget} points", modifier, style = MaterialTheme.typography.bodyMedium)
+private fun GameState.target() = "to ${setup.ruleset.config.vpTarget} points"
 
 private fun Modifier.ranked(index: Int, standing: Standing) =
     semantics { contentDescription = "${index + 1}. ${standing.seat.name} ${standing.points}" }
@@ -192,7 +188,12 @@ private fun GameSection(state: GameState, onAct: (Command) -> Unit) {
     val winner = state.score.winner
     if (winner != null) {
         Section("Game") {
-            ListRow("Reopen game", { onAct { reopenGame() } }, support = "${state.nameOf(winner)} has won")
+            ListRow(
+                "Reopen game",
+                { onAct { reopenGame() } },
+                support = "${state.nameOf(winner)} has won",
+                leading = state.seat(winner)?.let { { SeatGlyph(it.color) } },
+            )
         }
         return
     }

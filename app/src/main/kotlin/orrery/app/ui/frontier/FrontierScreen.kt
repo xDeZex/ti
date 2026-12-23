@@ -1,17 +1,12 @@
 package orrery.app.ui.frontier
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.ScrollingPane
+import orrery.app.ui.design.TwoPanes
 import orrery.game.log.Command
 import orrery.game.log.GameState
 
@@ -25,23 +20,15 @@ fun FrontierScreen(state: GameState, onAct: (Command) -> Unit, random: Random = 
         return
     }
     val roll = rollDock(state, onAct, random)
-    ActionPane(roll.dock, roll.hint) { expanded ->
-        val board: @Composable ColumnScope.() -> Unit = {
+    val players = @Composable {
+        Breakthroughs(state, onAct)
+        GalacticEvents(state)
+    }
+    TwoPanes(side = players) {
+        ActionPane(roll.dock, roll.hint) { expanded ->
             Expedition(state, onAct)
             Fracture(state, onAct)
-        }
-        val players: @Composable ColumnScope.() -> Unit = {
-            Breakthroughs(state, onAct)
-            GalacticEvents(state)
-        }
-        if (expanded) {
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Column(Modifier.weight(1f), Arrangement.spacedBy(24.dp), content = board)
-                Column(Modifier.weight(1f), Arrangement.spacedBy(24.dp), content = players)
-            }
-        } else {
-            board()
-            players()
+            if (!expanded) players()
         }
     }
 }

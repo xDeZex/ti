@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.Rotated
+import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatTile
 import orrery.app.ui.design.grouped
 import orrery.app.ui.design.rememberHandover
@@ -44,7 +46,7 @@ import orrery.game.round.activeSeat
 import orrery.game.round.nextSeat
 import orrery.game.score.points
 import orrery.game.setup.isEliminated
-import orrery.game.setup.nameOf
+import orrery.game.setup.seat
 
 /** Below this, either way, the middle cannot show everything at once. */
 private val RoomyMiddle = 320.dp
@@ -258,15 +260,21 @@ private fun Round(state: GameState, now: Long, modifier: Modifier, rest: @Compos
         val margin = Modifier.padding(horizontal = if (expanded) 16.dp else 4.dp)
         FlowRow(margin, Arrangement.spacedBy(48.dp)) {
             rememberHandover(state.activeSeat()).content { seat ->
-                seat?.let {
-                    Text(
-                        state.nameOf(it),
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = glance,
-                    )
+                seat?.let(state::seat)?.let {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SeatGlyph(it.color, Modifier.size(if (expanded) 48.dp else 24.dp))
+                        Text(
+                            it.name,
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = glance,
+                        )
+                    }
                 }
             }
             Text("Round ${state.round.number}", maxLines = 1, style = glance)

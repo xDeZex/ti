@@ -51,7 +51,16 @@ internal fun RiderSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> 
         outcome == null -> "Choose the predicted outcome"
         else -> null
     }
-    Sheet("Rider or prediction", onClose) {
+    val add = @Composable {
+        awaited?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        PrimaryButton(
+            "Add",
+            { if (rider != null && outcome != null) onAct { playRider(rider, outcome, imperial, bars = bars) } },
+            Modifier.fillMaxWidth(),
+            enabled = awaited == null,
+        )
+    }
+    Sheet("Rider or prediction", onClose, act = add) {
         Section("Who plays it?") {
             Padded { SeatChips(state.seatsPlaying(), { seat = it.id }, chosen = setOfNotNull(rider)) }
         }
@@ -60,12 +69,5 @@ internal fun RiderSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> 
         Section("What is played?") {
             Padded { Segments(Played.entries, played, Played::label, { played = it }, Modifier.fillMaxWidth()) }
         }
-        awaited?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        PrimaryButton(
-            "Add",
-            { if (rider != null && outcome != null) onAct { playRider(rider, outcome, imperial, bars = bars) } },
-            Modifier.fillMaxWidth(),
-            enabled = awaited == null,
-        )
     }
 }

@@ -105,7 +105,9 @@ private fun GrantRow(state: GameState, grant: Grant, onAct: (Command) -> Unit) {
     val source = state.sourceName(grant.source)
     val lose = MenuAct(lossText(grant.points)) { onAct { losePoint(grant.id) } }
     val others = if (state.isMovable(grant)) state.seatsPlaying().filter { it.id != grant.seat } else emptyList()
-    val moves = others.map { other -> MenuAct("Move to ${other.name}") { onAct { transferPoint(grant.id, other.id) } } }
+    val moves = others.map { other ->
+        MenuAct("Move to ${other.name}", seat = other) { onAct { transferPoint(grant.id, other.id) } }
+    }
     ListRow(
         source,
         onClick = null,

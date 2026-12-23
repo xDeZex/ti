@@ -8,11 +8,15 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,13 +31,15 @@ import androidx.compose.ui.window.DialogProperties
 /**
  * Lies over the screen on a scrim; the cross, back and a tap beside it close it. A window of its own, because what
  * opens it sits inside a scrolling column, and it takes the insets itself so that the keyboard does not cover it.
- * It is turned like what opened it, to face the same player.
+ * It is turned like what opened it, to face the same player. The [act] stays in reach below what scrolls, under a line
+ * and a chevron while there is more to scroll to.
  */
 @Composable
 fun Sheet(
     title: String,
     onClose: () -> Unit,
     glyph: (@Composable () -> Unit)? = null,
+    act: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
@@ -59,11 +65,22 @@ fun Sheet(
                             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                             IconAction(OrreryIcons.Close, "Close", onClose)
                         }
+                        val scroll = rememberScrollState()
                         Column(
-                            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                            Modifier.weight(1f, fill = false).verticalScroll(scroll),
                             Arrangement.spacedBy(16.dp),
                             content = content,
                         )
+                        if (act != null) {
+                            // Its height is always there, so that nothing moves as the end is reached.
+                            Box(Modifier.fillMaxWidth().height(12.dp), contentAlignment = Alignment.TopCenter) {
+                                if (scroll.canScrollForward) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                    Icon(OrreryIcons.ChevronDown, null, Modifier.size(16.dp))
+                                }
+                            }
+                            act()
+                        }
                     }
                 }
             }

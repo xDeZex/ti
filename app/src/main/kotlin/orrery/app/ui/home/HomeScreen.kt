@@ -168,7 +168,7 @@ private fun GameRow(entry: GameEntry, onOpen: (GameId) -> Unit) {
     val winner = game?.score?.winner?.let(game::seat)
     ListRow(
         entry.title(),
-        onClick = { onOpen(entry.id) },
+        onClick = if (game == null) null else ({ onOpen(entry.id) }),
         support = game?.standings()?.joinToString(", ") { "${it.seat.name} ${it.points}" },
         leading = winner?.let { { SeatGlyph(it.color) } },
         trailing = if (game == null) null else ({ Chevron() }),

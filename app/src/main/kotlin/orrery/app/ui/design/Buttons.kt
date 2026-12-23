@@ -11,7 +11,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -109,28 +108,5 @@ fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
-    }
-}
-
-/**
- * Going away: package S removes it once no screen uses it. New screens take a [SecondaryButton], a row or a
- * [TextAction]. [padding] is less where a word would break.
- */
-@Composable
-fun QuietButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    padding: PaddingValues = ButtonDefaults.ContentPadding,
-    enabled: Boolean = true,
-) {
-    OutlinedButton(
-        onClick,
-        modifier.tappable(MinHeight),
-        enabled = enabled,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        contentPadding = padding,
-    ) {
-        Text(text, style = MaterialTheme.typography.titleMedium)
     }
 }
