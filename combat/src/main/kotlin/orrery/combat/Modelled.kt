@@ -76,8 +76,14 @@ private fun CombatModifier.isFor(faction: FactionId?) = kind == ModifierKind.Pro
     }
 
 /** The text of a unit, as far as the engine plays it. */
-internal fun Catalog.texts(card: UnitProfile): List<CombatEffect> =
-    combatModifiers.filter { it.id.value in unitTexts && it.isTextOf(card) }.flatMap { it.effects }
+internal fun Catalog.texts(card: UnitProfile): List<CombatEffect> = textModifiers(card).flatMap { it.effects }
+
+private fun Catalog.textModifiers(card: UnitProfile) =
+    combatModifiers.filter { it.id.value in unitTexts && it.isTextOf(card) }
+
+/** The unit texts of [card] that the engine plays on [field]. */
+internal fun Catalog.textModifiers(card: UnitProfile, field: Battlefield) =
+    textModifiers(card).filter { it.scope.covers(field) }
 
 private fun CombatModifier.isTextOf(card: UnitProfile) =
     id.value == card.id.value || (id.value == "warsun" && card.type == UnitType.WarSun)

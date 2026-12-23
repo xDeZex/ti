@@ -27,7 +27,7 @@ internal enum class Assignment { Sustain, NoSustain, Barrage, RaidingBarrage }
 internal class Corps(private val field: Battlefield, private val force: Force, enemy: Force) {
     val groups: List<Group> = force.units.filter { (card, count) -> count > 0 && field.fights(card) }
         .map { (card, count) -> Group(card, count, force.texts[card].orEmpty()) }
-        .sortedWith(lossOrder)
+        .sortedWith(compareBy(lossOrder) { it.card })
 
     /** In reach but not in the fight: they roll for their abilities and cannot be lost. */
     private val support = force.units.filter { (card, count) -> count > 0 && !field.fights(card) }
@@ -395,14 +395,14 @@ internal fun UnitProfile.ability(kind: RollType): AbilityRoll? = when (kind) {
 }
 
 /** Fighters and infantry go first, flagships and war suns last, and between them the weakest dice, then the cheapest. */
-private val lossOrder = compareBy<Group>(
-    { group ->
-        when (group.card.type) {
+internal val lossOrder = compareBy<UnitProfile>(
+    { card ->
+        when (card.type) {
             UnitType.Fighter, UnitType.Infantry -> 0
             UnitType.Flagship, UnitType.WarSun -> 2
             else -> 1
         }
     },
-    { group -> group.card.combat?.let { ((it.dice as? Dice.Fixed)?.count ?: 0) * (11 - it.hitsOn) } ?: 0 },
-    { group -> group.card.cost ?: 0 },
+    { card -> card.combat?.let { ((it.dice as? Dice.Fixed)?.count ?: 0) * (11 - it.hitsOn) } ?: 0 },
+    { card -> card.cost ?: 0 },
 )
