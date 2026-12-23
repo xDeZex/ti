@@ -6,6 +6,7 @@ import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.RowMenu
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Section
+import orrery.app.ui.design.Sheet
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState

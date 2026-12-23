@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.SeatGlyph
+import orrery.app.ui.design.Sheet
 import orrery.app.ui.design.Stepper
 import orrery.catalog.VpSourceEntry
 import orrery.catalog.VpValue
