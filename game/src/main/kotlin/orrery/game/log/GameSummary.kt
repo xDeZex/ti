@@ -51,11 +51,11 @@ data class GameSummary(
     val phaseTime: Map<Phase, Long>,
 )
 
-/** The summary of the live acts. Times are the clock's; the time since the last act counts when [now] is given. */
-fun gameSummary(catalog: Catalog, acts: List<Act>, now: Long? = null): GameSummary {
-    var state = GameState.initial(catalog)
+/** The summary of [log]. Times are the clock's; the time since the last act counts when [now] is given. */
+fun gameSummary(catalog: Catalog, log: GameLog, now: Long? = null): GameSummary {
+    var state = startOf(catalog, log)
     val rounds = mutableListOf<RoundScores>()
-    acts.forEach { act ->
+    log.liveActs.forEach { act ->
         // Event by event, because one act can give points and begin the next round.
         var within = state
         act.events.forEach { event ->

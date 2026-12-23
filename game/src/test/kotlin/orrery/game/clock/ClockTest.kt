@@ -77,7 +77,7 @@ class ClockTest {
     }
 
     @Test
-    fun `undo across a pause refolds to the times without it`() {
+    fun `a rewind past a pause leaves the break uncounted, and redo restores the same times`() {
         val play = game(seats = 3)
         play.at(2_000) { pauseClock() }
         play.at(10_000) { resumeClock() }
@@ -85,9 +85,48 @@ class ClockTest {
         val paused = play.state
         assertEquals(mapOf(ANNA to 5_000L), paused.clock.seats)
         play.undo(3)
-        assertEquals(listOf(14_000L, 0L, 0L), play.seatTimes(14_000))
+        assertEquals(listOf(6_000L, 0L, 0L), play.seatTimes(14_000))
+        assertEquals(6_000L, play.state.phaseTime(Phase.Action, START + 14_000))
         repeat(3) { play.redo() }
         assertEquals(paused, play.state)
+    }
+
+    @Test
+    fun `a pause taken back was a break until then`() {
+        val play = game(seats = 3)
+        play.at(2_000) { pauseClock() }
+        play.now = START + 30_000
+        play.undo()
+        assertFalse(play.state.clock.paused)
+        assertEquals(listOf(3_000L, 0L, 0L), play.seatTimes(31_000))
+        play.at(32_000) { endTurn() }
+        assertEquals(listOf(4_000L, 1_000L, 0L), play.seatTimes(33_000))
+    }
+
+    @Test
+    fun `time left out stays out after a rewind past it, but undoing just that counts it`() {
+        val play = game(seats = 3)
+        play.at(1_000) { adjustPoints(BEN, 1) }
+        play.at(601_000) { leaveOutAway(600_000) }
+        play.undo()
+        assertEquals(listOf(605_000L, 0L, 0L), play.seatTimes(605_000))
+        play.redo()
+        play.at(605_000) { endTurn() }
+        play.undo(2)
+        assertEquals(listOf(6_000L, 0L, 0L), play.seatTimes(606_000))
+    }
+
+    @Test
+    fun `an act redone after a pause counts no time twice`() {
+        val play = game(seats = 3)
+        play.at(5_000) { endTurn() }
+        play.undo()
+        play.at(10_000) { pauseClock() }
+        play.at(20_000) { resumeClock() }
+        play.redo()
+        assertEquals(BEN, play.state.onTheMove())
+        assertEquals(listOf(11_000L, 4_000L, 0L), play.seatTimes(25_000))
+        assertEquals(15_000L, play.state.phaseTime(Phase.Action, START + 25_000))
     }
 
     @Test
@@ -121,7 +160,7 @@ class ClockTest {
         assertEquals(0L, play.state.timeSinceLastAct(START + 90_000))
         assertEquals(emptyList(), play.state.pauseClock())
         assertEquals(emptyList(), play.state.resumeClock())
-        assertEquals(emptyList(), play.state.answerAway(1_000, count = false))
+        assertEquals(emptyList(), play.state.leaveOutAway(1_000))
         play.at(100_000) { reopenGame() }
         assertEquals(listOf(5_000L, 0L, 0L), play.seatTimes(102_000))
         assertEquals(listOf(0L, 5_000L, 0L, 0L), play.phaseTimes(102_000))
@@ -131,7 +170,7 @@ class ClockTest {
     fun `time away that is not counted comes off again, the rest stays`() {
         val play = game(seats = 3)
         play.at(1_000) { adjustPoints(BEN, 1) }
-        play.at(AWAY_AFTER + 61_000) { answerAway(AWAY_AFTER, count = false) }
+        play.at(AWAY_AFTER + 61_000) { leaveOutAway(AWAY_AFTER) }
         assertEquals(listOf(61_000L, 0L, 0L), play.seatTimes(AWAY_AFTER + 61_000))
         assertEquals(listOf(0L, 61_000L, 0L, 0L), play.phaseTimes(AWAY_AFTER + 61_000))
         assertEquals(0L, play.state.timeSinceLastAct(START + AWAY_AFTER + 61_000))
@@ -141,7 +180,7 @@ class ClockTest {
     fun `time away never takes off more than the act added`() {
         val play = game(seats = 3)
         play.at(5_000) { endTurn() }
-        play.at(8_000) { answerAway(AWAY_AFTER, count = false) }
+        play.at(8_000) { leaveOutAway(AWAY_AFTER) }
         assertEquals(mapOf(ANNA to 5_000L), play.state.clock.seats)
         assertEquals(mapOf(Phase.Action to 5_000L), play.state.clock.phases)
         play.at(12_000) { listOf(TimeAway(3_000, false), TimeAway(3_000, false)) }
@@ -152,12 +191,12 @@ class ClockTest {
     @Test
     fun `time away that counts, and nonsense, change no total`() {
         val play = game(seats = 3)
-        play.at(700_000) { answerAway(700_000, count = true) }
+        play.at(700_000) { listOf(TimeAway(700_000, true)) }
         assertEquals(listOf(700_000L, 0L, 0L), play.seatTimes(700_000))
         play.at(701_000) { listOf(TimeAway(-5_000, false)) }
         assertEquals(listOf(701_000L, 0L, 0L), play.seatTimes(701_000))
-        assertEquals(emptyList(), play.state.answerAway(0, count = false))
-        assertEquals(emptyList(), play.state.answerAway(-1, count = true))
+        assertEquals(emptyList(), play.state.leaveOutAway(0))
+        assertEquals(emptyList(), play.state.leaveOutAway(-1))
     }
 
     @Test
@@ -184,7 +223,7 @@ class ClockTest {
         assertEquals(listOf<GameEvent>(ClockPaused), play.state.pauseClock())
         play.act { pauseClock() }
         assertEquals(emptyList(), play.state.pauseClock())
-        assertEquals(emptyList(), play.state.answerAway(1_000, count = false))
+        assertEquals(emptyList(), play.state.leaveOutAway(1_000))
         assertEquals(listOf<GameEvent>(ClockResumed), play.state.resumeClock())
     }
 

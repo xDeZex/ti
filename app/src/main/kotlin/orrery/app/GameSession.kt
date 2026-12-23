@@ -122,11 +122,12 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
         }
         val log = before.log + record
         _state.value = if (record is Act) {
+            val game = before.game + record
             before.copy(
                 log = log,
-                game = before.game + record,
+                game = game,
                 undo = summary(before.game, record),
-                redo = null,
+                redo = log.redoable?.let { summary(game, it) },
                 problem = null,
             )
         } else {
@@ -135,7 +136,7 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
     }
 
     private fun stateOf(id: GameId, log: GameLog): SessionState {
-        val game = fold(catalog, log.liveActs)
+        val game = fold(catalog, log)
         return SessionState(
             id = id,
             log = log,

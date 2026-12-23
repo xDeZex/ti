@@ -19,7 +19,8 @@ data object ClockResumed : ClockEvent
 
 /**
  * The table's answer to "count the time away?". When not [counted], up to [millis] of the time the clocks took in
- * with this very act come off again. When [counted] no clock changes.
+ * with this very act come off again. When [counted] no clock changes; games of
+ * earlier versions hold that, this one writes nothing then.
  */
 @Serializable
 @SerialName("timeAway")

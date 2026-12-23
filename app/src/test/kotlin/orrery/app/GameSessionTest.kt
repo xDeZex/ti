@@ -9,6 +9,7 @@ import kotlin.test.assertTrue
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import orrery.game.GameId
+import orrery.game.clock.pauseClock
 import orrery.game.event.TurnEnded
 import orrery.game.log.Command
 import orrery.game.log.Undo
@@ -47,6 +48,17 @@ class GameSessionTest {
         assertEquals("Ben ended turn", state.redo)
         assertEquals(state.log, files.load(id).log)
         assertEquals(fold(CATALOG, state.log.liveActs), state.game)
+    }
+
+    @Test
+    fun `pausing after an undo leaves the redo there`() {
+        create()
+        session.perform { endTurn() }
+        session.undo()
+        session.perform { pauseClock() }
+        assertEquals("Anna ended turn", state.redo)
+        session.redo()
+        assertEquals(BEN, state.game.activeSeat())
     }
 
     @Test

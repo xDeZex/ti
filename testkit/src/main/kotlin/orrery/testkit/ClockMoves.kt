@@ -2,7 +2,7 @@ package orrery.testkit
 
 import kotlin.random.Random
 import kotlin.random.nextLong
-import orrery.game.clock.answerAway
+import orrery.game.clock.leaveOutAway
 import orrery.game.clock.pauseClock
 import orrery.game.clock.resumeClock
 import orrery.game.event.ClockPaused
@@ -13,7 +13,7 @@ internal val clockMoves = Moves(
     sensible = listOf(
         { pauseClock() },
         { resumeClock() },
-        { random -> answerAway(someMillis(random), random.nextBoolean()) },
+        { random -> leaveOutAway(someMillis(random)) },
     ),
     senseless = listOf(
         { listOf(ClockPaused) },

@@ -83,7 +83,7 @@ class Script(first: List<GameEvent>) {
     var log = GameLog()
         private set
 
-    val state: GameState get() = fold(CATALOG, log.liveActs)
+    val state: GameState get() = fold(CATALOG, log)
 
     init {
         act { first }

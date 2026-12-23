@@ -4,9 +4,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import orrery.catalog.ObjectiveId
 import orrery.game.SeatId
-import orrery.game.clock.answerAway
+import orrery.game.clock.leaveOutAway
 import orrery.game.clock.pauseClock
 import orrery.game.clock.resumeClock
+import orrery.game.event.TimeAway
 import orrery.game.event.VpGranted
 import orrery.game.round.Phase
 import orrery.game.score.VpSource
@@ -21,7 +22,7 @@ import orrery.testkit.game
 
 private const val MINUTE = 60_000L
 
-private fun Script.summed(now: Long? = null) = gameSummary(CATALOG, log.liveActs, now)
+private fun Script.summed(now: Long? = null) = gameSummary(CATALOG, log, now)
 
 /** The next act comes [time] after the one before. */
 private fun Script.after(time: Long) {
@@ -159,7 +160,7 @@ class GameSummaryTest {
         for ((count, expected) in listOf(false to MINUTE, true to 31 * MINUTE)) {
             val play = game(seats = 3) {
                 after(30 * MINUTE)
-                act { answerAway(30 * MINUTE, count) }
+                act { if (count) listOf(TimeAway(30 * MINUTE, true)) else leaveOutAway(30 * MINUTE) }
                 after(MINUTE)
                 endTurn()
             }

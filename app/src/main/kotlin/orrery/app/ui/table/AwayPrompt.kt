@@ -17,7 +17,7 @@ import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.QuietButton
 import orrery.app.wakesOnTouch
 import orrery.game.clock.AWAY_AFTER
-import orrery.game.clock.answerAway
+import orrery.game.clock.leaveOutAway
 import orrery.game.clock.timeSinceLastAct
 import orrery.game.log.Command
 import orrery.store.Clock
@@ -40,17 +40,18 @@ fun AwayPrompt(session: SessionState, clock: Clock, onAct: (Command) -> Unit) {
         onStopOrDispose { leftAt = clock.now() }
     }
     if (away == 0L) return
-    val answer = { count: Boolean ->
+    // The clocks count it anyway, so there is nothing to write down.
+    val countIt = { away = 0 }
+    val leaveItOut = {
         val millis = away
         away = 0
-        onAct { answerAway(millis, count) }
+        onAct { leaveOutAway(millis) }
     }
     AlertDialog(
-        // The one that changes nothing.
-        onDismissRequest = { answer(true) },
+        onDismissRequest = countIt,
         modifier = Modifier.wakesOnTouch(),
         title = { Text("Away for ${spell(away)}. Count that time?") },
-        confirmButton = { PrimaryButton("Leave it out", { answer(false) }) },
-        dismissButton = { QuietButton("Count it", { answer(true) }) },
+        confirmButton = { PrimaryButton("Leave it out", leaveItOut) },
+        dismissButton = { QuietButton("Count it", countIt) },
     )
 }

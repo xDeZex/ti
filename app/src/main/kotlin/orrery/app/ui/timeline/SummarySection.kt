@@ -44,7 +44,7 @@ import orrery.game.setup.nameOf
  */
 @Composable
 fun SummarySection(session: SessionState, onShare: (Bitmap) -> Unit, modifier: Modifier = Modifier) {
-    val summary = remember(session.log) { gameSummary(session.catalog, session.log.liveActs) }
+    val summary = remember(session.log) { gameSummary(session.catalog, session.log) }
     // The winner first, then by points.
     val standings = session.game.standings().sortedByDescending { it.seat.id == session.game.score.winner }
     val picture = rememberGraphicsLayer()

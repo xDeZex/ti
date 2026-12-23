@@ -139,6 +139,20 @@ class TableScreenTest {
     }
 
     @Test
+    fun `counting the time away writes nothing`() {
+        device.start(game(seats = 3), Screen.Table)
+        device.clock.time += 8 * 60 * 60_000L
+        val app = device.start()
+        compose.setContent { Shell(app) }
+        val before = app.session.state.value!!.log
+
+        compose.onNodeWithText("Count it").performClick()
+        compose.onNodeWithText("Count it").assertDoesNotExist()
+        assertEquals(before, app.session.state.value!!.log)
+        assertEquals(8 * 60 * 60_000L, app.session.state.value!!.game.timeSinceLastAct(device.clock.time))
+    }
+
+    @Test
     fun `a long turn with the game in sight is not asked about`() {
         val app = device.start(game(seats = 3), Screen.Table)
         compose.setContent { Shell(app) }

@@ -4,6 +4,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import orrery.game.clock.leaveOutAway
+import orrery.game.clock.pauseClock
+import orrery.game.clock.resumeClock
 import orrery.game.round.activeSeat
 import orrery.game.score.points
 import orrery.testkit.ANNA
@@ -41,6 +44,25 @@ class GameLogTest {
         assertFalse(play.log.canRedo)
         play.redo()
         assertEquals(setOf(ANNA), play.state.round.passed)
+    }
+
+    @Test
+    fun `acts of the clock alone keep the chance to redo`() {
+        val play = game(seats = 3) {
+            endTurn()
+            points(BEN, 1)
+            undo(2)
+            act { pauseClock() }
+            act { resumeClock() }
+            now += 60_000
+            act { leaveOutAway(60_000) }
+        }
+        assertTrue(play.log.canRedo)
+        play.redo()
+        play.redo()
+        assertEquals(BEN, play.state.activeSeat())
+        assertEquals(1, play.state.points(BEN))
+        assertFalse(play.log.canRedo)
     }
 
     @Test

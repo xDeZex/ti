@@ -24,8 +24,9 @@ fun GameState.phaseTime(phase: Phase, now: Long): Long =
 /** How long nobody has tapped anything; 0 while paused or over. */
 fun GameState.timeSinceLastAct(now: Long): Long = runningFor(now)
 
-/** What the running clocks have not taken in yet. A device clock that went back gives nothing. */
+/** What the running clocks have not taken in yet, breaks left out. A device clock that went back gives nothing. */
 internal fun GameState.runningFor(now: Long): Long {
     val since = clock.lastAt
-    return if (since == null || clock.paused || isOver()) 0 else (now - since).coerceAtLeast(0)
+    if (since == null || clock.paused || isOver()) return 0
+    return (now - since - clock.breaks.within(since, now)).coerceAtLeast(0)
 }

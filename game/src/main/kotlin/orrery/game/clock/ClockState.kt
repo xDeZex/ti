@@ -5,7 +5,6 @@ import orrery.game.SeatId
 import orrery.game.event.ClockEvent
 import orrery.game.event.ClockPaused
 import orrery.game.event.ClockResumed
-import orrery.game.event.RoundEvent
 import orrery.game.event.TimeAway
 import orrery.game.log.Act
 import orrery.game.log.Advice
@@ -20,6 +19,7 @@ import orrery.game.score.isOver
  * @property phases how long each phase has taken, over all rounds, up to [lastAt]
  * @property lastAt when the latest act was done; null before the first
  * @property latest what the latest act added, so that [TimeAway] can take it off again
+ * @property breaks what does not count although no live act says so
  */
 data class ClockState(
     val seats: Map<SeatId, Long> = emptyMap(),
@@ -27,6 +27,7 @@ data class ClockState(
     val lastAt: Long? = null,
     val paused: Boolean = false,
     val latest: Interval? = null,
+    val breaks: List<Break> = emptyList(),
 )
 
 /** Time counted for [phase], and for [seat] when one had the move. */
@@ -39,7 +40,7 @@ data class Interval(val millis: Long, val phase: Phase, val seat: SeatId?)
 internal fun takeIn(state: GameState, act: Act): ClockState {
     val millis = state.runningFor(act.at)
     val latest = if (millis > 0) Interval(millis, state.round.phase, state.onTheMove()) else null
-    val playsOn = !state.isOver() && act.events.any { it is RoundEvent }
+    val playsOn = !state.isOver() && act.playsOn
     val clock = state.clock.copy(lastAt = act.at, paused = state.clock.paused && !playsOn, latest = latest)
     return if (latest == null) clock else clock.add(latest.millis, latest.phase, latest.seat)
 }

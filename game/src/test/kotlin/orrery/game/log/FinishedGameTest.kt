@@ -47,7 +47,7 @@ class FinishedGameTest {
 
     @Test
     fun `the summary's totals are the ledger's`() {
-        val summary = gameSummary(CATALOG, play.log.liveActs)
+        val summary = gameSummary(CATALOG, play.log)
 
         play.state.setup.seats.forEach { seat ->
             val total = summary.sources.getValue(seat.id).sumOf { it.points }

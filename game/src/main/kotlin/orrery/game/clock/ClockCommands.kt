@@ -14,8 +14,8 @@ fun GameState.pauseClock(): List<GameEvent> = if (clock.paused || isOver()) empt
 fun GameState.resumeClock(): List<GameEvent> = if (!clock.paused || isOver()) emptyList() else listOf(ClockResumed)
 
 /**
- * Answers "count the time away?" for [millis] without a tap. It must be the next act after the gap: any other act
- * counts the gap for good.
+ * "Leave it out", for [millis] without a tap. It must be the next act after the gap: any other act counts the gap for
+ * good. Counting it needs no act, the clocks do that anyway.
  */
-fun GameState.answerAway(millis: Long, count: Boolean): List<GameEvent> =
-    if (millis <= 0 || clock.paused || isOver()) emptyList() else listOf(TimeAway(millis, count))
+fun GameState.leaveOutAway(millis: Long): List<GameEvent> =
+    if (millis <= 0 || clock.paused || isOver()) emptyList() else listOf(TimeAway(millis, counted = false))
