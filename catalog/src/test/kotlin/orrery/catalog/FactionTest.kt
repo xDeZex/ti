@@ -13,11 +13,6 @@ class FactionTest {
     private fun faction(id: String) = byId.getValue(FactionId(id))
 
     @Test
-    fun `every faction has its own id`() {
-        assertEquals(factions.size, byId.size)
-    }
-
-    @Test
     fun `each box brings its factions`() {
         assertEquals(
             mapOf(Box.Base to 17, Box.ProphecyOfKings to 7, Box.Codex3 to 3, Box.ThundersEdge to 6),
@@ -127,18 +122,5 @@ class FactionTest {
             assertEquals(1, faction.startingUnits.counts.spaceDock, faction.id.value)
         }
         assertFalse(faction("obsidian").startingUnits.counts.spaceDock > 0)
-    }
-
-    @Test
-    fun `every summary fits in two hundred characters`() {
-        for (faction in factions) {
-            val leaders = with(faction.leaders) { listOf(agent, commander, hero) + additionalAgents }
-            val summaries =
-                faction.abilities.map { it.summary } +
-                    leaders.map { it.summary } +
-                    (faction.additionalPromissoryNotes + faction.promissoryNote).map { it.summary } +
-                    faction.breakthrough.summary
-            assertTrue(summaries.all { it.length in 1..200 }, faction.id.value)
-        }
     }
 }

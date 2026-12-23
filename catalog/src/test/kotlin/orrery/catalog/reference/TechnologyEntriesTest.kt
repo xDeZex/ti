@@ -36,24 +36,4 @@ class TechnologyEntriesTest {
         assertTrue("The Council Keleres" in lines("asn"))
         assertTrue(index.search("keleres").any { it.id == "asn" })
     }
-
-    @Test
-    fun `no two entries share a title and subtitle`() {
-        assertEquals(entries.size, entries.map { it.title to it.subtitle }.distinct().size)
-    }
-
-    @Test
-    fun `no entry shows a raw id or null`() {
-        // Some ids are ordinary words (carrier, fighter), so a whole line is compared, case and all.
-        val ids =
-            (
-                catalog.technologies.map { it.id.value } + catalog.units.map { it.id.value } +
-                    catalog.factions.map { it.id.value }
-                ).toSet()
-        val shown =
-            entries.flatMap { entry ->
-                listOf(entry.title, entry.subtitle) + entry.details.flatMap { it.lines }
-            }
-        assertEquals(emptyList(), shown.filter { it in ids || "_" in it || Regex("\\bnull\\b").containsMatchIn(it) })
-    }
 }

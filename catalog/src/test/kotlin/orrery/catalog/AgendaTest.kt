@@ -11,11 +11,6 @@ class AgendaTest {
     private val byId = agendas.associateBy { it.id.value }
 
     @Test
-    fun `agenda ids are unique`() {
-        assertEquals(agendas.size, agendas.map { it.id }.distinct().size)
-    }
-
-    @Test
     fun `the deck has 50 cards with and without Prophecy of Kings`() {
         assertEquals(50, agendas.count { it.box == Box.Base })
         assertEquals(50, agendas.count { !it.removedWithPok })
@@ -59,10 +54,5 @@ class AgendaTest {
     @Test
     fun `every card that grants points names its source`() {
         assertTrue(agendas.filter { it.grantsVp }.all { it.vpSourceId != null })
-    }
-
-    @Test
-    fun `summaries are one short line`() {
-        assertTrue(agendas.all { it.summary.isNotBlank() && it.summary.length <= 200 && '\n' !in it.summary })
     }
 }

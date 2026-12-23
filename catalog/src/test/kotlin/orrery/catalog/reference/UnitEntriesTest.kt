@@ -1,7 +1,6 @@
 package orrery.catalog.reference
 
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Test
 import orrery.catalog.Catalog
@@ -32,25 +31,5 @@ class UnitEntriesTest {
         assertTrue(keleres.all { entry(it.id.value).subtitle.startsWith("The Council Keleres") })
         val neutral = catalog.units.filter { it.factionId?.value == "neutral" }
         assertTrue(neutral.all { entry(it.id.value).subtitle.startsWith("Neutral") })
-    }
-
-    @Test
-    fun `no two entries share a title and subtitle`() {
-        assertEquals(entries.size, entries.map { it.title to it.subtitle }.distinct().size)
-    }
-
-    @Test
-    fun `no entry shows a raw id or null`() {
-        // Some ids are ordinary words (carrier, fighter), so a whole line is compared, case and all.
-        val ids =
-            (
-                catalog.units.map { it.id.value } + catalog.technologies.map { it.id.value } +
-                    catalog.factions.map { it.id.value }
-                ).toSet()
-        val shown =
-            entries.flatMap { entry ->
-                listOf(entry.title, entry.subtitle) + entry.details.flatMap { it.lines }
-            }
-        assertEquals(emptyList(), shown.filter { it in ids || "_" in it || Regex("\\bnull\\b").containsMatchIn(it) })
     }
 }

@@ -10,8 +10,7 @@ class BreakthroughTest {
     private val byId = breakthroughs.associateBy { it.id.value }
 
     @Test
-    fun `breakthrough ids are unique`() {
-        assertEquals(breakthroughs.size, breakthroughs.map { it.id }.distinct().size)
+    fun `there are thirty-one breakthroughs`() {
         assertEquals(31, breakthroughs.size)
     }
 
@@ -40,10 +39,5 @@ class BreakthroughTest {
     @Test
     fun `only Crimson starts with its breakthrough`() {
         assertEquals(listOf("crimsonbt"), breakthroughs.filter { it.startsUnlocked }.map { it.id.value })
-    }
-
-    @Test
-    fun `summaries are one short line`() {
-        assertTrue(breakthroughs.all { it.summary.isNotBlank() && it.summary.length <= 200 && '\n' !in it.summary })
     }
 }

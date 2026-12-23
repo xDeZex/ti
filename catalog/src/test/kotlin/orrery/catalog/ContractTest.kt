@@ -49,25 +49,35 @@ class ContractTest {
         }
     }
 
-    @Test
-    fun `no sentence of ours runs past 200 characters`() {
-        val long = mutableListOf<String>()
+    /** Every value under one of [keys], at any depth, with the item it stands in. */
+    private fun texts(keys: Set<String>): List<Pair<String, String>> {
+        val found = mutableListOf<Pair<String, String>>()
         fun walk(element: JsonElement, where: String) {
             when (element) {
                 is JsonArray -> element.forEach { walk(it, where) }
 
                 is JsonObject -> element.forEach { (key, value) ->
-                    if (key in setOf("summary", "special", "condition") && value.jsonPrimitive.content.length > 200) {
-                        long += "$where $key: ${value.jsonPrimitive.content.take(40)}"
-                    }
+                    if (key in keys) found += "$where $key" to value.jsonPrimitive.content
                     walk(value, where)
                 }
 
                 else -> Unit
             }
         }
-        files.keys.forEach { file -> items(file).forEach { walk(it, file) } }
+        files.keys.forEach { file -> items(file).forEach { walk(it, "$file ${it["id"] ?: it["tileId"]}") } }
+        return found
+    }
+
+    @Test
+    fun `no sentence of ours runs past 200 characters`() {
+        val long = texts(setOf("summary", "special", "condition")).filter { it.second.length > 200 }
         assertEquals(emptyList(), long)
+    }
+
+    @Test
+    fun `every summary is one line and not blank`() {
+        val broken = texts(setOf("summary")).filter { (_, text) -> text.isBlank() || '\n' in text }
+        assertEquals(emptyList(), broken)
     }
 
     @Test
@@ -125,6 +135,8 @@ class ContractTest {
         }
         catalog.combatModifiers.forEach {
             check("modifier ${it.id}", listOf(it.supersededBy), modifiers)
+            val replaced = it.effects.filterIsInstance<CombatEffect.ReplaceEffect>().flatMap { effect -> effect.ids }
+            check("modifier ${it.id}", replaced, modifiers)
             check("modifier ${it.id}", listOf((it.owner as? ModifierOwner.OfFaction)?.faction), factions)
         }
         catalog.agendas.forEach {

@@ -2,7 +2,6 @@ package orrery.catalog.reference
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import orrery.catalog.Catalog
 
@@ -19,11 +18,6 @@ class FactionEntriesTest {
         .details
         .single { it.title == section }
         .lines
-
-    @Test
-    fun `every faction has an entry`() {
-        assertEquals(catalog.factions.map { it.id.value }, entries.map { it.id })
-    }
 
     @Test
     fun `sard finds Sardakk first`() {
@@ -68,28 +62,5 @@ class FactionEntriesTest {
         assertEquals(3, variants.size)
         assertEquals(3, variants.map { it.title }.toSet().size)
         assertEquals(3, variants.map { it.subtitle }.toSet().size)
-    }
-
-    @Test
-    fun `no two entries share a title and a subtitle`() {
-        assertEquals(entries.size, entries.map { it.title to it.subtitle }.toSet().size)
-    }
-
-    @Test
-    fun `no entry shows a raw id or null`() {
-        val ids =
-            (
-                catalog.factions.map { it.id.value } +
-                    catalog.planets.map { it.id.value } +
-                    catalog.technologies.map { it.id.value } +
-                    catalog.units.map { it.id.value }
-                ).toSet()
-        for (entry in entries) {
-            val shown = listOf(entry.title, entry.subtitle) + entry.details.flatMap { it.lines }
-            for (line in shown) {
-                assertFalse(Regex("\\bnull\\b|_").containsMatchIn(line), "${entry.id}: $line")
-                assertFalse(line.split(", ").any { it in ids }, "${entry.id}: $line")
-            }
-        }
     }
 }

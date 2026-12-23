@@ -10,11 +10,6 @@ class RelicTest {
     private val byId = relics.associateBy { it.id.value }
 
     @Test
-    fun `relic ids are unique`() {
-        assertEquals(relics.size, relics.map { it.id }.distinct().size)
-    }
-
-    @Test
     fun `each box brings its relics`() {
         assertEquals(
             mapOf(Box.ProphecyOfKings to 10, Box.Codex2 to 3, Box.Codex4 to 3, Box.ThundersEdge to 7),
@@ -49,10 +44,5 @@ class RelicTest {
     @Test
     fun `no relic is replaced`() {
         assertTrue(relics.all { it.current && it.supersededBy == null })
-    }
-
-    @Test
-    fun `summaries are one short line`() {
-        assertTrue(relics.all { it.summary.isNotBlank() && it.summary.length <= 200 && '\n' !in it.summary })
     }
 }

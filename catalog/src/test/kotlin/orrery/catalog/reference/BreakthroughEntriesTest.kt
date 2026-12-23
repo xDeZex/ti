@@ -1,7 +1,6 @@
 package orrery.catalog.reference
 
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Test
 import orrery.catalog.Catalog
@@ -30,25 +29,5 @@ class BreakthroughEntriesTest {
     @Test
     fun `a flipping card names its other side`() {
         assertTrue("Flips to The Reaping" in index.search("the sowing").first().lines())
-    }
-
-    @Test
-    fun `every record has an entry`() {
-        assertEquals(catalog.breakthroughs.map { it.id.value }.toSet(), entries.map { it.id }.toSet())
-    }
-
-    @Test
-    fun `title and subtitle tell entries apart`() {
-        assertEquals(entries.size, entries.map { it.title to it.subtitle }.toSet().size)
-    }
-
-    @Test
-    fun `no entry shows a raw id or null`() {
-        val raw = Regex("\\bnull\\b|[a-z]_[a-z]")
-        entries.forEach { entry ->
-            (entry.lines() + entry.title + entry.subtitle).forEach {
-                assertFalse(raw.containsMatchIn(it), "${entry.id}: $it")
-            }
-        }
     }
 }

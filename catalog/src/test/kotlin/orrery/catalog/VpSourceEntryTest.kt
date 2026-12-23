@@ -10,12 +10,6 @@ class VpSourceEntryTest {
     private val byId = sources.associateBy { it.id.value }
 
     @Test
-    fun `point source ids are unique`() {
-        val ids = sources.map { it.id }
-        assertEquals(ids.distinct(), ids)
-    }
-
-    @Test
     fun `the custodians token is one point that stays`() {
         val custodians = byId.getValue("custodians")
         assertEquals(VpValue.Fixed(1), custodians.vp)

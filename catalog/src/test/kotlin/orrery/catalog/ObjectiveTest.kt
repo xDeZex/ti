@@ -10,12 +10,6 @@ class ObjectiveTest {
     private val byId = objectives.associateBy { it.id.value }
 
     @Test
-    fun `objective ids are unique`() {
-        val ids = objectives.map { it.id }
-        assertEquals(ids.distinct(), ids)
-    }
-
-    @Test
     fun `there are twenty publics of each stage and forty secrets`() {
         val counts = objectives.groupingBy { it.type to it.stage }.eachCount()
         assertEquals(20, counts[Objective.Type.Public to 1])
@@ -32,11 +26,6 @@ class ObjectiveTest {
     fun `publics are scored in the status phase`() {
         val publics = objectives.filter { it.type == Objective.Type.Public }
         assertTrue(publics.all { it.phase == Objective.ScoringPhase.Status })
-    }
-
-    @Test
-    fun `an objective fits in a short line`() {
-        objectives.forEach { assertTrue(it.condition.length <= 200, it.id.value) }
     }
 
     @Test

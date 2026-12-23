@@ -10,12 +10,6 @@ class SystemTileTest {
     private val byId = systems.associateBy { it.tileId.value }
 
     @Test
-    fun `tile ids are unique`() {
-        val ids = systems.map { it.tileId }
-        assertEquals(ids.distinct(), ids)
-    }
-
-    @Test
     fun `tile 18 is Mecatol Rex`() {
         val mecatol = byId.getValue("18")
         assertEquals(SystemType.Mecatol, mecatol.type)

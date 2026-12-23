@@ -16,11 +16,6 @@ class UnitProfileTest {
     private fun unit(id: String) = byId.getValue(UnitId(id))
 
     @Test
-    fun `unit ids are unique`() {
-        assertEquals(units.size, byId.size)
-    }
-
-    @Test
     fun `a dreadnought bombards and sustains`() {
         val dreadnought = unit("dreadnought")
         assertEquals(4, dreadnought.cost)
@@ -73,14 +68,6 @@ class UnitProfileTest {
             val rolls = listOfNotNull(abilities.spaceCannon, abilities.antiFighterBarrage, abilities.bombardment)
             val hitsOn = rolls.map { it.hitsOn } + listOfNotNull(unit.combat?.hitsOn)
             assertTrue(hitsOn.all { it in 1..10 } && rolls.all { it.dice > 0 }, unit.id.value)
-        }
-    }
-
-    @Test
-    fun `references between units resolve`() {
-        units.forEach { unit ->
-            listOfNotNull(unit.upgradedBy, unit.upgradesFrom, unit.supersededBy)
-                .forEach { assertNotNull(byId[it], unit.id.value) }
         }
     }
 

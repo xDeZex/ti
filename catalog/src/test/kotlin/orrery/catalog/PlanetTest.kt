@@ -10,12 +10,6 @@ class PlanetTest {
     private val byId = planets.associateBy { it.id.value }
 
     @Test
-    fun `planet ids are unique`() {
-        val ids = planets.map { it.id }
-        assertEquals(ids.distinct(), ids)
-    }
-
-    @Test
     fun `Jord is the Sol home planet`() {
         val jord = byId.getValue("jord")
         assertEquals(4, jord.resources)
