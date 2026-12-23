@@ -31,8 +31,7 @@ private fun Script.incentive(outcome: Choice) {
 }
 
 class ExtraPublicsTest {
-    private fun Script.advice(objective: ObjectiveId) =
-        advice { reveal(objective) }
+    private fun Script.advice(objective: ObjectiveId) = advice { reveal(objective) }
 
     @Test
     fun `an extra public leaves the deck with its ten cards`() {

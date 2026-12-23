@@ -34,8 +34,7 @@ private fun Script.leak(name: String = "Form a Spy Network") {
 private fun Script.repeal() = act { removeLaw(laws().single().id) }
 
 class PublicSecretTest {
-    private fun Script.advice(seat: SeatId, objective: ObjectiveId) =
-        advice { toggleScore(seat, objective) }
+    private fun Script.advice(seat: SeatId, objective: ObjectiveId) = advice { toggleScore(seat, objective) }
 
     @Test
     fun `the elected secret lies among the publics without being a card of the deck`() {

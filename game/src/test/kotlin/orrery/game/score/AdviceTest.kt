@@ -30,8 +30,7 @@ private object VpSourceIds {
 private val SECRETS = listOf("fsn", "sar", "csl", "ctr").map(::ObjectiveId)
 
 class AdviceTest {
-    private fun codes(state: GameState, events: List<GameEvent>) =
-        advise(state, events).map { it.code }
+    private fun codes(state: GameState, events: List<GameEvent>) = advise(state, events).map { it.code }
 
     /** The act draws exactly [expected] and still changes the game when done. */
     private fun Script.advised(vararg expected: String, command: GameState.() -> List<GameEvent>) {

@@ -35,8 +35,7 @@ class ExpeditionTest {
 
     private fun Script.claimants() = state.expedition().map { it.claimant?.name }
 
-    private fun Script.advice(seat: SeatId, slice: String) =
-        advice { claimSlice(seat, ExpeditionSliceId(slice)) }
+    private fun Script.advice(seat: SeatId, slice: String) = advice { claimSlice(seat, ExpeditionSliceId(slice)) }
 
     @Test
     fun `six slices start free, and a claim is undone and redone`() {

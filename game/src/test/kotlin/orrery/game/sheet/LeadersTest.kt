@@ -90,8 +90,7 @@ class LeadersTest {
     fun `going over the faction's commodities or the command tokens is advised`() {
         val play = factionGame()
 
-        fun codes(counter: Counter, change: Int) =
-            play.advice { adjustCounter(ANNA, counter, change) }
+        fun codes(counter: Counter, change: Int) = play.advice { adjustCounter(ANNA, counter, change) }
 
         assertEquals(emptyList(), codes(Counter.Commodities, 6))
         assertEquals(listOf("commodities.overCap"), codes(Counter.Commodities, 7))
