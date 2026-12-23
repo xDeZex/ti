@@ -17,6 +17,7 @@ import orrery.game.log.GameState
 import orrery.game.log.keepingTurn
 import orrery.game.score.isOver
 import orrery.game.setup.seat
+import orrery.game.sheet.readyCards
 
 // Every command gives nothing where it makes no sense: on a repeated tap, and once the game is over.
 
@@ -63,11 +64,18 @@ fun GameState.giveZeroToken(seat: SeatId): List<GameEvent> =
 fun GameState.startStatusPhase(): List<GameEvent> =
     enter(Phase.Status, round.phase == Phase.Action && activeSeat() == null)
 
-fun GameState.finishStep(step: StatusStep): List<GameEvent> =
-    if (step in stepsToDo()) listOf(StatusStepDone(step)) else emptyList()
+/** Ticks [step] off. [StatusStep.ReadyCards] also readies what the sheets hold exhausted. */
+fun GameState.finishStep(step: StatusStep): List<GameEvent> = when {
+    step !in stepsToDo() -> emptyList()
+    step == StatusStep.ReadyCards -> listOf(StatusStepDone(step)) + readyCards()
+    else -> listOf(StatusStepDone(step))
+}
 
-/** Out of the status phase, whatever is still to do there. */
-fun GameState.finishStatus(next: Phase = phaseAfterStatus()): List<GameEvent> = enter(next, round.phase == Phase.Status)
+/** Out of the status phase, whatever is still to do there. Cards not readied yet are readied on the way. */
+fun GameState.finishStatus(next: Phase = phaseAfterStatus()): List<GameEvent> {
+    val leave = enter(next, round.phase == Phase.Status)
+    return if (leave.isNotEmpty() && StatusStep.ReadyCards in stepsToDo()) leave + readyCards() else leave
+}
 
 /** On to the next round. Nothing in a strategy phase or while a seat is active, so a repeat skips no round. */
 fun GameState.nextRound(): List<GameEvent> =

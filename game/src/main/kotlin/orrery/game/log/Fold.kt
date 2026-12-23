@@ -34,6 +34,7 @@ import orrery.game.sheet.advise as adviseSheet
 import orrery.game.sheet.reduce as reduceSheet
 import orrery.game.sheet.reseat
 import orrery.game.sheet.summarize as summarizeSheet
+import orrery.game.sheet.toTell
 
 /** The state after [acts]. Total: an event that makes no sense where it stands changes nothing. */
 fun fold(catalog: Catalog, acts: List<Act>): GameState = acts.fold(GameState.initial(catalog), GameState::plus)
@@ -80,7 +81,7 @@ fun advise(state: GameState, ruleset: Ruleset, events: List<GameEvent>): List<Ad
     }.flatten().distinct()
 
 /** "Ben ended turn". [state] is the one the act was done in. A family may leave an event unsaid with "". */
-fun summary(state: GameState, act: Act): String = alongside(state, act.events, act.at) { before, event ->
+fun summary(state: GameState, act: Act): String = alongside(state, act.events.toTell(), act.at) { before, event ->
     when (event) {
         is SetupEvent -> summarizeSetup(before, event)
         is RoundEvent -> summarizeRound(before, event)
