@@ -14,6 +14,7 @@ import orrery.game.event.StrategyCardPicked
 import orrery.game.event.StrategyCardPlayed
 import orrery.game.event.TurnEnded
 import orrery.game.log.GameState
+import orrery.game.log.keepingTurn
 import orrery.game.score.isOver
 import orrery.game.setup.seat
 
@@ -52,11 +53,11 @@ fun GameState.closeSecondaries(): List<GameEvent> =
 
 /** [seat] gets the speaker token, unless it has it. */
 fun GameState.giveSpeaker(seat: SeatId): List<GameEvent> =
-    if (isOver() || seat(seat) == null || seat == speaker()) emptyList() else listOf(SpeakerSet(seat))
+    if (isOver() || seat(seat) == null || seat == speaker()) emptyList() else keepingTurn(listOf(SpeakerSet(seat)))
 
 /** [seat] gets the token with initiative 0, unless it has it. */
 fun GameState.giveZeroToken(seat: SeatId): List<GameEvent> =
-    if (isOver() || seat(seat) == null || seat == zeroToken()) emptyList() else listOf(NaaluTokenSet(seat))
+    if (isOver() || seat(seat) == null || seat == zeroToken()) emptyList() else keepingTurn(listOf(NaaluTokenSet(seat)))
 
 /** On from the action phase when everyone has passed by correction. */
 fun GameState.startStatusPhase(): List<GameEvent> =

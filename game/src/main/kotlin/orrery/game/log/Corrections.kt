@@ -4,6 +4,7 @@ import orrery.game.SeatId
 import orrery.game.event.ActiveSeatSet
 import orrery.game.event.GameEvent
 import orrery.game.event.PassedSet
+import orrery.game.event.TurnKept
 import orrery.game.round.Phase
 import orrery.game.round.activeSeat
 import orrery.game.round.reduce
@@ -36,6 +37,12 @@ fun GameState.setPassed(seat: SeatId, passed: Boolean): List<GameEvent> {
     } else {
         listOf(set)
     }
+}
+
+/** [events], which are not about turns, without the turn moving: it stays where it is even if the order changes. */
+internal fun GameState.keepingTurn(events: List<GameEvent>): List<GameEvent> {
+    val active = activeSeat() ?: return events
+    return if (after(events).activeSeat() == active) events else events + TurnKept(active)
 }
 
 private fun GameState.turnsCorrectable(seat: SeatId) = !isOver() && round.phase == Phase.Action && seat(seat) != null

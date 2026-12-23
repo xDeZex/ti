@@ -14,6 +14,7 @@ import orrery.game.event.StatusStepDone
 import orrery.game.event.StrategyCardPicked
 import orrery.game.event.StrategyCardPlayed
 import orrery.game.event.TurnEnded
+import orrery.game.event.TurnKept
 import orrery.game.log.GameState
 import orrery.game.round.Phase
 import orrery.game.round.StatusStep
@@ -59,6 +60,7 @@ internal val roundMoves = Moves(
         { random -> listOf(SpeakerSet(strangeSeat(random))) },
         { random -> listOf(NaaluTokenSet(strangeSeat(random).takeIf { random.nextBoolean() })) },
         { random -> listOf(ActiveSeatSet(strangeSeat(random))) },
+        { random -> listOf(TurnKept(strangeSeat(random))) },
         { random -> listOf(PassedSet(strangeSeat(random), random.nextBoolean())) },
         { random -> listOf(TurnEnded(strangeSeat(random))) },
         { random -> listOf(Passed(strangeSeat(random))) },

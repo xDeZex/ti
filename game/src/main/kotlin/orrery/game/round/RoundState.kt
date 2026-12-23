@@ -18,6 +18,7 @@ import orrery.game.event.StatusStepDone
 import orrery.game.event.StrategyCardPicked
 import orrery.game.event.StrategyCardPlayed
 import orrery.game.event.TurnEnded
+import orrery.game.event.TurnKept
 import orrery.game.log.Advice
 import orrery.game.log.GameState
 import orrery.game.score.isOver
@@ -47,7 +48,7 @@ enum class Phase {
  * @property playedThisTurn the active seat has taken its strategic action
  * @property lastTurn the seat whose turn ended last in this round; whose turn it is now is the query `activeSeat()`
  * @property turnsEnded how many turns of this round are over
- * @property turn the seat a correction has given the turn to, until that turn ends
+ * @property turn the seat a correction has given the turn to, or left it with, until that turn ends
  * @property speaker null while the first speaker still holds the token; the query is `speaker()`
  * @property zeroToken who was given the token with initiative 0; the query is `zeroToken()`
  */
@@ -154,6 +155,8 @@ internal fun reduce(state: GameState, event: RoundEvent, at: Long): RoundState {
             round
         }
 
+        is TurnKept -> if (state.mayAct(event.seat)) round.copy(turn = event.seat) else round
+
         is PassedSet -> when {
             round.phase != Phase.Action || state.seat(event.seat) == null -> round
 
@@ -250,6 +253,9 @@ internal fun summarize(state: GameState, event: RoundEvent): String = when (even
     is NaaluTokenSet -> event.seat?.let { "${state.nameOf(it)} has the 0 token" } ?: "0 token put back"
 
     is ActiveSeatSet -> "${state.nameOf(event.seat)}'s turn"
+
+    // It says what did not change.
+    is TurnKept -> ""
 
     is PassedSet -> "${state.nameOf(event.seat)} ${if (event.passed) "has passed" else "is back in"}"
 

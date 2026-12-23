@@ -9,11 +9,14 @@ import orrery.game.event.NaaluTokenSet
 import orrery.game.event.PhaseEntered
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
+import orrery.game.setup.editRuleset
+import orrery.game.setup.setFaction
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.Script
+import orrery.testkit.game
 
 class InitiativeTest {
     /** Three seats in the strategy phase, speaker Anna; [naalu] plays the faction that owns the 0 token. */
@@ -55,6 +58,59 @@ class InitiativeTest {
         }
         assertEquals(0, play.state.initiative(BEN))
         assertEquals(listOf(BEN, ANNA, CLEO), play.state.initiativeOrder())
+    }
+
+    @Test
+    fun `a faction corrected during a turn leaves the turn and what was done in it alone`() {
+        val play = table {
+            deal()
+            startActionPhase()
+            play(1)
+            follow(BEN)
+        }
+        val before = play.state.round
+        play.act { setFaction(CLEO, FactionId("naalu")) }
+        assertEquals(CLEO, play.state.zeroToken())
+        assertEquals(ANNA, play.state.activeSeat())
+        assertEquals(before.strategicAction, play.state.round.strategicAction)
+        assertEquals(before.playedThisTurn, play.state.round.playedThisTurn)
+        play.everyonesDone()
+        play.endTurn()
+        assertEquals(BEN, play.state.activeSeat())
+        assertEquals(false, play.state.round.playedThisTurn)
+        play.endTurn()
+        assertEquals(CLEO, play.state.activeSeat())
+    }
+
+    @Test
+    fun `taking the Naalu away from the seat on turn leaves it the turn`() {
+        val play = table(naalu = CLEO) {
+            deal()
+            startActionPhase()
+            act { setFaction(CLEO, FactionId("sol")) }
+        }
+        assertEquals(CLEO, play.state.activeSeat())
+        play.endTurn()
+        assertEquals(ANNA, play.state.activeSeat())
+    }
+
+    @Test
+    fun `the token, the speaker and the boxes change the order and not whose turn it is`() {
+        val play = table {
+            deal()
+            startActionPhase()
+            act { giveZeroToken(BEN) }
+        }
+        assertEquals(ANNA, play.state.activeSeat())
+        val cardless = game(seats = 3) { act { giveSpeaker(BEN) } }
+        assertEquals(ANNA, cardless.state.activeSeat())
+        // Anna's only card, Warfare, is another one with Thunder's Edge.
+        val boxes = table {
+            pick(6, 7, 8)
+            startActionPhase()
+            act { editRuleset(BASE_GAME.copy(thundersEdge = true)) }
+        }
+        assertEquals(ANNA, boxes.state.activeSeat())
     }
 
     @Test

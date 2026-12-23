@@ -41,6 +41,10 @@ fun fold(catalog: Catalog, acts: List<Act>): GameState = acts.fold(GameState.ini
 operator fun GameState.plus(act: Act): GameState =
     act.events.fold(copy(clock = takeIn(this, act))) { state, event -> state.after(event, act.at) }
 
+/** The state once [events] are done too; for a command that has to know what they lead to. */
+internal fun GameState.after(events: List<GameEvent>): GameState =
+    events.fold(this) { state, event -> state.after(event, at = 0) }
+
 private fun GameState.after(event: GameEvent, at: Long): GameState = when (event) {
     is SetupEvent -> copy(setup = reduceSetup(this, event, at), sheets = reseat(this, event))
     is RoundEvent -> copy(round = reduceRound(this, event, at))

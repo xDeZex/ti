@@ -73,3 +73,11 @@ data class ActiveSeatSet(val seat: SeatId) : RoundEvent
 @Serializable
 @SerialName("passedSet")
 data class PassedSet(val seat: SeatId, val passed: Boolean) : RoundEvent
+
+/**
+ * The turn stays with this seat, and what it has done in it stays done, although the same act changes the order of
+ * turns.
+ */
+@Serializable
+@SerialName("turnKept")
+data class TurnKept(val seat: SeatId) : RoundEvent

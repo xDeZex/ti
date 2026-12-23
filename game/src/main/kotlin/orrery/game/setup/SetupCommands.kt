@@ -11,6 +11,7 @@ import orrery.game.event.GameEvent
 import orrery.game.event.RulesetEdited
 import orrery.game.event.SeatEdited
 import orrery.game.log.GameState
+import orrery.game.log.keepingTurn
 
 val SEAT_COUNTS = 3..8
 
@@ -68,11 +69,13 @@ fun GameState.setFaction(seat: SeatId, faction: FactionId?): List<GameEvent> =
 /** Nothing before there is a game, or when nothing changes. */
 fun GameState.editRuleset(config: RulesetConfig): List<GameEvent> {
     val wanted = config.copy(vpTarget = config.vpTarget.coerceAtLeast(1))
-    return if (setup.seats.isEmpty() || wanted == setup.ruleset.config) emptyList() else listOf(RulesetEdited(wanted))
+    if (setup.seats.isEmpty() || wanted == setup.ruleset.config) return emptyList()
+    return keepingTurn(listOf(RulesetEdited(wanted)))
 }
 
 private fun GameState.editSeat(id: SeatId, change: (Seat) -> Seat): List<GameEvent> {
     val before = seat(id) ?: return emptyList()
     val after = change(before)
-    return if (after == before) emptyList() else listOf(SeatEdited(id, after.name, after.color, after.faction))
+    if (after == before) return emptyList()
+    return keepingTurn(listOf(SeatEdited(id, after.name, after.color, after.faction)))
 }
