@@ -1,0 +1,81 @@
+package orrery.app.ui.timeline
+
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import kotlin.test.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import orrery.app.PHONE
+import orrery.app.ui.design.OrreryTheme
+import orrery.app.ui.design.ScrollingPane
+import orrery.game.GrantId
+import orrery.game.event.ActiveSeatSet
+import orrery.game.event.CounterSet
+import orrery.game.event.GameEvent
+import orrery.game.event.PassedSet
+import orrery.game.event.SpeakerSet
+import orrery.game.event.VpGranted
+import orrery.game.round.Phase
+import orrery.game.score.VpSource
+import orrery.game.sheet.Counter
+import orrery.testkit.ANNA
+import orrery.testkit.BEN
+import orrery.testkit.Script
+import orrery.testkit.game
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = PHONE)
+class CorrectionsTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val sent = mutableListOf<List<GameEvent>>()
+
+    private fun show(play: Script) {
+        val state = play.state
+        compose.setContent {
+            OrreryTheme { ScrollingPane { Corrections(state) { command -> sent += state.command() } } }
+        }
+    }
+
+    private fun press(description: String) =
+        compose.onNodeWithContentDescription(description).performScrollTo().performClick()
+
+    @Test
+    fun `each correction sends its own events`() {
+        show(game(seats = 3))
+
+        press("Ben VP plus 1")
+        press("Speaker Ben")
+        press("Turn to Ben")
+        press("Anna passed")
+        press("Counters of Ben")
+        press("Trade goods plus 1")
+
+        assertEquals(
+            listOf(
+                listOf(VpGranted(GrantId(1), BEN, VpSource.Manual(), 1)),
+                listOf(SpeakerSet(BEN)),
+                listOf(ActiveSeatSet(BEN)),
+                listOf(PassedSet(ANNA, true)),
+                listOf(CounterSet(BEN, Counter.TradeGoods, 1)),
+            ),
+            sent,
+        )
+    }
+
+    @Test
+    fun `outside the action phase turns are explained instead of offered`() {
+        show(game(seats = 3, startIn = Phase.Strategy))
+
+        compose.onNodeWithText("Turns and passing can be corrected in the action phase only.").assertExists()
+        compose.onNodeWithContentDescription("Turn to Ben").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Anna passed").assertDoesNotExist()
+    }
+}

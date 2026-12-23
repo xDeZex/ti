@@ -1,0 +1,41 @@
+package orrery.game.log
+
+import orrery.game.SeatId
+import orrery.game.event.ActiveSeatSet
+import orrery.game.event.GameEvent
+import orrery.game.event.PassedSet
+import orrery.game.round.Phase
+import orrery.game.round.activeSeat
+import orrery.game.round.reduce
+import orrery.game.score.isOver
+import orrery.game.setup.seat
+
+// Corrections of whose turn it is. Like every command they give nothing where they would change nothing.
+
+/**
+ * It is [seat]'s turn, in the action phase and unless it has passed. The turn starts afresh, so a strategy card still
+ * being followed is closed.
+ */
+fun GameState.setActiveSeat(seat: SeatId): List<GameEvent> =
+    if (turnsCorrectable(seat) && seat !in round.passed && seat != activeSeat()) {
+        listOf(ActiveSeatSet(seat))
+    } else {
+        emptyList()
+    }
+
+/**
+ * [seat] has passed, or is back in the round; in the action phase. Where that moves the turn on from a seat that has
+ * played its strategy card, the next turn starts afresh, as after [setActiveSeat].
+ */
+fun GameState.setPassed(seat: SeatId, passed: Boolean): List<GameEvent> {
+    if (!turnsCorrectable(seat) || (seat in round.passed) == passed) return emptyList()
+    val set = PassedSet(seat, passed)
+    val next = copy(round = reduce(this, set, at = 0)).activeSeat()
+    return if (round.playedThisTurn && next != null && next != activeSeat()) {
+        listOf(set, ActiveSeatSet(next))
+    } else {
+        listOf(set)
+    }
+}
+
+private fun GameState.turnsCorrectable(seat: SeatId) = !isOver() && round.phase == Phase.Action && seat(seat) != null

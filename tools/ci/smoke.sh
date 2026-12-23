@@ -162,6 +162,28 @@ expect_resumed() {
     expect "Next: Player 3"
 }
 
+# share_summary: the game's summary as a picture in Android's share sheet. Only the installed release proves that the
+# file provider and its paths survived minification.
+share_summary() {
+    local deadline=$((SECONDS + 30)) activities
+    tap "Tools"
+    tap "Timeline"
+    tap "Summary"
+    tap "Share as image"
+    while :; do
+        activities=$(adb shell dumpsys activity activities)
+        if grep -q 'ResumedActivity.*ChooserActivity' <<<"$activities"; then break; fi
+        expect_alive
+        [ "$SECONDS" -lt "$deadline" ] || die "no share sheet within 30 s; on screen: $(on_screen)"
+        sleep 1
+    done
+    shot "share-sheet"
+    adb shell input keyevent BACK
+    expect "Share as image"
+    expect_alive
+    say "the summary reached the share sheet"
+}
+
 # play_previous TAG: a game in the previous release, through the script of its own tag.
 play_previous() {
     local source=$work/source
@@ -211,6 +233,7 @@ install_over_previous() {
     tap "Reference"
     # From the catalog: the data files survived R8 and packaging.
     expect "Leadership"
+    share_summary
     tap "Tools"
     tap "All games"
     expect "Version 0.$code"

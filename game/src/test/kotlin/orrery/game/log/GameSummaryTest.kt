@@ -1,0 +1,146 @@
+package orrery.game.log
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import orrery.catalog.ObjectiveId
+import orrery.game.SeatId
+import orrery.game.event.VpGranted
+import orrery.game.round.Phase
+import orrery.game.score.VpSource
+import orrery.game.score.nextGrant
+import orrery.game.score.points
+import orrery.testkit.ANNA
+import orrery.testkit.BEN
+import orrery.testkit.CATALOG
+import orrery.testkit.CLEO
+import orrery.testkit.Script
+import orrery.testkit.game
+
+private const val MINUTE = 60_000L
+
+private fun Script.summed(now: Long? = null) = gameSummary(CATALOG, log.liveActs, now)
+
+/** The next act comes [time] after the one before. */
+private fun Script.after(time: Long) {
+    now += time - 1_000
+}
+
+private fun Script.grant(seat: SeatId, points: Int) =
+    act { listOf(VpGranted(nextGrant(), seat, VpSource.Manual(), points)) }
+
+class GameSummaryTest {
+    @Test
+    fun `each round ends with what the table saw then, and the last one with what it sees now`() {
+        val play = game(seats = 3) {
+            points(ANNA, 2)
+            everyonePasses()
+            nextRound()
+            points(BEN, 1)
+        }
+        assertEquals(
+            listOf(
+                RoundScores(1, mapOf(ANNA to 2, BEN to 0, CLEO to 0)),
+                RoundScores(2, mapOf(ANNA to 2, BEN to 1, CLEO to 0)),
+            ),
+            play.summed().rounds,
+        )
+    }
+
+    @Test
+    fun `points by source add up to the score`() {
+        val play = game(seats = 3) {
+            reveal(ObjectiveId("corner"))
+            score(BEN, ObjectiveId("corner"))
+            addPoints(BEN, "custodians")
+            points(BEN, 2)
+        }
+        val rows = play.summed().sources.getValue(BEN)
+        assertEquals(
+            listOf(
+                SourcePoints(PointsFrom.PublicObjectives, 1),
+                SourcePoints(PointsFrom.Custodians, 1),
+                SourcePoints(PointsFrom.ByHand, 2),
+            ),
+            rows,
+        )
+        assertEquals(play.state.points(BEN), rows.sumOf { it.points })
+    }
+
+    @Test
+    fun `what the target and zero cut off has a row of its own`() {
+        val play = game(seats = 3) {
+            grant(ANNA, 13)
+            grant(BEN, -2)
+        }
+        val sources = play.summed().sources
+        assertEquals(
+            listOf(SourcePoints(PointsFrom.ByHand, 13), SourcePoints(PointsFrom.Limit, -3)),
+            sources.getValue(ANNA),
+        )
+        assertEquals(
+            listOf(SourcePoints(PointsFrom.ByHand, -2), SourcePoints(PointsFrom.Limit, 2)),
+            sources.getValue(BEN),
+        )
+    }
+
+    @Test
+    fun `the time up to an act belongs to the seat that was on the clock`() {
+        val play = game(seats = 3) {
+            after(2 * MINUTE)
+            endTurn()
+            after(MINUTE)
+            endTurn()
+        }
+        val summary = play.summed()
+        assertEquals(mapOf(ANNA to 2 * MINUTE, BEN to MINUTE, CLEO to 0L), summary.seatTime)
+        assertEquals(3 * MINUTE, summary.phaseTime[Phase.Action])
+        assertEquals(0L, summary.phaseTime[Phase.Status])
+    }
+
+    @Test
+    fun `an undone act gives its time to the seat before it`() {
+        val play = game(seats = 3) {
+            after(MINUTE)
+            endTurn()
+            after(MINUTE)
+            undo()
+            after(MINUTE)
+            endTurn()
+        }
+        assertEquals(mapOf(ANNA to 3 * MINUTE, BEN to 0L, CLEO to 0L), play.summed().seatTime)
+    }
+
+    @Test
+    fun `the strategy phase waits for whoever picks`() {
+        val play = game(seats = 3, startIn = Phase.Strategy) {
+            after(MINUTE)
+            pick(1)
+            after(2 * MINUTE)
+            pick(2)
+        }
+        val summary = play.summed()
+        assertEquals(mapOf(ANNA to MINUTE, BEN to 2 * MINUTE, CLEO to 0L), summary.seatTime)
+        assertEquals(3 * MINUTE, summary.phaseTime[Phase.Strategy])
+    }
+
+    @Test
+    fun `no time counts while the game is over`() {
+        val play = game(seats = 3) {
+            after(MINUTE)
+            endGame(ANNA)
+            after(60 * MINUTE)
+            reopen()
+        }
+        val summary = play.summed()
+        assertEquals(MINUTE, summary.seatTime[ANNA])
+        assertEquals(MINUTE, summary.phaseTime.values.sum())
+    }
+
+    @Test
+    fun `the running interval counts only when now is given`() {
+        val play = game(seats = 3)
+        val last = play.log.liveActs.last().at
+        assertEquals(0L, play.summed().seatTime[ANNA])
+        assertEquals(MINUTE, play.summed(now = last + MINUTE).seatTime[ANNA])
+    }
+}

@@ -1,0 +1,73 @@
+package orrery.app.ui.timeline
+
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performScrollTo
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import orrery.app.PHONE
+import orrery.app.TABLET
+import orrery.app.shoot
+import orrery.app.ui.design.OrreryTheme
+import orrery.app.ui.design.ScrollingPane
+import orrery.app.ui.design.Window
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
+import orrery.testkit.BASE_GAME
+import orrery.testkit.Script
+import orrery.testkit.game
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class CorrectionsShots {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phone() = shootTop(played(), "corrections-phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun tablet() = shootTop(played(), "corrections-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `eight long names on phone`() = shootTopAndEnd(crowded(), "corrections-crowded-phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `eight long names on tablet`() = shootTopAndEnd(crowded(), "corrections-crowded-tablet")
+
+    private fun played() = game(seats = 6) {
+        endTurn()
+        pass()
+    }
+
+    private fun crowded(): Script {
+        val seats = defaultSeats(8).map { it.copy(name = "Bartholomew the ${it.id.index + 1}th") }
+        return Script(createGame(seats, BASE_GAME))
+    }
+
+    private fun show(play: Script) {
+        val state = play.state
+        compose.setContent {
+            OrreryTheme { Window { ScrollingPane { Corrections(state) {} } } }
+        }
+    }
+
+    private fun shootTop(play: Script, name: String) {
+        show(play)
+        compose.shoot(name)
+    }
+
+    private fun shootTopAndEnd(play: Script, name: String) {
+        shootTop(play, name)
+        compose.onNodeWithContentDescription("Strategy plus 1").performScrollTo()
+        compose.shoot("$name-end")
+    }
+}

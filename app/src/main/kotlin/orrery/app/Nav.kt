@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import orrery.app.platform.rememberImageShare
 import orrery.app.ui.about.AboutScreen
 import orrery.app.ui.agenda.AgendaPanel
 import orrery.app.ui.agenda.LawsScreen
@@ -191,7 +192,8 @@ private fun Framed(
 
             Screen.Frontier -> FrontierScreen(game, act)
 
-            Screen.Timeline -> TimelineScreen(session, act, app.session::undo, app.session::redo)
+            Screen.Timeline ->
+                TimelineScreen(session, act, app.session::undo, app.session::redo, rememberImageShare())
 
             Screen.Table -> Unit
         }
