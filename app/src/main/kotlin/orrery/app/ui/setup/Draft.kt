@@ -109,7 +109,30 @@ internal data class Draft(
 
     fun create(): List<GameEvent> = createGame(players, config, firstSpeaker)
 
+    fun write(): String = json.encodeToString(this)
+
     companion object {
-        val Saver = Saver<Draft, String>({ Json.encodeToString(it) }, { Json.decodeFromString(it) })
+        val Saver = Saver<Draft, String>({ it.write() }, { json.decodeFromString(it) })
+
+        // What an older or newer app wrote is read as far as it goes.
+        private val json = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        }
+
+        /** What [write] wrote, fit for [catalog]; null when there is nothing, or nothing setup can show. */
+        fun read(text: String?, catalog: Catalog): Draft? {
+            val draft = try {
+                json.decodeFromString<Draft>(text ?: return null)
+            } catch (_: IllegalArgumentException) {
+                // Not only bad JSON: the values check themselves too.
+                return null
+            }
+            val whole = draft.count in SEAT_COUNTS &&
+                draft.seats.map { it.id.index } == (0 until SEAT_COUNTS.last).toList()
+            if (!whole) return null
+            // A faction this version does not have is given up.
+            return draft.copy(seats = draft.seats.playable(Ruleset(draft.config, catalog)))
+        }
     }
 }

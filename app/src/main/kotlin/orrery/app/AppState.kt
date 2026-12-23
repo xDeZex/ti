@@ -63,6 +63,10 @@ class AppState(
     var unopened by mutableStateOf(emptySet<GameId>())
         private set
 
+    /** The game being set up, as setup wrote it down; null when there is none. */
+    var setupDraft: String? = null
+        private set
+
     init {
         val last = settings.read()
         theme = last.theme
@@ -76,6 +80,7 @@ class AppState(
         }
         val resumed = !afterCrash && last.lastGame?.let(::open) == true
         val screens = last.lastScreens?.takeUnless { afterCrash }?.let(Navigator::read) ?: listOf(Screen.Home)
+        setupDraft = last.setupDraft
         navigator = Navigator(
             start = if (resumed) screens else screens.filter { it !is Screen.InGame },
             onChange = ::remember,
@@ -92,6 +97,11 @@ class AppState(
         settings.update { it.copy(table = chosen) }
     }
 
+    fun keepSetupDraft(draft: String?) {
+        setupDraft = draft
+        settings.update { it.copy(setupDraft = draft) }
+    }
+
     /** Null when the game has started, else what went wrong, in words; then nothing has changed. */
     fun startGame(events: List<GameEvent>): String? {
         // A second tap on Start: the first has already left setup for its game.
@@ -106,6 +116,7 @@ class AppState(
             settings.update { it.copy(lastGroup = created.seats) }
         }
         afterCrash = false
+        keepSetupDraft(null)
         navigator.switchTo(Screen.Now)
         return null
     }

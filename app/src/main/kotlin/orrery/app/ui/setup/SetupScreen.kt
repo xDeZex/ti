@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,7 +40,8 @@ private val OFFERS = listOf(2, 3)
 
 /**
  * [onStart] gets the first act of the new game and answers with null, or with why the game did not start. [lastGroup]
- * holds the seats of the game started last, empty before the first.
+ * holds the seats of the game started last, empty before the first. [saved] is what [onDraft] was given last, so that
+ * what was entered is there again; [onDraft] hears null when nothing is entered.
  */
 @Composable
 fun SetupScreen(
@@ -48,9 +50,13 @@ fun SetupScreen(
     onStart: (List<GameEvent>) -> String?,
     onBack: () -> Unit,
     random: Random = Random.Default,
+    saved: String? = null,
+    onDraft: (String?) -> Unit = {},
 ) {
-    // Saveable: what was entered must not go when Android kills the process behind another app.
-    var draft by rememberSaveable(stateSaver = Draft.Saver) { mutableStateOf(Draft()) }
+    var draft by rememberSaveable(stateSaver = Draft.Saver) { mutableStateOf(Draft.read(saved, catalog) ?: Draft()) }
+    // Kept as it is entered, so that neither leaving nor a killed process loses it.
+    LaunchedEffect(draft) { onDraft(draft.takeIf { it != Draft() }?.write()) }
+    var startedOver by remember { mutableStateOf<Draft?>(null) }
     var coloring by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var picking by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var listing by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
@@ -73,6 +79,16 @@ fun SetupScreen(
     val options: @Composable ColumnScope.() -> Unit = {
         QuietButton("Back", onBack)
         Text("New game", style = MaterialTheme.typography.displaySmall)
+        val before = startedOver
+        if (draft != Draft()) {
+            QuietButton("Start over", {
+                startedOver = draft
+                draft = Draft()
+                coloring = null
+            })
+        } else if (before != null) {
+            QuietButton("Undo start over", { draft = before })
+        }
         if (lastGroup.isNotEmpty()) {
             QuietButton("Same group as last time", {
                 draft = draft.seating(lastGroup)

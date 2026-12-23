@@ -89,6 +89,8 @@ fun OrreryApp(
             lastGroup = app.lastGroup,
             onStart = app::startGame,
             onBack = navigator::back,
+            saved = app.setupDraft,
+            onDraft = app::keepSetupDraft,
         )
 
         Screen.Archive -> ArchiveRoute(app, io) { archive ->

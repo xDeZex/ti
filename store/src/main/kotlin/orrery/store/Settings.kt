@@ -36,6 +36,7 @@ data class TableLook(val flat: Boolean = false, val shift: Int = 0, val turn: In
  * @property lastGroup the seats of the game that was started last
  * @property answeredCrash when the crash happened that a start last answered by opening no game, in epoch milliseconds;
  * 0 for never
+ * @property setupDraft a new game as far as it has been entered, as setup wrote it down
  */
 @Serializable
 data class Settings(
@@ -46,6 +47,7 @@ data class Settings(
     val lastGroup: List<Seat> = emptyList(),
     val table: TableLook = TableLook(),
     val answeredCrash: Long = 0,
+    val setupDraft: String? = null,
 )
 
 /** Use one per file: it keeps changes from different threads from undoing each other. */
