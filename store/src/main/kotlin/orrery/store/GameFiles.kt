@@ -374,7 +374,7 @@ private fun BufferedSource.readGame(id: GameId): SavedGame {
     return SavedGame(id, GameLog(records), torn, unreadable)
 }
 
-private fun FileHandle.add(content: ByteString) {
+internal fun FileHandle.add(content: ByteString) {
     appendingSink().buffer().use { it.write(content) }
     flush()
 }
