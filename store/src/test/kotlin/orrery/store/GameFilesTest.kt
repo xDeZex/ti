@@ -12,6 +12,7 @@ import orrery.game.log.Act
 import orrery.game.log.GameLog
 import orrery.testkit.BEN
 import orrery.testkit.game
+import orrery.testkit.randomGame
 
 class GameFilesTest {
     private val fileSystem = FakeFileSystem()
@@ -40,6 +41,15 @@ class GameFilesTest {
         save()
         assertEquals(SavedGame(id, play.log, torn = false, unreadableLine = null), files.load(id))
         assertEquals(listOf(id), files.ids())
+    }
+
+    @Test
+    fun `any game is read back equal`() = repeat(50) { seed ->
+        val log = randomGame(seed).log
+        val id = GameId("random-$seed")
+        files.create(id, log.records.first() as Act)
+        log.records.drop(1).forEach { files.append(id, it) }
+        assertEquals(SavedGame(id, log, torn = false, unreadableLine = null), files.load(id))
     }
 
     @Test
