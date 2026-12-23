@@ -31,7 +31,6 @@ import orrery.game.round.Phase
 import orrery.game.round.activeSeat
 import orrery.game.round.pickingSeat
 import orrery.game.score.standings
-import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 
 /** How many games other than the one to continue are listed here; the archive has them all. */
@@ -167,9 +166,9 @@ private fun GameRow(entry: GameEntry, onOpen: (GameId) -> Unit) {
     val game = entry.game
     val winner = game?.score?.winner?.let(game::seat)
     ListRow(
-        entry.title(),
+        entry.title { name, round -> "$name won, round $round" },
         onClick = if (game == null) null else ({ onOpen(entry.id) }),
-        support = game?.standings()?.joinToString(", ") { "${it.seat.name} ${it.points}" },
+        support = entry.standings,
         leading = winner?.let { { SeatGlyph(it.color) } },
         trailing = if (game == null) null else ({ Chevron() }),
         enabled = game != null,
@@ -185,10 +184,3 @@ private val GameEntry.rank: Int
         isRunning -> 0
         else -> 1
     }
-
-private fun GameEntry.title(): String {
-    val game = game ?: return "Unreadable game"
-    if (damaged) return "Partly unreadable, round ${game.round.number}"
-    val winner = game.score.winner ?: return "Round ${game.round.number}"
-    return "${game.nameOf(winner)} won, round ${game.round.number}"
-}

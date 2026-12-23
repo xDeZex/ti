@@ -1,11 +1,30 @@
 package orrery.app
 
 import orrery.game.GameId
+import orrery.game.Seat
 import orrery.game.log.GameState
+import orrery.game.score.standings
+import orrery.game.setup.nameOf
+import orrery.game.setup.seat
 
 /**
  * A saved game in a list. [game] is null when nothing of the game can be read. [lastPlayed] is in epoch milliseconds,
  * null when no record could be read. A [damaged] game cannot be read to its end, so [game] may be behind what was
  * played; statistics leave it out.
  */
-data class GameEntry(val id: GameId, val game: GameState?, val lastPlayed: Long?, val damaged: Boolean = game == null)
+data class GameEntry(val id: GameId, val game: GameState?, val lastPlayed: Long?, val damaged: Boolean = game == null) {
+    /** A damaged game claims no winner: what was played after the damage is not known. */
+    val winner: Seat? get() = game?.takeIf { !damaged }?.let { it.score.winner?.let(it::seat) }
+
+    /** Every seat with its points, best first. */
+    val standings: String? get() = game?.standings()?.joinToString(", ") { "${it.seat.name} ${it.points}" }
+
+    /** What a list calls the game; [won] words one that is over. */
+    fun title(won: (winner: String, round: Int) -> String): String {
+        val game = game ?: return "Unreadable game"
+        val round = game.round.number
+        if (damaged) return "Partly unreadable, round $round"
+        val winner = game.score.winner ?: return "Round $round"
+        return won(game.nameOf(winner), round)
+    }
+}

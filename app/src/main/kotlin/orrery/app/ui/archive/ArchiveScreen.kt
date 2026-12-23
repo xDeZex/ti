@@ -46,11 +46,6 @@ import orrery.app.ui.design.sideMargin
 import orrery.app.ui.design.tappable
 import orrery.catalog.Catalog
 import orrery.game.GameId
-import orrery.game.Seat
-import orrery.game.log.GameState
-import orrery.game.score.standings
-import orrery.game.setup.nameOf
-import orrery.game.setup.seat
 import orrery.store.ArchiveStatistics
 
 /** A column of text is no wider than this, however wide the window. */
@@ -144,7 +139,7 @@ private fun Offer(copy: LongerCopy, onReplace: (GameId) -> Unit, onKeep: (GameId
 /** The undo of a delete, in the look of the undo bar. */
 @Composable
 private fun UndoDelete(entry: GameEntry, onRestore: (GameId) -> Unit) {
-    val what = listOfNotNull(entry.title(), entry.game?.standingsLine()).joinToString(". ")
+    val what = listOfNotNull(entry.title(), entry.standings).joinToString(". ")
     Row(
         Modifier
             .fillMaxWidth()
@@ -170,8 +165,11 @@ private fun UndoDelete(entry: GameEntry, onRestore: (GameId) -> Unit) {
     }
 }
 
-private fun GameEntry.described(): String =
-    listOfNotNull(title(), game?.standingsLine(), lastPlayed?.let { "Last played ${time(it)}" }).joinToString(". ")
+private fun GameEntry.title(): String = title { winner, round -> "Finished in round $round, $winner won" }
+
+private fun GameEntry.played(): String? = lastPlayed?.let { "Last played ${time(it)}" }
+
+private fun GameEntry.described(): String = listOfNotNull(title(), standings, played()).joinToString(". ")
 
 @Composable
 private fun Games(
@@ -192,20 +190,16 @@ private fun SavedGame(
     onExport: (List<GameId>) -> Unit,
     onDelete: (GameId) -> Unit,
 ) {
-    val title = entry.title()
-    val standings = entry.game?.standingsLine()
-    val played = entry.lastPlayed?.let { "Last played ${time(it)}" }
-    // Every row has the same menu, so they are told apart by what the row says.
-    val row = listOfNotNull(title, standings, played).joinToString(". ")
     val open = { onOpen(entry.id) }
     ListRow(
-        title,
+        entry.title(),
         open.takeIf { entry.game != null },
         leading = entry.winner?.let { { SeatGlyph(it.color) } },
-        support = listOfNotNull(standings, played).joinToString("\n").ifEmpty { null },
+        support = listOfNotNull(entry.standings, entry.played()).joinToString("\n").ifEmpty { null },
         trailing = {
             RowMenu(
-                row,
+                // Every row has the same menu, so they are told apart by what the row says.
+                entry.described(),
                 listOf(
                     MenuAct("Export", OrreryIcons.Export) { onExport(listOf(entry.id)) },
                     MenuAct("Delete", OrreryIcons.Delete) { onDelete(entry.id) },
@@ -216,21 +210,6 @@ private fun SavedGame(
 }
 
 private fun Modifier.named(name: String) = semantics { contentDescription = name }
-
-private fun GameState.standingsLine(): String = standings().joinToString(", ") { "${it.seat.name} ${it.points}" }
-
-/** A damaged game claims no winner: what was played after the damage is not known. */
-private val GameEntry.winner: Seat? get() = game?.takeIf { !damaged }?.let { it.score.winner?.let(it::seat) }
-
-private fun GameEntry.title(): String {
-    val game = game ?: return "Unreadable game"
-    return if (damaged) "Partly unreadable, round ${game.round.number}" else game.title()
-}
-
-private fun GameState.title(): String {
-    val winner = score.winner ?: return "Round ${round.number}"
-    return "Finished in round ${round.number}, ${nameOf(winner)} won"
-}
 
 private val TIME = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
 
