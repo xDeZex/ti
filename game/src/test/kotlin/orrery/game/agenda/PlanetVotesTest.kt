@@ -1,0 +1,85 @@
+package orrery.game.agenda
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import orrery.catalog.FactionId
+import orrery.catalog.PlanetId
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
+import orrery.game.sheet.gainPlanet
+import orrery.game.sheet.setPlanetExhausted
+import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
+import orrery.testkit.BEN
+import orrery.testkit.CLEO
+import orrery.testkit.Script
+import orrery.testkit.abstain
+import orrery.testkit.agendaPhase
+import orrery.testkit.game
+import orrery.testkit.openAgenda
+import orrery.testkit.resolve
+import orrery.testkit.vote
+
+private val BEREG = PlanetId("bereg")
+private val WELLON = PlanetId("wellon")
+
+class PlanetVotesTest {
+    /** Ben has two ready planets, worth 1 and 2 influence, and votes first. */
+    private fun play() = game(seats = 3) {
+        act { gainPlanet(BEN, BEREG) }
+        act { setPlanetExhausted(BEN, BEREG, false) }
+        act { gainPlanet(BEN, WELLON) }
+        act { setPlanetExhausted(BEN, WELLON, false) }
+        agendaPhase()
+    }
+
+    private fun Script.agenda(votes: Int) {
+        openAgenda()
+        vote(Choice.For, votes)
+        abstain()
+        abstain()
+        resolve(Choice.For)
+    }
+
+    @Test
+    fun `the ready planets give the votes, and a seat without tracked ones gets no number`() {
+        val play = play()
+        assertEquals(3, play.state.votesFromPlanets(BEN))
+        assertNull(play.state.votesFromPlanets(CLEO))
+
+        play.act { setPlanetExhausted(BEN, WELLON, true) }
+        assertEquals(1, play.state.votesFromPlanets(BEN))
+    }
+
+    @Test
+    fun `home planets alone are not tracking until one of them is touched`() {
+        val seats = defaultSeats(3).map { it.copy(faction = FactionId("sol").takeIf { _ -> it.id == ANNA }) }
+        val play = Script(createGame(seats, BASE_GAME))
+        assertNull(play.state.votesFromPlanets(ANNA))
+        play.act { setPlanetExhausted(ANNA, PlanetId("jord"), true) }
+        assertEquals(0, play.state.votesFromPlanets(ANNA))
+        play.act { setPlanetExhausted(ANNA, PlanetId("jord"), false) }
+        assertEquals(2, play.state.votesFromPlanets(ANNA))
+    }
+
+    @Test
+    fun `votes of an earlier agenda are spent until the next round, and never below nothing`() {
+        val play = play()
+        play.agenda(votes = 2)
+        assertEquals(1, play.state.votesFromPlanets(BEN))
+        play.agenda(votes = 5)
+        assertEquals(0, play.state.votesFromPlanets(BEN))
+
+        play.nextRound()
+        assertEquals(3, play.state.votesFromPlanets(BEN))
+    }
+
+    @Test
+    fun `a planet marked exhausted for its votes is not taken off twice`() {
+        val play = play()
+        play.agenda(votes = 2)
+        play.act { setPlanetExhausted(BEN, WELLON, true) }
+        assertEquals(1, play.state.votesFromPlanets(BEN))
+    }
+}

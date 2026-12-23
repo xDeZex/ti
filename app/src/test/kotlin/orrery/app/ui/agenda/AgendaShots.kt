@@ -20,9 +20,12 @@ import orrery.app.TABLET
 import orrery.app.shoot
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
+import orrery.catalog.PlanetId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.openAgenda
 import orrery.game.agenda.playRider
+import orrery.game.sheet.gainPlanet
+import orrery.game.sheet.setPlanetExhausted
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
@@ -91,6 +94,23 @@ class AgendaShots {
         compose.onNode(hasText("Cleo") and isSelectable()).performClick()
         compose.onNode(hasText("Against") and isSelectable()).performClick()
         compose.shoot("agenda-rider-phone")
+    }
+
+    /** A ballot with the number filled in from the voter's planets. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phonePlanets() {
+        val play = game(seats = 6) {
+            agendaPhase()
+            act { gainPlanet(BEN, PlanetId("bereg")) }
+            act { setPlanetExhausted(BEN, PlanetId("bereg"), false) }
+            act { gainPlanet(BEN, PlanetId("wellon")) }
+            act { setPlanetExhausted(BEN, PlanetId("wellon"), false) }
+            openAgenda("Minister of War")
+        }
+        val app = Device().start(play)
+        compose.setContent { Shell(app) }
+        compose.shoot("agenda-planets-phone")
     }
 
     /** The most that stands around a ballot: riders, the button for another and a seat that does not vote. */

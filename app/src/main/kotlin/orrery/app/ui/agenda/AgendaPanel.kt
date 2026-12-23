@@ -50,6 +50,7 @@ import orrery.game.agenda.resolveAgenda
 import orrery.game.agenda.suggestions
 import orrery.game.agenda.tally
 import orrery.game.agenda.voter
+import orrery.game.agenda.votesFromPlanets
 import orrery.game.agenda.votingOrder
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -220,7 +221,9 @@ private fun Ballot(
 ) {
     // Keyed on the agenda, so both start over after each vote and after an undo.
     var choice by remember(open, voter) { mutableStateOf<Choice?>(null) }
-    var votes by remember(open, voter) { mutableStateOf(0) }
+    var typed by remember(open, voter) { mutableStateOf<Int?>(null) }
+    val fromPlanets = state.votesFromPlanets(voter)
+    val votes = typed ?: fromPlanets ?: 0
     val type = MaterialTheme.typography
 
     fun name(seat: SeatId) = state.nameOf(seat) + if (seat == state.speaker()) " (speaker)" else ""
@@ -236,7 +239,8 @@ private fun Ballot(
     }
 
     Choosing(state, open, choice) { choice = it }
-    NumberPad(votes, { votes = it }, Modifier.fillMaxWidth())
+    fromPlanets?.let { Text("From tracked planets: $it", style = type.bodyMedium) }
+    NumberPad(votes, { typed = if (typed == null) typedOver(votes, it) else it }, Modifier.fillMaxWidth())
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val chosen = choice
         val count = votes
@@ -256,6 +260,12 @@ private fun Ballot(
         }
     }
 }
+
+/**
+ * [padded] is what the number pad makes of [filledIn], a number nobody typed. A digit starts a new number instead of
+ * being added to it; Delete and Clear do as they say.
+ */
+private fun typedOver(filledIn: Int, padded: Int) = if (filledIn > 0 && padded / 10 == filledIn) padded % 10 else padded
 
 /** What the voter can back: the two sides, the seats, or a name. */
 @Composable
