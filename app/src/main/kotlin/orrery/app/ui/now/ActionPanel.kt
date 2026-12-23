@@ -32,8 +32,8 @@ import orrery.game.round.initiativeOrder
 import orrery.game.round.nextSeat
 import orrery.game.round.pass
 import orrery.game.round.play
+import orrery.game.round.playableCards
 import orrery.game.round.startStatusPhase
-import orrery.game.round.unplayedCards
 import orrery.game.setup.factionName
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
@@ -96,8 +96,7 @@ private fun TurnPanel(
 @Composable
 private fun DockScope.TurnDock(state: GameState, active: SeatId, onAct: (Command) -> Unit) {
     val tick = rememberTick()
-    // One strategic action a turn.
-    val playable = if (state.round.playedThisTurn) emptyList() else state.unplayedCards(active)
+    val playable = state.playableCards(active)
     if (playable.isNotEmpty()) {
         Tiles {
             playable.forEach { card ->

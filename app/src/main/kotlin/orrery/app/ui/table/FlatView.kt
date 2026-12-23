@@ -44,6 +44,7 @@ import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
 import orrery.game.round.nextSeat
+import orrery.game.round.playableCards
 import orrery.game.score.points
 import orrery.game.setup.isEliminated
 import orrery.game.setup.seat
@@ -126,7 +127,7 @@ private fun depth(state: GameState, edge: List<Seat>): Dp {
     val header = max(touchTarget(), textHeight(expanded = 88, compact = 50) + 16.dp)
     val resting = max(if (LocalExpanded.current) 188.dp else 72.dp, header)
     val active = edge.find { it.id == state.activeSeat() } ?: return resting
-    val rows = if (state.playable(active.id).isEmpty()) 1 else 2
+    val rows = if (state.playableCards(active.id).isEmpty()) 1 else 2
     return max(resting, header + actHeight() * rows + space() * rows + 8.dp)
 }
 
@@ -206,7 +207,7 @@ private fun EdgeActs(state: GameState, seat: SeatId, onAct: (Command) -> Unit) {
     // A dock of its own: on the tile's ground a card to play could not be told from a text.
     val dock = Modifier.grouped().background(MaterialTheme.colorScheme.surfaceContainerLow)
     Column(dock.padding(start = side, end = side, top = space(), bottom = 8.dp), gap) {
-        val cards = state.playable(seat)
+        val cards = state.playableCards(seat)
         if (cards.isNotEmpty()) Row(row, gap) { Plays(cards, onAct, Modifier.fillMaxHeight(), numbers = expanded) }
         Row(row, gap) {
             TurnEnd(seat, onAct, Modifier.fillMaxHeight(), if (expanded) type.headlineSmall else type.titleMedium)

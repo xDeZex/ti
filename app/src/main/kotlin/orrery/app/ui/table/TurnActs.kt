@@ -11,15 +11,9 @@ import orrery.app.ui.design.rememberTick
 import orrery.catalog.StrategyCard
 import orrery.game.SeatId
 import orrery.game.log.Command
-import orrery.game.log.GameState
 import orrery.game.round.endTurn
 import orrery.game.round.pass
 import orrery.game.round.play
-import orrery.game.round.unplayedCards
-
-/** The cards [seat] can play now: one strategic action a turn. */
-internal fun GameState.playable(seat: SeatId): List<StrategyCard> =
-    if (round.playedThisTurn) emptyList() else unplayedCards(seat)
 
 /** The cards as equally wide tiles, with their [numbers] where there is room. */
 @Composable

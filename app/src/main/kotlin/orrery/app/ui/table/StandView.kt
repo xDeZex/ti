@@ -41,6 +41,7 @@ import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
 import orrery.game.round.nextSeat
+import orrery.game.round.playableCards
 import orrery.game.round.seatsInOrder
 import orrery.game.score.points
 import orrery.game.setup.isEliminated
@@ -166,7 +167,7 @@ private fun TurnButtons(state: GameState, active: Seat, onAct: (Command) -> Unit
     val dock = Modifier.grouped().background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium)
     val gap = Arrangement.spacedBy(8.dp)
     val type = MaterialTheme.typography
-    val cards = state.playable(active.id)
+    val cards = state.playableCards(active.id)
     if (LocalLow.current) {
         Row(dock.fillMaxWidth().padding(8.dp), gap, Alignment.CenterVertically) {
             Plays(cards, onAct)
