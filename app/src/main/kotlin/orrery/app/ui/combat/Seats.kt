@@ -11,8 +11,8 @@ import orrery.game.sheet.faction
 import orrery.game.sheet.tracksTech
 import orrery.game.sheet.upgradedUnits
 
-/** The id the seat's units go by: the three Keleres variants share theirs. */
-private fun GameState.unitFaction(seat: SeatId): FactionId? = faction(seat)?.let { it.ruleFactionId ?: it.id }
+/** The id the seat's units go by. */
+private fun GameState.unitFaction(seat: SeatId): FactionId? = faction(seat)?.componentOwner
 
 /**
  * This side as [seat] would field it. Counts, modifiers and the rest stay.

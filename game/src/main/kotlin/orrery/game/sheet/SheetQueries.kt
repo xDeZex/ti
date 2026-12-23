@@ -64,7 +64,7 @@ fun GameState.technologiesFor(seat: SeatId): List<Technology> {
 }
 
 /** The faction id the seat's own technologies go by. */
-private fun GameState.techOwner(seat: SeatId): FactionId? = faction(seat)?.let { it.ruleFactionId ?: it.id }
+private fun GameState.techOwner(seat: SeatId): FactionId? = faction(seat)?.componentOwner
 
 /** The name on the card, or the id of one this game does not know. */
 fun GameState.techName(id: TechId): String = setup.ruleset.technology(id)?.name ?: id.value

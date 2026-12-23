@@ -117,6 +117,16 @@ class RulesetTest {
     }
 
     @Test
+    fun `the Keleres components are in the game when a Keleres can be`() {
+        val keleres = FactionId("keleres")
+        assertTrue(listOf(edge, both).all { game -> game.breakthroughs().any { it.factionId == keleres } })
+        assertTrue(listOf(pok, edge, both).all { game -> game.technologies().any { it.factionId == keleres } })
+        assertTrue(listOf(pok, both).all { game -> game.units().any { it.factionId == keleres } })
+        assertTrue(base.technologies().none { it.factionId == keleres })
+        assertTrue(base.units().none { it.factionId == keleres })
+    }
+
+    @Test
     fun `Civilized Society lifts the public objective limit, only with its box`() {
         assertEquals(Limits(1, 1, 3), both.limits())
         assertNull(ruleset(pok = true, te = true, "civilized_society").limits().publicsPerStatus)

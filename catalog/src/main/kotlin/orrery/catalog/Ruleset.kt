@@ -271,13 +271,11 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
         return boxed.filter { it.excludesFaction == null || it.excludesFaction in ids }
     }
 
-    private fun factionIds(): Set<FactionId> = factionsInBoxes().map { it.id }.toSet()
+    /** Every id a component of the factions in the boxes can name as its owner. */
+    private fun factionIds(): Set<FactionId> = factionsInBoxes().flatMap { listOf(it.id, it.componentOwner) }.toSet()
 
     private fun inGame(owner: FactionId?, factions: Set<FactionId>): Boolean = when (owner?.value) {
         null -> true
-
-        // Shared by the three Keleres entries.
-        "keleres" -> has(Box.Codex3) && factions.any { it.value.startsWith("keleres") }
 
         // The neutral units are a Thunder's Edge piece; their box says so.
         "neutral" -> true

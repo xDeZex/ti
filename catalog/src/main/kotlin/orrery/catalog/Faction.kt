@@ -48,4 +48,7 @@ data class Faction(
     val flipsTo: FactionId? = null,
     val flipsFrom: FactionId? = null,
     val startsWithBreakthrough: Boolean = false,
-)
+) {
+    /** The id its technologies, units and breakthrough name as their owner: the three Keleres variants share one. */
+    val componentOwner: FactionId get() = ruleFactionId ?: id
+}

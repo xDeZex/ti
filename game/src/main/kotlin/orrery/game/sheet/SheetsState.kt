@@ -104,7 +104,7 @@ internal fun reseat(state: GameState, event: SetupEvent): SheetsState {
     val flipped = event.faction?.takeIf { it == old.flipsTo || it == old.flipsFrom }?.let(state.setup.ruleset::faction)
     if (flipped != null) return SheetsState(state.sheets.sheets + (event.seat to state.turnedOver(sheet, old, flipped)))
     val home = old.homePlanets.toSet()
-    val owner = event.faction?.let(state.setup.ruleset::faction)?.let { it.ruleFactionId ?: it.id }
+    val owner = event.faction?.let(state.setup.ruleset::faction)?.componentOwner
     val reset = sheet.copy(
         gained = sheet.gained.filter {
             val factionId = state.setup.ruleset.technology(it)?.factionId
