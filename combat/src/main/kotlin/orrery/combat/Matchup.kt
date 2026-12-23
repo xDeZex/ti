@@ -89,7 +89,7 @@ internal fun Catalog.force(matchup: Matchup, side: Side): Force {
     return Force(
         units = units,
         effects = (passives(field, side, party.faction) + chosen).flatMap { modifier ->
-            val enemy = matchup.party(if (side == Side.Attacker) Side.Defender else Side.Attacker)
+            val enemy = matchup.party(side.enemy)
             modifier.effects.filter { !it.needsSardakk || enemy.faction?.value == "sardakk" }
                 .map { Active(it, firstRound = modifier.id.value in spentInFirstRound) }
         },

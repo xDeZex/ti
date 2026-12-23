@@ -10,6 +10,8 @@ enum class Battlefield(val label: String) { Space("Space"), Ground("Ground") }
 @Serializable
 enum class Side(val label: String) { Attacker("Attacker"), Defender("Defender") }
 
+val Side.enemy: Side get() = if (this == Side.Attacker) Side.Defender else Side.Attacker
+
 /** An effect in play. [firstRound]: a card or leader spent when the fighting starts. */
 data class Active(val effect: CombatEffect, val firstRound: Boolean = false)
 
