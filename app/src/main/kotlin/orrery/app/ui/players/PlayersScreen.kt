@@ -91,7 +91,7 @@ private fun ListThenSheet(state: GameState, onAct: (Command) -> Unit, initial: S
             }
         }
     } else {
-        key(seat.id) { Sheet(state, seat, onAct) { open = null } }
+        key(seat.id) { SeatSheet(state, seat, onAct) { open = null } }
     }
 }
 
@@ -118,7 +118,7 @@ private fun ListAndSheet(state: GameState, onAct: (Command) -> Unit, initial: Se
                 }
             }
         }
-        Box(Modifier.weight(3f).fillMaxHeight()) { key(seat.id) { Sheet(state, seat, onAct) } }
+        Box(Modifier.weight(3f).fillMaxHeight()) { key(seat.id) { SeatSheet(state, seat, onAct) } }
     }
 }
 
@@ -137,7 +137,7 @@ private fun Modifier.shownMark(color: Color): Modifier = drawWithContent {
 
 /** One seat's sheet under its glyph and name, which stay while it scrolls. */
 @Composable
-private fun Sheet(state: GameState, seat: Seat, onAct: (Command) -> Unit, onBack: (() -> Unit)? = null) =
+private fun SeatSheet(state: GameState, seat: Seat, onAct: (Command) -> Unit, onBack: (() -> Unit)? = null) =
     ScrollingPane(top = { SheetHead(state, seat, onBack) }) { expanded -> SheetView(state, seat, onAct, expanded) }
 
 /** A TopBar with a glyph before its title, which the shared one has no place for. */

@@ -83,7 +83,7 @@ internal fun Fleets(catalog: Catalog, matchup: Matchup, onChange: (Matchup) -> U
                     cards.forEach { (side, card) ->
                         val party = matchup.party(side)
                         if (card != null) {
-                            Stepper(
+                            CombatStepper(
                                 name = "${side.label} ${type.label}",
                                 value = "${party.count(type)}",
                                 canLower = party.count(type) > 0,
@@ -126,7 +126,7 @@ private fun dice(count: Int, hitsOn: Int?) = if (count == 1) "$hitsOn+" else "$c
 
 /** [name] tells the two keys apart for a screen reader. [note] stands small under the value. */
 @Composable
-internal fun Stepper(
+internal fun CombatStepper(
     name: String,
     value: String,
     canLower: Boolean = true,

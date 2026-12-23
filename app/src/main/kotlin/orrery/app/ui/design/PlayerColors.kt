@@ -4,7 +4,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import orrery.game.PlayerColor
 
 /** A player's colour on the night or the day ground. Black is the colour of its outline and hatching. */
@@ -22,4 +21,4 @@ fun PlayerColor.shade(day: Boolean): Color = when (this) {
 /** [shade] on the theme around the caller. */
 @Composable
 @ReadOnlyComposable
-fun playerColor(color: PlayerColor): Color = color.shade(day = MaterialTheme.colorScheme.background.luminance() > 0.5f)
+fun playerColor(color: PlayerColor): Color = color.shade(day = MaterialTheme.colorScheme.isDay)

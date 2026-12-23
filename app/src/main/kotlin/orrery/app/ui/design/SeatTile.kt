@@ -67,7 +67,7 @@ fun SeatTile(
                         seat.name,
                         // Beside an edge of the table a tile is narrow: smaller is better than cut.
                         autoSize = TextAutoSize.StepBased(style.fontSize * 0.6f, style.fontSize, 1.sp),
-                        color = if (passed || out) colors.onSurface.copy(alpha = 0.7f) else colors.onSurface,
+                        color = if (passed || out) colors.dim else colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = style,

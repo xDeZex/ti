@@ -51,11 +51,6 @@ fun PrimaryButton(
     }
 }
 
-/** For the calls of the table view, which give the [style] by its place. */
-@Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier, style: TextStyle) =
-    PrimaryButton(text, onClick, modifier, enabled = true, style = style)
-
 /** A real alternative to the brass one at the same moment, such as Pass. */
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {

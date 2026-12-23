@@ -70,7 +70,7 @@ internal fun Rounds(matchup: Matchup, onChange: (Matchup) -> Unit) = Section("Ro
     Padded {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Stop after round", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Stepper(
+            CombatStepper(
                 name = "Rounds",
                 value = rounds?.toString() ?: "never",
                 canLower = rounds != null,
@@ -105,7 +105,7 @@ internal fun SideOptions(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Combat rolls", style = MaterialTheme.typography.titleMedium)
-                Stepper(
+                CombatStepper(
                     name = "${side.label} combat rolls",
                     value = if (party.bonus > 0) "+${party.bonus}" else "${party.bonus}",
                     onStep = { change(party.copy(bonus = party.bonus + it)) },
