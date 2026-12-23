@@ -50,3 +50,7 @@ value class BreakthroughId(val value: String)
 @Serializable
 @JvmInline
 value class GalacticEventId(val value: String)
+
+@Serializable
+@JvmInline
+value class ExpeditionSliceId(val value: String)

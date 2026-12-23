@@ -17,12 +17,15 @@ import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.shoot
+import orrery.catalog.GalacticEventId
 import orrery.catalog.ObjectiveId
 import orrery.catalog.VpSourceId
 import orrery.game.score.addPoints
 import orrery.game.score.toggleScore
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
+import orrery.game.sheet.Counter
+import orrery.game.sheet.adjustCounter
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
@@ -68,6 +71,23 @@ class ScoreShots {
     @Config(qualifiers = TABLET)
     fun `end of game dialog on tablet`() = shootEndGame("score-end-game-tablet")
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `a tie at the end on phone`() {
+        val rules = BASE_GAME.copy(
+            thundersEdge = true,
+            galacticEvents = setOf(GalacticEventId("civilized_society")),
+        )
+        val play = game(seats = 3, ruleset = rules) {
+            points(ANNA, 10)
+            points(BEN, 10)
+            act { adjustCounter(BEN, Counter.TradeGoods, 2) }
+            everyonePasses()
+            finishStatus()
+        }
+        shootEndGame("score-end-game-tie-phone", play)
+    }
+
     private fun shootLedger(name: String) {
         val play = game(seats = 6) {
             reveal(ObjectiveId("corner"))
@@ -81,8 +101,8 @@ class ScoreShots {
         compose.shoot(name)
     }
 
-    private fun shootEndGame(name: String) {
-        val app = Device().start(game(seats = 6) { points(BEN, 10) }, Screen.Score)
+    private fun shootEndGame(name: String, play: Script = game(seats = 6) { points(BEN, 10) }) {
+        val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
         compose.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/$name.png")
     }

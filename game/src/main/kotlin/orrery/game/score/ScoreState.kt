@@ -121,7 +121,7 @@ private fun adviseReveal(state: GameState, ruleset: Ruleset, id: ObjectiveId): L
     if (stage == null || id in state.score.revealed) return emptyList()
     val up = state.score.revealed.mapNotNull { ruleset.objective(it)?.stage }
     return listOfNotNull(
-        STAGE_ORDER.takeIf { stage == 2 && up.count { it == 1 } < STAGE_SIZE },
+        STAGE_ORDER.takeIf { !ruleset.publicsOpenFromSetup && stage == 2 && up.count { it == 1 } < STAGE_SIZE },
         TOO_MANY_STAGE.takeIf { up.count { it == stage } >= STAGE_SIZE },
     )
 }

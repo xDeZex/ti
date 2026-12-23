@@ -18,6 +18,7 @@ class ContractTest {
     private val files = listOf(
         "strategy-cards", "factions", "technologies", "units", "objectives", "planets", "systems", "vp-sources",
         "combat-modifiers", "agendas", "relics", "breakthroughs", "galactic-events", "map-layouts",
+        "expedition",
     ).associateWith { name ->
         val stream = checkNotNull(javaClass.getResourceAsStream("/catalog/$name.json")) { "no $name.json" }
         Json.parseToJsonElement(stream.use { it.readBytes().decodeToString() }).jsonObject

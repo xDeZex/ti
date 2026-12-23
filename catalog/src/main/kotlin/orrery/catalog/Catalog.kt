@@ -22,6 +22,7 @@ class Catalog(
     val breakthroughs: List<Breakthrough> = emptyList(),
     val galacticEvents: List<GalacticEvent> = emptyList(),
     val mapLayouts: List<MapLayout> = emptyList(),
+    val expeditionSlices: List<ExpeditionSlice> = emptyList(),
 ) {
     companion object {
         fun load(): Catalog = Catalog(
@@ -39,6 +40,7 @@ class Catalog(
             breakthroughs = items("breakthroughs"),
             galacticEvents = items("galactic-events"),
             mapLayouts = items("map-layouts"),
+            expeditionSlices = items("expedition"),
         )
     }
 }

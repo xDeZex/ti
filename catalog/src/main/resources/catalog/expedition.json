@@ -1,0 +1,28 @@
+{
+ "_meta": {
+  "itemCount": 6,
+  "boxCounts": {
+   "thunders_edge": 6
+  },
+  "description": "The six slices of the Thunder's Edge expedition and what claiming each one costs. Each is claimed once; a player may claim one at the end of their turn.",
+  "checked": "2026-12-23",
+  "wording": "Names and costs are in our own words. The slices have no printed names here; ours say what is paid.",
+  "sources": [
+   "docs/rules/expansions.md section 2.3 (from the Thunder's Edge rulebook)"
+  ],
+  "confidence": {
+   "high": "The six costs."
+  },
+  "gaps": [
+   "The order of the slices on the printed board is unchecked."
+  ]
+ },
+ "items": [
+  {"id": "resources", "name": "Resources", "expansion": "thunders_edge", "cost": "5 resources"},
+  {"id": "influence", "name": "Influence", "expansion": "thunders_edge", "cost": "5 influence"},
+  {"id": "trade_goods", "name": "Trade goods", "expansion": "thunders_edge", "cost": "3 trade goods"},
+  {"id": "action_cards", "name": "Action cards", "expansion": "thunders_edge", "cost": "2 action cards"},
+  {"id": "secret_objective", "name": "Secret objective", "expansion": "thunders_edge", "cost": "1 unscored secret objective"},
+  {"id": "tech_specialty", "name": "Tech specialty", "expansion": "thunders_edge", "cost": "Exhaust 1 planet with a technology specialty"}
+ ]
+}

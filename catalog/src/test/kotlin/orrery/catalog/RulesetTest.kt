@@ -124,6 +124,27 @@ class RulesetTest {
     }
 
     @Test
+    fun `Rapid Mobilization starts the game mobilized, only with its box`() {
+        assertFalse(both.startsMobilized)
+        assertTrue(ruleset(pok = false, te = true, "mobilization").startsMobilized)
+        assertFalse(ruleset(pok = true, te = false, "mobilization").startsMobilized)
+    }
+
+    @Test
+    fun `Civilized Society opens the publics and moves the end, only with its box`() {
+        val event = ruleset(pok = true, te = true, "civilized_society")
+        assertTrue(event.publicsOpenFromSetup)
+        assertEquals(
+            GameEnd.MostPointsAfterStatus(GalacticEvent.TieBreak.PlanetInfluencePlusUnspentTradeGoods),
+            event.gameEnd(),
+        )
+        listOf(both, ruleset(pok = true, te = false, "civilized_society")).forEach {
+            assertFalse(it.publicsOpenFromSetup)
+            assertEquals(GameEnd.FirstAtTarget, it.gameEnd())
+        }
+    }
+
+    @Test
     fun `rulesets with the same config are equal`() {
         assertEquals(both, base.with(both.config))
     }
@@ -141,6 +162,7 @@ class RulesetTest {
         all.relics.forEach { assertEquals(it, base.relic(it.id)) }
         all.breakthroughs.forEach { assertEquals(it, base.breakthrough(it.id)) }
         all.galacticEvents.forEach { assertEquals(it, base.galacticEvent(it.id)) }
+        all.expeditionSlices.forEach { assertEquals(it, base.expeditionSlice(it.id)) }
         all.vpSources.forEach { assertEquals(it, base.vpSource(it.id)) }
         assertNull(both.objective(ObjectiveId("none")))
     }

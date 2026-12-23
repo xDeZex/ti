@@ -1,5 +1,7 @@
 package orrery.game.score
 
+import orrery.catalog.GalacticEvent
+import orrery.catalog.GameEnd
 import orrery.catalog.Objective
 import orrery.catalog.ObjectiveId
 import orrery.catalog.VpSourceEntry
@@ -11,6 +13,10 @@ import orrery.game.log.GameState
 import orrery.game.round.Phase
 import orrery.game.round.initiativeOrder
 import orrery.game.round.speaker
+import orrery.game.round.stepsToDo
+import orrery.game.sheet.Counter
+import orrery.game.sheet.count
+import orrery.game.sheet.planetValues
 
 data class Standing(val seat: Seat, val points: Int)
 
@@ -72,17 +78,65 @@ fun GameState.isMovable(grant: Grant): Boolean =
 /** Someone has taken the custodians token, so there are agenda phases from now on. */
 fun GameState.custodiansTaken(): Boolean = score.grants.any { it.source == VpSource.Custodians && it.points > 0 }
 
+/** Who would win if the game ended now, by the ruleset's way to end; null once it has ended or while it may not. */
+fun GameState.contender(): SeatId? = when {
+    isOver() -> null
+    setup.ruleset.gameEnd() == GameEnd.FirstAtTarget -> firstAtTarget()
+    else -> levelAtEnd().firstOrNull()?.seat
+}
+
 /**
- * Who would win if the game ended now; null once it has ended or while nobody is at the target. The earliest to
- * arrive wins; among those arriving together, the first in initiative, in the agenda phase in speaker order. One
- * status phase's points count as together: they are scored in initiative order, in whatever order they are tapped.
+ * The earliest to arrive at the target; among those arriving together, the first in initiative, in the agenda phase in
+ * speaker order. One status phase's points count as together: they are scored in initiative order, in whatever order
+ * they are tapped.
  */
-fun GameState.contender(): SeatId? {
-    if (isOver()) return null
+private fun GameState.firstAtTarget(): SeatId? {
     val order = if (round.phase == Phase.Agenda) speakerOrder() else initiativeOrder()
     // minByOrNull keeps the first of equals, so the order breaks ties.
     return order.mapNotNull { seat -> arrival(seat)?.let { seat to it } }.minByOrNull { it.second }?.first
 }
+
+/** A seat level on points with the winner, and what it has to break the tie with. */
+data class LevelSeat(val seat: SeatId, val tieBreak: Int)
+
+/**
+ * Where most points win after a status phase: the seats that share the most, the best tie break first and equals in
+ * table order. Empty while no such end has come, and in a game that ends otherwise.
+ */
+fun GameState.levelAtEnd(): List<LevelSeat> {
+    val end = setup.ruleset.gameEnd() as? GameEnd.MostPointsAfterStatus ?: return emptyList()
+    if (isOver()) return emptyList()
+    val counted = grantsByStatusEnd()
+    val target = setup.ruleset.config.vpTarget
+    val points = setup.seats.associate { seat ->
+        seat.id to counted.filter { it.seat == seat.id }.sumOf { it.points }.coerceIn(0, target)
+    }
+    val most = points.values.maxOrNull() ?: 0
+    if (most < target) return emptyList()
+    return points.filterValues { it == most }.keys
+        .map { LevelSeat(it, tieBreak(it, end.tieBreak)) }
+        .sortedByDescending { it.tieBreak }
+}
+
+private fun GameState.tieBreak(seat: SeatId, rule: GalacticEvent.TieBreak?): Int = when (rule) {
+    GalacticEvent.TieBreak.PlanetInfluencePlusUnspentTradeGoods ->
+        planetValues(seat).influence + count(seat, Counter.TradeGoods)
+
+    null -> 0
+}
+
+/**
+ * The live grants of the time up to the end of the status phase that is just over: its steps are done, or the table has
+ * moved on but no turn has begun. What an agenda phase after it gave waits for the next. None at any other time.
+ */
+private fun GameState.grantsByStatusEnd(): List<Grant> = when (round.phase) {
+    Phase.Action -> emptyList()
+    Phase.Status -> if (stepsToDo().isEmpty()) score.grants else emptyList()
+    Phase.Agenda -> score.grants.filterNot { it.isOfAgenda(round.number) }
+    Phase.Strategy -> score.grants.filter { it.round < round.number && !it.isOfAgenda(round.number - 1) }
+}
+
+private fun Grant.isOfAgenda(number: Int) = round == number && phase == Phase.Agenda
 
 /** When the seat got to the target it is still at. */
 private fun GameState.arrival(seat: SeatId): Long? {
@@ -104,8 +158,11 @@ private fun GameState.speakerOrder(): List<SeatId> =
 
 private const val PUBLIC_DECK = 10
 
-/** Whether every public objective of the deck has been turned up, so that the next reveal ends the game. */
-fun GameState.deckSpent(): Boolean = score.revealed.size >= PUBLIC_DECK
+/**
+ * Whether every public objective of the deck has been turned up, so that the next reveal ends the game. Never where all
+ * lie open from setup: no reveal is to come.
+ */
+fun GameState.deckSpent(): Boolean = !setup.ruleset.publicsOpenFromSetup && score.revealed.size >= PUBLIC_DECK
 
 /** The seat with the most points, the first in initiative among equals. */
 fun GameState.leader(): SeatId = initiativeOrder().maxByOrNull { points(it) } ?: speaker()

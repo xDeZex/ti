@@ -14,6 +14,15 @@ data class RulesetConfig(
 /** What one seat may score and hold. [publicsPerStatus] is null when there is no limit. */
 data class Limits(val publicsPerStatus: Int?, val secretsPerStatus: Int, val secretCap: Int)
 
+/** When a game ends, and who then wins it. */
+sealed interface GameEnd {
+    /** At once when a seat reaches the target, and that seat wins. */
+    data object FirstAtTarget : GameEnd
+
+    /** After the status phase by whose end a seat has reached the target: most points win, then [tieBreak]. */
+    data class MostPointsAfterStatus(val tieBreak: GalacticEvent.TieBreak?) : GameEnd
+}
+
 /** How many command tokens stand in each of a seat's three pools. */
 data class CommandPools(val tactic: Int, val fleet: Int, val strategy: Int)
 
@@ -31,6 +40,16 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
     val hasMechs: Boolean get() = config.pok
     val hasBreakthroughs: Boolean get() = config.thundersEdge
     val hasExpedition: Boolean get() = config.thundersEdge
+
+    /** Rapid Mobilization: everyone begins with their breakthrough, and the Fracture is already in play. */
+    val startsMobilized: Boolean get() = galacticEventsInPlay().any { it.id == GalacticEventId("mobilization") }
+
+    /** What the die for the Fracture can show, and which of it brings the Fracture into play. */
+    val fractureDie: IntRange = 1..10
+    val fractureOpensOn: Set<Int> = setOf(1, 10)
+
+    /** The point for holding Styx, the legendary planet of the Fracture. */
+    val styx: VpSourceId = VpSourceId("styx")
 
     /** The faction whose own token gives it initiative 0. */
     val zeroTokenFaction: FactionId = FactionId("naalu")
@@ -130,6 +149,9 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
         return catalog.breakthroughs.filter { it.factionId in factions }
     }
 
+    /** The parts of the expedition to claim, in the order of the board. */
+    fun expeditionSlices(): List<ExpeditionSlice> = catalog.expeditionSlices.filter { has(it.box) }
+
     /** The events that may be chosen for a game with these boxes. */
     fun galacticEvents(): List<GalacticEvent> {
         if (!config.thundersEdge) return emptyList()
@@ -175,6 +197,20 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
         return Limits(publicsPerStatus = if (unlimited) null else 1, secretsPerStatus = 1, secretCap = 3)
     }
 
+    /** Whether every public objective lies open from the start, so that none is left to turn up during play. */
+    val publicsOpenFromSetup: Boolean
+        get() = galacticEventsInPlay().any {
+            it.effect?.publicsRevealed == GalacticEvent.PublicsRevealed.AllAtSetup
+        }
+
+    fun gameEnd(): GameEnd {
+        val effect = galacticEventsInPlay().mapNotNull { it.effect }.find {
+            it.gameEnds == GalacticEvent.GameEnds.EndOfStatusPhaseWithTargetReached &&
+                it.winner == GalacticEvent.Winner.MostVp
+        }
+        return if (effect == null) GameEnd.FirstAtTarget else GameEnd.MostPointsAfterStatus(effect.tieBreak)
+    }
+
     fun strategyCard(id: StrategyCardId): StrategyCard? = catalog.strategyCards.find { it.id == id }
 
     fun faction(id: FactionId): Faction? = catalog.factions.find { it.id == id }
@@ -194,6 +230,8 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
     fun breakthrough(id: BreakthroughId): Breakthrough? = catalog.breakthroughs.find { it.id == id }
 
     fun galacticEvent(id: GalacticEventId): GalacticEvent? = catalog.galacticEvents.find { it.id == id }
+
+    fun expeditionSlice(id: ExpeditionSliceId): ExpeditionSlice? = catalog.expeditionSlices.find { it.id == id }
 
     fun vpSource(id: VpSourceId): VpSourceEntry? = catalog.vpSources.find { it.id == id }
 

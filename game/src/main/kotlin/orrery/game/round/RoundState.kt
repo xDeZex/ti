@@ -46,6 +46,7 @@ enum class Phase {
  * @property strategicAction the strategy card being played, until everyone has answered
  * @property playedThisTurn the active seat has taken its strategic action
  * @property lastTurn the seat whose turn ended last in this round; whose turn it is now is the query `activeSeat()`
+ * @property turnsEnded how many turns of this round are over
  * @property turn the seat a correction has given the turn to, until that turn ends
  * @property speaker null while the first speaker still holds the token; the query is `speaker()`
  * @property zeroToken who was given the token with initiative 0; the query is `zeroToken()`
@@ -59,6 +60,7 @@ data class RoundState(
     val strategicAction: StrategicAction? = null,
     val playedThisTurn: Boolean = false,
     val lastTurn: SeatId? = null,
+    val turnsEnded: Int = 0,
     val turn: SeatId? = null,
     val passed: Set<SeatId> = emptySet(),
     val stepsDone: Set<StatusStep> = emptySet(),
@@ -165,8 +167,13 @@ internal fun reduce(state: GameState, event: RoundEvent, at: Long): RoundState {
     }
 }
 
-private fun RoundState.turnOver(seat: SeatId) =
-    copy(lastTurn = seat, turn = null, strategicAction = null, playedThisTurn = false)
+private fun RoundState.turnOver(seat: SeatId) = copy(
+    lastTurn = seat,
+    turnsEnded = turnsEnded + 1,
+    turn = null,
+    strategicAction = null,
+    playedThisTurn = false,
+)
 
 /** The strategic action after [change]; it is over once nothing about it is open. */
 private fun GameState.goOn(change: (StrategicAction) -> StrategicAction): RoundState {
