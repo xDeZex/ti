@@ -15,12 +15,11 @@ import orrery.app.ui.design.rememberHandover
 import orrery.catalog.Objective
 import orrery.game.Seat
 import orrery.game.SeatId
+import orrery.game.clock.onTheMove
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.Phase
 import orrery.game.round.StatusStep
-import orrery.game.round.activeSeat
-import orrery.game.round.pickingSeat
 import orrery.game.round.stepsToDo
 import orrery.game.score.isOver
 import orrery.game.setup.factionName
@@ -73,7 +72,7 @@ private fun GameState.moment(): List<Any?> = listOf(
     round.number,
     round.phase,
     score.winner,
-    activeSeat() ?: pickingSeat(),
+    onTheMove(),
     round.strategicAction?.card,
     // The steps at the table are one stage.
     stepsToDo().firstOrNull()?.coerceAtMost(StatusStep.DrawActionCards),

@@ -19,9 +19,9 @@ import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.Section
 import orrery.game.Seat
 import orrery.game.SeatId
+import orrery.game.clock.onTheMove
 import orrery.game.log.GameState
 import orrery.game.round.Phase
-import orrery.game.round.activeSeat
 import orrery.game.round.cardsOf
 import orrery.game.round.nextSeat
 import orrery.game.round.picksToCome
@@ -39,7 +39,7 @@ import orrery.game.setup.isEliminated
 @Composable
 internal fun SeatOrder(state: GameState, onPlayer: ((SeatId) -> Unit)?, title: String? = state.seatsTitle()) {
     val seats = if (state.isOver()) state.seatsByPoints() else state.seatsInOrder()
-    val active = state.activeSeat() ?: state.picksToCome().firstOrNull()
+    val active = state.onTheMove()
     val next = state.nextSeat() ?: state.picksToCome().firstOrNull { it != active }
     val row = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }
