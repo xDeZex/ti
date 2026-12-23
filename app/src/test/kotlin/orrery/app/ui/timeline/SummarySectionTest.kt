@@ -1,6 +1,9 @@
 package orrery.app.ui.timeline
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -31,8 +34,17 @@ class SummarySectionTest {
 
     private var shared: Bitmap? = null
 
+    private lateinit var view: View
+
     private fun show(session: SessionState) = compose.setContent {
+        view = LocalView.current
         OrreryTheme { Window { ScrollingPane { SummarySection(session, onShare = { shared = it }) } } }
+    }
+
+    /** Robolectric draws no frame on its own, and the picture to share is recorded as it is drawn. */
+    private fun drawFrame() = compose.runOnIdle {
+        val window = view.rootView
+        window.draw(Canvas(Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)))
     }
 
     private fun says(description: String) = compose.onNodeWithContentDescription(description).assertExists()
@@ -65,7 +77,7 @@ class SummarySectionTest {
     @Test
     fun `sharing hands over a picture`() {
         show(summaryGame().session())
-        // Robolectric draws a frame only when one is captured, and the picture is recorded as it is drawn.
+        drawFrame()
         compose.shoot("summary-share-page")
         compose.onNodeWithText("Share as image").performScrollTo().performClick()
         compose.waitUntil { shared != null }
