@@ -81,7 +81,7 @@ fun OrreryApp(
 
         Screen.Archive -> ArchiveScreen(onBack = navigator::back)
 
-        Screen.Galaxy -> GalaxyScreen(onBack = navigator::back)
+        Screen.Galaxy -> GalaxyScreen(app.catalog, onBack = navigator::back)
 
         Screen.Battle -> CombatScreen(app.catalog, matchup, { matchup = it }, onBack = navigator::back)
 
