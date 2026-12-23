@@ -2,11 +2,33 @@ package orrery.game.event
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import orrery.catalog.StrategyCardId
 import orrery.game.SeatId
 import orrery.game.round.Phase
+import orrery.game.round.StatusStep
 
 @Serializable
 sealed interface RoundEvent : GameEvent
+
+/** The seat takes the card and the trade goods on it. */
+@Serializable
+@SerialName("strategyCardPicked")
+data class StrategyCardPicked(val seat: SeatId, val card: StrategyCardId) : RoundEvent
+
+/** The active seat takes its strategic action with a card it holds; the others may follow from now on. */
+@Serializable
+@SerialName("strategyCardPlayed")
+data class StrategyCardPlayed(val seat: SeatId, val card: StrategyCardId) : RoundEvent
+
+/** The seat has followed the strategy card being played, or has said that it will not when not [used]. */
+@Serializable
+@SerialName("secondaryAnswered")
+data class SecondaryAnswered(val seat: SeatId, val used: Boolean) : RoundEvent
+
+/** Whoever has not answered yet does not have to. */
+@Serializable
+@SerialName("secondariesClosed")
+data object SecondariesClosed : RoundEvent
 
 @Serializable
 @SerialName("turnEnded")
@@ -17,7 +39,37 @@ data class TurnEnded(val seat: SeatId) : RoundEvent
 @SerialName("passed")
 data class Passed(val seat: SeatId) : RoundEvent
 
-/** Entering [Phase.Strategy] begins the next round. A new game is already in the first. */
+/**
+ * Entering [Phase.Strategy] begins the next round; a new game is already in the first. Entering [Phase.Action] after
+ * strategy cards were picked puts a trade good on each one left over.
+ */
 @Serializable
 @SerialName("phaseEntered")
 data class PhaseEntered(val phase: Phase) : RoundEvent
+
+/** The table has done this step; steps may be done in any order. */
+@Serializable
+@SerialName("statusStepDone")
+data class StatusStepDone(val step: StatusStep) : RoundEvent
+
+@Serializable
+@SerialName("speakerSet")
+data class SpeakerSet(val seat: SeatId) : RoundEvent
+
+/**
+ * The seat now holds the token with initiative 0; null puts it back where it belongs. When a seat plays the faction
+ * that owns the token, it goes back there by itself with the next round. Otherwise it stays.
+ */
+@Serializable
+@SerialName("naaluTokenSet")
+data class NaaluTokenSet(val seat: SeatId?) : RoundEvent
+
+/** A correction: it is this seat's turn. */
+@Serializable
+@SerialName("activeSeatSet")
+data class ActiveSeatSet(val seat: SeatId) : RoundEvent
+
+/** A correction: the seat has passed, or is back in the round. It ends no turn. */
+@Serializable
+@SerialName("passedSet")
+data class PassedSet(val seat: SeatId, val passed: Boolean) : RoundEvent

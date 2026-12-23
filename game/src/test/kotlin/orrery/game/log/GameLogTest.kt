@@ -59,7 +59,7 @@ class GameLogTest {
             points(BEN, 1)
         }
         fun said(index: Int) = summary(fold(CATALOG, play.log.liveActs.take(index)), play.log.liveActs[index])
-        assertEquals(listOf("Game started", "Anna ended turn", "Ben +1 VP"), (0..2).map(::said))
+        assertEquals(listOf("Game started, Action phase", "Anna ended turn", "Ben +1 VP"), (0..2).map(::said))
     }
 
     @Test

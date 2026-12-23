@@ -40,7 +40,7 @@ class TurnsTest {
         assertNull(play.state.activeSeat())
         play.nextRound()
         assertEquals(2, play.state.round.number)
-        assertEquals(ANNA, play.state.activeSeat())
+        assertEquals(ANNA, play.state.pickingSeat())
         assertEquals("Round 2 began", summary(play.state.copy(round = RoundState()), play.log.undoable!!))
     }
 

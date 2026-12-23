@@ -26,6 +26,9 @@ data class StrategyCard(
     val supersededBy: StrategyCardId? = null,
     val alsoUsedBy: String? = null,
 ) {
+    /** Whoever plays it hands on the speaker token. */
+    val movesSpeaker: Boolean get() = id == POLITICS
+
     val box: Box
         get() = when (set) {
             "base" -> Box.Base
@@ -34,3 +37,5 @@ data class StrategyCard(
             else -> error("strategy card ${id.value}: unknown set $set")
         }
 }
+
+private val POLITICS = StrategyCardId("politics")

@@ -6,8 +6,6 @@ import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.event.GameCreated
 import orrery.game.event.GameEvent
-import orrery.game.event.PhaseEntered
-import orrery.game.round.Phase
 
 val SEAT_COUNTS = 3..8
 
@@ -28,6 +26,6 @@ fun List<Seat>.recolored(seat: SeatId, color: PlayerColor): List<Seat> {
     }
 }
 
-/** The first act of a game. Until there is a strategy phase to play, it starts with the action phase. */
+/** The first act of a game, which then waits for the first strategy card to be picked. */
 fun createGame(seats: List<Seat>, ruleset: RulesetConfig, speaker: SeatId = SeatId(0)): List<GameEvent> =
-    listOf(GameCreated(seats, ruleset, speaker), PhaseEntered(Phase.Action))
+    listOf(GameCreated(seats, ruleset, speaker))

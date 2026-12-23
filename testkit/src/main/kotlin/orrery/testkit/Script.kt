@@ -4,6 +4,7 @@ import orrery.catalog.Catalog
 import orrery.catalog.RulesetConfig
 import orrery.game.SeatId
 import orrery.game.event.GameEvent
+import orrery.game.event.PhaseEntered
 import orrery.game.log.Act
 import orrery.game.log.Command
 import orrery.game.log.GameLog
@@ -12,9 +13,17 @@ import orrery.game.log.Record
 import orrery.game.log.Redo
 import orrery.game.log.Undo
 import orrery.game.log.fold
+import orrery.game.round.Phase
+import orrery.game.round.activeSeat
+import orrery.game.round.answerSecondary
+import orrery.game.round.closeSecondaries
 import orrery.game.round.endTurn
+import orrery.game.round.finishStatus
 import orrery.game.round.nextRound
 import orrery.game.round.pass
+import orrery.game.round.pick
+import orrery.game.round.play
+import orrery.game.round.startActionPhase
 import orrery.game.score.adjustPoints
 import orrery.game.score.endGame
 import orrery.game.score.reopenGame
@@ -41,15 +50,20 @@ val CATALOG: Catalog by lazy { Catalog.load() }
  * Plays a game through the commands the screens use:
  * `game(seats = 6) { endTurn(); points(BEN, 1); undo() }.state`. A package adds its own commands as extensions
  * that call [Script.act].
+ *
+ * Without strategy cards the turns go clockwise from the [speaker], which is all most tests need, so a script is in the
+ * action phase at once; [startIn] the strategy phase to pick cards.
  */
 fun game(
     seats: Int = 6,
     ruleset: RulesetConfig = BASE_GAME,
     speaker: SeatId = ANNA,
+    startIn: Phase = Phase.Action,
     play: Script.() -> Unit = {},
 ): Script {
     val players = defaultSeats(seats).map { it.copy(name = names[it.id.index]) }
-    return Script(createGame(players, ruleset, speaker)).apply(play)
+    val skip = if (startIn == Phase.Strategy) emptyList() else listOf(PhaseEntered(Phase.Action))
+    return Script(createGame(players, ruleset, speaker) + skip).apply(play)
 }
 
 class Script(first: List<GameEvent>) {
@@ -79,9 +93,32 @@ class Script(first: List<GameEvent>) {
 
     fun redo() = record(Redo(now))
 
+    /** The cards of these initiative numbers go to the seats whose pick it is, in turn. */
+    fun pick(vararg initiatives: Int) = initiatives.forEach { initiative ->
+        act { pick(setup.ruleset.strategyCards().first { it.initiative == initiative }.id) }
+    }
+
+    fun startActionPhase() = act { startActionPhase() }
+
+    /** The active seat plays the card of this [initiative] number. */
+    fun play(initiative: Int) = act { play(setup.ruleset.strategyCards().first { it.initiative == initiative }.id) }
+
+    fun follow(seat: SeatId) = act { answerSecondary(seat, used = true) }
+
+    fun skip(seat: SeatId) = act { answerSecondary(seat, used = false) }
+
+    fun everyonesDone() = act { closeSecondaries() }
+
+    fun finishStatus() = act { finishStatus() }
+
     fun endTurn() = act { endTurn() }
 
     fun pass() = act { pass() }
+
+    /** Everyone still in the round passes, which leads to the status phase. */
+    fun everyonePasses() {
+        while (state.activeSeat() != null) pass()
+    }
 
     fun nextRound() = act { nextRound() }
 

@@ -1,22 +1,69 @@
 package orrery.testkit
 
+import kotlin.random.Random
+import orrery.catalog.StrategyCardId
+import orrery.game.event.ActiveSeatSet
+import orrery.game.event.NaaluTokenSet
 import orrery.game.event.Passed
+import orrery.game.event.PassedSet
 import orrery.game.event.PhaseEntered
+import orrery.game.event.SecondariesClosed
+import orrery.game.event.SecondaryAnswered
+import orrery.game.event.SpeakerSet
+import orrery.game.event.StatusStepDone
+import orrery.game.event.StrategyCardPicked
+import orrery.game.event.StrategyCardPlayed
 import orrery.game.event.TurnEnded
+import orrery.game.log.GameState
 import orrery.game.round.Phase
+import orrery.game.round.StatusStep
+import orrery.game.round.answerSecondary
+import orrery.game.round.closeSecondaries
 import orrery.game.round.endTurn
+import orrery.game.round.finishStatus
+import orrery.game.round.finishStep
+import orrery.game.round.giveSpeaker
+import orrery.game.round.giveZeroToken
 import orrery.game.round.nextRound
 import orrery.game.round.pass
+import orrery.game.round.pick
+import orrery.game.round.play
+import orrery.game.round.startActionPhase
+import orrery.game.round.startStatusPhase
 
 internal val roundMoves = Moves(
     sensible = listOf(
+        { random -> pick(anyCard(random)) },
+        { startActionPhase() },
+        { random -> play(anyCard(random)) },
+        { random -> answerSecondary(anySeat(random), random.nextBoolean()) },
+        { closeSecondaries() },
+        { random -> giveSpeaker(anySeat(random)) },
+        { random -> giveZeroToken(anySeat(random)) },
+        { random -> listOf(ActiveSeatSet(anySeat(random))) },
+        { random -> listOf(PassedSet(anySeat(random), random.nextBoolean())) },
         { endTurn() },
         { pass() },
+        { startStatusPhase() },
+        { random -> finishStep(StatusStep.entries.random(random)) },
+        { finishStatus() },
         { nextRound() },
     ),
     senseless = listOf(
+        { random -> listOf(StrategyCardPicked(strangeSeat(random), StrategyCardId("none"))) },
+        { random -> listOf(StrategyCardPicked(strangeSeat(random), anyCard(random))) },
+        { random -> listOf(StrategyCardPlayed(strangeSeat(random), anyCard(random))) },
+        { random -> listOf(SecondaryAnswered(strangeSeat(random), random.nextBoolean())) },
+        { listOf(SecondariesClosed) },
+        { random -> listOf(StatusStepDone(StatusStep.entries.random(random))) },
+        { random -> listOf(SpeakerSet(strangeSeat(random))) },
+        { random -> listOf(NaaluTokenSet(strangeSeat(random).takeIf { random.nextBoolean() })) },
+        { random -> listOf(ActiveSeatSet(strangeSeat(random))) },
+        { random -> listOf(PassedSet(strangeSeat(random), random.nextBoolean())) },
         { random -> listOf(TurnEnded(strangeSeat(random))) },
         { random -> listOf(Passed(strangeSeat(random))) },
         { random -> listOf(PhaseEntered(Phase.entries.random(random))) },
     ),
 )
+
+private fun GameState.anyCard(random: Random) = setup.ruleset.strategyCards().random(random).id

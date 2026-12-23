@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,9 +35,15 @@ class PlayTest {
         tap("New game")
         tap("3 players")
         tap("Start")
-        compose.onNodeWithText("Player 1").assertIsDisplayed()
+        for (card in listOf("8 Imperial", "2 Diplomacy", "3 Politics", "4 Construction", "5 Trade", "1 Leadership")) {
+            compose.onNodeWithContentDescription(card).performScrollTo().performClick()
+        }
+        compose.onNodeWithText("Turn order").assertIsDisplayed()
+        tap("Start action phase")
+        // Player 3 has Leadership, Player 2 Diplomacy, Player 1 Construction.
+        compose.onNodeWithText("Next: Player 2").assertIsDisplayed()
         tap("End turn")
-        compose.onNodeWithText("Player 2").assertIsDisplayed()
+        compose.onNodeWithText("Next: Player 1").assertIsDisplayed()
 
         tap("Score")
         compose.onNodeWithContentDescription("Player 2 plus 1").performClick()
@@ -48,10 +55,10 @@ class PlayTest {
         app = device.start()
         compose.onNodeWithContentDescription("Player 2 has 1").assertIsDisplayed()
         tap("Now")
-        compose.onNodeWithText("Player 2").assertIsDisplayed()
+        compose.onNodeWithText("Next: Player 1").assertIsDisplayed()
         tap("Undo: Player 2 +1 VP")
-        tap("Undo: Player 1 ended turn")
-        compose.onNodeWithText("Player 1").assertIsDisplayed()
+        tap("Undo: Player 3 ended turn")
+        compose.onNodeWithText("Next: Player 2").assertIsDisplayed()
     }
 
     @Test

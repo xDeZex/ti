@@ -82,6 +82,19 @@ tap() {
     adb shell input tap $at
 }
 
+# scroll_to TEXT: brings it on screen as a player would, down the page first and then back up.
+swipe() {
+    local width height
+    IFS=x read -r width height < <(adb shell wm size | tr -d '\r' | sed -n '$s/.*: //p')
+    adb shell input swipe $((width / 2)) $((height * $1 / 100)) $((width / 2)) $((height * $2 / 100)) 600
+}
+scroll_to() {
+    seen "$1" 5 && return
+    for _ in {1..10}; do swipe 65 35; if seen "$1" 1; then return; fi; done
+    for _ in {1..20}; do swipe 35 65; if seen "$1" 1; then return; fi; done
+    die "\"$1\" is nowhere on the page; on screen: $(on_screen)"
+}
+
 version_code() {
     local info
     info=$(adb shell dumpsys package "$pkg")
@@ -120,9 +133,16 @@ play() {
     tap "New game"
     tap "3 players"
     tap "Start"
+    for card in "1 Leadership" "2 Diplomacy" "3 Politics" "4 Construction" "5 Trade" "6 Warfare"; do
+        scroll_to "$card"
+        tap "$card"
+    done
+    scroll_to "Start action phase"
+    tap "Start action phase"
     tap "End turn"
     expect "Undo: Player 1 ended turn"
     tap "Score"
+    scroll_to "Player 2 plus 1"
     tap "Player 2 plus 1"
     expect "Player 2 has 1"
     tap "Undo: Player 2 +1 VP"
@@ -132,6 +152,7 @@ play() {
 }
 # expect_resumed: the game of `play` came back on the same screen, turn and score.
 expect_resumed() {
+    scroll_to "Player 2 has 1"
     expect "Player 2 has 1"
     expect "Undo: Player 2 +1 VP"
     shot "$1"

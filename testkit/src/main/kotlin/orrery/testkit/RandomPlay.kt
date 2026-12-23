@@ -2,6 +2,7 @@ package orrery.testkit
 
 import kotlin.random.Random
 import kotlin.random.nextInt
+import orrery.game.round.Phase
 import orrery.game.setup.SEAT_COUNTS
 
 /** A package adds its moves in its family's file, so this one stays as it is. */
@@ -14,7 +15,7 @@ private val senseless = families.flatMap { it.senseless }
 /** A game of [steps] random taps, undos and redos among them; the same [seed] gives the same game. */
 fun randomGame(seed: Int, steps: Int = 60): Script {
     val random = Random(seed)
-    return game(seats = SEAT_COUNTS.random(random)) {
+    return game(seats = SEAT_COUNTS.random(random), startIn = Phase.entries.take(2).random(random)) {
         repeat(steps) {
             when (random.nextInt(10)) {
                 0 -> undo()

@@ -29,6 +29,9 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
     val hasBreakthroughs: Boolean get() = config.thundersEdge
     val hasExpedition: Boolean get() = config.thundersEdge
 
+    /** The faction whose own token gives it initiative 0. */
+    val zeroTokenFaction: FactionId = FactionId("naalu")
+
     fun with(config: RulesetConfig): Ruleset = Ruleset(config, catalog)
 
     fun has(box: Box): Boolean = when (box) {
