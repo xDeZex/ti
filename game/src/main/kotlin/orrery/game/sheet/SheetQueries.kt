@@ -9,6 +9,10 @@ import orrery.game.SeatId
 import orrery.game.log.GameState
 import orrery.game.setup.seat
 
+private val Muaat = FactionId("muaat")
+private val WarSun = TechId("ws")
+private val Fighter2 = TechId("ff2")
+
 fun GameState.sheet(seat: SeatId): Sheet = sheets.sheets[seat] ?: Sheet()
 
 fun GameState.count(seat: SeatId, counter: Counter): Int =
@@ -20,11 +24,28 @@ fun GameState.faction(seat: SeatId): Faction? {
     return setup.ruleset.faction(id)
 }
 
-/** The technologies the seat owns: its faction's starting ones and those taken since, less those given up. */
+/**
+ * The technologies the seat owns: those it started with, by its faction or a galactic event, and those taken since,
+ * less those given up.
+ */
 fun GameState.ownedTechs(seat: SeatId): List<TechId> {
     val sheet = sheet(seat)
     val starting = faction(seat)?.startingTech.orEmpty()
-    return (starting + sheet.gained).distinct().filterNot { it in sheet.lost }
+    return (starting + eventTechs(seat) + sheet.gained).distinct().filterNot { it in sheet.lost }
+}
+
+private fun GameState.eventTechs(seat: SeatId): List<TechId> {
+    val rules = setup.ruleset
+    // Muaat is compensated instead.
+    val warSun = WarSun.takeIf { rules.startsWithWarSuns && faction(seat)?.id != Muaat }
+    val fighter = if (rules.startsWithFighterUpgrade) {
+        val owner = techOwner(seat)
+        technologiesFor(seat)
+            .find { (it.id == Fighter2 || it.unitUpgradeOf == Fighter2) && (it.factionId ?: owner) == owner }?.id
+    } else {
+        null
+    }
+    return listOfNotNull(warSun, fighter)
 }
 
 /**

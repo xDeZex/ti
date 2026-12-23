@@ -42,7 +42,14 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
     val hasExpedition: Boolean get() = config.thundersEdge
 
     /** Rapid Mobilization: everyone begins with their breakthrough, and the Fracture is already in play. */
-    val startsMobilized: Boolean get() = galacticEventsInPlay().any { it.id == GalacticEventId("mobilization") }
+    val startsMobilized: Boolean get() = inPlay("mobilization")
+
+    /** Advent of the War Sun, Age of Fighters and Cultural Exchange: what everyone has before the first turn. */
+    val startsWithWarSuns: Boolean get() = inPlay("advent_war_sun")
+    val startsWithFighterUpgrade: Boolean get() = inPlay("age_fighters")
+    val startsWithCommanders: Boolean get() = inPlay("cultural_exchange")
+
+    private fun inPlay(event: String): Boolean = galacticEventsInPlay().any { it.id == GalacticEventId(event) }
 
     /** What the die for the Fracture can show, and which of it brings the Fracture into play. */
     val fractureDie: IntRange = 1..10

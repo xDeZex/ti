@@ -37,7 +37,9 @@ fun GameState.leadersOf(seat: SeatId): List<SeatLeader> {
     val leaders = faction(seat)?.leaders ?: return emptyList()
     val set = sheet(seat).leaders
     fun entry(leader: Leader, kind: LeaderKind): SeatLeader {
-        val start = if (kind == LeaderKind.Agent) LeaderStatus.Ready else LeaderStatus.Locked
+        val unlocked = kind == LeaderKind.Agent ||
+            (kind == LeaderKind.Commander && setup.ruleset.startsWithCommanders)
+        val start = if (unlocked) LeaderStatus.Ready else LeaderStatus.Locked
         return SeatLeader(leader, kind, set[leader.id] ?: start)
     }
     return (listOf(leaders.agent) + leaders.additionalAgents).map { entry(it, LeaderKind.Agent) } +
