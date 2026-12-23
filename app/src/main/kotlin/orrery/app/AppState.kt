@@ -65,7 +65,7 @@ class AppState(
     var afterCrash by mutableStateOf(false)
         private set
 
-    /** Games that failed to open. They stay listed as damaged while the process lives. */
+    /** Games that failed to open. They stay listed as damaged until their file goes or is replaced. */
     var unopened by mutableStateOf(emptySet<GameId>())
         private set
 
@@ -154,6 +154,7 @@ class AppState(
             settings.update { it.copy(lastGame = null) }
         }
         withContext(io) { files.trash(id) }
+        unopened = unopened - id
     }
 
     /** Writes the files, so not from the main thread. See [GameFiles.restore]. */
@@ -180,6 +181,7 @@ class AppState(
      */
     fun replaceWithLonger(id: GameId, copy: ByteString): Boolean {
         if (!files.replaceWithLonger(id, copy)) return false
+        unopened = unopened - id
         if (session.state.value?.id == id && !session.open(id)) session.close()
         return true
     }

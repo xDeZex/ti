@@ -4,6 +4,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import okio.Buffer
 import okio.Path.Companion.toPath
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -68,6 +72,37 @@ class AppStateTest {
         device.clock.time += 60_000
         assertNull(app.startGame(events))
         assertEquals(2, app.savedGames().size)
+    }
+
+    /** A game that failed to open: its file ends after the header. Gives the good copy of it. */
+    private fun AppState.failToOpen(): Pair<GameId, Buffer> {
+        startGame(events)
+        val id = savedGames().single().id
+        val good = Buffer().also { export(listOf(id), it) }
+        navigator.home()
+        val header = good.copy().readUtf8Line()
+        device.fileSystem.write("/files/games/${id.value}.jsonl".toPath()) { writeUtf8("$header\n") }
+        openGame(id)
+        assertEquals(Screen.Home, navigator.current)
+        assertNull(savedGames().single().game)
+        return id to good
+    }
+
+    @Test
+    fun `a game that failed to open can be opened once a good copy is imported in its place`() {
+        val app = device.start()
+        val (id, good) = app.failToOpen()
+        runBlocking { app.delete(id, Dispatchers.Unconfined) }
+        assertEquals(listOf(id), app.import(good).added)
+        assertNotNull(app.savedGames().single().game)
+    }
+
+    @Test
+    fun `a game that failed to open can be opened once a longer copy has replaced it`() {
+        val app = device.start()
+        val (id, good) = app.failToOpen()
+        assertTrue(app.replaceWithLonger(id, app.import(good).differing.single().copy))
+        assertNotNull(app.savedGames().single().game)
     }
 
     @Test
