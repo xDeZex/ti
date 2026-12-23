@@ -4,6 +4,7 @@ import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import orrery.catalog.Box
 import orrery.catalog.Catalog
+import orrery.catalog.DEFAULT_VP_TARGET
 import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
 import orrery.catalog.SystemType
@@ -14,7 +15,7 @@ data class Boxes(val pok: Boolean = true, val thundersEdge: Boolean = true) {
     /** Which content these boxes put on the table, as a game would have it. */
     internal fun ruleset(catalog: Catalog): Ruleset {
         // A draft has no points to win and no events, so only the boxes of the config say anything.
-        val config = RulesetConfig(pok, thundersEdge, vpTarget = 10, galacticEvents = emptySet())
+        val config = RulesetConfig(pok, thundersEdge, vpTarget = DEFAULT_VP_TARGET, galacticEvents = emptySet())
         return Ruleset(config, catalog)
     }
 }

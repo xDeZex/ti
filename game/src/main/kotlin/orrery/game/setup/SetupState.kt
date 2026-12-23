@@ -2,6 +2,7 @@ package orrery.game.setup
 
 import orrery.catalog.Box
 import orrery.catalog.Catalog
+import orrery.catalog.DEFAULT_VP_TARGET
 import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
 import orrery.game.Seat
@@ -27,7 +28,10 @@ data class SetupState(
         internal fun initial(catalog: Catalog) = SetupState(
             seats = emptyList(),
             firstSpeaker = SeatId(0),
-            ruleset = Ruleset(RulesetConfig(false, false, vpTarget = 10, galacticEvents = emptySet()), catalog),
+            ruleset = Ruleset(
+                RulesetConfig(false, false, vpTarget = DEFAULT_VP_TARGET, galacticEvents = emptySet()),
+                catalog,
+            ),
         )
     }
 }

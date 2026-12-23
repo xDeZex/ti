@@ -1,6 +1,7 @@
 package orrery.app
 
 import orrery.catalog.Catalog
+import orrery.catalog.DEFAULT_VP_TARGET
 import orrery.catalog.FactionId
 import orrery.catalog.RulesetConfig
 import orrery.galaxy.Draft
@@ -26,7 +27,7 @@ fun Draft.table(catalog: Catalog): DraftedTable {
     val config = RulesetConfig(
         settings.boxes.pok,
         settings.boxes.thundersEdge,
-        vpTarget = 10,
+        vpTarget = DEFAULT_VP_TARGET,
         galacticEvents = emptySet(),
     )
     return DraftedTable(seats, seats.first().id, config)

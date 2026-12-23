@@ -2,6 +2,9 @@ package orrery.catalog
 
 import kotlinx.serialization.Serializable
 
+/** The victory points a game is played to unless the players choose otherwise. */
+const val DEFAULT_VP_TARGET = 10
+
 /** What the players agreed on before the game. It is part of the log. */
 @Serializable
 data class RulesetConfig(
