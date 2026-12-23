@@ -173,7 +173,7 @@ fun fold(catalog: Catalog, acts: List<Act>): GameState    // total: never throws
 @Serializable sealed interface AgendaEvent   : GameEvent   // AgendaOpened, RiderPlayed, VoteCast, AgendaResolved, LawEnacted, LawRemoved
 @Serializable sealed interface SheetEvent    : GameEvent   // CounterSet, TechGained, TechLost, PlanetGained, PlanetLost, PlanetExhaustedSet, LeaderSet, RelicGained, RelicLost, NoteSet
 @Serializable sealed interface FrontierEvent : GameEvent   // SliceClaimed, BreakthroughSet, FractureRolled, FractureOpenSet
-@Serializable sealed interface ClockEvent    : GameEvent   // Paused, Resumed
+@Serializable sealed interface ClockEvent    : GameEvent   // ClockPaused, ClockResumed, TimeAway
 
 // orrery.game.log
 data class GameState(
@@ -204,7 +204,7 @@ fun summary(state: GameState, act: Act): String              // "Ben ended turn"
 - VP: `VpGranted(grant: GrantId, seat, source: VpSource, points: Int)` and `VpRevoked(grant)`. `VpSource` is sealed: `Objective(id)`, `Custodians`, `Imperial`, `Named(vpSourceId)` for the entries of `vp-sources.json`, `Manual(note)`. A point that moves is a revoke and a grant in one act. A seat's score is the sum of its live grants, not below 0 and not above the target.
 - The game never ends by itself: the query `contender()` reports who would win; the UI asks; `GameEnded(seat)` records it in the score and `isOver()` asks for it. Once over nobody is active and the round stands still; the phase is kept, so `GameReopened` simply continues play.
 - Secrets on a shared screen are a count per seat (`SecretCountSet`); a secret is named only when scored.
-- Time: no ticking state. Time per seat and phase is computed from act timestamps and `Paused`/`Resumed`, given "now".
+- Time: no ticking state. Time per seat and phase is computed from act timestamps and the clock events, given "now".
 
 ### Ruleset and catalog
 

@@ -19,7 +19,7 @@ internal fun Times(seats: List<Seat>, summary: GameSummary) {
         summary.phaseTime.forEach { (phase, time) ->
             Text("${phase.name} phase: ${duration(time)}", style = MaterialTheme.typography.bodyLarge)
         }
-        Text("Counted from tap to tap, breaks included.", style = MaterialTheme.typography.bodyMedium)
+        Text("Pauses are not counted.", style = MaterialTheme.typography.bodyMedium)
     }
 }
 

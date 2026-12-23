@@ -8,6 +8,7 @@ import orrery.game.agenda.summarize as summarizeAgenda
 import orrery.game.clock.advise as adviseClock
 import orrery.game.clock.reduce as reduceClock
 import orrery.game.clock.summarize as summarizeClock
+import orrery.game.clock.takeIn
 import orrery.game.event.AgendaEvent
 import orrery.game.event.ClockEvent
 import orrery.game.event.FrontierEvent
@@ -36,7 +37,8 @@ import orrery.game.sheet.summarize as summarizeSheet
 fun fold(catalog: Catalog, acts: List<Act>): GameState = acts.fold(GameState.initial(catalog), GameState::plus)
 
 /** The state after one more act; gives the same as folding the whole log again. */
-operator fun GameState.plus(act: Act): GameState = act.events.fold(this) { state, event -> state.after(event, act.at) }
+operator fun GameState.plus(act: Act): GameState =
+    act.events.fold(copy(clock = takeIn(this, act))) { state, event -> state.after(event, act.at) }
 
 private fun GameState.after(event: GameEvent, at: Long): GameState = when (event) {
     is SetupEvent -> copy(setup = reduceSetup(this, event, at))

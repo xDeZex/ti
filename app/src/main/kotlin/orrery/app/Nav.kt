@@ -27,6 +27,7 @@ import orrery.app.ui.score.EndGamePrompt
 import orrery.app.ui.score.ScoreScreen
 import orrery.app.ui.setup.SeatsScreen
 import orrery.app.ui.setup.SetupScreen
+import orrery.app.ui.table.AwayPrompt
 import orrery.app.ui.table.TableScreen
 import orrery.app.ui.timeline.TimelineScreen
 import orrery.app.ui.tools.Tool
@@ -111,7 +112,7 @@ fun OrreryApp(
         Screen.Library -> ReferenceScreen(app.catalog, onBack = navigator::back)
 
         // A game screen without a game cannot be reached: AppState drops them when the game is gone.
-        is Screen.InGame -> session?.let { InGame(screen, it, app, matchup) { next -> matchup = next } }
+        is Screen.InGame -> session?.let { StayAwake { InGame(screen, it, app, matchup) { next -> matchup = next } } }
     }
 }
 
@@ -126,6 +127,7 @@ private fun InGame(
     val navigator = app.navigator
     AdviceGate(app.session, screen) { act ->
         if (!session.readOnly) EndGamePrompt(session.game, act)
+        AwayPrompt(session, app.clock, act)
         if (screen == Screen.Table) {
             TableScreen(
                 session = session,
@@ -135,7 +137,17 @@ private fun InGame(
                 clock = app.clock,
                 theme = app.theme,
                 onTheme = app::chooseTheme,
+                look = app.table,
+                onLook = app::chooseTable,
                 onBack = navigator::back,
+                panel = {
+                    NowScreen(
+                        state = session.game,
+                        onAct = act,
+                        agenda = { AgendaPanel(session.game, act) },
+                        onScore = { navigator.open(Screen.Score) },
+                    )
+                },
             )
         } else {
             Framed(screen, session, act, app, matchup, onMatchup)

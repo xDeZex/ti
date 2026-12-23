@@ -1,6 +1,8 @@
 package orrery.app.ui.design
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,12 +16,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+/** Below this the two stand under each other, or neither could be read. */
+private val NarrowWidth = 280.dp
+
 /** Always in sight: undo replaces every "are you sure". [undo] and [redo] name the act, null when there is none. */
 @Composable
 fun UndoBar(undo: String?, redo: String?, onUndo: () -> Unit, onRedo: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.SpaceBetween) {
-        Step("Undo", undo, onUndo, Modifier.weight(1f, fill = false))
-        Step("Redo", redo, onRedo, Modifier.weight(1f, fill = false))
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        if (maxWidth < NarrowWidth) {
+            Column {
+                Step("Undo", undo, onUndo, Modifier)
+                Step("Redo", redo, onRedo, Modifier)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                Step("Undo", undo, onUndo, Modifier.weight(1f, fill = false))
+                Step("Redo", redo, onRedo, Modifier.weight(1f, fill = false))
+            }
+        }
     }
 }
 

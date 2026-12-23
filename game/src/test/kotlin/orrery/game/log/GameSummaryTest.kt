@@ -4,6 +4,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import orrery.catalog.ObjectiveId
 import orrery.game.SeatId
+import orrery.game.clock.answerAway
+import orrery.game.clock.pauseClock
+import orrery.game.clock.resumeClock
 import orrery.game.event.VpGranted
 import orrery.game.round.Phase
 import orrery.game.score.VpSource
@@ -134,6 +137,36 @@ class GameSummaryTest {
         val summary = play.summed()
         assertEquals(MINUTE, summary.seatTime[ANNA])
         assertEquals(MINUTE, summary.phaseTime.values.sum())
+    }
+
+    @Test
+    fun `a pause does not count`() {
+        val play = game(seats = 3) {
+            after(MINUTE)
+            act { pauseClock() }
+            after(60 * MINUTE)
+            act { resumeClock() }
+            after(2 * MINUTE)
+            endTurn()
+        }
+        val summary = play.summed()
+        assertEquals(mapOf(ANNA to 3 * MINUTE, BEN to 0L, CLEO to 0L), summary.seatTime)
+        assertEquals(3 * MINUTE, summary.phaseTime.values.sum())
+    }
+
+    @Test
+    fun `time away counts only when the table says so`() {
+        for ((count, expected) in listOf(false to MINUTE, true to 31 * MINUTE)) {
+            val play = game(seats = 3) {
+                after(30 * MINUTE)
+                act { answerAway(30 * MINUTE, count) }
+                after(MINUTE)
+                endTurn()
+            }
+            val summary = play.summed()
+            assertEquals(expected, summary.seatTime[ANNA])
+            assertEquals(expected, summary.phaseTime[Phase.Action])
+        }
     }
 
     @Test

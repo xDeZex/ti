@@ -8,16 +8,23 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /** The touch target a tablet needs; a phone may have it too. */
 private val MinHeight = 64.dp
 
-/** The one thing to do next. */
+/** The one thing to do next. [style] is for a button that is read from further away. */
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+) {
     Button(onClick, modifier.heightIn(min = MinHeight)) {
-        Text(text, style = MaterialTheme.typography.titleMedium)
+        Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = style)
     }
 }
 

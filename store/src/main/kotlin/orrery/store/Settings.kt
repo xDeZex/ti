@@ -21,6 +21,15 @@ enum class Theme {
 }
 
 /**
+ * How the table view lies or stands. [flat] turns every seat to its player around the edges of the screen.
+ *
+ * @property shift by how many seats, clockwise, the first seat is moved along the edges, to match who sits where
+ * @property turn the quarter turns, clockwise, of what stands in the middle
+ */
+@Serializable
+data class TableLook(val flat: Boolean = false, val shift: Int = 0, val turn: Int = 0)
+
+/**
  * @property lastUpdateCheck when an update check last succeeded, in epoch milliseconds; 0 for never
  * @property lastGame the game that was open
  * @property lastScreens the screens that were open, as the app wrote them down
@@ -33,6 +42,7 @@ data class Settings(
     val lastScreens: String? = null,
     val theme: Theme = Theme.Night,
     val lastGroup: List<Seat> = emptyList(),
+    val table: TableLook = TableLook(),
 )
 
 /** Use one per file: it keeps changes from different threads from undoing each other. */

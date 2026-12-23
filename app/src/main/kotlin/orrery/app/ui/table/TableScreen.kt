@@ -6,24 +6,26 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.SessionState
 import orrery.app.ui.design.Problem
-import orrery.app.ui.design.QuietButton
-import orrery.app.ui.design.ScrollingPane
+import orrery.app.ui.design.Rotated
 import orrery.app.ui.design.UndoBar
 import orrery.app.ui.design.Window
 import orrery.game.log.Command
+import orrery.game.log.GameState
+import orrery.game.round.activeSeat
+import orrery.game.score.isOver
 import orrery.store.Clock
+import orrery.store.TableLook
 import orrery.store.Theme
 
 /**
  * Fills the window: the table view has no navigation around it, so it shows the file's problem and the undo bar
- * itself. [clock] is for the time per seat, [theme] and [onTheme] for the switch against lamp glare.
+ * itself. A pause covers the game. While somebody has the turn it shows the turn; [panel], the phase's own panel, takes its place whenever there
+ * is something else to do. [clock] is for the time per seat, [theme] and [onTheme] for the switch against lamp glare.
  */
 @Composable
 fun TableScreen(
@@ -34,17 +36,47 @@ fun TableScreen(
     clock: Clock,
     theme: Theme,
     onTheme: (Theme) -> Unit,
+    look: TableLook,
+    onLook: (TableLook) -> Unit,
     onBack: () -> Unit,
+    panel: @Composable () -> Unit,
 ) = Window {
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+    val game = session.game
+    val now = rememberNow(clock, game)
+    val paused = game.clock.paused && !game.isOver() && !session.readOnly
+    val controls = @Composable { Controls(game, now, onAct, theme, onTheme, look, onLook, onBack) }
+    val problem = @Composable {
         session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp)) }
-        Box(Modifier.weight(1f)) {
-            ScrollingPane {
-                QuietButton("Back", onBack)
-                Text("Table view", style = MaterialTheme.typography.displaySmall)
-                Text("The seats around the table will be here.", style = MaterialTheme.typography.bodyLarge)
+        Unit
+    }
+    val undoBar = @Composable { UndoBar(session.undo, session.redo, onUndo, onRedo) }
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        if (look.flat && game.isTurn() && !paused) {
+            FlatView(game, now, onAct, look, undoBar) {
+                controls()
+                problem()
+            }
+        } else {
+            Rotated(if (look.flat) look.turn else 0, Modifier.fillMaxSize()) {
+                // Turned sideways it has another width.
+                Window {
+                    Column {
+                        controls()
+                        problem()
+                        Box(Modifier.weight(1f)) {
+                            when {
+                                paused -> PausedView(onAct)
+                                game.isTurn() -> StandView(game, now, onAct)
+                                else -> panel()
+                            }
+                        }
+                        undoBar()
+                    }
+                }
             }
         }
-        UndoBar(session.undo, session.redo, onUndo, onRedo)
     }
 }
+
+/** Somebody has the turn, and no strategy card waits for the others to answer it. */
+private fun GameState.isTurn() = activeSeat() != null && round.strategicAction == null

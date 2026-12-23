@@ -24,7 +24,7 @@ const val TABLET = "w1280dp-h800dp-land-hdpi"
 /** A device's files. Each [start] is a new process that finds what the last one left. */
 class Device {
     val fileSystem = FakeFileSystem()
-    private val clock = FakeClock(1_800_000_000_000)
+    val clock = FakeClock(1_800_000_000_000)
 
     fun start() = AppState(
         catalog = CATALOG,

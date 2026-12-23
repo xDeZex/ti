@@ -8,8 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.QuietButton
+import orrery.app.wakesOnTouch
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.score.contender
@@ -27,6 +29,7 @@ fun EndGamePrompt(state: GameState, onAct: (Command) -> Unit) {
     val keepPlaying = { declined = contender.index }
     AlertDialog(
         onDismissRequest = keepPlaying,
+        modifier = Modifier.wakesOnTouch(),
         title = { Text("${state.nameOf(contender)} has ${state.points(contender)}. End the game?") },
         confirmButton = { PrimaryButton("End game", { onAct { endGame(contender) } }) },
         dismissButton = { QuietButton("Keep playing", keepPlaying) },

@@ -20,13 +20,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import orrery.game.Seat
 
-/** A player at a glance. The brass frame marks the [active] seat; a [passed] one loses its ground. */
+/**
+ * A player at a glance. The brass frame marks the [active] seat; a [passed] one loses its ground. [detail] stands
+ * under the name, [below] under the whole row.
+ */
 @Composable
 fun SeatTile(
     seat: Seat,
     active: Boolean,
     passed: Boolean,
     modifier: Modifier = Modifier,
+    detail: String? = null,
+    below: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val expanded = LocalExpanded.current
@@ -42,23 +47,27 @@ fun SeatTile(
             else -> null
         },
     ) {
-        Row(
-            Modifier.heightIn(min = touchTarget()).padding(horizontal = 16.dp, vertical = 8.dp),
-            Arrangement.spacedBy(12.dp),
-            Alignment.CenterVertically,
-        ) {
-            SeatGlyph(seat.color, Modifier.size(if (expanded) 40.dp else 28.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    seat.name,
-                    color = if (passed) colors.onSurface.copy(alpha = 0.7f) else colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = if (expanded) type.displaySmall else type.titleLarge,
-                )
-                if (passed) Text("Passed", style = type.bodyMedium)
+        Column(verticalArrangement = Arrangement.SpaceBetween) {
+            Row(
+                Modifier.heightIn(min = touchTarget()).padding(horizontal = 16.dp, vertical = 8.dp),
+                Arrangement.spacedBy(12.dp),
+                Alignment.CenterVertically,
+            ) {
+                SeatGlyph(seat.color, Modifier.size(if (expanded) 40.dp else 28.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        seat.name,
+                        color = if (passed) colors.onSurface.copy(alpha = 0.7f) else colors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = if (expanded) type.displaySmall else type.titleLarge,
+                    )
+                    val line = listOfNotNull("Passed".takeIf { passed }, detail).joinToString(" · ")
+                    if (line.isNotEmpty()) Text(line, maxLines = 1, style = type.bodyMedium)
+                }
+                trailing()
             }
-            trailing()
+            below?.invoke()
         }
     }
 }

@@ -184,6 +184,38 @@ share_summary() {
     say "the summary reached the share sheet"
 }
 
+# window_brightness: what the app's window asks of the screen, from `dumpsys window`: the number of its `sbrt=`, "none"
+# when it asks for nothing, which leaves the user's own setting, or no output when that cannot be read.
+window_brightness() {
+    local windows
+    windows=$(adb shell dumpsys window windows) || return 0
+    awk -v window=" $pkg/$activity}:" '
+        { sub(/\r$/, "") }
+        /^ *Window #[0-9]+ / { ours = substr($0, length($0) - length(window) + 1) == window; next }
+        ours && /^ *mAttrs=[{]/ {
+            if (match($0, / sbrt=[0-9][0-9.E-]*/)) print substr($0, RSTART + 6, RLENGTH - 6)
+            else if (/ ty=/ && !/sbrt/) print "none"
+            exit
+        }' <<<"$windows" || true
+}
+
+# check_dim: leaves a game alone until it should have dimmed, then taps "Tools". It records the two readings and fails
+# nothing over them.
+check_dim() {
+    local idle woken found
+    sleep 130
+    idle=$(window_brightness)
+    shot "left-alone"
+    tap "Tools"
+    sleep 2
+    woken=$(window_brightness)
+    found="Window brightness after 130 s without a touch: ${idle:-NOT SEEN}; after a tap: ${woken:-NOT SEEN}."
+    record "$found"
+    if [[ $idle != [0-9]* || $woken != none ]]; then
+        echo "::warning title=Smoke $mode::The dim and its end were not both seen. $found"
+    fi
+}
+
 # play_previous TAG: a game in the previous release, through the script of its own tag.
 play_previous() {
     local source=$work/source
@@ -229,6 +261,7 @@ install_over_previous() {
         expect_resumed "resumed-over-$previous"
         record "v$code found the game of $previous again."
     fi
+    check_dim
     tap "Tools"
     tap "Reference"
     # From the catalog: the data files survived R8 and packaging.

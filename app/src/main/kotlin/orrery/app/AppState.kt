@@ -23,6 +23,7 @@ import orrery.store.GameFiles
 import orrery.store.Imported
 import orrery.store.SavedGame
 import orrery.store.SettingsFile
+import orrery.store.TableLook
 import orrery.store.Theme
 import orrery.store.newGameId
 import orrery.store.statistics
@@ -42,6 +43,10 @@ class AppState(
     var theme by mutableStateOf(Theme.Night)
         private set
 
+    /** How the table view looks. */
+    var table by mutableStateOf(TableLook())
+        private set
+
     /** Who sat where in the game started last; empty before the first. */
     var lastGroup by mutableStateOf(emptyList<Seat>())
         private set
@@ -50,6 +55,7 @@ class AppState(
         val last = settings.read()
         theme = last.theme
         lastGroup = last.lastGroup
+        table = last.table
         val resumed = last.lastGame?.let(session::open) ?: false
         val screens = last.lastScreens?.let(Navigator::read) ?: listOf(Screen.Home)
         navigator = Navigator(
@@ -61,6 +67,11 @@ class AppState(
     fun chooseTheme(chosen: Theme) {
         theme = chosen
         settings.update { it.copy(theme = chosen) }
+    }
+
+    fun chooseTable(chosen: TableLook) {
+        table = chosen
+        settings.update { it.copy(table = chosen) }
     }
 
     /** Null when the game has started, else what went wrong, in words; then nothing has changed. */
