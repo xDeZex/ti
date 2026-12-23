@@ -34,6 +34,11 @@ sealed interface Screen {
     @SerialName("library")
     data object Library : Screen
 
+    /** The combat odds, opened from home, outside any game. */
+    @Serializable
+    @SerialName("battle")
+    data object Battle : Screen
+
     /** Shows the open game. */
     @Serializable
     sealed interface InGame : Screen

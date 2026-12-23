@@ -39,6 +39,20 @@ enum class UnitType {
     SpaceDock,
 }
 
+val UnitType.label: String get() = when (this) {
+    UnitType.Carrier -> "Carrier"
+    UnitType.Cruiser -> "Cruiser"
+    UnitType.Destroyer -> "Destroyer"
+    UnitType.Dreadnought -> "Dreadnought"
+    UnitType.Fighter -> "Fighter"
+    UnitType.Flagship -> "Flagship"
+    UnitType.WarSun -> "War sun"
+    UnitType.Infantry -> "Infantry"
+    UnitType.Mech -> "Mech"
+    UnitType.Pds -> "PDS"
+    UnitType.SpaceDock -> "Space dock"
+}
+
 /** Which side of a unit with more than one this profile is. */
 @Serializable
 enum class UnitForm {

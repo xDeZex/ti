@@ -8,7 +8,7 @@ import orrery.catalog.Production
 import orrery.catalog.UnitAbilities
 import orrery.catalog.UnitForm
 import orrery.catalog.UnitProfile
-import orrery.catalog.UnitType
+import orrery.catalog.label
 
 internal fun Catalog.unitEntries(): List<Entry> = units.map(::unitEntry)
 
@@ -19,7 +19,7 @@ private fun Catalog.unitEntry(unit: UnitProfile) = Entry(
     subtitle =
         listOfNotNull(
             unit.factionId?.let(::unitOwner) ?: "Generic",
-            typeLabel(unit.type).let { if (unit.factionId == null) it.replaceFirstWord() else it },
+            unit.type.label.let { if (unit.factionId == null) it.replaceFirstWord() else it },
             unit.form?.let(::formLabel),
             if (unit.current) null else "earlier printing (${unit.box.label})",
         ).joinToString(", "),
@@ -49,20 +49,6 @@ private fun Catalog.ownerLine(id: FactionId?) = when (id?.value) {
     null -> "Generic unit, used unless a faction has its own"
     "neutral" -> "Neutral unit, owned by no player"
     else -> unitOwner(id)
-}
-
-private fun typeLabel(type: UnitType) = when (type) {
-    UnitType.Carrier -> "Carrier"
-    UnitType.Cruiser -> "Cruiser"
-    UnitType.Destroyer -> "Destroyer"
-    UnitType.Dreadnought -> "Dreadnought"
-    UnitType.Fighter -> "Fighter"
-    UnitType.Flagship -> "Flagship"
-    UnitType.WarSun -> "War sun"
-    UnitType.Infantry -> "Infantry"
-    UnitType.Mech -> "Mech"
-    UnitType.Pds -> "PDS"
-    UnitType.SpaceDock -> "Space dock"
 }
 
 private fun formLabel(form: UnitForm) = when (form) {
@@ -132,7 +118,7 @@ private fun Catalog.upgradeLines(unit: UnitProfile): List<String> {
 }
 
 private fun kindLines(unit: UnitProfile) = listOfNotNull(
-    typeLabel(unit.type),
+    unit.type.label,
     "Ship".takeIf { unit.isShip },
     "Ground force".takeIf { unit.isGroundForce },
     "Structure".takeIf { unit.isStructure },

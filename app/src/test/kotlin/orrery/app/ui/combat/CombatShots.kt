@@ -1,0 +1,104 @@
+package orrery.app.ui.combat
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import orrery.app.Device
+import orrery.app.PHONE
+import orrery.app.Screen
+import orrery.app.Shell
+import orrery.app.TABLET
+import orrery.app.shoot
+import orrery.app.ui.design.OrreryTheme
+import orrery.catalog.Catalog
+import orrery.catalog.CombatModifierId
+import orrery.catalog.FactionId
+import orrery.catalog.UnitType
+import orrery.combat.Battlefield
+import orrery.combat.Matchup
+import orrery.combat.Party
+import orrery.testkit.game
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class CombatShots {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val space = Matchup(
+        attacker = Party(
+            faction = FactionId("l1z1x"),
+            counts = mapOf(UnitType.Flagship to 1, UnitType.Dreadnought to 2, UnitType.Fighter to 4),
+            upgraded = setOf(UnitType.Dreadnought),
+            modifiers = setOf(CombatModifierId("asc")),
+        ),
+        defender = Party(
+            counts = mapOf(UnitType.Cruiser to 3, UnitType.Carrier to 1, UnitType.Fighter to 5, UnitType.Pds to 2),
+            bonus = 1,
+        ),
+    )
+    private val ground = Matchup(
+        field = Battlefield.Ground,
+        attacker = Party(
+            faction = FactionId("sol"),
+            counts = mapOf(UnitType.Infantry to 4, UnitType.Mech to 1, UnitType.Dreadnought to 2),
+        ),
+        defender = Party(
+            faction = FactionId("titans"),
+            counts = mapOf(UnitType.Infantry to 3, UnitType.Pds to 1),
+        ),
+        rounds = 2,
+    )
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phone() = shoot("combat-phone", space)
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp-port-420dpi")
+    fun wholePhonePage() = shoot("combat-phone-whole", space)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun tablet() = shoot("combat-tablet", space)
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun largeTextOnPhone() = shoot("combat-phone-large-text", space)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun groundOnPhone() = shoot("combat-ground-phone", ground)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun groundOnTablet() = shoot("combat-ground-tablet", ground)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun inGameOnPhone() = inGame("combat-in-game-phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun inGameOnTablet() = inGame("combat-in-game-tablet")
+
+    private fun inGame(name: String) {
+        val app = Device().start(game(seats = 3) {}, Screen.Combat)
+        compose.setContent { Shell(app) }
+        compose.shoot(name)
+    }
+
+    private fun shoot(name: String, matchup: Matchup) {
+        val catalog = Catalog.load()
+        compose.setContent { OrreryTheme { CombatScreen(catalog, matchup, onChange = {}, onBack = {}) } }
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Attacker wins", substring = true), 10_000)
+        compose.shoot(name)
+    }
+}

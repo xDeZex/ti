@@ -1,0 +1,100 @@
+package orrery.combat
+
+import orrery.catalog.Catalog
+import orrery.catalog.CombatEffect
+import orrery.catalog.CombatModifierId
+import orrery.catalog.EffectCondition
+import orrery.catalog.FactionId
+import orrery.catalog.UnitForm
+import orrery.catalog.UnitProfile
+import orrery.catalog.UnitType
+
+/** What a person has put on one side. [bonus] and [reroll] are for combat rolls. */
+data class Party(
+    val faction: FactionId? = null,
+    val counts: Map<UnitType, Int> = emptyMap(),
+    val upgraded: Set<UnitType> = emptySet(),
+    val modifiers: Set<CombatModifierId> = emptySet(),
+    val bonus: Int = 0,
+    val reroll: Boolean = false,
+) {
+    fun count(type: UnitType): Int = counts[type] ?: 0
+
+    fun with(type: UnitType, count: Int): Party = copy(counts = counts + (type to count))
+}
+
+/** Two sides about to fight. The attacker is the active player. [rounds] stops the fight after that many. */
+data class Matchup(
+    val field: Battlefield = Battlefield.Space,
+    val attacker: Party = Party(),
+    val defender: Party = Party(),
+    val rounds: Int? = null,
+) {
+    fun party(side: Side) = if (side == Side.Attacker) attacker else defender
+
+    fun with(side: Side, party: Party) = if (side == Side.Attacker) copy(attacker = party) else copy(defender = party)
+
+    fun swapped() = copy(attacker = defender, defender = attacker)
+
+    /** Null until the attacker has a unit that can win the fight and the defender has any that takes part. */
+    fun odds(catalog: Catalog): Odds? {
+        val attackers = catalog.force(this, Side.Attacker)
+        val defenders = catalog.force(this, Side.Defender)
+        val ready = attackers.units.keys.any(field::fights) && defenders.units.isNotEmpty()
+        return if (ready) odds(field, attackers, defenders, rounds) else null
+    }
+}
+
+/** The version of a [type] that [party] fields, or null when its faction must be known first. */
+fun Catalog.card(party: Party, type: UnitType, field: Battlefield): UnitProfile? {
+    val versions = units.filter {
+        it.type == type && it.current && (it.form == null || it.form == field.form) &&
+            (it.factionId == null || it.factionId == party.faction)
+    }
+    val basic = versions.filter { it.upgradesFrom == null }.maxByOrNull { if (it.factionId == null) 0 else 1 }
+    val upgrade = versions.firstOrNull { basic != null && it.upgradesFrom == basic.id }
+    return if (type in party.upgraded && upgrade != null) upgrade else basic
+}
+
+private val Battlefield.form get() = if (this == Battlefield.Space) UnitForm.Space else UnitForm.Ground
+
+/** Whether [type] has an upgrade for [party]. */
+fun Catalog.canUpgrade(party: Party, type: UnitType, field: Battlefield): Boolean =
+    card(party.copy(upgraded = setOf(type)), type, field)?.upgradesFrom != null
+
+/** Whether [card] can matter on [side]: it fights, or it shoots, shields or helps from beside the fight. */
+fun Catalog.takesPart(card: UnitProfile, field: Battlefield, side: Side): Boolean = when {
+    field == Battlefield.Space -> card.isShip || card.abilities.spaceCannon != null
+
+    // Structures cannot land.
+    side == Side.Attacker && card.isStructure -> false
+
+    card.isGroundForce || texts(card).any { it is CombatEffect.ExtraDice } -> true
+
+    side == Side.Attacker -> card.isShip && card.abilities.bombardment != null
+
+    else -> card.isStructure && (card.abilities.spaceCannon != null || card.abilities.planetaryShield)
+}
+
+internal fun Catalog.force(matchup: Matchup, side: Side): Force {
+    val party = matchup.party(side)
+    val field = matchup.field
+    val units = party.counts.filterValues { it > 0 }.mapNotNull { (type, count) ->
+        card(party, type, field)?.takeIf { takesPart(it, field, side) }?.let { it to count }
+    }.toMap()
+    val chosen = choices(field, side, party.faction).filter { it.id in party.modifiers }
+    return Force(
+        units = units,
+        effects = (passives(field, side, party.faction) + chosen).flatMap { modifier ->
+            val enemy = matchup.party(if (side == Side.Attacker) Side.Defender else Side.Attacker)
+            modifier.effects.filter { !it.needsSardakk || enemy.faction?.value == "sardakk" }
+                .map { Active(it, firstRound = modifier.id.value in spentInFirstRound) }
+        },
+        texts = units.keys.associateWith { texts(it) },
+        bonus = party.bonus,
+        reroll = party.reroll,
+    )
+}
+
+private val CombatEffect.needsSardakk
+    get() = this is CombatEffect.RollModifier && condition == EffectCondition.OpponentIsSardakk

@@ -4,7 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import orrery.app.ui.about.AboutScreen
@@ -27,6 +30,7 @@ import orrery.app.ui.timeline.TimelineScreen
 import orrery.app.ui.tools.Tool
 import orrery.app.ui.tools.ToolsScreen
 import orrery.app.update.UpdateState
+import orrery.combat.Matchup
 
 /** The whole app below the theme, and the only place where features meet. */
 @Composable
@@ -41,6 +45,8 @@ fun OrreryApp(
 ) {
     val navigator = app.navigator
     val session by app.session.state.collectAsState()
+    // Kept while someone looks something up in between.
+    var matchup by remember { mutableStateOf(Matchup()) }
     BackHandler(enabled = navigator.canGoBack, onBack = navigator::back)
 
     // Android closes the app when it has installed the update, so no game can be opened until then.
@@ -56,6 +62,7 @@ fun OrreryApp(
                 onOpen = app::openGame,
                 onArchive = { navigator.open(Screen.Archive) },
                 onGalaxy = { navigator.open(Screen.Galaxy) },
+                onCombat = { navigator.open(Screen.Battle) },
                 onReference = { navigator.open(Screen.Library) },
                 onAbout = { navigator.open(Screen.About) },
             )
@@ -76,15 +83,23 @@ fun OrreryApp(
 
         Screen.Galaxy -> GalaxyScreen(onBack = navigator::back)
 
+        Screen.Battle -> CombatScreen(app.catalog, matchup, { matchup = it }, onBack = navigator::back)
+
         Screen.Library -> ReferenceScreen(app.catalog, onBack = navigator::back)
 
         // A game screen without a game cannot be reached: AppState drops them when the game is gone.
-        is Screen.InGame -> session?.let { InGame(screen, it, app) }
+        is Screen.InGame -> session?.let { InGame(screen, it, app, matchup) { next -> matchup = next } }
     }
 }
 
 @Composable
-private fun InGame(screen: Screen.InGame, session: SessionState, app: AppState) {
+private fun InGame(
+    screen: Screen.InGame,
+    session: SessionState,
+    app: AppState,
+    matchup: Matchup,
+    onMatchup: (Matchup) -> Unit,
+) {
     val navigator = app.navigator
     val game = session.game
     val act = app.session::perform
@@ -117,7 +132,7 @@ private fun InGame(screen: Screen.InGame, session: SessionState, app: AppState) 
                 ),
             )
 
-            Screen.Combat -> CombatScreen(game)
+            Screen.Combat -> CombatScreen(session.catalog, matchup, onMatchup)
 
             Screen.Reference -> ReferenceScreen(session.catalog, ruleset = game.setup.ruleset)
 

@@ -28,6 +28,7 @@ fun HomeScreen(
     onOpen: (GameId) -> Unit,
     onArchive: () -> Unit,
     onGalaxy: () -> Unit,
+    onCombat: () -> Unit,
     onReference: () -> Unit,
     onAbout: () -> Unit,
 ) {
@@ -40,6 +41,7 @@ fun HomeScreen(
     val links = @Composable {
         QuietButton("Archive", onArchive)
         QuietButton("Galaxy", onGalaxy)
+        QuietButton("Combat odds", onCombat)
         QuietButton("Reference", onReference)
         QuietButton("About", onAbout)
     }
