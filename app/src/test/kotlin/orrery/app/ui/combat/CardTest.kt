@@ -111,15 +111,15 @@ class CardTest {
         compose.onNodeWithText("Round 2").assertIsDisplayed()
 
         compose.tapAsShown("Play a card")
-        compose.tapAsShown("Defender: Dreadnought I 1")
+        compose.tapAsShown("Defender: Dreadnought I #1")
         compose.onNodeWithText("Round 1").assertIsDisplayed()
-        told("the defender loses Dreadnought I 1. Back to round 1. Defender chooses anew which ships take 1 hit.")
+        told("the defender loses Dreadnought I #1. Back to round 1. Defender chooses anew which ships take 1 hit.")
         told("Defender: 1 hit to place")
         assertEquals(listOf(ShipState.Lost, ShipState.Whole), states(Side.Defender))
         // The dice lie as they lay.
         gone("Show all")
 
-        compose.tapDescribed("Defender Dreadnought I 2")
+        compose.tapDescribed("Defender Dreadnought I #2")
         compose.tapAsShown("Take 1 hit")
         compose.onNodeWithText("Round 2").assertIsDisplayed()
         gone("Back to round 1")
@@ -133,7 +133,7 @@ class CardTest {
         rollBoth()
         takeAsSuggested()
         compose.tapAsShown("Play a card")
-        compose.tapAsShown("Attacker: Dreadnought I 2")
+        compose.tapAsShown("Attacker: Dreadnought I #2")
         told("Attacker chooses anew which ships take 1 hit.")
         gone("Back to")
         assertEquals(listOf(ShipState.Whole, ShipState.Lost), states(Side.Attacker))
@@ -144,7 +144,7 @@ class CardTest {
     fun `Direct Hit after the battle was won`() {
         show(sure(Dreadnought to 1), sure(Cruiser to 1))
         rollBoth()
-        compose.tapDescribed("Attacker Dreadnought I 1")
+        compose.tapDescribed("Attacker Dreadnought I")
         compose.tapAsShown("Take 1 hit")
         compose.tapAsShown("Take 1 hit")
         compose.onNodeWithText("Attacker wins").assertIsDisplayed()
@@ -207,7 +207,7 @@ class CardTest {
         compose.onNodeWithText("Added hits are for other ships than fighters").performScrollTo().performClick()
         compose.tapDescribed("Add hits on the defender: 1")
         told("Defender: 1 hit to place, on other ships than fighters")
-        compose.tapDescribed("Defender Fighter I 1")
+        compose.tapDescribed("Defender Fighter I #1")
         told("These hits are for other ships than fighters first.")
         compose.tapAsShown("Take 1 hit anyway")
         assertEquals(1, states(Side.Defender).count { it == ShipState.Lost })
@@ -219,7 +219,7 @@ class CardTest {
         val against = hopeless(Dreadnought to 1)
         val seed = (0L..5_000L).first { seed ->
             val closed = Matchup(attacker = one, defender = against).fight(CATALOG, seed)!!.roll().roll()
-            val again = orrery.combat.FightCommand.Play(2, 0, Side.Attacker, Play.Reroll(Side.Attacker, setOf(0)))
+            val again = closed.playing(Side.Attacker, Play.Reroll(Side.Attacker, setOf(0)))
             closed.round == 2 && closed.perform(again).step is FightStep.TakeHits
         }
         show(one, against, seed)

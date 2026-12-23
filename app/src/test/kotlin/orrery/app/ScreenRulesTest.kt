@@ -407,8 +407,10 @@ private fun combat(app: (Picker) -> AppState) = listOf(
 
 /** From the odds to the battle: what is not saved cannot be started on. */
 private fun fight(odds: (Picker) -> AppState): List<Sight> {
-    fun at(name: String, then: ComposeContentTestRule.() -> Unit = {}) = Sight(name, odds) {
-        listOf("Attacker Fighter", "Attacker Dreadnought", "Defender Cruiser", "Defender Cruiser").forEach {
+    val ships = listOf("Attacker Fighter", "Attacker Dreadnought", "Defender Cruiser", "Defender Cruiser")
+
+    fun at(name: String, vararg more: String, then: ComposeContentTestRule.() -> Unit = {}) = Sight(name, odds) {
+        (ships + more).forEach {
             // Not by touch: the odds come when they are ready, and move what lies under them.
             onNodeWithContentDescription("More: $it").performSemanticsAction(SemanticsActions.OnClick)
         }
@@ -449,6 +451,12 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
         at("a card played") {
             press("Play a card")
             pressDescribed("On the attacker's rolls: +1")
+        },
+        at("a barrage to roll", "Attacker Destroyer"),
+        at("a barrage rolled", "Attacker Destroyer") { press("Attacker rolls 2 barrage dice") },
+        at("a card to play on a barrage", "Attacker Destroyer") {
+            press("Attacker rolls 2 barrage dice")
+            press("Play a card")
         },
         at("fast") { press("Fast") },
         at("fast, a round fought") {

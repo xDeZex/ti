@@ -4,6 +4,7 @@ import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Losses
 import orrery.combat.Ship
+import orrery.combat.ShipState
 import orrery.combat.absorbed
 import orrery.combat.damageable
 import orrery.combat.isTooMuch
@@ -60,6 +61,49 @@ internal data class Losing(val losses: Losses, val left: Int) {
         val next = choices.first { it == others || !fight.isTooMuch(it) }
         return Losing(next, maxOf(due.hits - fight.absorbed(due.side, next), 0))
     }
+}
+
+/** What becomes of each ship by the word of its owner, and how many hits it takes. */
+internal fun Fight.losses(losing: Losing, onLosing: (Losing) -> Unit): ShipTiles = tiles@{ ship ->
+    val due = step as? FightStep.TakeHits
+    if (due == null || ship.state == ShipState.Lost) return@tiles null
+    val fate = losing.fate(ship)
+    val next = losing.next(this, ship)
+    val able = canSustain(ship)
+    val hits = hitsText(absorbed(due.side, fate.losses(ship)))
+    ShipTile(
+        state = when (fate) {
+            Fate.Spared -> ship.state
+            Fate.Sustains -> ShipState.Damaged
+            Fate.SustainsAndLost, Fate.Lost -> ShipState.Lost
+        },
+        word = when (fate) {
+            Fate.Spared -> ship.state.word
+            Fate.Sustains -> "sustains"
+            Fate.SustainsAndLost, Fate.Lost -> "lost"
+        },
+        chosen = fate != Fate.Spared,
+        said = fate.said(able)?.let { "$it, takes $hits" } ?: ship.state.word,
+        act = next.fate(ship).act(able),
+        note = hits.takeIf { fate != Fate.Spared },
+        onTap = { onLosing(next) }.takeIf { next != losing },
+    )
+}
+
+/** In full, for who hears it. [able] is whether the ship could sustain. */
+private fun Fate.said(able: Boolean): String? = when (this) {
+    Fate.Spared -> null
+    Fate.Sustains -> "sustains"
+    Fate.SustainsAndLost -> "sustains and is lost"
+    Fate.Lost -> if (able) "lost without sustaining" else "lost"
+}
+
+/** What a tap that leads here does. */
+private fun Fate.act(able: Boolean): String = when (this) {
+    Fate.Spared -> "spare it"
+    Fate.Sustains -> "sustain a hit"
+    Fate.SustainsAndLost -> "sustain a hit and lose it to another"
+    Fate.Lost -> if (able) "lose it without sustaining" else "lose it"
 }
 
 /** Whether the owner of [ship] can say that it sustains, though a rule may speak against it. */

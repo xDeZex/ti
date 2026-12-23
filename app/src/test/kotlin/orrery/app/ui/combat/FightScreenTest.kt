@@ -119,13 +119,13 @@ class FightScreenTest {
 
         compose.onNodeWithText("Attacker: 2 hits to place").assertIsDisplayed()
         compose.onNodeWithText("Take 2 hits").assertIsNotEnabled()
-        ship("Attacker Dreadnought I 1").assert(becomes("whole"))
-        compose.tapDescribed("Attacker Dreadnought I 2")
+        ship("Attacker Dreadnought I #1").assert(becomes("whole"))
+        compose.tapDescribed("Attacker Dreadnought I #2")
         compose.onNodeWithText("Attacker: 1 hit to place").assertIsDisplayed()
         compose.onNodeWithText("Take 2 hits").assertIsNotEnabled()
-        compose.tapDescribed("Attacker Cruiser I 1")
-        ship("Attacker Cruiser I 1").assert(becomes("lost, takes 1 hit"))
-        ship("Attacker Cruiser I 2").assertIsNotEnabled()
+        compose.tapDescribed("Attacker Cruiser I #1")
+        ship("Attacker Cruiser I #1").assert(becomes("lost, takes 1 hit"))
+        ship("Attacker Cruiser I #2").assertIsNotEnabled()
         compose.tapAsShown("Take 2 hits")
 
         assertEquals(listOf(ShipState.Whole, ShipState.Damaged), now.states(UnitType.Dreadnought))
@@ -136,7 +136,7 @@ class FightScreenTest {
     fun `a ship stays, sustains, is lost for both hits or for one, and stays again`() {
         show { it.rolled().step == FightStep.TakeHits(Side.Attacker, 2) }
         course = Course(fight.rolled())
-        val name = "Attacker Dreadnought I 1"
+        val name = "Attacker Dreadnought I #1"
         for ((state, left) in listOf(
             "sustains, takes 1 hit" to "1 hit to place",
             "sustains and is lost, takes 2 hits" to "all hits placed",
@@ -148,7 +148,7 @@ class FightScreenTest {
             compose.onNodeWithText("Attacker: $left").assertIsDisplayed()
         }
         // With one hit left it cannot take two.
-        compose.tapDescribed("Attacker Cruiser I 1")
+        compose.tapDescribed("Attacker Cruiser I #1")
         compose.tapDescribed(name)
         ship(name).assert(nextTap("lose it without sustaining"))
         compose.tapDescribed(name)
@@ -159,7 +159,7 @@ class FightScreenTest {
     fun `a ship that could sustain is given up for one hit`() {
         show { it.rolled().step == FightStep.TakeHits(Side.Attacker, 1) }
         course = Course(fight.rolled())
-        repeat(2) { compose.tapDescribed("Attacker Dreadnought I 1") }
+        repeat(2) { compose.tapDescribed("Attacker Dreadnought I #1") }
         compose.tapAsShown("Take 1 hit")
         assertEquals(listOf(ShipState.Lost, ShipState.Whole), now.states(UnitType.Dreadnought))
     }
@@ -171,7 +171,7 @@ class FightScreenTest {
             it.rolled().step == FightStep.TakeHits(Side.Attacker, 2)
         }
         course = Course(fight.rolled())
-        compose.tapDescribed("Attacker Dreadnought I 1")
+        compose.tapDescribed("Attacker Dreadnought I")
         compose.onNodeWithText("Attacker: every ship lost, 1 hit left over").assertIsDisplayed()
         compose.onNodeWithText("Take 2 hits").assertIsEnabled()
     }
@@ -183,7 +183,7 @@ class FightScreenTest {
             squad.copy(ships = squad.ships.map { it.copy(state = ShipState.Damaged) })
         }
         course = Course(fight.copy(attacker = hurt).rolled())
-        ship("Attacker Dreadnought I 1").assert(becomes("damaged")).performClick().assert(becomes("lost, takes 1 hit"))
+        ship("Attacker Dreadnought I #1").assert(becomes("damaged")).performClick().assert(becomes("lost, takes 1 hit"))
         compose.onNodeWithText("Take 1 hit").assertIsEnabled()
     }
 
@@ -192,7 +192,7 @@ class FightScreenTest {
         show { it.rolled().step == FightStep.TakeHits(Side.Attacker, 2) }
         course = Course(fight.rolled())
         compose.tapAsShown("Suggest")
-        ship("Attacker Dreadnought I 1").assert(becomes("sustains, takes 1 hit"))
+        ship("Attacker Dreadnought I #1").assert(becomes("sustains, takes 1 hit"))
         assertEquals(fight.rolled(), now)
         compose.tapAsShown("Take 2 hits")
         assertEquals(listOf(ShipState.Damaged, ShipState.Damaged), now.states(UnitType.Dreadnought))
@@ -204,7 +204,7 @@ class FightScreenTest {
         show(Matchup(attacker = one, defender = one)) { it.rolled().step == FightStep.TakeHits(Side.Attacker, 1) }
         course = Course(fight.rolled())
         gone("Suggest")
-        ship("Attacker Cruiser I 1").assert(becomes("lost, takes 1 hit"))
+        ship("Attacker Cruiser I").assert(becomes("lost, takes 1 hit"))
         assertEquals(fight.rolled(), now)
         compose.onNodeWithText("Take 1 hit").assertIsEnabled()
     }
@@ -361,7 +361,7 @@ class FightScreenTest {
     fun `a barrage is rolled before the round`() {
         val attacker = Party(counts = mapOf(UnitType.Destroyer to 1))
         show(Matchup(attacker = attacker, defender = Party(counts = mapOf(UnitType.Cruiser to 1))))
-        compose.tapAsShown("Attacker rolls 2 dice of barrage")
+        compose.tapAsShown("Attacker rolls 2 barrage dice")
         assertEquals(1, now.salvos.size)
         compose.tapAsShown("Attacker rolls 1 die")
         compose.onNodeWithText("Defender rolls 1 die").assertExists()

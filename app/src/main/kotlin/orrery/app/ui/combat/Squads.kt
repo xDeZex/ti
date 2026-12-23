@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +43,7 @@ import orrery.app.ui.design.tile
 import orrery.catalog.UnitType
 import orrery.catalog.label
 import orrery.combat.Fight
+import orrery.combat.Ship
 import orrery.combat.ShipState
 import orrery.combat.Side
 import orrery.combat.Squad
@@ -50,8 +52,10 @@ import orrery.game.Seat
 
 private const val HIGHEST_FACE = 10
 
-/** How many ships have their place beside the name of their kind. */
+/** How many ships have their place beside the name of their kind, and how many where large text needs the width. */
 private const val BESIDE = 3
+private const val BESIDE_LARGE = 2
+private const val LARGE = 1.15f
 
 /**
  * The ships of one [side]. While its owner is [losing] some, each is a thing to tap, and shows what would become of it.
@@ -64,20 +68,20 @@ internal fun Squads(
     side: Side,
     faction: String?,
     player: Seat?,
-    losing: Losing?,
-    onLosing: (Losing) -> Unit,
+    tiles: ShipTiles?,
     modifier: Modifier = Modifier,
     named: Boolean = true,
 ) = Section(side.label.takeIf { named }, modifier) {
     if (named && faction != null) Owner(faction, player)
-    val dice = fight.dice(side)
+    val dice = fight.toRoll(side)
     val low = LocalLow.current
+    val beside = if (LocalDensity.current.fontScale > LARGE) BESIDE_LARGE else BESIDE
     // Where the height is short, only what can be chosen has a place in it.
-    val shown = fight.squads(side).filter { losing == null || !low || it.standing > 0 }
+    val shown = fight.squads(side).filter { !low || tiles == null || it.ships.any { ship -> tiles(ship) != null } }
     shown.forEach { squad ->
-        val needs = dice.filter { (card, _) -> card == squad.card }.map { (_, needs) -> needs }
+        val needs = dice.filter { it.card == squad.card }.map { it.needs }
         val row = Modifier.fillMaxWidth().heightIn(min = rowHeight()).padding(horizontal = 16.dp, vertical = 8.dp)
-        if (losing == null || squad.standing == 0) {
+        if (tiles == null || squad.ships.none { tiles(it) != null }) {
             Column(row, Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
                 Kind(squad, needs)
                 Pips(squad)
@@ -90,17 +94,17 @@ internal fun Squads(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Kind(squad, needs, Modifier.padding(end = 12.dp), MaterialTheme.typography.titleSmall)
-                Ships(fight, side, squad, losing, onLosing)
+                Ships(side, squad, tiles)
             }
-        } else if (squad.ships.size <= BESIDE) {
+        } else if (squad.ships.size <= beside) {
             Row(row, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Kind(squad, needs, Modifier.weight(1f))
-                Ships(fight, side, squad, losing, onLosing)
+                Ships(side, squad, tiles)
             }
         } else {
             Column(row, Arrangement.spacedBy(8.dp)) {
                 Kind(squad, needs)
-                Ships(fight, side, squad, losing, onLosing)
+                Ships(side, squad, tiles)
             }
         }
     }
@@ -160,44 +164,53 @@ private fun Pips(squad: Squad) {
     }
 }
 
-/**
- * The ships of a [squad] for their owner to say what becomes of each. One that takes hits has the outline and says how
- * many: a ship that is lost without sustaining takes one, and another that sustains first takes two.
- */
+/** What a ship shows that can be tapped, and what the tap does; without [onTap] there is nothing more to choose. */
+internal class ShipTile(
+    val state: ShipState,
+    val word: String,
+    /** By now something is to happen to it. */
+    val chosen: Boolean,
+    /** Its state in full, for who hears it. */
+    val said: String,
+    val act: String,
+    val note: String? = null,
+    val onTap: (() -> Unit)?,
+)
+
+/** The tile of each ship, or null for one that there is nothing to choose about. */
+internal typealias ShipTiles = (Ship) -> ShipTile?
+
+/** The ships of a [squad] to choose from. One that something is to happen to has the outline. */
 @Composable
-private fun Ships(fight: Fight, side: Side, squad: Squad, losing: Losing, onLosing: (Losing) -> Unit) = FlowRow(
+private fun Ships(side: Side, squad: Squad, tiles: ShipTiles) = FlowRow(
     horizontalArrangement = Arrangement.spacedBy(8.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    squad.ships.zip(squad.after(losing.losses).ships).forEachIndexed { index, (ship, then) ->
-        if (ship.state == ShipState.Lost && LocalLow.current) return@forEachIndexed
-        val fate = losing.fate(ship)
-        val chosen = fate != Fate.Spared
-        val next = losing.next(fight, ship)
-        val able = fight.canSustain(ship)
-        val hits = hitsText(fight.absorbed(side, fate.losses(ship)))
-        val name = "${side.label} ${squad.card.name} ${index + 1}"
-        val tile = if (ship.state == ShipState.Lost) {
-            Modifier.clearAndSetSemantics { contentDescription = "$name: lost" }
+    squad.ships.forEach { ship ->
+        val tile = tiles(ship)
+        if (tile == null && LocalLow.current) return@forEach
+        val name = "${side.label} ${squad.nameOf(ship)}"
+        val ground = if (tile == null) {
+            Modifier.clearAndSetSemantics { contentDescription = "$name: ${ship.state.word}" }
         } else {
-            Modifier.tile(chosen)
-                .clickable(next != losing, next.fate(ship).act(able), Role.Button) { onLosing(next) }
+            Modifier.tile(tile.chosen)
+                .clickable(tile.onTap != null, tile.act, Role.Button) { tile.onTap?.invoke() }
                 .semantics {
                     contentDescription = name
-                    stateDescription = fate.said(able)?.let { "$it, takes $hits" } ?: ship.state.word
-                    selected = chosen
+                    stateDescription = tile.said
+                    selected = tile.chosen
                 }
         }
         Column(
-            Modifier.tappable().then(tile).padding(horizontal = 6.dp, vertical = 4.dp),
+            Modifier.tappable().then(ground).padding(horizontal = 6.dp, vertical = 4.dp),
             Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             Alignment.CenterHorizontally,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Pip(then.state, Modifier.size(20.dp))
-                if (chosen) Text(hits, style = MaterialTheme.typography.bodySmall)
+                Pip(tile?.state ?: ship.state, Modifier.size(20.dp))
+                if (tile?.note != null) Text(tile.note, style = MaterialTheme.typography.bodySmall)
             }
-            Text(if (fate == Fate.Sustains) "sustains" else then.state.word, style = MaterialTheme.typography.bodySmall)
+            Text(tile?.word ?: ship.state.word, style = MaterialTheme.typography.bodySmall)
             // As wide as the widest it can say, so that a tap moves no ship.
             Row(Modifier.height(0.dp).alpha(0f).clearAndSetSemantics {}) {
                 Spacer(Modifier.width(24.dp))
@@ -207,23 +220,7 @@ private fun Ships(fight: Fight, side: Side, squad: Squad, losing: Losing, onLosi
     }
 }
 
-private val ShipState.word get() = name.lowercase()
-
-/** In full, for who hears it. [able] is whether the ship could sustain. */
-private fun Fate.said(able: Boolean): String? = when (this) {
-    Fate.Spared -> null
-    Fate.Sustains -> "sustains"
-    Fate.SustainsAndLost -> "sustains and is lost"
-    Fate.Lost -> if (able) "lost without sustaining" else "lost"
-}
-
-/** What a tap that leads here does. */
-private fun Fate.act(able: Boolean): String = when (this) {
-    Fate.Spared -> "spare it"
-    Fate.Sustains -> "sustain a hit"
-    Fate.SustainsAndLost -> "sustain a hit and lose it to another"
-    Fate.Lost -> if (able) "lose it without sustaining" else "lose it"
-}
+internal val ShipState.word get() = name.lowercase()
 
 @Composable
 private fun Pip(state: ShipState, modifier: Modifier) {

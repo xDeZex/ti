@@ -108,9 +108,9 @@ class FightShots {
             fleets.fight(CATALOG, seed)?.roll()?.roll()?.takeIf { it.step == FightStep.TakeHits(Side.Attacker, 5) }
         }.let(::Course)
         show()
-        compose.tapDescribed("Attacker [0.0.1] 1")
-        repeat(2) { compose.tapDescribed("Attacker Super Dreadnought II 1") }
-        repeat(3) { compose.tapDescribed("Attacker Super Dreadnought II 2") }
+        compose.tapDescribed("Attacker [0.0.1]")
+        repeat(2) { compose.tapDescribed("Attacker Super Dreadnought II #1") }
+        repeat(3) { compose.tapDescribed("Attacker Super Dreadnought II #2") }
         compose.shoot(name)
     }
 
@@ -171,6 +171,114 @@ class FightShots {
         }
     }
 
+    /** Destroyers against fewer fighters than they hit; Raid Formation then asks which ships it damages. */
+    private fun barrage(name: String, rolled: Boolean = true, raid: Boolean = false, fast: Boolean = false) {
+        val argent = Party(
+            faction = FactionId("argent"),
+            counts = mapOf(UnitType.Destroyer to 3, UnitType.Cruiser to 1),
+            upgraded = setOf(UnitType.Destroyer),
+        )
+        val other = argent.copy(faction = FactionId("sol"))
+        val foe = Party(
+            faction = FactionId("letnev"),
+            counts = mapOf(UnitType.Dreadnought to 3, UnitType.Destroyer to 1, UnitType.Fighter to 2),
+        )
+        val matchup = Matchup(attacker = if (raid) argent else other, defender = foe)
+        course = (0L..5_000L).firstNotNullOf { seed ->
+            matchup.fight(CATALOG, seed)?.takeIf { it.roll().salvos.single().hits == 4 }
+        }.let(::Course).copy(fast = fast)
+        show()
+        when {
+            fast -> compose.tapAsShown("Fight round 1")
+
+            rolled -> listOf("Attacker rolls", "Defender rolls").forEach {
+                compose.onNode(hasText(it, substring = true) and hasClickAction()).performClick()
+            }
+        }
+        if (raid) compose.tapDescribed("Defender Dreadnought I #2")
+        compose.shoot(name)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun barrageReadyOnPhone() = barrage("fight-barrage-ready-phone", rolled = false)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun barrageReadyOnPhoneSideways() = barrage("fight-barrage-ready-phone-sideways", rolled = false)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun barrageOnPhone() = barrage("fight-barrage-phone")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun barrageOnPhoneSideways() = barrage("fight-barrage-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun barrageOnTablet() = barrage("fight-barrage-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun barrageInFastOnPhone() = barrage("fight-barrage-fast-phone", fast = true)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun barrageInFastOnPhoneSideways() = barrage("fight-barrage-fast-phone-sideways", fast = true)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun raidOnPhone() = barrage("fight-raid-phone", raid = true)
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun raidOnPhoneLargeText() = barrage("fight-raid-phone-large-text", raid = true)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun raidOnPhoneSideways() = barrage("fight-raid-phone-sideways", raid = true)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun raidOnTablet() = barrage("fight-raid-tablet", raid = true)
+
+    /** A die that counts three hits, and an answer that the Mentak flagship speaks against. */
+    private fun forbidden(name: String) {
+        val matchup = Matchup(
+            attacker = Party(faction = FactionId("mentak"), counts = mapOf(UnitType.Flagship to 1), bonus = 5),
+            defender = Party(
+                faction = FactionId("jolnar"),
+                counts = mapOf(
+                    UnitType.Flagship to 1,
+                    UnitType.Dreadnought to 3,
+                ),
+            ),
+        )
+        val fight = (0L..5_000L).firstNotNullOf { seed ->
+            matchup.fight(CATALOG, seed)?.roll()?.roll()?.takeIf {
+                it.salvos.last().dice.any { die -> die.worth > 2 } && it.salvos.first().hits == 2
+            }
+        }
+        course = Course(fight.take(fight.suggestion()))
+        show()
+        repeat(2) { compose.tapDescribed("Defender Dreadnought I #1") }
+        compose.tapDescribed("Defender Dreadnought I #2")
+        compose.shoot(name)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun forbiddenOnPhone() = forbidden("fight-anyway-phone")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun forbiddenOnPhoneSideways() = forbidden("fight-anyway-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun forbiddenOnTablet() = forbidden("fight-anyway-tablet")
+
     private fun sheet(name: String) {
         sustained()
         show()
@@ -193,7 +301,7 @@ class FightShots {
         sustained()
         show()
         compose.tapAsShown("Play a card")
-        compose.tapAsShown("Defender: Dreadnought I 1")
+        compose.tapAsShown("Defender: Dreadnought I #1")
         compose.shoot(name)
     }
 

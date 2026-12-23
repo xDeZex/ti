@@ -40,6 +40,7 @@ import orrery.app.ui.design.ToggleChip
 import orrery.app.ui.design.tappable
 import orrery.app.ui.design.tile
 import orrery.app.ui.design.touchTarget
+import orrery.catalog.RollType
 import orrery.catalog.UnitType
 import orrery.catalog.label
 import orrery.combat.DirectHitTarget
@@ -68,7 +69,7 @@ internal fun CardSheet(fight: Fight, onPlay: (FightCommand.Play) -> Unit, onClos
     var chosen by remember { mutableStateOf(Play.Reroll(by, emptySet())) }
     var advised by remember { mutableStateOf<FightCommand.Play?>(null) }
     val play = { play: Play ->
-        val command = FightCommand.Play(fight.round, fight.plays.size, by, play)
+        val command = fight.playing(by, play)
         if (fight.advice(command).isEmpty()) onPlay(command) else advised = command
     }
     val doubtful = advised
@@ -102,7 +103,9 @@ internal fun CardSheet(fight: Fight, onPlay: (FightCommand.Play) -> Unit, onClos
         val targets = fight.directHitOn(by.enemy)
         if (targets.isNotEmpty()) DirectHits(fight, by.enemy, targets, play)
         val rolls = @Composable { Rolls(fight, by, play) }
-        val rollsFirst = fight.salvos.none { it.round == fight.round }
+        val rollsFirst = fight.step is FightStep.Roll && fight.salvos.none {
+            it.round == fight.round && it.roll == fight.rollType
+        }
         if (rollsFirst) rolls()
         Hits(fight, by, play)
         Dice(fight, by, chosen) {
@@ -154,7 +157,11 @@ private fun DirectHits(fight: Fight, on: Side, targets: List<DirectHitTarget>, o
     }
 
 @Composable
-private fun Hits(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section("Hits") {
+private fun Hits(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section(
+    "Hits" + fight.past()?.let {
+        " of $it"
+    }.orEmpty(),
+) {
     var shipsFirst by remember { mutableStateOf(false) }
     val most = fight.cancellable(by)
     if (most == 0) {
@@ -179,15 +186,20 @@ private fun Hits(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section("Hits
 }
 
 @Composable
-private fun Rolls(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section("Rolls in round ${fight.round}") {
-    val kinds = fight.standingSquads(by).filter { it.card.combat != null }.map { it.card.type }.distinct()
+private fun Rolls(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section(
+    if (fight.rollType == RollType.AntiFighterBarrage) "Barrage rolls" else "Rolls in round ${fight.round}",
+) {
+    val roll = fight.rollType
+    val barrage = roll == RollType.AntiFighterBarrage
+    val kinds = fight.toRoll(by, roll).map { it.card.type }.distinct()
     var only by remember(by) { mutableStateOf<UnitType?>(null) }
     var lasting by remember { mutableStateOf(false) }
     val amounts = listOf(1, 2, 3, -1)
-    val whose = only?.let { "${by.the}'s ${it.label.lowercase()} rolls" } ?: "${by.the}'s rolls"
+    val rolls = if (barrage) "barrage rolls" else "rolls"
+    val whose = only?.let { "${by.the}'s ${it.label.lowercase()} $rolls" } ?: "${by.the}'s $rolls"
     Amounts("On $whose", amounts.map(::signed)) {
         val ships = only?.let(Rollers::OfType) ?: Rollers.All
-        onPlay(Play.Bonus(by, amounts[it], ships = ships, wholeBattle = lasting))
+        onPlay(Play.Bonus(by, amounts[it], setOf(roll), ships, wholeBattle = lasting && !barrage))
     }
     if (kinds.size > 1) {
         Padded {
@@ -200,8 +212,13 @@ private fun Rolls(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section("Rol
             }
         }
     }
-    SwitchRow("In every later round too", lasting, { lasting = it })
+    // A barrage comes once.
+    if (!barrage) SwitchRow("In every later round too", lasting, { lasting = it })
 }
+
+/** What the dice on the table were for, and so the hits, when that is over: a change to them leads back to it. */
+private fun Fight.past(): String? =
+    Side.entries.firstNotNullOfOrNull(::changeable)?.let { if (ending == null) it.origin(round, rollType) else null }
 
 /** The dice on the table that can still change, those of whoever plays first. Those of one side are chosen at a time. */
 @Composable
@@ -212,7 +229,7 @@ private fun Dice(fight: Fight, by: Side, chosen: Play.Reroll, onChoose: (Play.Re
     }
     lying.forEach { salvo ->
         val on = salvo.side
-        Section("${on.label}: dice to roll again") {
+        Section("${on.label}: dice${fight.past()?.let { " of $it" }.orEmpty()} to roll again") {
             Padded {
                 Lying(salvo, if (chosen.on == on) chosen.dice else emptySet()) { place ->
                     val dice = if (chosen.on == on) chosen.dice else emptySet()
@@ -246,7 +263,11 @@ private fun Lying(salvo: Salvo, chosen: Set<Int>, onTap: (Int) -> Unit) = FlowRo
                             .tile(on)
                             .selectable(on, role = Role.Checkbox) { onTap(die.place) }
                             .semantics {
-                                val result = if (rolled.hits) "hit" else "miss"
+                                val result = when (rolled.worth) {
+                                    0 -> "miss"
+                                    1 -> "hit"
+                                    else -> hitsText(rolled.worth)
+                                }
                                 contentDescription =
                                     "${salvo.side.label} ${group.name} die ${index + 1}: ${rolled.face}, $result"
                             }
@@ -256,7 +277,7 @@ private fun Lying(salvo: Salvo, chosen: Set<Int>, onTap: (Int) -> Unit) = FlowRo
                         Box(
                             // What it shows is its label.
                             Modifier.size(40.dp).semantics { text = AnnotatedString("${rolled.face}") }
-                                .die(numerals, colors, rolled.hits, rolled.rerolled) {
+                                .die(numerals, colors, rolled.worth, rolled.rerolled) {
                                     DiePose(rolled.face, landed = true)
                                 },
                         )

@@ -19,19 +19,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.dim
+import orrery.catalog.RollType
 import orrery.combat.Fight
 import orrery.combat.Salvo
 import orrery.combat.Side
 
 /**
  * The [Arena] where it stands beside the ships and the dock, in a window too low to stand above them: the round or how
- * it ended, and below it what was rolled, which has the rest of the height and never scrolls.
+ * it ended, and below it what was rolled, which has the rest of the height and never scrolls. [fight] is the battle as
+ * it may be shown by now.
  */
 @Composable
 internal fun SidewaysArena(
     course: Course,
+    fight: Fight,
     moment: Moment,
-    played: Played?,
+    told: String?,
+    asked: Side?,
     salvos: Map<Side, Salvo?>,
     tumbles: Map<Side, Tumble>,
     shaken: Side?,
@@ -44,17 +48,25 @@ internal fun SidewaysArena(
     } else {
         Head(course, moment, onFast)
     }
-    if (played != null) Told(played)
+    if (told != null) Told(told)
     if (course.showsDice(moment)) {
         if (course.fast) {
             HitCounts(course)
         } else {
-            val open = shaken ?: played?.dice
+            val open = shaken ?: asked
                 // The dice that did it to them.
                 ?: (moment as? Moment.Hit)?.side?.enemy
-                ?: Side.entries.lastOrNull { salvos.getValue(it) != null }
-                ?: Side.Attacker
-            OpenDice(course.now, open, salvos, tumbles, shaken, course.round(moment), Modifier.weight(1f))
+                ?: fight.lastToRoll(salvos)
+            OpenDice(
+                fight,
+                open,
+                salvos,
+                tumbles,
+                shaken,
+                course.round(moment),
+                course.roll(moment),
+                Modifier.weight(1f),
+            )
         }
     }
 }
@@ -68,6 +80,7 @@ private fun OpenDice(
     tumbles: Map<Side, Tumble>,
     shaken: Side?,
     round: Int,
+    roll: RollType,
     modifier: Modifier,
 ) = Column(modifier.fillMaxWidth()) {
     val ground = MaterialTheme.colorScheme.surfaceContainerLow
@@ -79,12 +92,12 @@ private fun OpenDice(
             Tab(
                 side = side,
                 result = if (salvo == null) {
-                    dice(fight.dice(side).size)
+                    fight.toCome(side)
                 } else {
                     hitsText(hitsSoFar(salvo, tumbles.getValue(side)))
                 },
                 note = listOfNotNull(
-                    salvo?.round.takeIf { it != round }?.let { "round $it" },
+                    salvo?.origin(round, roll),
                     fight.changesToHits(side).takeIf { salvo != null && tumbles.getValue(side).settled },
                 ).joinToString(" · "),
                 open = side == open,

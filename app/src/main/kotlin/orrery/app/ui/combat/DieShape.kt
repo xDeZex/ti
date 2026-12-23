@@ -28,8 +28,15 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import orrery.app.ui.design.dim
 
-/** The numerals 1 to 10, measured once for every die of a lane. They grow with the die, not with the font scale. */
-internal class DieNumerals(val large: List<TextLayoutResult>, val small: List<TextLayoutResult>)
+/**
+ * The numerals 1 to 10, measured once for every die of a lane, and "×1" to "×10" for the [times] that a die counts. They
+ * grow with the die, not with the font scale.
+ */
+internal class DieNumerals(
+    val large: List<TextLayoutResult>,
+    val small: List<TextLayoutResult>,
+    val times: List<TextLayoutResult>,
+)
 
 @Composable
 internal fun rememberDieNumerals(size: Dp): DieNumerals {
@@ -40,13 +47,19 @@ internal fun rememberDieNumerals(size: Dp): DieNumerals {
         DieNumerals(
             measurer.numerals(style, density, size * 0.54f),
             measurer.numerals(style, density, firstFaceSize(size) * 0.76f),
+            measurer.numerals(style, density, firstFaceSize(size) * 0.76f, "×"),
         )
     }
 }
 
-private fun TextMeasurer.numerals(style: TextStyle, density: Density, height: Dp): List<TextLayoutResult> {
+private fun TextMeasurer.numerals(
+    style: TextStyle,
+    density: Density,
+    height: Dp,
+    sign: String = "",
+): List<TextLayoutResult> {
     val font = with(density) { height.toSp() }
-    return (1..10).map { measure("$it", style.copy(fontSize = font, lineHeight = font), density = density) }
+    return (1..FACES).map { measure("$sign$it", style.copy(fontSize = font, lineHeight = font), density = density) }
 }
 
 /** Readable, but on a small die not so large that it hides it. */
@@ -54,16 +67,18 @@ private fun firstFaceSize(die: Dp) = max(die * 0.42f, min(16.dp, die * 0.6f))
 
 /**
  * A ten-sided die as [pose] says at the moment of drawing. Landed, a hit is full of light and a miss only an outline;
- * [rerolled] is the face it showed first, small at its corner.
+ * [rerolled] is the face it showed first, small at its upper corner; where it is [worth] more than one hit, the lower
+ * corner says how many.
  */
 internal fun Modifier.die(
     numerals: DieNumerals,
     colors: ColorScheme,
-    hit: Boolean = false,
+    worth: Int = 0,
     rerolled: Int? = null,
     pose: () -> DiePose,
 ): Modifier = drawWithCache {
     val shape = DieShape(size)
+    val hit = worth > 0
     val first = firstFaceSize(size.width.toDp()).toPx()
     onDrawBehind {
         val now = pose()
@@ -91,6 +106,12 @@ internal fun Modifier.die(
             drawCircle(colors.outline, first / 2, at, style = Stroke(1.dp.toPx()))
             numeral(numerals.small[rerolled - 1], at, colors.onSurface)
         }
+        if (now.landed && worth > 1) {
+            val at = Offset(size.width * 0.92f, size.height * 0.9f)
+            drawCircle(colors.background, first * 0.62f, at)
+            drawCircle(colors.onSurface, first * 0.62f, at, style = Stroke(1.dp.toPx()))
+            numeral(numerals.times[minOf(worth, FACES) - 1], at, colors.onSurface)
+        }
     }
 }
 
@@ -99,6 +120,8 @@ private fun DrawScope.numeral(text: TextLayoutResult, at: Offset, color: Color) 
     val figure = text.layoutInput.style.fontSize.toPx() * FIGURE_HEIGHT
     drawText(text, color, Offset(at.x - text.size.width / 2f, at.y + figure / 2 - text.firstBaseline))
 }
+
+private const val FACES = 10
 
 /** Of Barlow Condensed's figures, in parts of the font size. */
 private const val FIGURE_HEIGHT = 0.7f

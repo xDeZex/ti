@@ -1,6 +1,8 @@
 package orrery.app.ui.combat
 
+import orrery.catalog.RollType
 import orrery.catalog.label
+import orrery.combat.Aftermath
 import orrery.combat.Fight
 import orrery.combat.FightAdvice
 import orrery.combat.FightCommand
@@ -63,6 +65,76 @@ internal class Played(val before: Fight, private val now: Fight, private val com
         exchange.replies.count { it is Reply.Took && it.side == side && !it.directHit }
 }
 
+/** What the last act led to: a card and what came of it, and what followed by itself. */
+internal fun Course.told(): String? =
+    (listOfNotNull(played()?.told()) + followed().map { "$it." }).joinToString(" ").ifEmpty { null }
+
+/** What the last act brought about without anyone's word. In fast mode one act goes through many states. */
+private fun Course.followed(): List<String> {
+    val states = lastStates()
+    return if (states.size == 1) {
+        states.single().following()
+    } else {
+        states.zipWithNext { before, after ->
+            val known = if (before.exchange.firstSalvo == after.exchange.firstSalvo) before.following() else emptyList()
+            after.following() - known.toSet()
+        }.flatten()
+    }
+}
+
+/** All that has followed the dice on the table by itself. */
+private fun Fight.following(): List<String> {
+    val replies = exchange.replies.filterIsInstance<Reply.Followed>()
+    return Side.entries.flatMap(::barrageOn) +
+        replies.mapNotNull { reply ->
+            val ships = named(reply.side, reply.ships)
+            when (reply.effect) {
+                Aftermath.Repair -> "${reply.side.label} repairs $ships"
+                Aftermath.SelfRepair -> "$ships of ${reply.side.the} repairs itself"
+                Aftermath.Barrage, Aftermath.Raid, Aftermath.Explosion -> null
+            }
+        } +
+        listOfNotNull(
+            "The ship that was lost takes every other ship with it"
+                .takeIf { replies.any { it.effect == Aftermath.Explosion } },
+        )
+}
+
+/** What the barrage against [side] came to, once it has: its fighters go first, and hits that find no ship are lost. */
+private fun Fight.barrageOn(side: Side): List<String> {
+    val salvo = changeable(side.enemy)?.takeIf { it.roll == RollType.AntiFighterBarrage } ?: return emptyList()
+    val pending = steps.any {
+        (it is FightStep.Roll && it.roll == RollType.AntiFighterBarrage) ||
+            (it is FightStep.Settle && it.effect == Aftermath.Barrage)
+    }
+    if (pending) return emptyList()
+    val hits = exchange.replies.filterIsInstance<Reply.Played>().filter { it.side == side }.map { it.play }
+        .filterIsInstance<Play.CancelHits>().fold(salvo.hits) { left, play -> maxOf(left - play.hits, 0) }
+
+    fun gone(effect: Aftermath) = exchange.replies.filterIsInstance<Reply.Followed>()
+        .filter { it.side == side && it.effect == effect }.flatMap { it.ships }.toSet()
+    val fighters = gone(Aftermath.Barrage)
+    val damaged = gone(Aftermath.Raid)
+    val left = hits - fighters.size - damaged.size
+    val raids = steps.any { it is FightStep.Choose && it.effect == Aftermath.Raid && it.on == side }
+    return listOfNotNull(
+        when {
+            hits == 0 -> "${side.enemy.the.capital()}'s barrage does not hit"
+            fighters.isEmpty() -> "${side.enemy.the.capital()}'s barrage finds no fighter"
+            else -> "${side.label} loses ${fightersText(fighters.size)} to the barrage"
+        },
+        "The barrage damages ${named(side, damaged)} of ${side.the}".takeIf { damaged.isNotEmpty() },
+        when {
+            left <= 0 || raids -> null
+            left == hits -> if (hits == 1) "Its hit is lost" else "Its $hits hits are lost"
+            left == 1 -> "The hit left over is lost"
+            else -> "The $left hits left over are lost"
+        },
+    )
+}
+
+private fun fightersText(count: Int) = if (count == 1) "1 fighter" else "$count fighters"
+
 internal fun Course.played(): Played? {
     if (!canStepBack) return null
     val before = stepBack().now
@@ -75,12 +147,18 @@ internal fun Fight.told(play: Play): String {
     val on = play.on
     return when (play) {
         is Play.Bonus -> {
+            val barrage = RollType.AntiFighterBarrage in play.rolls
+            val rolls = if (barrage) "barrage rolls" else "rolls"
             val whom = when (val ships = play.ships) {
-                Rollers.All -> "${on.the}'s rolls"
-                is Rollers.OfType -> "${on.the}'s ${ships.unit.label.lowercase()} rolls"
-                is Rollers.One -> "the rolls of ${named(on, setOf(ships.ship))}"
+                Rollers.All -> "${on.the}'s $rolls"
+                is Rollers.OfType -> "${on.the}'s ${ships.unit.label.lowercase()} $rolls"
+                is Rollers.One -> "the $rolls of ${named(on, setOf(ships.ship))}"
             }
-            "${signed(play.amount)} on $whom in " + if (play.wholeBattle) "every round from now on" else "round $round"
+            "${signed(play.amount)} on $whom" + when {
+                barrage -> ""
+                play.wholeBattle -> " in every round from now on"
+                else -> " in round $round"
+            }
         }
 
         is Play.Reroll -> "${on.label} rolls ${dice(play.dice.size)} again"
@@ -111,7 +189,7 @@ internal fun Fight.told(play: Play): String {
     }
 }
 
-private fun String.capital() = replaceFirstChar { it.uppercase() }
+internal fun String.capital() = replaceFirstChar { it.uppercase() }
 
 internal fun signed(amount: Int) = if (amount < 0) "−${-amount}" else "+$amount"
 
@@ -119,9 +197,9 @@ private fun Fight.named(side: Side, ships: Set<Int>): String = squads(side).flat
     squad.ships.filter { it.id in ships }.map(squad::nameOf)
 }.joinToString()
 
-/** Its number is the one it has on its tile. */
+/** Its number has a sign of its own, since a card's name can end in one: "Dreadnought I #2". */
 internal fun Squad.nameOf(ship: Ship): String =
-    if (ships.size == 1) card.name else "${card.name} ${ships.indexOfFirst { it.id == ship.id } + 1}"
+    if (ships.size == 1) card.name else "${card.name} #${ships.indexOfFirst { it.id == ship.id } + 1}"
 
 /** What was done to the hits that [side] rolled, once its dice were counted: "2 cancelled, 1 added". */
 internal fun Fight.changesToHits(side: Side): String? {

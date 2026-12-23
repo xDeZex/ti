@@ -16,12 +16,18 @@ import orrery.combat.Side
 
 /** What the table looks at, and so what the dock offers. */
 internal sealed interface Moment {
-    data class Ready(val side: Side, val roll: RollType) : Moment
+    data class Ready(val due: FightStep.Roll) : Moment {
+        val side: Side get() = due.side
+        val roll: RollType get() = due.roll
+    }
 
     /** The dice of [side] have not come to rest. What they lead to must not show anywhere yet. */
     data class Rolling(val side: Side) : Moment
 
-    data class Hit(val side: Side, val hits: Int) : Moment
+    data class Hit(val due: FightStep.TakeHits) : Moment {
+        val side: Side get() = due.side
+        val hits: Int get() = due.hits
+    }
 
     /** The owner of an ability says which ships it works on. */
     data class Choose(val due: FightStep.Choose) : Moment
@@ -77,11 +83,16 @@ data class Course internal constructor(
 
     /** What is left of the round's rolls, as one act. */
     fun rollRound(): Course = act(
-        *now.steps.filterIsInstance<FightStep.Roll>().map { FightCommand.Roll(now.round, it.side, it.roll) }
-            .toTypedArray(),
+        *now.steps.filterIsInstance<FightStep.Roll>().map(now::rolling).toTypedArray(),
     )
 
     fun stepBack(): Course = if (canStepBack) copy(acts = acts.dropLast(1), forward = false) else this
+
+    /** What the last act led through, from the state before it to [now], which stands alone where nothing led to it. */
+    internal fun lastStates(): List<Fight> = when (val last = acts.lastOrNull()) {
+        is CourseAct.Commands -> last.commands.runningFold(stepBack().now, Fight::perform)
+        is CourseAct.StartOver, null -> listOf(now)
+    }
 
     /** The same fleets again. What was fought is a step back away. */
     fun again(seed: Long): Course = then(CourseAct.StartOver(seed))
@@ -115,14 +126,18 @@ data class Course internal constructor(
             ending != null -> Moment.Over(ending)
 
             else -> when (val step = checkNotNull(now.step)) {
-                is FightStep.TakeHits -> Moment.Hit(step.side, step.hits)
-                is FightStep.Roll -> Moment.Ready(step.side, step.roll)
+                is FightStep.TakeHits -> Moment.Hit(step)
+                is FightStep.Roll -> Moment.Ready(step)
                 is FightStep.Choose -> Moment.Choose(step)
                 is FightStep.Settle -> error("What follows by itself is never waited for: ${step.effect}")
                 is FightStep.Window -> error("A window is never waited for: ${step.window}")
             }
         }
     }
+
+    /** What is rolled at this [moment], or was last. */
+    internal fun roll(moment: Moment): RollType =
+        (moment as? Moment.Ready)?.roll ?: now.salvos.lastOrNull()?.roll ?: RollType.Combat
 
     /** The round to be named at this [moment]: the one of the dice while they tumble, though the battle is ahead. */
     internal fun round(moment: Moment): Int = if (moment is Moment.Rolling) now.salvos.last().round else now.round

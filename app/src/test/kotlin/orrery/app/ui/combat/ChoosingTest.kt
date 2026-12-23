@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -48,11 +49,10 @@ class ChoosingTest {
         compose.setContent {
             StillTheme { FightScreen(CATALOG, course, { course = it }, seed = { 99 }, onDone = {}, onBack = {}) }
         }
-        compose.onNodeWithText("Attacker chooses").assertExists()
-        // The section and the button say the same.
+        compose.onNodeWithText("Attacker: 1 ship to repair").assertExists()
         compose.onNode(isRepairButton()).assertIsNotEnabled()
-        compose.onNodeWithText("Dreadnought I 1").performScrollTo().performClick()
-        compose.onNodeWithText("Dreadnought I 2").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Attacker Dreadnought I #1").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Attacker Dreadnought I #2").performScrollTo().performClick()
         compose.onNode(isRepairButton()).performClick()
         val now = compose.runOnIdle { course.now }
         assertEquals(2, now.round)

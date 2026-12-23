@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -29,6 +28,7 @@ import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.Segments
 import orrery.app.ui.design.StageTitle
 import orrery.app.ui.design.grouped
+import orrery.catalog.RollType
 import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.Salvo
@@ -36,31 +36,31 @@ import orrery.combat.Side
 import orrery.combat.Squad
 
 /**
- * The round or how it all ended, the card just [played], and what was rolled: the dice in their [lanes], or their result
- * alone.
+ * The round or how it all ended, what the last act led to as [told], and what was rolled: the dice in their [lanes], or
+ * their result alone.
  */
 @Composable
 internal fun Arena(
     course: Course,
     moment: Moment,
-    played: Played?,
+    told: String?,
     onFast: (Boolean) -> Unit,
     lanes: @Composable () -> Unit,
 ) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     if (moment is Moment.Over) Outcome(course.now, moment.ending) else Head(course, moment, onFast)
-    if (played != null) Told(played)
+    if (told != null) Told(told)
     if (course.showsDice(moment)) {
         if (course.fast) HitCounts(course) else lanes()
     }
 }
 
-/** What the last card did. It stays until the next act, for whoever looked away. */
+/** What the last card did, and what followed by itself. It stays until the next act, for whoever looked away. */
 @Composable
-internal fun Told(played: Played) {
+internal fun Told(text: String) {
     val style = MaterialTheme.typography.bodyLarge
     val low = LocalLow.current
     Text(
-        remember(played) { played.told() },
+        text,
         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         // Where the height is short it leaves the dice what it can.
         autoSize = if (low) TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp) else null,
@@ -100,6 +100,9 @@ private fun Round(course: Course, moment: Moment) = Column {
         Modifier.semantics { heading() },
         style = MaterialTheme.typography.run { if (LocalLow.current) titleLarge else headlineMedium },
     )
+    if (course.roll(moment) == RollType.AntiFighterBarrage) {
+        Text("Anti-fighter barrage", style = MaterialTheme.typography.bodyMedium)
+    }
     val leaves = course.now.retreating
     if (leaves != null && !course.now.canAnnounce) {
         Text("${leaves.label} retreats after it", style = MaterialTheme.typography.bodyMedium)
@@ -117,7 +120,11 @@ private fun RowScope.HitCount(side: Side, salvo: Salvo?, changes: String?) = Sur
     shape = MaterialTheme.shapes.medium,
     color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
-    val round = salvo?.let { "${if (it.hits == 1) "hit" else "hits"} in round ${it.round}" } ?: "not rolled yet"
+    val round =
+        salvo?.let {
+            "${if (it.hits == 1) "hit" else "hits"} in ${if (it.roll == RollType.AntiFighterBarrage) "the barrage" else "round ${it.round}"}"
+        }
+            ?: "not rolled yet"
     Column(
         Modifier.padding(if (LocalLow.current) 8.dp else 12.dp).clearAndSetSemantics {
             contentDescription =

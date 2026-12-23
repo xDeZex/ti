@@ -46,7 +46,7 @@ class SidewaysTest {
 
     private fun outside(matchup: Matchup) {
         course = (0L..5_000L).firstNotNullOf { seed ->
-            matchup.fight(CATALOG, seed)?.takeIf { it.roll().roll().step is FightStep.TakeHits }
+            matchup.fight(CATALOG, seed)?.takeIf { it.rollAll().step is FightStep.TakeHits }
         }.let(::Course)
         compose.setContent {
             StillTheme {
@@ -64,7 +64,8 @@ class SidewaysTest {
 
     /** The tab of [side], with how many dice it has or how many hit. */
     private fun result(side: Side) = compose.onNode(
-        hasText(side.label) and (hasText("dice", substring = true) or hasText("hit", substring = true)) and
+        hasText(side.label) and
+            (hasText("dice", substring = true) or hasText("hit", substring = true) or hasText("no barrage")) and
             !hasClickAction() and !hasText(":", substring = true),
     )
 
@@ -87,11 +88,25 @@ class SidewaysTest {
         button("Take ").assertInReach().performClick()
     }
 
+    /** Only one side of the large battle has one. */
+    private fun rollBarrage(): Boolean {
+        if (!shows("barrage dice")) return false
+        compose.onNodeWithText("Anti-fighter barrage").assertIsDisplayed()
+        Side.entries.forEach { result(it).assertWhole() }
+        lane("To roll").assertIsDisplayed()
+        button("barrage dice").assertInReach().performClick()
+        // What came of it.
+        assertTrue(shows("barrage"))
+        return true
+    }
+
     private fun fightItOut() {
+        val barrage = rollBarrage()
         button("Attacker rolls").assertInReach()
         button("Play a card").assertInReach()
         Side.entries.forEach { result(it).assertWhole() }
-        lane("To roll").assertIsDisplayed()
+        // The dice of a barrage lie until the next roll.
+        if (!barrage) lane("To roll").assertIsDisplayed()
 
         compose.mainClock.autoAdvance = false
         button("Attacker rolls").performClick()
@@ -167,18 +182,20 @@ class SidewaysTest {
     @Test
     fun `the ships of the next to lose some are shown from the top`() {
         outside(LargeFleets)
+        rollBarrage()
         button("Attacker rolls").performClick()
         button("Defender rolls").performClick()
-        compose.onNodeWithContentDescription("Attacker Fighter I 9").performScrollTo()
+        compose.onNodeWithContentDescription("Attacker Fighter I #9").performScrollTo()
         button("Suggest").performClick()
         button("Take ").performClick()
         assertTrue(shows("Defender: "))
-        compose.onNodeWithContentDescription("Defender Dreadnought I 1").assertInReach()
+        compose.onNodeWithContentDescription("Defender Dreadnought I #1").assertInReach()
     }
 
     @Test
     fun `the dice that lie open are those that hit`() {
         outside(LargeFleets)
+        rollBarrage()
         button("Attacker rolls").performClick()
         button("Defender rolls").performClick()
         compose.onNodeWithContentDescription("Carrier: ", substring = true).assertIsDisplayed()

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.dim
+import orrery.catalog.RollType
 import orrery.combat.Fight
 import orrery.combat.Salvo
 import orrery.combat.Side
@@ -35,6 +36,7 @@ private const val MANY = 12
  * @param asked the side whose dice are to lie open whatever else is on the table, since they are in play now
  * @param shaken the side whose dice are in the hand
  * @param round what the table calls the present; older dice say when they were thrown
+ * @param roll what is rolled at present; dice of another kind say so
  * @param highest what the dice of one side may take of the height; beyond it they scroll
  */
 @Composable
@@ -45,13 +47,14 @@ internal fun Lanes(
     asked: Side?,
     shaken: Side?,
     round: Int,
+    roll: RollType,
     taking: Boolean,
     highest: Dp,
 ) {
     val open = when {
         LocalExpanded.current -> Side.entries
 
-        else -> listOf(shaken ?: asked ?: Side.entries.lastOrNull { salvos.getValue(it) != null } ?: Side.Attacker)
+        else -> listOf(shaken ?: asked ?: fight.lastToRoll(salvos))
             .filterNot { taking && salvos.getValue(it)?.dice.orEmpty().size > MANY && tumbles.getValue(it).settled }
     }
     BothSides(gap = 8.dp) { side, modifier ->
@@ -64,12 +67,12 @@ internal fun Lanes(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
-                val result = if (salvo == null) dice(waiting.size) else hitsText(salvo.hits).takeIf { tumble.settled }
+                val result = if (salvo == null) fight.toCome(side) else hitsText(salvo.hits).takeIf { tumble.settled }
                 val changes = fight.changesToHits(side).takeIf { salvo != null && tumble.settled }
                 Title(
                     side,
                     listOfNotNull(
-                        salvo?.round.takeIf { it != round }?.let { "from round $it" },
+                        salvo?.origin(round, roll)?.let { "from $it" },
                         changes.takeIf { side !in open },
                     ).joinToString(" · "),
                     result.takeIf { side !in open },
@@ -85,6 +88,23 @@ internal fun Lanes(
             }
         }
     }
+}
+
+/** Whose dice came down last, or before any has whoever begins. */
+internal fun Fight.lastToRoll(salvos: Map<Side, Salvo?>): Side = Side.entries.lastOrNull { salvos.getValue(it) != null }
+    ?: Side.entries.firstOrNull { dice(it).isNotEmpty() } ?: Side.Attacker
+
+/** What [side] has to roll. Not every side has a barrage. */
+internal fun Fight.toCome(side: Side): String {
+    val count = dice(side).size
+    return if (count == 0 && rollType == RollType.AntiFighterBarrage) "no barrage" else dice(count)
+}
+
+/** Where dice are from that are not of this [round] and [roll]. */
+internal fun Salvo.origin(round: Int, roll: RollType): String? = when {
+    this.round != round -> "round ${this.round}"
+    this.roll != roll -> "the barrage"
+    else -> null
 }
 
 @Composable
