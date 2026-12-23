@@ -19,7 +19,9 @@ import orrery.game.setup.defaultSeats
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.CATALOG
+import orrery.testkit.EDGE_GAME
 import orrery.testkit.Script
+import orrery.testkit.breakthrough
 import orrery.testkit.tech
 
 private val WELLON = PlanetId("wellon")
@@ -65,6 +67,42 @@ class ResearchTest {
 
         play.tech(ANNA, "dxa")
         assertEquals(true, play.option("hm")?.now)
+    }
+
+    @Test
+    fun `Jol-Nar skips one prerequisite, but none of a unit upgrade`() {
+        val play = playing("jolnar")
+        // They start with one yellow technology, and Transit Diodes needs two.
+        assertEquals(true, play.option("td")?.now)
+        assertEquals(emptyList(), play.advice("td"))
+        assertEquals(false, play.option("ws")?.now)
+    }
+
+    @Test
+    fun `a breakthrough's synergy lets one of its colours count as the other`() {
+        val play = playing("hacan", EDGE_GAME)
+        assertEquals(false, play.option("md")?.now)
+
+        play.breakthrough(ANNA)
+        // Their one yellow technology covers one red.
+        assertEquals(true, play.option("md")?.now)
+        assertEquals(emptyList(), play.advice("md"))
+    }
+
+    @Test
+    fun `AI Development Algorithm skips one prerequisite of a unit upgrade`() {
+        val play = playing("naaz", BASE_GAME.copy(pok = true))
+        assertEquals(true, play.option("ff2")?.now)
+        assertEquals(emptyList(), play.advice("ff2"))
+    }
+
+    @Test
+    fun `Psychoarchaeology uses the specialty of an exhausted planet, without exhausting`() {
+        val play = playing("naaz", BASE_GAME.copy(pok = true))
+        play.act { gainPlanet(ANNA, WELLON) }
+        assertEquals(true, play.option("gls")?.now)
+        assertEquals(emptyList(), play.option("gls")?.exhaust)
+        assertEquals(emptyList(), play.advice("gls"))
     }
 
     @Test

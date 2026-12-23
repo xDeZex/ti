@@ -3,14 +3,19 @@ package orrery.game.sheet
 import orrery.catalog.FactionId
 import orrery.catalog.Planet
 import orrery.catalog.TechColor
+import orrery.catalog.TechId
 import orrery.catalog.TechSpecialty
 import orrery.catalog.Technology
 import orrery.game.SeatId
 import orrery.game.event.TechGained
+import orrery.game.frontier.breakthrough
+import orrery.game.frontier.hasBreakthrough
 import orrery.game.log.Advice
 import orrery.game.log.GameState
 
 private val Nekro = FactionId("nekro")
+private val Psychoarchaeology = TechId("pa")
+private val AiDevelopmentAlgorithm = TechId("aida")
 
 /**
  * One technology a seat does not own.
@@ -54,22 +59,53 @@ internal fun GameState.adviseTech(event: TechGained): List<Advice> {
 }
 
 private fun GameState.researchOption(seat: SeatId, tech: Technology): ResearchOption {
-    val owned = ownedTechs(seat).groupingBy { setup.ruleset.technology(it)?.color }.eachCount()
-    var lacking = tech.needs().mapValues { (color, count) -> count - (owned[color] ?: 0) }.filterValues { it > 0 }
+    val owned = ownedTechs(seat)
+    val needs = tech.needs()
+    // The two colours of a synergy count as one, under the name of the one this technology asks for more.
+    val synergy = synergyOf(seat).sortedByDescending { needs[it] }
+    fun counted(color: TechColor?) = if (color in synergy) synergy.first() else color
+
+    // Psychoarchaeology gives every specialty for good, so that there is nothing to exhaust.
+    val psychoarchaeology = Psychoarchaeology in owned
+    val planets = planetsOf(seat)
+    val standing = planets.filter { psychoarchaeology }.flatMap { it.planet.colors() }
+    val have = (owned.map { setup.ruleset.technology(it)?.color } + standing).groupingBy(::counted).eachCount()
+
+    var lacking = needs.entries.groupBy({ counted(it.key)!! }, { it.value })
+        .mapValues { (color, counts) -> counts.sum() - (have[color] ?: 0) }
+        .filterValues { it > 0 }
+    val skips = skips(seat, tech, owned)
 
     // Each specialty pays one prerequisite; take the planet that pays the most until none helps.
-    val ready = planetsOf(seat).filterNot { it.exhausted }.map { it.planet }.toMutableList()
+    val ready = planets.filterNot { it.exhausted || psychoarchaeology }.map { it.planet }.toMutableList()
     val exhaust = mutableListOf<Planet>()
-    while (lacking.isNotEmpty()) {
-        val best = ready.maxByOrNull { it.pays(lacking) }?.takeIf { it.pays(lacking) > 0 } ?: break
+    fun Planet.paying() = colors().map { counted(it)!! }
+    while (lacking.values.sum() > skips) {
+        val best = ready.maxByOrNull { pays(it.paying(), lacking) }?.takeIf { pays(it.paying(), lacking) > 0 } ?: break
         ready -= best
         exhaust += best
-        lacking = lacking.mapValues { (color, count) -> count - best.colors().count { it == color } }
+        lacking = lacking.mapValues { (color, count) -> count - best.paying().count { it == color } }
             .filterValues { it > 0 }
+    }
+    repeat(skips) {
+        val color = lacking.keys.firstOrNull() ?: return@repeat
+        lacking = (lacking + (color to lacking.getValue(color) - 1)).filterValues { it > 0 }
     }
 
     val now = lacking.isEmpty() && faction(seat)?.id != Nekro
     return ResearchOption(tech, now, if (now) exhaust else emptyList(), lacking)
+}
+
+/** The colours the seat's breakthrough links; none until the seat has it. */
+private fun GameState.synergyOf(seat: SeatId): List<TechColor> =
+    if (hasBreakthrough(seat)) breakthrough(seat)?.synergy.orEmpty().map { it.color() } else emptyList()
+
+/** How many prerequisites the seat may ignore for [tech]: Jol-Nar's Analytical, and AI Development Algorithm. */
+private fun GameState.skips(seat: SeatId, tech: Technology, owned: List<TechId>): Int {
+    val upgrade = tech.color == TechColor.UnitUpgrade
+    val analytical = !upgrade && faction(seat)?.abilities.orEmpty().any { it.id == "analytical" }
+    val algorithm = upgrade && AiDevelopmentAlgorithm in owned
+    return listOf(analytical, algorithm).count { it }
 }
 
 private fun Technology.needs(): Map<TechColor, Int> = mapOf(
@@ -79,16 +115,14 @@ private fun Technology.needs(): Map<TechColor, Int> = mapOf(
     TechColor.Yellow to prerequisites.yellow,
 )
 
-private fun Planet.colors(): List<TechColor> = techSpecialty.map {
-    when (it) {
-        TechSpecialty.Blue -> TechColor.Blue
-        TechSpecialty.Green -> TechColor.Green
-        TechSpecialty.Red -> TechColor.Red
-        TechSpecialty.Yellow -> TechColor.Yellow
-    }
+private fun TechSpecialty.color(): TechColor = when (this) {
+    TechSpecialty.Blue -> TechColor.Blue
+    TechSpecialty.Green -> TechColor.Green
+    TechSpecialty.Red -> TechColor.Red
+    TechSpecialty.Yellow -> TechColor.Yellow
 }
 
-private fun Planet.pays(lacking: Map<TechColor, Int>): Int {
-    val colors = colors()
-    return lacking.entries.sumOf { (color, count) -> minOf(count, colors.count { it == color }) }
-}
+private fun Planet.colors(): List<TechColor> = techSpecialty.map { it.color() }
+
+private fun pays(colors: List<TechColor>, lacking: Map<TechColor, Int>): Int =
+    lacking.entries.sumOf { (color, count) -> minOf(count, colors.count { it == color }) }
