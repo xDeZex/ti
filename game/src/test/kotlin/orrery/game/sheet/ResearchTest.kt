@@ -115,6 +115,18 @@ class ResearchTest {
     }
 
     @Test
+    fun `Nekro can be given a faction technology it copied from another seat`() {
+        val seats = defaultSeats(3).mapIndexed { index, seat ->
+            seat.copy(faction = listOf("nekro", "sol").getOrNull(index)?.let(::FactionId))
+        }
+        val play = Script(createGame(seats, BASE_GAME))
+
+        assertEquals(false, play.option("so2")?.now)
+        assertEquals(emptyList(), play.advice("so2"))
+        assertEquals(null, play.option("l4"))
+    }
+
+    @Test
     fun `Keleres has the older printings without Thunder's Edge`() {
         val play = playing("keleresm", BASE_GAME.copy(pok = true))
 

@@ -1,6 +1,7 @@
 package orrery.game.sheet
 
 import orrery.catalog.Faction
+import orrery.catalog.FactionId
 import orrery.catalog.Ruleset
 import orrery.catalog.TechId
 import orrery.catalog.Technology
@@ -28,17 +29,21 @@ fun GameState.ownedTechs(seat: SeatId): List<TechId> {
 
 /**
  * The technologies this seat could ever have in this game: everyone's and its faction's own, without the
- * generic unit upgrades that its own replace.
+ * generic unit upgrades that its own replace. Nekro can also copy those of the other factions at the table.
  */
 fun GameState.technologiesFor(seat: SeatId): List<Technology> {
     // By owner rather than the sheet's list, which names only the newest printings.
-    val owner = faction(seat)?.let { it.ruleFactionId ?: it.id }
-    val (own, generic) = setup.ruleset.technologies()
-        .filter { it.factionId == null || it.factionId == owner }
-        .partition { it.factionId != null }
+    val owner = techOwner(seat)
+    val copied = if (owner == Nekro) setup.seats.mapNotNull { techOwner(it.id) }.toSet() - Nekro else emptySet()
+    val (own, others) = setup.ruleset.technologies()
+        .filter { it.factionId == null || it.factionId == owner || it.factionId in copied }
+        .partition { it.factionId != null && it.factionId == owner }
     val replaced = own.mapNotNull { it.unitUpgradeOf }.toSet()
-    return generic.filterNot { it.id in replaced } + own
+    return others.filterNot { it.id in replaced } + own
 }
+
+/** The faction id the seat's own technologies go by. */
+private fun GameState.techOwner(seat: SeatId): FactionId? = faction(seat)?.let { it.ruleFactionId ?: it.id }
 
 /** The name on the card, or the id of one this game does not know. */
 fun GameState.techName(id: TechId): String = setup.ruleset.technology(id)?.name ?: id.value

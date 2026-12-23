@@ -13,7 +13,7 @@ import orrery.game.frontier.hasBreakthrough
 import orrery.game.log.Advice
 import orrery.game.log.GameState
 
-private val Nekro = FactionId("nekro")
+internal val Nekro = FactionId("nekro")
 private val Psychoarchaeology = TechId("pa")
 private val AiDevelopmentAlgorithm = TechId("aida")
 
@@ -48,10 +48,13 @@ fun GameState.researchOptions(seat: SeatId): List<ResearchOption> {
 }
 
 internal fun GameState.adviseTech(event: TechGained): List<Advice> {
+    val tech = setup.ruleset.technology(event.tech)
     if (faction(event.seat)?.id == Nekro) {
+        // Another faction's technology is one it copied, which is how it comes by those.
+        if (tech?.factionId != null && tech.factionId != Nekro) return emptyList()
         return listOf(Advice("nekro", "Nekro cannot research, so add this only if something else gave it."))
     }
-    val tech = setup.ruleset.technology(event.tech) ?: return emptyList()
+    if (tech == null) return emptyList()
     val missing = researchOption(event.seat, tech).missing
     if (missing.isEmpty()) return emptyList()
     val lacking = missing.entries.joinToString(" and ") { (color, count) -> "$count ${color.name.lowercase()}" }
