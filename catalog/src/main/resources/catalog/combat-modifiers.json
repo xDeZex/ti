@@ -1,7 +1,7 @@
 {
  "_meta": {
-  "itemCount": 189,
-  "boxCounts": {"base": 73, "codex1": 9, "codex3": 6, "codex4": 3, "pok": 52, "te": 46},
+  "itemCount": 193,
+  "boxCounts": {"base": 76, "codex1": 9, "codex3": 6, "codex4": 3, "pok": 52, "te": 47},
   "sources": [
    "AsyncTI4 data (abilities, technologies, leaders, action_cards, promissory_notes, relics, agendas, breakthroughs, galactic_events, genericcards, combat_modifiers), official sources only: https://github.com/AsyncTI4/TI4_map_generator_bot",
    "FFG Living Rules Reference 2.0 (errata and FAQ): https://images-cdn.fantasyflightgames.com/filer_public/51/55/51552c7f-c05c-445b-84bf-4b073456d008/ti10_pok_living_rules_reference_20_web.pdf",
@@ -88,7 +88,7 @@
     }
    ],
    "cost": null,
-   "summary": "Up to 2 cruisers/destroyers each roll one die against their combat value; each hit is assigned by the opponent to one of their ships.",
+   "summary": "Up to 2 cruisers/destroyers roll one die each against their combat value; the opponent assigns each hit. Not a combat roll: no combat roll modifiers or rerolls.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -214,7 +214,43 @@
     }
    ],
    "cost": null,
-   "summary": "Once per combat, after destroying an enemy unit, may gain one of that player's technologies (can change stats mid-combat).",
+   "summary": "Once per combat, after an enemy unit is destroyed, by anyone: may gain one of that player's technologies (can change stats mid-combat).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "vax",
+   "name": "Valefar Assimilator X",
+   "kind": "technology",
+   "owner": "nekro",
+   "expansion": "base",
+   "scope": "both",
+   "window": "any",
+   "effects": [
+    {
+     "op": "gainTechnology"
+    }
+   ],
+   "cost": null,
+   "summary": "Instead of gaining a technology, may put the X token on a faction technology of that player; this card has its text.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "vay",
+   "name": "Valefar Assimilator Y",
+   "kind": "technology",
+   "owner": "nekro",
+   "expansion": "base",
+   "scope": "both",
+   "window": "any",
+   "effects": [
+    {
+     "op": "gainTechnology"
+    }
+   ],
+   "cost": null,
+   "summary": "Instead of gaining a technology, may put the Y token on a faction technology of that player; this card has its text.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -363,7 +399,7 @@
    "id": "assail",
    "name": "Assail (plot card)",
    "kind": "faction_ability",
-   "owner": "firmament",
+   "owner": "obsidian",
    "expansion": "te",
    "scope": "both",
    "window": "passive",
@@ -382,7 +418,7 @@
     }
    ],
    "cost": null,
-   "summary": "Puppeted opponent: every combat and unit-ability die gets +1 (a Firmament/Obsidian plot).",
+   "summary": "Only once the Obsidian have revealed this plot: +1 on every combat and unit-ability die against a puppeted player.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -431,7 +467,7 @@
    "owner": "naalu",
    "expansion": "base",
    "scope": "space",
-   "window": "activation",
+   "window": "afterMovement",
    "effects": [
     {
      "op": "removeUnits",
@@ -439,7 +475,7 @@
     }
    ],
    "cost": null,
-   "summary": "May move ships out of an activated system before combat (1 strategy token).",
+   "summary": "After enemy ships move in: may spend a strategy token to move your ships to an adjacent system with no other player's ships.",
    "current": true,
    "inCombatCalculator": false
   },
@@ -736,7 +772,7 @@
     }
    ],
    "cost": null,
-   "summary": "May retreat to adjacent systems with no enemy ships even without own units or planets there.",
+   "summary": "May retreat to an adjacent system holding no other player's units, even without own units or planets there.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -1011,7 +1047,7 @@
     }
    ],
    "cost": null,
-   "summary": "The Vigilia planet gains Space Cannon 5 when the Keleres control it (per AsyncTI4/ti4calc; card text not checked against FFG).",
+   "summary": "While the Keleres control Mecatol Rex and hold the Custodia Vigilia card, Mecatol Rex has Space Cannon 5.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -1035,6 +1071,25 @@
    ],
    "cost": null,
    "summary": "+1 to own combat rolls this round.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "rescue",
+   "name": "Rescue",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "te",
+   "scope": "space",
+   "window": "afterMovement",
+   "effects": [
+    {
+     "op": "addUnits",
+     "value": 1
+    }
+   ],
+   "cost": null,
+   "summary": "After another player moves ships into your ships' system: may move 1 ship in from a system without your command token.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -1780,7 +1835,7 @@
     }
    ],
    "cost": null,
-   "summary": "One own non-fighter ship gains Sustain Damage plus the Nomad flagship's combat and AFB values (Memoria I: 7x2 and 8x3; Memoria II: 5x2 and 5x3) for this combat.",
+   "summary": "Not against the Nomad. One own non-fighter ship gets Sustain Damage and the Nomad flagship's combat and AFB values (Memoria I: 7x2, 8x3; II: 5x2, 5x3) for this combat.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -2237,7 +2292,7 @@
     }
    ],
    "cost": null,
-   "summary": "On declaring a retreat, up to 2 ships leave immediately.",
+   "summary": "On declaring a retreat: up to 2 ships leave at once for an adjacent system with no other player's ships, and a command token is placed there.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -2277,7 +2332,7 @@
     }
    ],
    "cost": "purge",
-   "summary": "Every enemy ship destroyed in this combat is added to the Mentak fleet.",
+   "summary": "Each enemy ship destroyed in this combat is copied from your reinforcements into the system; a war sun needs your war sun technology.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -2338,7 +2393,7 @@
     }
    ],
    "cost": "purge",
-   "summary": "Forces a space combat with no retreats or ability movement.",
+   "summary": "Moves a fleet into another player's ships and forces space combat: no Space Cannon Offence, the moved side attacks, no retreats or ability movement.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -2433,16 +2488,17 @@
    "owner": "muaat",
    "expansion": "pok",
    "scope": "both",
-   "window": "action",
+   "window": "afterMovement",
    "effects": [
     {
-     "op": "outsideCombat"
+     "op": "destroyUnit",
+     "target": "opponent"
     }
    ],
-   "cost": null,
-   "summary": "Turns a system into a supernova, destroying others' units.",
+   "cost": "purge",
+   "summary": "After a war sun moves into a non-home system other than Mecatol Rex: may destroy all other players' units there; the tile becomes a supernova. Single use.",
    "current": true,
-   "inCombatCalculator": false
+   "inCombatCalculator": true
   },
   {
    "id": "saarhero",
@@ -2552,7 +2608,7 @@
    "owner": "naaz",
    "expansion": "te",
    "scope": "both",
-   "window": "action",
+   "window": "any",
    "effects": [
     {
      "op": "replaceUnit",
@@ -2561,7 +2617,7 @@
     }
    ],
    "cost": null,
-   "summary": "4 mechs in a system become Eidolon Maximum.",
+   "summary": "Not an action: with 4 mechs in one system, may return 3 to reinforcements and turn the fourth into Eidolon Maximum.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -2703,6 +2759,29 @@
    "inCombatCalculator": true
   },
   {
+   "id": "crown_of_thalnos",
+   "name": "The Crown of Thalnos (law)",
+   "kind": "agenda",
+   "owner": "elected",
+   "expansion": "base",
+   "scope": "both",
+   "window": "afterRoll",
+   "effects": [
+    {
+     "op": "reroll",
+     "rolls": [
+      "combat"
+     ],
+     "scope": "anyOwnDice",
+     "penalty": "destroy each unit that rerolled and produced no hit"
+    }
+   ],
+   "cost": null,
+   "summary": "Each combat round, reroll any own combat dice, with no bonus; a rerolling unit with no hit is destroyed.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
    "id": "heartofixth",
    "name": "Heart of Ixth",
    "kind": "relic",
@@ -2725,7 +2804,7 @@
     }
    ],
    "cost": "exhaust",
-   "summary": "Exhaust to shift any one die by 1.",
+   "summary": "Exhaust to add or subtract 1 on any die just rolled, anyone's and of any kind.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -3361,7 +3440,7 @@
     }
    ],
    "cost": null,
-   "summary": "1 trade good per +1 on a die.",
+   "summary": "After rolling a die in space combat here: 1 trade good for +1 on it, once per die.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -3745,7 +3824,7 @@
     }
    ],
    "cost": null,
-   "summary": "Enemy units lose unit abilities.",
+   "summary": "While in a system with an active breach: other players' units in systems with active breaches lose all unit abilities.",
    "current": true,
    "inCombatCalculator": true
   },

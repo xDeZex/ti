@@ -32,7 +32,7 @@ Confidence tags: **[R]** official rules (LRR 2.0 or Thunder's Edge rulebook), **
 - The active player is the attacker. [R] The Mahact hero's forced combat: the moved ships attack. [F]
 - "Before combat" effects come immediately before the AFB step. In round one, "start of combat" and "start of combat round" share a window; in the last round, "end of combat" and "end of round" share one. [R]
 - We place start-of-space-combat effects (Assault Cannon, Ambush, Dimensional Splicer, Impulse Core, Mentak hero) **before AFB**, as ti4calc does. [C][I]
-- When both players have effects in the same window, the active player resolves first, then the others clockwise. [I: general timing rule, not re-read for this document]
+- When several players have abilities in the same window during the action phase, they take turns resolving one each, in initiative order starting with the active player, until all are done. In the strategy and agenda phases the order is clockwise from the speaker. [R]
 - "Start of combat" abilities (non-agent) are usable only by participants. [F]
 
 ## 3. Space cannon offence (movement, step 2)
@@ -104,7 +104,7 @@ Only the active player invades, and only after winning or skipping space combat.
 | Nebula | Defender's ships +1 to combat rolls [R]; +3 under Cosmic Phenomenae [C] |
 | Asteroid field | None (movement only); Cosmic Phenomenae removes unupgraded fighters [C] |
 | Supernova | None (movement/production) |
-| Gravity rift | Before combat: ships moving out/through roll, removed on 1-3 [R] |
+| Gravity rift | Ships moving out of or through it roll one die each, removed on 1-3 [R]. This covers the move into the battle and also a retreat out of it [I] |
 | Entropic scar (TE) | No unit abilities by or against units inside: no Sustain, AFB, space cannon, bombardment, planetary shield, deploy, production. Printed text abilities still work [R] |
 | Coexistence (TE) | Arriving units do not force combat; coexisting units can be bombarded, per player; combat against them is optional and separate [R] |
 | Neutral units (TE) | Fight as "another player" with no decisions; they use unit abilities automatically. Hits go in reference-card order, lowest entry first: infantry/PDS/mech/fighter, destroyer, cruiser, carrier, dreadnought, war sun, flagship [R]. The exact order among fighter, mech, PDS and infantry is a card-layout reading [I] |
@@ -114,7 +114,7 @@ Only the active player invades, and only after winning or skipping space combat.
 
 - Space-area fighters and ground forces must fit in the total capacity of own ships there; excess is removed. [R]
 - **During combat** this is not enforced; the check happens when the combat ends. So fighters survive their carrier until then. [R: LRR capacity rule]
-- Space docks give 3 free fighter slots (Cabal dimensional tear 6 or 12).
+- Space docks give 3 free fighter slots (Cabal dimensional tear 6 or 12). The Saar Floating Factory has instead a capacity of its own, 4 (I) or 5 (II), which also carries ground forces. [C]
 - Non-fighter ships per system may not exceed the fleet pool [R] (Letnev +2; capped at 4 under Fleet Regulations; Mahact's captured tokens count; Letnev hero lifts it for a round).
 - Fighter II: each fighter beyond capacity counts as a ship against fleet; Naalu Hybrid Crystal Fighter II counts as half. Infantry that fight as ships (Alastor) do not count. [C]/[F]
 - Plastic limits per colour are in `units.json` (`reinforcementLimit`, from the LRR component list); fighters and infantry can be extended with tokens. Reinforcement limits matter for Mentak hero, Yin agent and Keleres hero.

@@ -26,7 +26,7 @@ The datasets are in [`catalog/src/main/resources/catalog/`](../../catalog/src/ma
 | `factions.json` | 33: 30 factions, Keleres as 3 variants, Obsidian as a flip side |
 | `technologies.json` | 104 (95 current) |
 | `units.json` | 128 |
-| `combat-modifiers.json` | 189 |
+| `combat-modifiers.json` | 193 |
 | `planets.json` | 151 (planets, space stations, planet-like cards) |
 | `systems.json` | 149 |
 

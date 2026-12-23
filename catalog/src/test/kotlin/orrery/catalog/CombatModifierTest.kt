@@ -13,7 +13,7 @@ class CombatModifierTest {
 
     @Test
     fun `every combat modifier decodes with at least one effect and window`() {
-        assertEquals(189, modifiers.size)
+        assertEquals(193, modifiers.size)
         assertTrue(modifiers.all { it.effects.isNotEmpty() && it.windows.isNotEmpty() })
     }
 
