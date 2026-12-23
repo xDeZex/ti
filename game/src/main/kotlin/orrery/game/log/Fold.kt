@@ -31,6 +31,7 @@ import orrery.game.setup.reduce as reduceSetup
 import orrery.game.setup.summarize as summarizeSetup
 import orrery.game.sheet.advise as adviseSheet
 import orrery.game.sheet.reduce as reduceSheet
+import orrery.game.sheet.reseat
 import orrery.game.sheet.summarize as summarizeSheet
 
 /** The state after [acts]. Total: an event that makes no sense where it stands changes nothing. */
@@ -41,7 +42,7 @@ operator fun GameState.plus(act: Act): GameState =
     act.events.fold(copy(clock = takeIn(this, act))) { state, event -> state.after(event, act.at) }
 
 private fun GameState.after(event: GameEvent, at: Long): GameState = when (event) {
-    is SetupEvent -> copy(setup = reduceSetup(this, event, at))
+    is SetupEvent -> copy(setup = reduceSetup(this, event, at), sheets = reseat(this, event))
     is RoundEvent -> copy(round = reduceRound(this, event, at))
     is ScoreEvent -> copy(score = reduceScore(this, event, at))
     is AgendaEvent -> copy(agenda = reduceAgenda(this, event, at))

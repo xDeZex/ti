@@ -13,6 +13,8 @@ import orrery.game.event.PlanetGained
 import orrery.game.event.PlanetLost
 import orrery.game.event.RelicGained
 import orrery.game.event.RelicLost
+import orrery.game.event.SeatEdited
+import orrery.game.event.SetupEvent
 import orrery.game.event.SheetEvent
 import orrery.game.event.TechGained
 import orrery.game.event.TechLost
@@ -85,6 +87,32 @@ internal fun reduce(state: GameState, event: SheetEvent, at: Long): SheetsState 
 
         is NoteSet -> sheets.change { copy(note = event.text) }
     }
+}
+
+/**
+ * The sheets after a seat was edited. Another faction instead of the old one takes away what hung on the old: its home
+ * planets, its own technologies, which of them were given up, and how its leaders stood. What the seat took from the
+ * table stays. A first choice of faction changes nothing.
+ */
+internal fun reseat(state: GameState, event: SetupEvent): SheetsState {
+    // A sheet hangs on its seat's faction, so an edit of the seat reaches the sheets too.
+    if (event !is SeatEdited) return state.sheets
+    val old = state.faction(event.seat)
+    val sheet = state.sheets.sheets[event.seat]
+    if (old == null || sheet == null || old.id == event.faction) return state.sheets
+    val home = old.homePlanets.toSet()
+    val owner = event.faction?.let(state.setup.ruleset::faction)?.let { it.ruleFactionId ?: it.id }
+    val reset = sheet.copy(
+        gained = sheet.gained.filter {
+            val factionId = state.setup.ruleset.technology(it)?.factionId
+            factionId == null || factionId == owner
+        },
+        lost = emptySet(),
+        planets = sheet.planets - home,
+        planetsLost = sheet.planetsLost - home,
+        leaders = emptyMap(),
+    )
+    return SheetsState(state.sheets.sheets + (event.seat to reset))
 }
 
 private val SheetEvent.seat: SeatId
