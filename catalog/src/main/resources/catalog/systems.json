@@ -1,5 +1,7 @@
 {
 "_meta": {
+ "itemCount": 149,
+ "boxCounts": {"base": 51, "codex4": 1, "pok": 50, "thunders_edge": 47},
  "sources": [
   "https://github.com/AsyncTI4/TI4_map_generator_bot (commit c4201edea, 2026-12-22; src/main/resources/planets, systems, data)",
   "https://images-cdn.fantasyflightgames.com/filer_public/ca/e7/cae7706f-cdb5-4ee1-a20c-7f76a13d135c/te_rulebook_web.pdf (official Thunder's Edge rulebook)",

@@ -1,0 +1,387 @@
+{
+ "_meta": {
+  "itemCount": 31,
+  "boxCounts": {"thunders_edge": 31},
+  "description": "Faction breakthroughs of Twilight Imperium 4, Thunder's Edge: 31 card faces for 30 factions (Firmament and Obsidian are the two sides of one card).",
+  "checked": "2026-12-23",
+  "wording": "Summaries are our own one-line paraphrases, not card or rulebook text; edge cases are omitted.",
+  "synergy": "Synergy links the two colours shown on a breakthrough. For research prerequisites and technology objectives, your technologies and planet specialties in one linked colour can stand in for the other; each counts as just one colour at any moment. Owning the card adds no colour by itself. Nekro's has no link ([]).",
+  "howToGet": "Usually unlocked by claiming an expedition slice or holding the planet Thunder's Edge; some other effects grant it, and Crimson begins with it.",
+  "sources": [
+   "https://github.com/AsyncTI4/TI4_map_generator_bot (src/main/resources/data/breakthroughs/te_breakthroughs.json, commit ff2180b) - ids, names, colours, effects",
+   "https://twilight-imperium.fandom.com/wiki/Breakthroughs - second check of names, colours, effects",
+   "https://tirules2.com/ (faction pages, R_breakthroughs, R_synergy) - second check of names; synergy rules",
+   "https://cdn.svc.asmodee.net/production-fantasyflightgames/uploads/2026/08/te_rulebook_web.pdf - synergy rules"
+  ],
+  "confidence": {
+   "idsNamesColours": "High: AsyncTI4 and the wiki agree on every name and colour pair; names also match tirules2.",
+   "summaries": "Medium: paraphrased from community transcriptions, not checked against printed cards.",
+   "synergyRule": "High: rulebook and wiki agree; tirules2 mentions planet specialties only for research, not for objectives."
+  },
+  "gaps": [
+   "No printed cards were checked.",
+   "Flipped faces (Mentak's Corsair, Naaz-Rokha's Eidolon Maximum) are units, not separate items here.",
+   "Muaat's Avernus and Keleres' Custodia Vigilia planet stats are not held here (see planets.json)."
+  ],
+  "fields": {
+   "id": "AsyncTI4 breakthrough alias (no local ids)",
+   "name": "card name",
+   "factionId": "factions.json id, except 'keleres', which is the ruleFactionId shared by keleresm, keleresx and keleresa (listed in factionIds)",
+   "synergy": "two colours as in technologies.json (green, red, blue, yellow); [] when none",
+   "expansion": "product",
+   "summary": "our own one-line description",
+   "factionIds": "Keleres only: the factions.json variant ids",
+   "flipsTo": "breakthrough id of the other side",
+   "flipsFrom": "breakthrough id of the other side",
+   "startsUnlocked": "true if owned from setup"
+  }
+ },
+ "items": [
+  {
+   "id": "arborecbt",
+   "name": "Psychospore",
+   "factionId": "arborec",
+   "synergy": [
+    "green",
+    "red"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Exhaust to reclaim a command token where your infantry stand, and gain one more infantry there."
+  },
+  {
+   "id": "argentbt",
+   "name": "Wing Transfer",
+   "factionId": "argent",
+   "synergy": [
+    "blue",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "When activating a system only you occupy, mark such adjacent systems too and regroup ships among them afterwards."
+  },
+  {
+   "id": "bastionbt",
+   "name": "The Icon",
+   "factionId": "bastion",
+   "synergy": [
+    "yellow",
+    "red"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Exhaust to send freshly built ships to a friendly garrisoned system you have already activated."
+  },
+  {
+   "id": "cabalbt",
+   "name": "Al'raith Ix Ianovar",
+   "factionId": "cabal",
+   "synergy": [
+    "green",
+    "red"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Opens The Fracture, pulls up to two ingress tokens to gravity rifts and speeds ships leaving from inside it."
+  },
+  {
+   "id": "crimsonbt",
+   "name": "Resonance Generator",
+   "factionId": "crimson",
+   "synergy": [
+    "blue",
+    "red"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Ships starting at home or an active breach move farther; exhaust to flip or open breaches.",
+   "startsUnlocked": true
+  },
+  {
+   "id": "deepwroughtbt",
+   "name": "Visionaria Select",
+   "factionId": "deepwrought",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Rivals may pay goods and hand you a note to research; you learn whatever they pick."
+  },
+  {
+   "id": "empyreanbt",
+   "name": "Void Tether",
+   "factionId": "empyrean",
+   "synergy": [
+    "blue",
+    "green"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Place tethers on system borders so that others do not count the two sides as adjacent."
+  },
+  {
+   "id": "firmamentbt",
+   "name": "The Sowing",
+   "factionId": "firmament",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Bank as many as three trade goods here when you get it and at each status phase.",
+   "flipsTo": "obsidianbt"
+  },
+  {
+   "id": "ghostbt",
+   "name": "Particle Synthesis",
+   "factionId": "ghost",
+   "synergy": [
+    "blue",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Wormholes where your fleet sits can build units and make building there cheaper."
+  },
+  {
+   "id": "hacanbt",
+   "name": "Auto-Factories",
+   "factionId": "hacan",
+   "synergy": [
+    "yellow",
+    "red"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Building at least three ships other than fighters earns a fleet pool token."
+  },
+  {
+   "id": "jolnarbt",
+   "name": "Specialized Compounds",
+   "factionId": "jolnar",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "On the Technology card, a specialty planet can replace the resource payment for a tech of its colour."
+  },
+  {
+   "id": "keleresbt",
+   "name": "I.I.H.Q. Modernization",
+   "factionId": "keleres",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Claim the planet Custodia Vigilia and become neighbours with everyone present around Mecatol Rex.",
+   "factionIds": [
+    "keleresm",
+    "keleresx",
+    "keleresa"
+   ]
+  },
+  {
+   "id": "l1z1xbt",
+   "name": "Fealty Uplink",
+   "factionId": "l1z1x",
+   "synergy": [
+    "green",
+    "red"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Each planet you take gets fresh infantry matching its influence."
+  },
+  {
+   "id": "letnevbt",
+   "name": "Gravleash Maneuvers",
+   "factionId": "letnev",
+   "synergy": [
+    "blue",
+    "red"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "In space battles one ship gets a boost per ship type you field; your warships travel as fast as their quickest companion."
+  },
+  {
+   "id": "mahactbt",
+   "name": "Vaults of the Heir",
+   "factionId": "mahact",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Exhaust and give up one of your technologies to receive a relic."
+  },
+  {
+   "id": "mentakbt",
+   "name": "The Table's Grace",
+   "factionId": "mentak",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Once you own Cruiser II, this card turns it into the stronger Corsair."
+  },
+  {
+   "id": "muaatbt",
+   "name": "Stellar Genesis",
+   "factionId": "muaat",
+   "synergy": [
+    "yellow",
+    "red"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Creates the movable planet Avernus next to your territory; your war suns can tow it along."
+  },
+  {
+   "id": "naalubt",
+   "name": "Mindsieve",
+   "factionId": "naalu",
+   "synergy": [
+    "green",
+    "red"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Follow another player's strategy card by handing them a promissory note instead of paying a command token."
+  },
+  {
+   "id": "naazbt",
+   "name": "Absolute Synergy",
+   "factionId": "naaz",
+   "synergy": [
+    "blue",
+    "green"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Four mechs together can merge into one huge unit, the Eidolon Maximum."
+  },
+  {
+   "id": "nekrobt",
+   "name": "Valefar Assimilator Z",
+   "factionId": "nekro",
+   "synergy": [],
+   "expansion": "thunders_edge",
+   "summary": "A third Assimilator token lets your flagship borrow another faction's flagship abilities; no synergy."
+  },
+  {
+   "id": "nomadbt",
+   "name": "Thunder's Paradox",
+   "factionId": "nomad",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Spend one of your agents to refresh a different one, at the start of anyone's turn."
+  },
+  {
+   "id": "obsidianbt",
+   "name": "The Reaping",
+   "factionId": "obsidian",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Beating puppeted players loads the card with goods; each status phase you cash it out at double.",
+   "flipsFrom": "firmamentbt"
+  },
+  {
+   "id": "ralnelbt",
+   "name": "Data Skimmer",
+   "factionId": "ralnel",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Until you pass, others' discards pile up here; keep one of them when you do pass."
+  },
+  {
+   "id": "saarbt",
+   "name": "Deorbit Barrage",
+   "factionId": "saar",
+   "synergy": [
+    "blue",
+    "red"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Spend resources to shell ground troops on a planet up to two systems from your ships in asteroids."
+  },
+  {
+   "id": "sardakkbt",
+   "name": "N'orr Supremacy",
+   "factionId": "sardakk",
+   "synergy": [
+    "blue",
+    "red"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Every victory in battle pays out a command token or a free unit upgrade."
+  },
+  {
+   "id": "solbt",
+   "name": "Bellum Gloriosum",
+   "factionId": "sol",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "A newly built carrying ship may arrive fully loaded with fighters or troops at no production-limit cost."
+  },
+  {
+   "id": "titansbt",
+   "name": "Slumberstate Computing",
+   "factionId": "titans",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Your units may share planets peacefully, earning both sides extra action cards; rivals can invite sleepers."
+  },
+  {
+   "id": "winnubt",
+   "name": "Imperator",
+   "factionId": "winnu",
+   "synergy": [
+    "blue",
+    "red"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Fight better against holders of Support for the Throne; one ship moves farther toward legendary planets."
+  },
+  {
+   "id": "xxchabt",
+   "name": "Archon's Gift",
+   "factionId": "xxcha",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Your resources and influence can each be spent as the other."
+  },
+  {
+   "id": "yinbt",
+   "name": "Yin Ascendant",
+   "factionId": "yin",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Gain a random unused faction's alliance power, once on unlocking and again per public objective scored."
+  },
+  {
+   "id": "yssarilbt",
+   "name": "Deepgloom Executable",
+   "factionId": "yssaril",
+   "synergy": [
+    "green",
+    "yellow"
+   ],
+   "expansion": "thunders_edge",
+   "summary": "Rent out Stall Tactics or Scheming to rivals and trade with them as part of the bargain."
+  }
+ ]
+}

@@ -1,5 +1,7 @@
 {
  "_meta": {
+  "itemCount": 80,
+  "boxCounts": {"base": 40, "pok": 40},
   "sources": {
    "asyncti4": "https://github.com/AsyncTI4/TI4_map_generator_bot (ids, names, points, phase; official sources only)",
    "wiki_objectives": "https://twilight-imperium.fandom.com/wiki/Objectives",

@@ -1,5 +1,7 @@
 {
   "_meta": {
+    "itemCount": 11,
+    "boxCounts": {"base": 8, "codex1": 1, "thunders-edge": 2},
     "description": "TI4 strategy cards, paraphrased. current=true is the set for a game that includes Thunder's Edge. Colors are community-data hex approximations, not official values.",
     "checked": "2026-12-23",
     "wording": "Own words; not card or rulebook text.",

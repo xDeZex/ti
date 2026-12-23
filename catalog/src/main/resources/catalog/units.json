@@ -1,5 +1,7 @@
 {
  "_meta": {
+  "itemCount": 128,
+  "boxCounts": {"base": 50, "codex3": 3, "pok": 43, "te": 32},
   "sources": [
    "AsyncTI4 data (units/baseUnits.json, pok.json, keleres.json, te_units.json), https://github.com/AsyncTI4/TI4_map_generator_bot - official sources only",
    "FFG Thunder's Edge rulebook (neutral unit card, p.10): https://images-cdn.fantasyflightgames.com/filer_public/ca/e7/cae7706f-cdb5-4ee1-a20c-7f76a13d135c/te_rulebook_web.pdf",
@@ -3735,7 +3737,7 @@
     "deploy": false
    },
    "reinforcementLimit": 4,
-   "special": "Breakthrough unit counting as ship and ground force. Unit-ability hits can never be put on it. Self-repairs as every round begins. No other mechs can be placed or produced; flips back if destroyed or removed.",
+   "special": "Breakthrough unit counting as ship and ground force. Unit-ability hits can't be put on it. Repairs itself each round. No other mechs can be placed or produced; flips back if destroyed or removed.",
    "current": true,
    "form": "breakthrough"
   },

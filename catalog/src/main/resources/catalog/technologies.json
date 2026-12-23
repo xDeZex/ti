@@ -1,5 +1,7 @@
 {
 "_meta": {
+ "itemCount": 104,
+ "boxCounts": {"base": 59, "codex1": 5, "codex3": 2, "codex4": 2, "pok": 22, "thunders_edge": 14},
  "asOf": "2026-12-23",
  "sources": [
   "https://github.com/AsyncTI4/TI4_map_generator_bot (data/technologies, units, factions: ids, names, colors, prerequisites)",

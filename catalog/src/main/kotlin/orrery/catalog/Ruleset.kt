@@ -11,13 +11,178 @@ data class RulesetConfig(
     val galacticEvents: Set<GalacticEventId>,
 )
 
-/** The one place that knows what the boxes change. Two rulesets with the same [config] are equal. */
+/** What one seat may score and hold. [publicsPerStatus] is null when there is no limit. */
+data class Limits(val publicsPerStatus: Int?, val secretsPerStatus: Int, val secretCap: Int)
+
+/**
+ * The one place that knows what the boxes change. Two rulesets with the same [config] are equal.
+ *
+ * A game uses the newest printing its boxes bring. Codex content is free and always in, except the
+ * Council Keleres line of Codex III, which needs one of the two expansions.
+ */
 class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
+    val hasLeaders: Boolean get() = config.pok
+    val hasMechs: Boolean get() = config.pok
+    val hasBreakthroughs: Boolean get() = config.thundersEdge
+
     fun with(config: RulesetConfig): Ruleset = Ruleset(config, catalog)
+
+    fun has(box: Box): Boolean = when (box) {
+        Box.Base, Box.Codex1, Box.Codex2, Box.Codex4 -> true
+        Box.ProphecyOfKings -> config.pok
+        Box.ThundersEdge -> config.thundersEdge
+        Box.Codex3 -> config.pok || config.thundersEdge
+    }
+
+    fun picksPerSeat(seats: Int): Int {
+        require(seats in 3..8) { "a game seats 3 to 8, not $seats" }
+        return if (seats <= 4) 2 else 1
+    }
+
+    /** The eight cards in initiative order. */
+    fun strategyCards(): List<StrategyCard> {
+        val byId = catalog.strategyCards.associateBy { it.id }
+        return catalog.strategyCards
+            .filter { inPrint(it.current, it.box, it.supersededBy?.let { next -> byId[next]?.box }) }
+            .sortedBy { it.initiative }
+    }
+
+    /**
+     * The factions a seat can choose while others hold [taken]: not one of those, not a second Keleres,
+     * and not a Keleres together with the faction whose home it borrows.
+     */
+    fun factions(taken: Set<FactionId> = emptySet()): List<Faction> {
+        val held = catalog.factions.filter { it.id in taken }
+        val borrowed = held.mapNotNull { it.excludesFaction }.toSet()
+        val variants = held.mapNotNull { it.variantOf }.toSet()
+        return factionsInBoxes().filter {
+            it.selectable &&
+                it.id !in taken &&
+                it.id !in borrowed &&
+                it.variantOf !in variants &&
+                it.excludesFaction !in taken
+        }
+    }
+
+    fun technologies(): List<Technology> {
+        val factions = factionIds()
+        val byId = catalog.technologies.associateBy { it.id }
+        return catalog.technologies.filter {
+            val next = it.supersededBy?.let { id -> byId[id]?.box }
+            // I.I.H.Q. became a breakthrough, so it names no successor box of its own.
+            val successor = if (it.movedToBreakthroughId != null) Box.ThundersEdge else next
+            inPrint(it.current, it.box, successor) && inGame(it.factionId, factions)
+        }
+    }
+
+    fun units(): List<UnitProfile> {
+        val factions = factionIds()
+        val byId = catalog.units.associateBy { it.id }
+        return catalog.units.filter {
+            inPrint(it.current, it.box, it.supersededBy?.let { next -> byId[next]?.box }) &&
+                inGame(it.factionId, factions) &&
+                (hasMechs || it.type != UnitType.Mech)
+        }
+    }
+
+    fun objectives(): List<Objective> = catalog.objectives.filter { has(it.box) }
+
+    fun planets(): List<Planet> {
+        val boxed = catalog.planets.filter { has(it.box) }
+        // Thunder's Edge brings a new tile for a planet the base game already has.
+        val reprinted = boxed.filter { it.box == Box.ThundersEdge }.map { it.name }.toSet()
+        return boxed.filter { it.box == Box.ThundersEdge || it.name !in reprinted }
+    }
+
+    fun systems(): List<SystemTile> = catalog.systems.filter { has(it.box) }
+
+    fun agendas(): List<Agenda> =
+        catalog.agendas.filter { it.current && has(it.box) && !(config.pok && it.removedWithPok) }
+
+    fun relics(): List<Relic> {
+        // Relics come from exploration, which the base game alone does not have.
+        if (!config.pok && !config.thundersEdge) return emptyList()
+        return catalog.relics.filter { it.current && has(it.box) && (config.pok || !it.requiresPok) }
+    }
+
+    fun breakthroughs(): List<Breakthrough> {
+        if (!hasBreakthroughs) return emptyList()
+        val factions = factionIds()
+        return catalog.breakthroughs.filter { it.factionId in factions }
+    }
+
+    /** The events that may be chosen for a game with these boxes. */
+    fun galacticEvents(): List<GalacticEvent> {
+        if (!config.thundersEdge) return emptyList()
+        return catalog.galacticEvents.filter { config.pok || it.withoutPok != GalacticEvent.WithoutPok.Removed }
+    }
+
+    fun galacticEventsInPlay(): List<GalacticEvent> = galacticEvents().filter { it.id in config.galacticEvents }
+
+    /** A source that hangs on an agenda, a relic or an event goes when that does. */
+    fun vpSources(): List<VpSourceEntry> {
+        val agendas = agendas().mapNotNull { it.vpSourceId }.toSet()
+        val relics = relics().mapNotNull { it.vpSourceId }.toSet()
+        val events = galacticEventsInPlay().mapNotNull { it.vpSourceId }.toSet()
+        val behindAgenda = catalog.agendas.mapNotNull { it.vpSourceId }.toSet()
+        val behindRelic = catalog.relics.mapNotNull { it.vpSourceId }.toSet()
+        return catalog.vpSources.filter {
+            has(it.box) &&
+                (it.id !in behindAgenda || it.id in agendas) &&
+                (it.id !in behindRelic || it.id in relics) &&
+                (it.category != VpSourceEntry.Category.GalacticEvent || it.id in events)
+        }
+    }
+
+    /** Effects of the factions and boxes in the game. A galactic event's only when it was chosen. */
+    fun combatModifiers(): List<CombatModifier> {
+        val factions = factionIds()
+        val events = galacticEventsInPlay().map { it.id.value }.toSet()
+        return catalog.combatModifiers.filter {
+            val owner = it.owner
+            // A printing that Thunder's Edge replaced has no successor among the modifiers.
+            val successor = if (it.supersededBy == null) Box.ThundersEdge else null
+            inPrint(it.current, it.box, successor) &&
+                (owner !is ModifierOwner.OfFaction || owner.faction in factions) &&
+                (owner != ModifierOwner.Keleres || has(Box.Codex3)) &&
+                (it.kind != ModifierKind.GalacticEvent || it.id.value in events)
+        }
+    }
+
+    fun limits(): Limits {
+        val unlimited = galacticEventsInPlay().any {
+            it.effect?.publicsPerStatusPhase == GalacticEvent.PublicsPerStatusPhase.Unlimited
+        }
+        return Limits(publicsPerStatus = if (unlimited) null else 1, secretsPerStatus = 1, secretCap = 3)
+    }
 
     override fun equals(other: Any?): Boolean = other is Ruleset && other.config == config
 
     override fun hashCode(): Int = config.hashCode()
 
     override fun toString(): String = "Ruleset($config)"
+
+    /** Whether this printing is the one on the table. [successor] is the box of what replaced it. */
+    private fun inPrint(current: Boolean, box: Box, successor: Box?): Boolean =
+        has(box) && (current || (successor == Box.ThundersEdge && !config.thundersEdge))
+
+    private fun factionsInBoxes(): List<Faction> {
+        val boxed = catalog.factions.filter { has(it.box) }
+        val ids = boxed.map { it.id }.toSet()
+        return boxed.filter { it.excludesFaction == null || it.excludesFaction in ids }
+    }
+
+    private fun factionIds(): Set<FactionId> = factionsInBoxes().map { it.id }.toSet()
+
+    private fun inGame(owner: FactionId?, factions: Set<FactionId>): Boolean = when (owner?.value) {
+        null -> true
+
+        // Shared by the three Keleres entries.
+        "keleres" -> has(Box.Codex3) && factions.any { it.value.startsWith("keleres") }
+
+        // The neutral units are a Thunder's Edge piece; their box says so.
+        "neutral" -> true
+
+        else -> owner in factions
+    }
 }

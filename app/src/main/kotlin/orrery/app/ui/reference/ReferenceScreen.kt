@@ -1,15 +1,206 @@
 package orrery.app.ui.reference
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import orrery.app.ui.design.ScrollingPane
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.QuietButton
+import orrery.catalog.Box
 import orrery.catalog.Catalog
+import orrery.catalog.Ruleset
+import orrery.catalog.reference.Entry
+import orrery.catalog.reference.EntryKey
+import orrery.catalog.reference.EntryKind
+import orrery.catalog.reference.ReferenceIndex
+import orrery.catalog.reference.referenceEntries
+import orrery.catalog.reference.referenceKeys
+
+private val ExpandedWidth = 840.dp
+private val ListWidth = 420.dp
+private val TextWidth = 640.dp
+
+/**
+ * [catalog] is null while the facts load. Without [onBack] the surrounding shell leads away.
+ * With the [ruleset] of a game, what is not part of it is marked, never hidden.
+ */
+@Composable
+fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ruleset? = null) {
+    val entries = remember(catalog) { catalog?.referenceEntries() }
+    val outside = remember(entries, ruleset) {
+        val inGame = ruleset?.referenceKeys() ?: return@remember emptySet<EntryKey>()
+        entries.orEmpty().map { it.key }.filterNot { it in inGame }.toSet()
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    var kind by rememberSaveable { mutableStateOf<EntryKind?>(null) }
+    var box by rememberSaveable { mutableStateOf<Box?>(null) }
+    var openKind by rememberSaveable { mutableStateOf<EntryKind?>(null) }
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val index = remember(entries) { ReferenceIndex(entries.orEmpty()) }
+    val results = remember(index, query, kind, box) { index.search(query, kind, box) }
+    val open = remember(entries, openKind, openId) {
+        entries?.firstOrNull { it.kind == openKind && it.id == openId }
+    }
+    val kinds = remember(entries) { entries.orEmpty().map { it.kind }.distinct().sorted() }
+    val boxes = remember(entries) { entries.orEmpty().map { it.box }.distinct().sorted() }
+
+    val listState = rememberLazyListState()
+    // A new search starts at its best match. Coming back from an entry keeps the place.
+    var searched by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(query, kind, box) {
+        val search = "$query|$kind|$box"
+        if (search != searched) {
+            searched = search
+            listState.scrollToItem(0)
+        }
+    }
+
+    val list: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, Arrangement.spacedBy(8.dp)) {
+            if (onBack != null) QuietButton("Back", onBack)
+            OutlinedTextField(
+                query,
+                { query = it },
+                Modifier.fillMaxWidth(),
+                label = { Text("Search") },
+                singleLine = true,
+            )
+            Filters(kinds, kind, { it.label }) { kind = it }
+            Filters(boxes, box, { it.label }) { box = it }
+            Results(entries == null, results, open?.key, outside, listState) {
+                openKind = it.kind
+                openId = it.id
+            }
+        }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        BoxWithConstraints(Modifier.safeDrawingPadding()) {
+            if (maxWidth >= ExpandedWidth) {
+                Row(Modifier.padding(32.dp), Arrangement.spacedBy(32.dp)) {
+                    list(Modifier.width(ListWidth).fillMaxHeight())
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        if (open == null) {
+                            Text("Choose an entry.", style = MaterialTheme.typography.bodyLarge)
+                        } else {
+                            Detail(open, open.key in outside)
+                        }
+                    }
+                }
+            } else if (open == null) {
+                list(Modifier.fillMaxSize().padding(16.dp))
+            } else {
+                val close = {
+                    openKind = null
+                    openId = null
+                }
+                BackHandler(onBack = close)
+                Column(Modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(8.dp)) {
+                    QuietButton("Back to results", close)
+                    Detail(open, open.key in outside)
+                }
+            }
+        }
+    }
+}
 
 @Composable
-fun ReferenceScreen(catalog: Catalog) = ScrollingPane {
-    Text("Strategy cards", style = MaterialTheme.typography.headlineLarge)
-    catalog.strategyCards.filter { it.current }.forEach {
-        Text(it.name, style = MaterialTheme.typography.titleLarge)
+private fun <T : Any> Filters(options: List<T>, chosen: T?, label: (T) -> String, onChoose: (T?) -> Unit) {
+    // One option filters nothing.
+    if (options.size < 2) return
+    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+        options.forEach { option ->
+            FilterChip(
+                selected = option == chosen,
+                onClick = { onChoose(option.takeIf { it != chosen }) },
+                label = { Text(label(option)) },
+            )
+        }
     }
+}
+
+@Composable
+private fun Results(
+    loading: Boolean,
+    results: List<Entry>,
+    open: EntryKey?,
+    outside: Set<EntryKey>,
+    state: LazyListState,
+    onOpen: (Entry) -> Unit,
+) {
+    when {
+        loading -> Text("Loading")
+
+        results.isEmpty() -> Text("Nothing found.")
+
+        else -> LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(results, key = { "${it.kind}/${it.id}" }) { entry ->
+                val colors = MaterialTheme.colorScheme
+                Surface(
+                    onClick = { onOpen(entry) },
+                    Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                    color = colors.surfaceContainer,
+                    border = if (entry.key == open) BorderStroke(2.dp, colors.outline) else null,
+                ) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text(entry.title, style = MaterialTheme.typography.titleMedium)
+                        Text(entry.subtitle, style = MaterialTheme.typography.bodyMedium)
+                        if (entry.key in outside) NotInThisGame()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Detail(entry: Entry, outside: Boolean) {
+    // Keyed, so the next entry starts at its top.
+    val scroll = remember(entry.key) { ScrollState(0) }
+    Column(Modifier.verticalScroll(scroll).width(TextWidth), Arrangement.spacedBy(12.dp)) {
+        Text(entry.title, style = MaterialTheme.typography.headlineLarge)
+        Text(entry.subtitle, style = MaterialTheme.typography.titleMedium)
+        Text(entry.box.label, style = MaterialTheme.typography.bodyMedium)
+        if (outside) NotInThisGame()
+        entry.details.filter { it.lines.isNotEmpty() }.forEach { section ->
+            section.title?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
+            section.lines.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        }
+    }
+}
+
+@Composable
+private fun NotInThisGame() {
+    Text("Not in this game", style = MaterialTheme.typography.labelLarge)
 }

@@ -56,6 +56,7 @@ fun OrreryApp(
                 onOpen = app::openGame,
                 onArchive = { navigator.open(Screen.Archive) },
                 onGalaxy = { navigator.open(Screen.Galaxy) },
+                onReference = { navigator.open(Screen.Library) },
                 onAbout = { navigator.open(Screen.About) },
             )
         }
@@ -74,6 +75,8 @@ fun OrreryApp(
         Screen.Archive -> ArchiveScreen(onBack = navigator::back)
 
         Screen.Galaxy -> GalaxyScreen(onBack = navigator::back)
+
+        Screen.Library -> ReferenceScreen(app.catalog, onBack = navigator::back)
 
         // A game screen without a game cannot be reached: AppState drops them when the game is gone.
         is Screen.InGame -> session?.let { InGame(screen, it, app) }
@@ -116,7 +119,7 @@ private fun InGame(screen: Screen.InGame, session: SessionState, app: AppState) 
 
             Screen.Combat -> CombatScreen(game)
 
-            Screen.Reference -> ReferenceScreen(session.catalog)
+            Screen.Reference -> ReferenceScreen(session.catalog, ruleset = game.setup.ruleset)
 
             Screen.Laws -> LawsScreen(game, act)
 

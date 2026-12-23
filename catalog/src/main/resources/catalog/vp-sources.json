@@ -1,5 +1,7 @@
 {
  "_meta": {
+  "itemCount": 24,
+  "boxCounts": {"base": 13, "codex4": 2, "pok": 3, "thunders_edge": 6},
   "sources": {
    "lrr": "https://images-cdn.fantasyflightgames.com/filer_public/51/55/51552c7f-c05c-445b-84bf-4b073456d008/ti10_pok_living_rules_reference_20_web.pdf",
    "te_rulebook": "https://images-cdn.fantasyflightgames.com/filer_public/ca/e7/cae7706f-cdb5-4ee1-a20c-7f76a13d135c/te_rulebook_web.pdf",

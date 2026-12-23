@@ -1,5 +1,7 @@
 {
 "_meta": {
+ "itemCount": 151,
+ "boxCounts": {"base": 59, "codex3": 1, "codex4": 1, "pok": 41, "thunders_edge": 49},
  "sources": [
   "https://github.com/AsyncTI4/TI4_map_generator_bot (commit c4201edea, 2026-12-22; src/main/resources/planets, systems, data)",
   "https://images-cdn.fantasyflightgames.com/filer_public/ca/e7/cae7706f-cdb5-4ee1-a20c-7f76a13d135c/te_rulebook_web.pdf (official Thunder's Edge rulebook)",
@@ -54,7 +56,7 @@
 {"id": "creuss", "name": "Creuss", "kind": "planet", "resources": 4, "influence": 2, "traits": [], "techSpecialty": [], "legendary": false, "tileId": "51", "factionHome": "ghost", "expansion": "base"},
 {"id": "cronos", "name": "Cronos", "kind": "planet", "resources": 2, "influence": 1, "traits": [], "techSpecialty": [], "legendary": false, "tileId": "96a", "factionHome": "firmament", "expansion": "thunders_edge"},
 {"id": "cronoshollow", "name": "Cronos Hollow", "kind": "planet", "resources": 3, "influence": 0, "traits": [], "techSpecialty": [], "legendary": false, "tileId": "96b", "factionHome": "obsidian", "expansion": "thunders_edge"},
-{"id": "custodiavigilia", "name": "Custodia Vigilia", "kind": "planet", "resources": 2, "influence": 3, "traits": [], "techSpecialty": [], "legendary": true, "tileId": null, "factionHome": null, "expansion": "codex3", "legendaryAbility": {"name": "Custodian's Favour", "summary": "While you also hold Mecatol Rex, Mecatol gains Space Cannon 5 and Production 3. You also gain 2 command tokens whenever another player scores a point through the second clause of the Imperial strategy card."}, "note": "Not on a tile. Council Keleres (tech in Codex III, breakthrough in TE). CONFLICT: 2/3 per source dataset and wiki for the Codex III card; the fandom wiki gives 2/2 for the TE reprint. Verify on the physical card."},
+{"id": "custodiavigilia", "name": "Custodia Vigilia", "kind": "planet", "resources": 2, "influence": 3, "traits": [], "techSpecialty": [], "legendary": true, "tileId": null, "factionHome": null, "expansion": "codex3", "legendaryAbility": {"name": "Custodian's Favour", "summary": "While you hold Mecatol Rex too, it gains Space Cannon 5 and Production 3. You gain 2 command tokens when another player scores a point from the second part of Imperial."}, "note": "Not on a tile. Council Keleres (tech in Codex III, breakthrough in TE). CONFLICT: 2/3 per source dataset and wiki for the Codex III card; the fandom wiki gives 2/2 for the TE reprint. Verify on the physical card."},
 {"id": "dalbootha", "name": "Dal Bootha", "kind": "planet", "resources": 0, "influence": 2, "traits": ["cultural"], "techSpecialty": [], "legendary": false, "tileId": "32", "factionHome": null, "expansion": "base"},
 {"id": "darien", "name": "Darien", "kind": "planet", "resources": 4, "influence": 4, "traits": [], "techSpecialty": [], "legendary": false, "tileId": "03", "factionHome": "yin", "expansion": "base"},
 {"id": "druaa", "name": "Druaa", "kind": "planet", "resources": 3, "influence": 1, "traits": [], "techSpecialty": [], "legendary": false, "tileId": "09", "factionHome": "naalu", "expansion": "base"},

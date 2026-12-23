@@ -1,0 +1,68 @@
+{
+"_meta": {
+ "itemCount": 23,
+ "boxCounts": {"codex2": 3, "codex4": 3, "pok": 10, "thunders_edge": 7},
+ "description": "TI4 relic cards of the official game (Prophecy of Kings, Codex II and IV, Thunder's Edge), paraphrased. Homebrew and Twilight's Fall excluded.",
+ "checked": "2026-12-23",
+ "wording": "Own words; not card or rulebook text.",
+ "sources": [
+  "AsyncTI4 community data (data/relics/pok.json, codexii.json, codexiv.json, te_relics.json; data/decks relic decks): https://github.com/AsyncTI4/TI4_map_generator_bot",
+  "https://tirules2.com/C_relics",
+  "https://tirules2.com/R_relics",
+  "https://twilight-imperium.fandom.com/wiki/Relics",
+  "https://twilight-imperium.fandom.com/wiki/Thunder's_Edge",
+  "Thunder's Edge rulebook: https://cdn.svc.asmodee.net/production-fantasyflightgames/uploads/2026/08/te_rulebook_web.pdf"
+ ],
+ "confidence": {
+  "list": "high: AsyncTI4, tirules2 and the wiki give the same 23 names",
+  "effects": "medium-high: all compared with AsyncTI4 card data and the wiki, not with printed cards",
+  "current": "medium-high: no source removes or replaces any relic; the TE rulebook's setup changes name none",
+  "requiresPok": "medium: from AsyncTI4's base+TE relic deck (10 cards) and the wiki's statement that TE reprints the Codex IV relics",
+  "classification": "use, affectsCombat are our own classification"
+ },
+ "gaps": [
+  "No card scans checked.",
+  "Dynamis Core: the wiki lists two wordings (printed commodity value +2, or current commodity value); the current-value one, as in AsyncTI4, is used.",
+  "Nano-Forge: the wiki lists two wordings differing only in a line forbidding re-attaching.",
+  "Codex II relics (dynamiscore, titanprototype, nanoforge) are taken to need PoK because AsyncTI4 leaves them out of the base+TE deck; no official statement found.",
+  "Not relics, so not listed: Enigmatic Device (PoK frontier card kept in the play area), relic fragments. AsyncTI4's dane_leaks Silver Flame is a pre-release wording; the te_relics one is used."
+ ],
+ "fields": {
+  "expansion": "base|pok|codex1..codex4|thunders_edge: first release of the card",
+  "current": "false if superseded or removed; supersededBy is the replacing id or null",
+  "use": "array of: exhaust (reusable after readying) | purge (spends a relic; neuraloop may spend a different one) | passive (always on) | on_gain (triggers when gained) | attach (moves permanently onto a planet)",
+  "grantsVp": "can give its holder victory points",
+  "vpMovable": "the point follows the card and can be lost",
+  "vpSourceId": "id in vp-sources.json or null (neuraloop's entry is vp 0: changes what can be scored)",
+  "affectsCombat": "changes dice or damage in combat or unit-ability rolls",
+  "combatModifierId": "id in combat-modifiers.json or null; may exist with affectsCombat false (inCombatCalculator false there)",
+  "requiresPok": "false = also in the relic deck of a base + Thunder's Edge game",
+  "tradable": "can change hands in a transaction by its own text (action card Black Market Dealings can allow others)"
+ }
+},
+"items": [
+{"id": "dominusorb", "name": "Dominus Orb", "expansion": "pok", "current": true, "supersededBy": null, "use": ["purge"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": null, "requiresPok": true, "tradable": false, "summary": "One-off: ships and cargo may leave systems locked by your own command tokens for one move."},
+{"id": "mawofworlds", "name": "Maw of Worlds", "expansion": "pok", "current": true, "supersededBy": null, "use": ["purge"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": null, "requiresPok": true, "tradable": false, "summary": "Single use as agenda phase opens: tap out every planet you have to take any technology."},
+{"id": "emelpar", "name": "Scepter of Emelpar", "expansion": "pok", "current": true, "supersededBy": null, "use": ["exhaust"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": null, "requiresPok": true, "tradable": false, "summary": "Pay a strategy-pool token cost from your supply instead, once per ready."},
+{"id": "shard", "name": "Shard of the Throne", "expansion": "pok", "current": true, "supersededBy": null, "use": ["on_gain", "passive"], "grantsVp": true, "vpMovable": true, "vpSourceId": "shard", "affectsCombat": false, "combatModifierId": null, "requiresPok": true, "tradable": false, "summary": "Worth 1 VP to its holder; seizing their home or legendary planet steals it and the point."},
+{"id": "stellarconverter", "name": "Stellar Converter", "expansion": "pok", "current": true, "supersededBy": null, "use": ["purge"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": "stellarconverter", "requiresPok": true, "tradable": false, "summary": "One shot: obliterate an ordinary planet next to your bombarding units, plus everything on it."},
+{"id": "codex", "name": "The Codex", "expansion": "pok", "current": true, "supersededBy": null, "use": ["purge"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": null, "requiresPok": true, "tradable": false, "summary": "Single use: fish up to three chosen cards back out of the action discard pile."},
+{"id": "emphidia", "name": "The Crown of Emphidia", "expansion": "pok", "current": true, "supersededBy": null, "use": ["exhaust", "purge"], "grantsVp": true, "vpMovable": false, "vpSourceId": "emphidia", "affectsCombat": false, "combatModifierId": null, "requiresPok": true, "tradable": false, "summary": "Bonus exploration after tactical actions; cash in for 1 VP if you hold its Tomb when status ends."},
+{"id": "thalnos", "name": "The Crown of Thalnos", "expansion": "pok", "current": true, "supersededBy": null, "use": ["passive"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": true, "combatModifierId": "thalnos", "requiresPok": true, "tradable": false, "summary": "Each combat round, reroll chosen dice with +1; units that still miss are lost."},
+{"id": "obsidian", "name": "The Obsidian", "expansion": "pok", "current": true, "supersededBy": null, "use": ["on_gain", "passive"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": null, "requiresPok": true, "tradable": false, "summary": "Grants an extra secret objective on arrival and raises your secret limit by one."},
+{"id": "prophetstears", "name": "The Prophet's Tears", "expansion": "pok", "current": true, "supersededBy": null, "use": ["exhaust"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": null, "requiresPok": true, "tradable": false, "summary": "On research, either skip one prerequisite or pick up an action card."},
+{"id": "dynamiscore", "name": "Dynamis Core", "expansion": "codex2", "current": true, "supersededBy": null, "use": ["passive", "purge"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": null, "requiresPok": true, "tradable": false, "summary": "Commodity cap +2; can be burned once for trade goods matching that raised value."},
+{"id": "titanprototype", "name": "JR-XS455-O", "expansion": "codex2", "current": true, "supersededBy": null, "use": ["exhaust"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": null, "requiresPok": true, "tradable": false, "summary": "Agent: a chosen player either pays 3 resources for a structure or receives 1 trade good."},
+{"id": "nanoforge", "name": "Nano-Forge", "expansion": "codex2", "current": true, "supersededBy": null, "use": ["attach"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": null, "requiresPok": true, "tradable": false, "summary": "Fixes to a held planet (not home or legendary), adding +2/+2 and making it legendary."},
+{"id": "neuraloop", "name": "Neuraloop", "expansion": "codex4", "current": true, "supersededBy": null, "use": ["purge"], "grantsVp": false, "vpMovable": false, "vpSourceId": "neuraloop", "affectsCombat": false, "combatModifierId": null, "requiresPok": false, "tradable": false, "summary": "Spend any relic you own to swap a freshly revealed public objective for a random one."},
+{"id": "circletofthevoid", "name": "Circlet of the Void", "expansion": "codex4", "current": true, "supersededBy": null, "use": ["passive", "exhaust"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": "circletofthevoid", "requiresPok": false, "tradable": false, "summary": "Fleets shrug off anomaly movement rules; may also tap it to explore an uncontested frontier."},
+{"id": "bookoflatvinia", "name": "Book of Latvinia", "expansion": "codex4", "current": true, "supersededBy": null, "use": ["on_gain", "purge"], "grantsVp": true, "vpMovable": false, "vpSourceId": "bookoflatvinia", "affectsCombat": false, "combatModifierId": null, "requiresPok": false, "tradable": false, "summary": "Two free starter techs; later burn it for 1 VP with all four specialties, else take speaker."},
+{"id": "heartofixth", "name": "Heart of Ixth", "expansion": "thunders_edge", "current": true, "supersededBy": null, "use": ["exhaust"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": true, "combatModifierId": "heartofixth", "requiresPok": false, "tradable": false, "summary": "Nudge any single die roll up or down by one."},
+{"id": "lightrailordnance", "name": "Lightrail Ordnance", "expansion": "thunders_edge", "current": true, "supersededBy": null, "use": ["passive"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": true, "combatModifierId": "lightrailordnance", "requiresPok": false, "tradable": false, "summary": "Docks become long-range planetary guns: two dice hitting on 5+, covering neighbouring systems."},
+{"id": "metalivoidarmaments", "name": "Metali Void Armaments", "expansion": "thunders_edge", "current": true, "supersededBy": null, "use": ["passive"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": true, "combatModifierId": "metalivoidarmaments", "requiresPok": false, "tradable": false, "summary": "Gives you a bonus anti-fighter volley: three dice, hits on 6+."},
+{"id": "metalivoidshielding", "name": "Metali Void Shielding", "expansion": "thunders_edge", "current": true, "supersededBy": null, "use": ["passive"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": true, "combatModifierId": "metalivoidshielding", "requiresPok": false, "tradable": false, "summary": "Whenever your non-fighter ships are hit, one of them can soak damage."},
+{"id": "quantumcore", "name": "The Quantumcore", "expansion": "thunders_edge", "current": true, "supersededBy": null, "use": ["on_gain", "passive"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": null, "requiresPok": false, "tradable": false, "summary": "Unlocks your faction breakthrough and lets every tech colour count with synergy."},
+{"id": "thesilverflame", "name": "The Silver Flame", "expansion": "thunders_edge", "current": true, "supersededBy": null, "use": ["purge"], "grantsVp": true, "vpMovable": false, "vpSourceId": "thesilverflame", "affectsCombat": false, "combatModifierId": null, "requiresPok": false, "tradable": true, "summary": "Tradable gamble: roll a 10 for 1 VP; else lose your home system and public objective scoring."},
+{"id": "thetriad", "name": "The Triad", "expansion": "thunders_edge", "current": true, "supersededBy": null, "use": ["exhaust"], "grantsVp": false, "vpMovable": false, "vpSourceId": null, "affectsCombat": false, "combatModifierId": null, "requiresPok": false, "tradable": false, "summary": "Spendable like a planet, valued 3 plus one per distinct fragment type you hold."}
+]
+}

@@ -29,6 +29,11 @@ sealed interface Screen {
     @SerialName("galaxy")
     data object Galaxy : Screen
 
+    /** The reference, opened from home, outside any game. */
+    @Serializable
+    @SerialName("library")
+    data object Library : Screen
+
     /** Shows the open game. */
     @Serializable
     sealed interface InGame : Screen

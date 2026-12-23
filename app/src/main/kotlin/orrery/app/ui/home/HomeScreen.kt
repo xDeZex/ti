@@ -28,6 +28,7 @@ fun HomeScreen(
     onOpen: (GameId) -> Unit,
     onArchive: () -> Unit,
     onGalaxy: () -> Unit,
+    onReference: () -> Unit,
     onAbout: () -> Unit,
 ) {
     val heading = @Composable {
@@ -39,6 +40,7 @@ fun HomeScreen(
     val links = @Composable {
         QuietButton("Archive", onArchive)
         QuietButton("Galaxy", onGalaxy)
+        QuietButton("Reference", onReference)
         QuietButton("About", onAbout)
     }
     Page { expanded ->

@@ -1,0 +1,432 @@
+{
+ "_meta": {
+  "itemCount": 20,
+  "boxCounts": {"thunders_edge": 20},
+  "description": "Galactic events: optional setup modifiers in Thunder's Edge (20 cards). Zero, one or several may be in play.",
+  "checked": "2026-12-23",
+  "wording": "Summaries and notes are our own; no card or rulebook text is copied. Effects are unverified against physical cards and should stay editable in the app.",
+  "sources": [
+   "https://github.com/AsyncTI4/TI4_map_generator_bot (src/main/resources/data/galactic_events/te_galactic_events.json, master: ids, names, complexity, effects)",
+   "https://cdn.svc.asmodee.net/production-fantasyflightgames/uploads/2026/08/te_rulebook_web.pdf",
+   "https://cdn.svc.asmodee.net/production-fantasyflightgames/uploads/2026/08/ti_codex_4_rules.pdf",
+   "https://twilight-imperium.fandom.com/wiki/Galactic_Events (read through its api.php)",
+   "https://tirules2.com/C_events"
+  ],
+  "confidence": {
+   "scale": "high = rules of the event read in an official FFG document; medium = AsyncTI4 and the wiki agree, no official text read (community transcriptions, possibly not independent)",
+   "high": "The four Codex IV events (codex4 wording; AsyncTI4's TE version matches in substance) and Advent of the War Sun (rulebook sample card).",
+   "medium": "The other 15, including Civilized Society.",
+   "complexity": "AsyncTI4 and the wiki agree on all 20; not read from a card."
+  },
+  "gaps": [
+   "No official text read for 15 of the 20 events; no physical card checked.",
+   "Civilized Society: the sources do not say how the game ends if the target is never reached, since no public objective is left to reveal.",
+   "Advent of the War Sun: rulebook sample card lacks the Muaat commander unlock listed by AsyncTI4 and the wiki.",
+   "Play without PoK is unclear for Minor Factions and Mercenaries for Hire.",
+   "No official FAQ covering galactic events was found; how combined events interact is unchecked."
+  ],
+  "fields": {
+   "id": "AsyncTI4 alias (all 20 exist there; none local)",
+   "complexity": "1-3 as printed on the card, per community data",
+   "changesLimits": "the event removes or changes a player limit (public objectives per status phase, commodities). Costs, thresholds and component caps of the event's own pieces do not count",
+   "changesGameEnd": "the event changes when the game ends or who wins; player elimination alone does not count",
+   "affects": {
+    "enum": [
+     "agenda",
+     "cards",
+     "combat",
+     "economy",
+     "elimination",
+     "game_end",
+     "leaders",
+     "limits",
+     "map",
+     "movement",
+     "scoring",
+     "setup",
+     "technology",
+     "units"
+    ],
+    "meaning": "areas of play touched; cards = action cards, relics or alliance cards"
+   },
+   "effect": {
+    "note": "structured only for limit and end changers, otherwise null (nothing for Ruleset.limits to apply)",
+    "publicsPerStatusPhase": "'unlimited'; the secret limits are unchanged",
+    "publicsRevealed": "'all_at_setup'",
+    "gameEnds": "'end_of_status_phase_with_target_reached'",
+    "winner": "'most_vp'",
+    "tieBreak": "'planet_influence_plus_unspent_trade_goods'",
+    "commodityLimit": "'none'",
+    "replenishGains": "'commodity_value': replenishing adds that many on top"
+   },
+   "withoutPok": "playable | partial (playable, ignore PoK parts) | removed | unclear",
+   "firstPrinted": "codex4 if first released in Codex IV; absent otherwise",
+   "vpSourceId": "matching item in vp-sources.json",
+   "note": "optional caveat"
+  }
+ },
+ "items": [
+  {
+   "id": "advent_war_sun",
+   "name": "Advent of the War Sun",
+   "expansion": "thunders_edge",
+   "complexity": 1,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "setup",
+    "technology",
+    "units",
+    "leaders"
+   ],
+   "effect": null,
+   "withoutPok": "partial",
+   "confidence": "high",
+   "summary": "Everyone begins with War Suns researched; Muaat is compensated instead.",
+   "note": "The sample card in the TE rulebook omits the Muaat commander unlock that AsyncTI4 and the wiki include."
+  },
+  {
+   "id": "age_commerce",
+   "name": "Age of Commerce",
+   "expansion": "thunders_edge",
+   "complexity": 1,
+   "changesLimits": true,
+   "changesGameEnd": false,
+   "affects": [
+    "limits",
+    "economy",
+    "technology"
+   ],
+   "effect": {
+    "commodityLimit": "none",
+    "replenishGains": "commodity_value"
+   },
+   "withoutPok": "playable",
+   "confidence": "high",
+   "summary": "Deal with anyone, hoard commodities without a cap, and trade copies of non-faction tech.",
+   "firstPrinted": "codex4"
+  },
+  {
+   "id": "age_exploration",
+   "name": "Age of Exploration",
+   "expansion": "thunders_edge",
+   "complexity": 2,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "cards",
+    "map"
+   ],
+   "effect": null,
+   "withoutPok": "partial",
+   "confidence": "high",
+   "summary": "Relics need fewer fragments, and Dark Energy Tap can add new tiles to the map's edge.",
+   "firstPrinted": "codex4",
+   "note": "New tiles may not attach to the Creuss or Rebellion homes, the Wormhole Nexus or the Fracture (TE rulebook)."
+  },
+  {
+   "id": "age_fighters",
+   "name": "Age of Fighters",
+   "expansion": "thunders_edge",
+   "complexity": 3,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "setup",
+    "technology",
+    "units",
+    "combat"
+   ],
+   "effect": null,
+   "withoutPok": "playable",
+   "confidence": "medium",
+   "summary": "Upgraded fighters from the start, and destroyed non-fighter ships are gone for good."
+  },
+  {
+   "id": "call_of_the_void",
+   "name": "Call of the Void",
+   "expansion": "thunders_edge",
+   "complexity": 1,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "movement",
+    "economy"
+   ],
+   "effect": null,
+   "withoutPok": "playable",
+   "confidence": "medium",
+   "summary": "Entering the Fracture earns a command token, and ships heading there move farther."
+  },
+  {
+   "id": "civilized_society",
+   "name": "Civilized Society",
+   "expansion": "thunders_edge",
+   "complexity": 2,
+   "changesLimits": true,
+   "changesGameEnd": true,
+   "affects": [
+    "setup",
+    "scoring",
+    "limits",
+    "game_end"
+   ],
+   "effect": {
+    "publicsPerStatusPhase": "unlimited",
+    "publicsRevealed": "all_at_setup",
+    "gameEnds": "end_of_status_phase_with_target_reached",
+    "winner": "most_vp",
+    "tieBreak": "planet_influence_plus_unspent_trade_goods"
+   },
+   "withoutPok": "playable",
+   "confidence": "medium",
+   "summary": "All publics open from setup with no scoring cap; the game finishes after a status phase, most points winning.",
+   "note": "Tie: planet influence plus unspent trade goods. Not stated: what replaces the 'no objective left to reveal' end, since every public starts revealed.",
+   "vpSourceId": "ge_civilized_society"
+  },
+  {
+   "id": "cosmic_phenomenae",
+   "name": "Cosmic Phenomenae",
+   "expansion": "thunders_edge",
+   "complexity": 2,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "map",
+    "movement",
+    "combat",
+    "economy"
+   ],
+   "effect": null,
+   "withoutPok": "playable",
+   "confidence": "medium",
+   "summary": "Each anomaly type gets an altered rule."
+  },
+  {
+   "id": "cowabunga",
+   "name": "Conventions of War Abandoned",
+   "expansion": "thunders_edge",
+   "complexity": 3,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "combat",
+    "elimination",
+    "map"
+   ],
+   "effect": null,
+   "withoutPok": "playable",
+   "confidence": "medium",
+   "summary": "Bombardment is far deadlier, planets can be wiped from the game, and losing all home planets this way eliminates you.",
+   "note": "Adds an elimination condition; the condition that ends the game is unchanged."
+  },
+  {
+   "id": "cultural_exchange",
+   "name": "Cultural Exchange Program",
+   "expansion": "thunders_edge",
+   "complexity": 2,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "setup",
+    "leaders"
+   ],
+   "effect": null,
+   "withoutPok": "removed",
+   "confidence": "medium",
+   "summary": "Factions' leader sets are dealt out at random, with commanders already unlocked."
+  },
+  {
+   "id": "dangerous_wilds",
+   "name": "Dangerous Wilds",
+   "expansion": "thunders_edge",
+   "complexity": 1,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "setup",
+    "map",
+    "combat",
+    "technology"
+   ],
+   "effect": null,
+   "withoutPok": "playable",
+   "confidence": "medium",
+   "summary": "Neutral troops guard hazardous planets; capturing one rewards a discounted research."
+  },
+  {
+   "id": "hidden_agenda",
+   "name": "Hidden Agenda",
+   "expansion": "thunders_edge",
+   "complexity": 2,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "agenda"
+   ],
+   "effect": null,
+   "withoutPok": "playable",
+   "confidence": "medium",
+   "summary": "Votes are cast secretly and only the speaker may talk during the agenda phase."
+  },
+  {
+   "id": "mercenaries",
+   "name": "Mercenaries for Hire",
+   "expansion": "thunders_edge",
+   "complexity": 1,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "setup",
+    "cards",
+    "economy"
+   ],
+   "effect": null,
+   "withoutPok": "unclear",
+   "confidence": "medium",
+   "summary": "Trade goods hire the alliance abilities of factions that are not in the game."
+  },
+  {
+   "id": "minor_factions",
+   "name": "Minor Factions",
+   "expansion": "thunders_edge",
+   "complexity": 2,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "setup",
+    "map",
+    "cards",
+    "combat"
+   ],
+   "effect": null,
+   "withoutPok": "unclear",
+   "confidence": "high",
+   "summary": "Unplayed factions' home systems sit guarded on the map and grant their alliance card to a conqueror.",
+   "firstPrinted": "codex4",
+   "note": "Codex IV says it needs PoK but can be played without by skipping the alliance card; the TE rulebook's without-PoK list does not name it."
+  },
+  {
+   "id": "mobilization",
+   "name": "Rapid Mobilization",
+   "expansion": "thunders_edge",
+   "complexity": 1,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "setup",
+    "map",
+    "units",
+    "technology"
+   ],
+   "effect": null,
+   "withoutPok": "playable",
+   "confidence": "medium",
+   "summary": "A head start: extra planets, a dock, ships, breakthrough and research, with the Fracture already out."
+  },
+  {
+   "id": "monuments_ages",
+   "name": "Monuments to the Ages",
+   "expansion": "thunders_edge",
+   "complexity": 2,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "scoring",
+    "economy",
+    "map"
+   ],
+   "effect": null,
+   "withoutPok": "playable",
+   "confidence": "medium",
+   "summary": "Buildable monuments grow in worth each round and give points to whoever holds them.",
+   "note": "tirules2: simultaneous final points go to the lowest initiative.",
+   "vpSourceId": "ge_monuments"
+  },
+  {
+   "id": "stellar_atomics",
+   "name": "Stellar Atomics",
+   "expansion": "thunders_edge",
+   "complexity": 2,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "agenda",
+    "map",
+    "combat"
+   ],
+   "effect": null,
+   "withoutPok": "playable",
+   "confidence": "medium",
+   "summary": "A one-time strike clears a non-home planet's troops and structures, at the price of your agenda participation."
+  },
+  {
+   "id": "total_war",
+   "name": "Total War",
+   "expansion": "thunders_edge",
+   "complexity": 3,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "scoring",
+    "economy",
+    "combat"
+   ],
+   "effect": null,
+   "withoutPok": "playable",
+   "confidence": "high",
+   "summary": "Destroying enemy units fills your home planets with commodities that can be cashed in for points.",
+   "firstPrinted": "codex4",
+   "vpSourceId": "ge_total_war"
+  },
+  {
+   "id": "weird_wormholes",
+   "name": "Weird Wormholes",
+   "expansion": "thunders_edge",
+   "complexity": 3,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "movement",
+    "units"
+   ],
+   "effect": null,
+   "withoutPok": "playable",
+   "confidence": "medium",
+   "summary": "Ships using wormholes may turn into a smaller or larger ship type on a die roll."
+  },
+  {
+   "id": "wild_wild_galaxy",
+   "name": "Wild, Wild Galaxy",
+   "expansion": "thunders_edge",
+   "complexity": 3,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "cards",
+    "combat"
+   ],
+   "effect": null,
+   "withoutPok": "partial",
+   "confidence": "medium",
+   "summary": "Several action cards and two planet-destroying powers get stronger."
+  },
+  {
+   "id": "zealous_orthodoxy",
+   "name": "Zealous Orthodoxy",
+   "expansion": "thunders_edge",
+   "complexity": 1,
+   "changesLimits": false,
+   "changesGameEnd": false,
+   "affects": [
+    "scoring",
+    "cards"
+   ],
+   "effect": null,
+   "withoutPok": "playable",
+   "confidence": "medium",
+   "summary": "The first to two secrets gains a point, but their alliance ability is then shared with everyone.",
+   "vpSourceId": "ge_zealous_orthodoxy"
+  }
+ ]
+}

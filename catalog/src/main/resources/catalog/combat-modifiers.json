@@ -1,5 +1,7 @@
 {
  "_meta": {
+  "itemCount": 189,
+  "boxCounts": {"base": 73, "codex1": 9, "codex3": 6, "codex4": 3, "pok": 52, "te": 46},
   "sources": [
    "AsyncTI4 data (abilities, technologies, leaders, action_cards, promissory_notes, relics, agendas, breakthroughs, galactic_events, genericcards, combat_modifiers), official sources only: https://github.com/AsyncTI4/TI4_map_generator_bot",
    "FFG Living Rules Reference 2.0 (errata and FAQ): https://images-cdn.fantasyflightgames.com/filer_public/51/55/51552c7f-c05c-445b-84bf-4b073456d008/ti10_pok_living_rules_reference_20_web.pdf",
@@ -3449,8 +3451,7 @@
    "cost": null,
    "summary": "Old version.",
    "current": false,
-   "inCombatCalculator": false,
-   "supersededBy": "naalu_mech_te"
+   "inCombatCalculator": false
   },
   {
    "id": "naaz_flagship",

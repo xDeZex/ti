@@ -1,0 +1,118 @@
+{
+ "_meta": {
+   "itemCount": 1,
+   "boxCounts": {},
+   "description": "Board geometry of the standard 6-player galaxy and how the ring-by-ring map string maps onto it.",
+   "checked": "2026-12-23",
+   "wording": "Own words. Positions, numbering and tile numbers are facts taken from the listed tools.",
+   "sources": [
+     "https://github.com/AsyncTI4/TI4_map_generator_bot (commit ff2180b, 2026-12-22: service/map/MapStringMapper.java, resources/positions/tileImageCoordinates.properties and tileAdjacencies.properties, resources/data/map_templates/standardMiltyLayouts.json)",
+     "https://github.com/heisenbugged/ti4-lab (commit bc957c3, 2026-12-04: utils/hexCoordinates.ts, utils/positioning.ts, mapgen/utils/externalMapStringCodec.ts, utils/mapGenerator.ts, draft/milty/config.ts, draft/sliceShapes.ts)",
+     "https://github.com/KeeganW/ti4 (commit 66a152b, 2026-11-11: data/boardData.json, data/adjacencyData.json, map/ShareMapModal.js, map/LoadMapModal.js, helpers/Helpers.js)",
+     "https://forum.boardgamearena.com/viewtopic.php?p=261915 (published preset map strings, as KeeganW links)"
+   ],
+   "confidence": {
+     "indexOrder": "High: AsyncTI4, ti4-lab and KeeganW agree.",
+     "coordinates": "High: derived here, matching AsyncTI4 pixel positions and adjacency lists for all 37 positions.",
+     "homePositions": "High: same six in all three tools and in the preset string.",
+     "slices": "High for which five positions and their order (AsyncTI4 template and ti4-lab agree). The names left/right are this file's labels for them.",
+     "exampleMap": "Medium: a forum post says preset A is the Learn to Play map; not compared with the printed booklet."
+   },
+   "gaps": [
+     "Only the standard 6-player layout. 2-5, 7, 8 players, large maps and alternative shapes are not included (KeeganW data/boardData.json and AsyncTI4 map_templates hold many).",
+     "Hyperlane connections and rotation are not covered; the 6-player layout has none.",
+     "No rulebook diagram was read; the layout rests on community tools.",
+     "Tokens such as 83A60 (hyperlane with rotation) and draft-tool specific words are not specified beyond the notes."
+   ],
+   "fields": {
+     "mapIndex": "0 = centre, 1-6 ring 1, 7-18 ring 2, 19-36 ring 3. In a 36-token string, token n (counting from 0) is mapIndex n+1.",
+     "id": "Ring digit plus 1-based two-digit place in the ring (AsyncTI4 position ids); centre is 000.",
+     "ringIndex": "0-based, clockwise from the top of the ring.",
+     "q,r,s": "Cube coordinates with q+r+s=0; (q,r) is the axial pair. Hexes are flat-topped. Screen centre of a hex, y downward, size = centre-to-corner radius: x = 1.5*size*q, y = sqrt(3)*size*(r + q/2). Ring = max(|q|,|r|,|s|).",
+     "neighbours": "Six entries in the order N, NE, SE, S, SW, NW (offsets (0,-1),(1,-1),(1,0),(0,1),(-1,1),(-1,0)); null is off the board. Board adjacency only, no wormholes.",
+     "seats": "Numbered clockwise from the top (seat 1 = 301). The number is a position, not the speaker.",
+     "slice": "Five positions per seat, as seen by that player sitting at the edge and facing the centre. left and right are the ring-3 hexes touching home; front is the ring-2 hex straight ahead, also touching home; leftEquidistant lies between this seat and the next one clockwise; frontFar is in ring 1. The five times six slices cover all 30 non-home, non-centre positions once. The right-hand equidistant hex is the previous seat's leftEquidistant.",
+     "sliceComposition": "A balanced draft slice is 3 blue and 2 red tiles (docs/rules/map.md of the ti repo)."
+   },
+   "mapString": {
+     "order": "Outward ring by ring, each ring starting at the top (straight above the centre) and going clockwise.",
+     "centre": "Normally left out (36 tokens). Some exports include it first: KeeganW URLs as a plain 18, AsyncTI4 as a token in braces such as {18}. Tile 112 is the Thunder's Edge legendary Mecatol.",
+     "separators": "Spaces (Tabletop Simulator style, AsyncTI4) or commas (KeeganW URLs). ti4-lab's own format uses commas with H<seat> for homes, _ for open and X for closed; it is not this format.",
+     "tokens": {
+       "0": "home placeholder (KeeganW's export also writes it for empty places)",
+       "-1": "empty place",
+       "tileNumber": "a system tile; a home system's own number may stand at a home position",
+       "suffix": "a letter A or B with an optional rotation marks two-sided or hyperlane tiles, e.g. 83A"
+     },
+     "parsingAdvice": "Derived, not sourced: split on commas and whitespace; if the first token is braced, or is 18 or 112, it is the centre, otherwise Mecatol is implied; accept fewer than 36 tokens as trailing empties (KeeganW trims them); report unknown tile ids by position instead of failing. Take home places from this layout, not from where zeros appear."
+   },
+   "derived": [
+     "q,r,s coordinates and neighbours",
+     "seats 2-6 slices: computed by rotating seat 1 in 60-degree steps, matching the AsyncTI4 template",
+     "slice position names"
+   ],
+   "exampleMaps": [
+     {
+       "name": "BGA 6-player preset A",
+       "source": "https://forum.boardgamearena.com/viewtopic.php?p=261915",
+       "centreIncluded": true,
+       "mapString": "18,46,21,47,49,50,45,36,27,20,44,28,37,39,41,33,35,24,23,0,26,42,0,34,25,0,22,32,0,38,31,0,48,40,0,30,43"
+     }
+   ]
+ },
+ "items": [
+  {
+   "id": "standard-6p",
+   "playerCount": 6,
+   "rings": 3,
+   "sliceOrder": ["left", "front", "right", "leftEquidistant", "frontFar"],
+   "positions": [
+    {"mapIndex": 0, "id": "000", "ring": 0, "ringIndex": 0, "q": 0, "r": 0, "s": 0, "role": "mecatol", "neighbours": ["101", "102", "103", "104", "105", "106"]},
+    {"mapIndex": 1, "id": "101", "ring": 1, "ringIndex": 0, "q": 0, "r": -1, "s": 1, "role": "system", "neighbours": ["201", "202", "102", "000", "106", "212"]},
+    {"mapIndex": 2, "id": "102", "ring": 1, "ringIndex": 1, "q": 1, "r": -1, "s": 0, "role": "system", "neighbours": ["202", "203", "204", "103", "000", "101"]},
+    {"mapIndex": 3, "id": "103", "ring": 1, "ringIndex": 2, "q": 1, "r": 0, "s": -1, "role": "system", "neighbours": ["102", "204", "205", "206", "104", "000"]},
+    {"mapIndex": 4, "id": "104", "ring": 1, "ringIndex": 3, "q": 0, "r": 1, "s": -1, "role": "system", "neighbours": ["000", "103", "206", "207", "208", "105"]},
+    {"mapIndex": 5, "id": "105", "ring": 1, "ringIndex": 4, "q": -1, "r": 1, "s": 0, "role": "system", "neighbours": ["106", "000", "104", "208", "209", "210"]},
+    {"mapIndex": 6, "id": "106", "ring": 1, "ringIndex": 5, "q": -1, "r": 0, "s": 1, "role": "system", "neighbours": ["212", "101", "000", "105", "210", "211"]},
+    {"mapIndex": 7, "id": "201", "ring": 2, "ringIndex": 0, "q": 0, "r": -2, "s": 2, "role": "system", "neighbours": ["301", "302", "202", "101", "212", "318"]},
+    {"mapIndex": 8, "id": "202", "ring": 2, "ringIndex": 1, "q": 1, "r": -2, "s": 1, "role": "system", "neighbours": ["302", "303", "203", "102", "101", "201"]},
+    {"mapIndex": 9, "id": "203", "ring": 2, "ringIndex": 2, "q": 2, "r": -2, "s": 0, "role": "system", "neighbours": ["303", "304", "305", "204", "102", "202"]},
+    {"mapIndex": 10, "id": "204", "ring": 2, "ringIndex": 3, "q": 2, "r": -1, "s": -1, "role": "system", "neighbours": ["203", "305", "306", "205", "103", "102"]},
+    {"mapIndex": 11, "id": "205", "ring": 2, "ringIndex": 4, "q": 2, "r": 0, "s": -2, "role": "system", "neighbours": ["204", "306", "307", "308", "206", "103"]},
+    {"mapIndex": 12, "id": "206", "ring": 2, "ringIndex": 5, "q": 1, "r": 1, "s": -2, "role": "system", "neighbours": ["103", "205", "308", "309", "207", "104"]},
+    {"mapIndex": 13, "id": "207", "ring": 2, "ringIndex": 6, "q": 0, "r": 2, "s": -2, "role": "system", "neighbours": ["104", "206", "309", "310", "311", "208"]},
+    {"mapIndex": 14, "id": "208", "ring": 2, "ringIndex": 7, "q": -1, "r": 2, "s": -1, "role": "system", "neighbours": ["105", "104", "207", "311", "312", "209"]},
+    {"mapIndex": 15, "id": "209", "ring": 2, "ringIndex": 8, "q": -2, "r": 2, "s": 0, "role": "system", "neighbours": ["210", "105", "208", "312", "313", "314"]},
+    {"mapIndex": 16, "id": "210", "ring": 2, "ringIndex": 9, "q": -2, "r": 1, "s": 1, "role": "system", "neighbours": ["211", "106", "105", "209", "314", "315"]},
+    {"mapIndex": 17, "id": "211", "ring": 2, "ringIndex": 10, "q": -2, "r": 0, "s": 2, "role": "system", "neighbours": ["317", "212", "106", "210", "315", "316"]},
+    {"mapIndex": 18, "id": "212", "ring": 2, "ringIndex": 11, "q": -1, "r": -1, "s": 2, "role": "system", "neighbours": ["318", "201", "101", "106", "211", "317"]},
+    {"mapIndex": 19, "id": "301", "ring": 3, "ringIndex": 0, "q": 0, "r": -3, "s": 3, "role": "home", "seat": 1, "neighbours": [null, null, "302", "201", "318", null]},
+    {"mapIndex": 20, "id": "302", "ring": 3, "ringIndex": 1, "q": 1, "r": -3, "s": 2, "role": "system", "neighbours": [null, null, "303", "202", "201", "301"]},
+    {"mapIndex": 21, "id": "303", "ring": 3, "ringIndex": 2, "q": 2, "r": -3, "s": 1, "role": "system", "neighbours": [null, null, "304", "203", "202", "302"]},
+    {"mapIndex": 22, "id": "304", "ring": 3, "ringIndex": 3, "q": 3, "r": -3, "s": 0, "role": "home", "seat": 2, "neighbours": [null, null, null, "305", "203", "303"]},
+    {"mapIndex": 23, "id": "305", "ring": 3, "ringIndex": 4, "q": 3, "r": -2, "s": -1, "role": "system", "neighbours": ["304", null, null, "306", "204", "203"]},
+    {"mapIndex": 24, "id": "306", "ring": 3, "ringIndex": 5, "q": 3, "r": -1, "s": -2, "role": "system", "neighbours": ["305", null, null, "307", "205", "204"]},
+    {"mapIndex": 25, "id": "307", "ring": 3, "ringIndex": 6, "q": 3, "r": 0, "s": -3, "role": "home", "seat": 3, "neighbours": ["306", null, null, null, "308", "205"]},
+    {"mapIndex": 26, "id": "308", "ring": 3, "ringIndex": 7, "q": 2, "r": 1, "s": -3, "role": "system", "neighbours": ["205", "307", null, null, "309", "206"]},
+    {"mapIndex": 27, "id": "309", "ring": 3, "ringIndex": 8, "q": 1, "r": 2, "s": -3, "role": "system", "neighbours": ["206", "308", null, null, "310", "207"]},
+    {"mapIndex": 28, "id": "310", "ring": 3, "ringIndex": 9, "q": 0, "r": 3, "s": -3, "role": "home", "seat": 4, "neighbours": ["207", "309", null, null, null, "311"]},
+    {"mapIndex": 29, "id": "311", "ring": 3, "ringIndex": 10, "q": -1, "r": 3, "s": -2, "role": "system", "neighbours": ["208", "207", "310", null, null, "312"]},
+    {"mapIndex": 30, "id": "312", "ring": 3, "ringIndex": 11, "q": -2, "r": 3, "s": -1, "role": "system", "neighbours": ["209", "208", "311", null, null, "313"]},
+    {"mapIndex": 31, "id": "313", "ring": 3, "ringIndex": 12, "q": -3, "r": 3, "s": 0, "role": "home", "seat": 5, "neighbours": ["314", "209", "312", null, null, null]},
+    {"mapIndex": 32, "id": "314", "ring": 3, "ringIndex": 13, "q": -3, "r": 2, "s": 1, "role": "system", "neighbours": ["315", "210", "209", "313", null, null]},
+    {"mapIndex": 33, "id": "315", "ring": 3, "ringIndex": 14, "q": -3, "r": 1, "s": 2, "role": "system", "neighbours": ["316", "211", "210", "314", null, null]},
+    {"mapIndex": 34, "id": "316", "ring": 3, "ringIndex": 15, "q": -3, "r": 0, "s": 3, "role": "home", "seat": 6, "neighbours": [null, "317", "211", "315", null, null]},
+    {"mapIndex": 35, "id": "317", "ring": 3, "ringIndex": 16, "q": -2, "r": -1, "s": 3, "role": "system", "neighbours": [null, "318", "212", "211", "316", null]},
+    {"mapIndex": 36, "id": "318", "ring": 3, "ringIndex": 17, "q": -1, "r": -2, "s": 3, "role": "system", "neighbours": [null, "301", "201", "212", "317", null]}
+   ],
+   "seats": [
+    {"seat": 1, "homePositionId": "301", "homeMapIndex": 19, "slice": {"left": "302", "front": "201", "right": "318", "leftEquidistant": "202", "frontFar": "101"}},
+    {"seat": 2, "homePositionId": "304", "homeMapIndex": 22, "slice": {"left": "305", "front": "203", "right": "303", "leftEquidistant": "204", "frontFar": "102"}},
+    {"seat": 3, "homePositionId": "307", "homeMapIndex": 25, "slice": {"left": "308", "front": "205", "right": "306", "leftEquidistant": "206", "frontFar": "103"}},
+    {"seat": 4, "homePositionId": "310", "homeMapIndex": 28, "slice": {"left": "311", "front": "207", "right": "309", "leftEquidistant": "208", "frontFar": "104"}},
+    {"seat": 5, "homePositionId": "313", "homeMapIndex": 31, "slice": {"left": "314", "front": "209", "right": "312", "leftEquidistant": "210", "frontFar": "105"}},
+    {"seat": 6, "homePositionId": "316", "homeMapIndex": 34, "slice": {"left": "317", "front": "211", "right": "315", "leftEquidistant": "212", "frontFar": "106"}}
+   ]
+  }
+ ]
+}

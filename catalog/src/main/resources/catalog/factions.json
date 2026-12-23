@@ -1,5 +1,7 @@
 {
  "_meta": {
+  "itemCount": 33,
+  "boxCounts": {"base": 17, "codex3": 3, "pok": 7, "thunders_edge": 6},
   "sources": [
    "https://github.com/AsyncTI4/TI4_map_generator_bot (src/main/resources/data: factions, abilities, leaders, promissory_notes, breakthroughs, units, technologies, planets) - ids, names, numbers",
    "https://images-cdn.fantasyflightgames.com/filer_public/ca/e7/cae7706f-cdb5-4ee1-a20c-7f76a13d135c/te_rulebook_web.pdf - six new factions incl. Keleres, codex integration, breakthroughs",
