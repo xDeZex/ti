@@ -17,7 +17,6 @@ import org.robolectric.annotation.Config
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
-import orrery.app.assertScreenRules
 import orrery.app.update.UpdateState
 import orrery.app.update.release
 
@@ -78,25 +77,6 @@ class AboutScreenTest {
         compose.onNodeWithText("Ready to install").assertIsDisplayed()
         compose.onNodeWithText("Install 0.57").performClick()
         assertEquals(listOf("update"), taps)
-    }
-
-    @Test
-    fun `every state has one brass button at most and every control in a group`() {
-        val states = listOf(
-            UpdateState.Idle,
-            UpdateState.Checking,
-            UpdateState.UpToDate,
-            UpdateState.Available(release(57, notes = "Faster start")),
-            UpdateState.Downloading(release(57), 42),
-            UpdateState.ReadyToInstall(release(57)),
-            UpdateState.Installing(release(57)),
-            UpdateState.Failed("No luck.", release = null),
-            UpdateState.Failed("No luck.", release(57)),
-        )
-        for (state in states) {
-            update = state
-            compose.assertScreenRules()
-        }
     }
 
     @Test

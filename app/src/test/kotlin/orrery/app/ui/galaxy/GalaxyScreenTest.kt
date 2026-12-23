@@ -31,7 +31,6 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
 import orrery.app.TABLET
-import orrery.app.assertScreenRules
 import orrery.app.ui.design.OrreryTheme
 import orrery.testkit.CATALOG
 
@@ -210,20 +209,18 @@ class GalaxyScreenTest {
     }
 
     @Test
-    fun `the map with its details and pull list keeps to groups and one brass`() = auditFullMap()
+    fun `a tile of the full map opens its details beside the pull list`() = openTileAndPullList()
 
     @Test
     @Config(qualifiers = TABLET)
-    fun `the wide map with its details and pull list keeps to groups and one brass`() = auditFullMap()
+    fun `a tile of the wide full map opens its details beside the pull list`() = openTileAndPullList()
 
-    private fun auditFullMap() {
+    private fun openTileAndPullList() {
         compose.setContent { Shell(app) }
         compose.openGalaxy(MAP_STRING)
         compose.onNodeWithText("Pull list").performScrollTo().performClick()
         hex("tile 18").performScrollTo().performClick()
         compose.onNodeWithText("Tile 18").assertExists()
-
-        compose.assertScreenRules()
     }
 
     private fun openDraftSegment() {

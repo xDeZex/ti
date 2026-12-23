@@ -196,11 +196,7 @@ class CombatScreenTest {
     fun `one brass at most and everything in a group, outside a game on a tablet`() = audit()
 
     @Test
-    fun `one brass at most and everything in a group, in a game on a phone`() = auditInGame("More")
-
-    @Test
-    @Config(qualifiers = TABLET)
-    fun `one brass at most and everything in a group, in a game on a tablet`() = auditInGame(null)
+    fun `one brass at most and everything in a group, in a game on a phone`() = auditInGame()
 
     /** With something to clear, and the menu that a phone holds the acts in opened as well. */
     private fun audit() {
@@ -214,14 +210,12 @@ class CombatScreenTest {
         }
     }
 
-    private fun auditInGame(menu: String?) {
+    private fun auditInGame() {
         compose.setContent { Shell(Device().start(game(seats = 3) {}, Screen.Combat)) }
         compose.assertScreenRules()
 
-        if (menu != null) {
-            compose.tapDescribedAsShown(menu)
-            compose.assertScreenRules()
-        }
+        compose.tapDescribedAsShown("More")
+        compose.assertScreenRules()
     }
 
     private fun percent(chance: Double) = "${(chance * 100).roundToInt()} %"

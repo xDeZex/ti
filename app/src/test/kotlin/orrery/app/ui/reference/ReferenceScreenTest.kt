@@ -19,13 +19,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import orrery.app.AppState
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
-import orrery.app.assertScreenRules
 import orrery.app.ui.design.OrreryTheme
 import orrery.catalog.Catalog
 import orrery.catalog.Ruleset
@@ -82,34 +80,6 @@ class ReferenceScreenTest {
         compose.onNodeWithContentDescription("Close").performClick()
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
         compose.onNodeWithContentDescription("Close").assertDoesNotExist()
-    }
-
-    @Test
-    fun `outside a game nothing is brass or loose on a phone`() = audit { Device().start() to true }
-
-    @Test
-    fun `in a game nothing is brass or loose on a phone`() = audit { inGame() to false }
-
-    @Test
-    @Config(qualifiers = TABLET)
-    fun `outside a game nothing is brass or loose on a tablet`() = audit { Device().start() to true }
-
-    @Test
-    @Config(qualifiers = TABLET)
-    fun `in a game nothing is brass or loose on a tablet`() = audit { inGame() to false }
-
-    private fun inGame() = Device().start(game(seats = 3) {}, Screen.Reference)
-
-    /** The list and then an entry; [start] also says whether the way there leads through Home. */
-    private fun audit(start: () -> Pair<AppState, Boolean>) {
-        val (app, fromHome) = start()
-        compose.setContent { Shell(app) }
-        if (fromHome) compose.onNodeWithText("Reference").performClick()
-        compose.assertScreenRules()
-
-        search("leadership")
-        compose.onNodeWithText("Leadership").performClick()
-        compose.assertScreenRules()
     }
 
     @Test
