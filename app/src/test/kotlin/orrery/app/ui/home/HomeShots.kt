@@ -16,6 +16,7 @@ import orrery.app.shoot
 import orrery.app.update.UpdateState
 import orrery.app.update.release
 import orrery.testkit.BEN
+import orrery.testkit.FakeClock
 import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
@@ -38,6 +39,14 @@ class HomeShots {
             game(seats = 3) {
                 endTurn()
                 points(BEN, 4)
+            },
+        ).navigator.home()
+        // A later time, or the second game would get the first one's id.
+        (device.start().clock as FakeClock).time += 60_000
+        device.start(
+            game(seats = 3) {
+                points(BEN, 10)
+                endGame(BEN)
             },
         ).navigator.home()
         device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())

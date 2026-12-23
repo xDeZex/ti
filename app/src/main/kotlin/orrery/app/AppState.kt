@@ -17,11 +17,15 @@ import orrery.game.Seat
 import orrery.game.event.GameCreated
 import orrery.game.event.GameEvent
 import orrery.game.log.fold
+import orrery.store.ArchiveStatistics
 import orrery.store.Clock
 import orrery.store.GameFiles
+import orrery.store.Imported
+import orrery.store.SavedGame
 import orrery.store.SettingsFile
 import orrery.store.Theme
 import orrery.store.newGameId
+import orrery.store.statistics
 
 /** What the screens show and change. Building it resumes where the last process stopped, and reads files. */
 class AppState(
@@ -78,20 +82,29 @@ class AppState(
         if (session.open(id)) navigator.switchTo(Screen.Now)
     }
 
-    /** The open game is closed and forgotten before its file goes. */
+    /** The open game is closed and forgotten before its file goes. [restore] takes this back. */
     suspend fun delete(id: GameId, io: CoroutineDispatcher) {
         if (session.state.value?.id == id) {
             session.close()
             settings.update { it.copy(lastGame = null) }
         }
-        withContext(io) { files.delete(id) }
+        withContext(io) { files.trash(id) }
     }
+
+    /** Writes the files, so not from the main thread. See [GameFiles.restore]. */
+    fun restore(id: GameId): Boolean = files.restore(id)
+
+    /** The deleted game that [restore] can bring back first. Reads files, so not from the main thread. */
+    fun lastDeleted(): GameEntry? = files.lastTrashed()?.let { entry(it, files::loadTrashed) }
 
     /** Writes the files, so not from the main thread. See [GameFiles.export]. */
     fun export(ids: List<GameId>, sink: BufferedSink) = files.export(ids, sink)
 
     /** Reads and writes files, so not from the main thread. See [GameFiles.import]. */
-    fun import(source: BufferedSource): List<GameId> = files.import(source)
+    fun import(source: BufferedSource): Imported = files.import(source)
+
+    /** Reads every file, so not from the main thread. See [orrery.store.statistics]. */
+    fun statistics(): ArchiveStatistics = files.statistics(catalog)
 
     /** Returns once neither a game nor anything else that is being worked on is on the screen. */
     suspend fun awaitNothingOpen() {
@@ -99,13 +112,15 @@ class AppState(
     }
 
     /** Newest first. Reads every file, so not from the main thread. */
-    fun savedGames(): List<GameEntry> = files.ids().sortedByDescending { it.value }.map(::entry)
+    fun savedGames(): List<GameEntry> = files.ids().sortedByDescending { it.value }.map { entry(it, files::load) }
 
     /** One file that cannot be read must not hide the other games. */
-    private fun entry(id: GameId): GameEntry = try {
-        val log = files.load(id).log
+    private fun entry(id: GameId, load: (GameId) -> SavedGame): GameEntry = try {
+        val saved = load(id)
+        val log = saved.log
         val game = log.liveActs.takeIf { it.isNotEmpty() }?.let { fold(catalog, it) }
-        GameEntry(id, game, log.records.lastOrNull()?.at)
+        val damaged = saved.readOnly || game == null || game.setup.seats.isEmpty()
+        GameEntry(id, game, log.records.lastOrNull()?.at, damaged)
     } catch (_: IOException) {
         GameEntry(id, game = null, lastPlayed = null)
     }

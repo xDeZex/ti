@@ -217,7 +217,7 @@ class GameFilesTest {
 
     private fun exported(vararg names: String) = Buffer().also { files.export(names.map(::GameId), it) }.readUtf8()
 
-    private fun imported(text: String) = files.import(Buffer().writeUtf8(text)).map { it.value }
+    private fun imported(text: String) = files.import(Buffer().writeUtf8(text)).added.map { it.value }
 
     private fun put(name: String, text: String) {
         fileSystem.createDirectories("/games".toPath())
@@ -232,6 +232,131 @@ class GameFilesTest {
         files.delete(id)
         files.delete(id)
         assertEquals(emptyList(), files.ids())
+    }
+
+    @Test
+    fun `a trashed game is gone until it is restored, also by a process started since`() {
+        save()
+        val before = text("one")
+        files.trash(id)
+        assertEquals(emptyList(), files.ids())
+
+        val later = GameFiles(fileSystem, "/games".toPath())
+        assertTrue(later.restore(id))
+        assertEquals(listOf(id), later.ids())
+        assertEquals(before, text("one"))
+        assertFalse(later.restore(id))
+    }
+
+    @Test
+    fun `trashing or restoring what is not there does nothing`() {
+        files.trash(id)
+        assertFalse(files.restore(id))
+        save()
+        files.trash(id)
+        files.trash(id)
+        assertTrue(files.restore(id))
+    }
+
+    @Test
+    fun `the game trashed last that can come back is offered, and can be read where it is`() {
+        assertEquals(null, files.lastTrashed())
+        put("a", header("a"))
+        put("b", header("b"))
+        files.trash(GameId("b"))
+        files.trash(GameId("a"))
+        assertEquals(GameId("a"), files.lastTrashed())
+        assertEquals(GameId("a"), files.loadTrashed(GameId("a")).id)
+
+        put("a", header("a"))
+        assertEquals(GameId("b"), files.lastTrashed())
+        assertTrue(files.restore(GameId("b")))
+        assertEquals(null, files.lastTrashed())
+    }
+
+    @Test
+    fun `only the games trashed last are kept`() {
+        val names = (0..TRASHED_KEPT + 1).map { "g$it" }
+        // Trashed against the order of their names, which must not be what counts.
+        for (name in names.reversed()) {
+            put(name, header(name))
+            files.trash(GameId(name))
+        }
+        assertEquals(names.take(TRASHED_KEPT), names.filter { files.restore(GameId(it)) })
+        assertEquals(TRASHED_KEPT, fileSystem.list("/games".toPath()).size)
+    }
+
+    @Test
+    fun `an export of a trashed game imports it again, and restore leaves that one be`() {
+        save()
+        val whole = exported("one")
+        files.trash(id)
+        assertEquals(listOf("one"), imported(whole))
+
+        files.append(id, Undo(1))
+        assertFalse(files.restore(id))
+        assertEquals(play.log + Undo(1), files.load(id).log)
+    }
+
+    @Test
+    fun `trashing a game again keeps only its newer copy`() {
+        save()
+        val whole = exported("one")
+        files.trash(id)
+        imported(whole)
+        files.append(id, Undo(1))
+        files.trash(id)
+
+        assertEquals(1, fileSystem.list("/games".toPath()).size)
+        assertTrue(files.restore(id))
+        assertEquals(play.log + Undo(1), files.load(id).log)
+    }
+
+    @Test
+    fun `a longer copy survives the deletion of an older import of its game, and both come back`() {
+        save()
+        val old = exported("one")
+        files.append(id, Undo(1))
+        val long = files.load(id).log
+        files.trash(id)
+        imported(old)
+        files.trash(id)
+
+        assertTrue(files.restore(id))
+        assertEquals(play.log, files.load(id).log)
+        assertEquals(id, files.lastTrashed())
+        assertEquals(long, files.loadTrashed(id).log)
+
+        assertTrue(files.restore(id))
+        assertEquals(listOf("one", "one-2"), files.ids().map { it.value }.sorted())
+        assertEquals(play.log, files.load(id).log)
+        assertEquals(long, files.load(GameId("one-2")).log)
+        assertEquals(null, files.lastTrashed())
+        assertEquals(emptyList(), imported(exported("one", "one-2")))
+    }
+
+    @Test
+    fun `an import tells a game that is here in another version from one that is the same`() {
+        save()
+        val old = exported("one")
+        assertEquals(Imported(emptyList(), emptyList()), files.import(Buffer().writeUtf8(old)))
+        files.append(id, Undo(1))
+        assertEquals(Imported(emptyList(), listOf(id)), files.import(Buffer().writeUtf8(old)))
+        assertEquals(play.log + Undo(1), files.load(id).log)
+    }
+
+    @Test
+    fun `an export imported into a clean file system gives equal logs`() {
+        val logs = (1..3).associate { GameId("random-$it") to randomGame(it).log }
+        for ((id, log) in logs) {
+            files.create(id, log.records.first() as Act)
+            log.records.drop(1).forEach { files.append(id, it) }
+        }
+        val export = Buffer().also { files.export(logs.keys.toList(), it) }
+
+        val other = GameFiles(FakeFileSystem(), "/elsewhere".toPath())
+        assertEquals(logs.keys.toList(), other.import(export).added)
+        assertEquals(logs, other.ids().associateWith { other.load(it).log })
     }
 
     @Test

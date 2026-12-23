@@ -30,6 +30,9 @@ data class SavedGame(val id: GameId, val log: GameLog, val torn: Boolean, val un
     val readOnly: Boolean get() = unreadableLine != null
 }
 
+/** What an import did: the games [added], and those left as they are though the file holds a [differing] version. */
+data class Imported(val added: List<GameId>, val differing: List<GameId>)
+
 /**
  * An append failed and could not be undone: the file may or may not hold the record, so whoever shows the game has to
  * load it again before adding to it.
@@ -54,8 +57,102 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
         fileSystem.atomicMove(temporary, path(id))
     }
 
-    /** No fault when there is no such game. */
+    /** For good, see [trash] for what can be taken back. No fault when there is no such game. */
     fun delete(id: GameId) = fileSystem.delete(path(id))
+
+    /**
+     * Takes the game out of [ids] until [restore] brings it back, also after the app was killed. One rename, so the
+     * game is never half gone. An older trashed copy of this game goes for good only when the new one holds all of it;
+     * a copy that differs stays beside it. Only the [TRASHED_KEPT] copies trashed last are kept. No fault when there
+     * is no such game.
+     *
+     * @throws okio.IOException when the game cannot be moved; it is then where it was
+     */
+    fun trash(id: GameId) {
+        if (!fileSystem.exists(path(id))) return
+        val number = (trashed().firstOrNull()?.number ?: 0) + 1
+        val added = directory / "${id.value}.$number$TRASH_SUFFIX"
+        fileSystem.atomicMove(path(id), added)
+        val all = trashed()
+        val kept = all.filterNot { it.id == id && it.path != added && holds(added, it.path) }
+        val stale = all - kept.take(TRASHED_KEPT).toSet()
+        // The game is trashed by now; what cannot be cleared away waits for the next time.
+        for (old in stale) {
+            try {
+                fileSystem.delete(old.path)
+            } catch (_: IOException) {
+            }
+        }
+    }
+
+    /**
+     * Brings back the latest trashed copy of this game that holds something the game here does not. When a game of
+     * this id is here again, say from an import, that one is left as it is and the copy comes back as a game of its
+     * own, under a new id. False when there is no such copy.
+     *
+     * @throws okio.IOException when the game cannot be moved or written
+     */
+    fun restore(id: GameId): Boolean {
+        val copy = restorable().firstOrNull { it.id == id } ?: return false
+        if (!fileSystem.exists(path(id))) {
+            fileSystem.atomicMove(copy.path, path(id))
+            return true
+        }
+        val content = fileSystem.read(copy.path) { readByteString() }
+        val first = content.lines().first()
+        val header = checkNotNull(first.header())
+        val free = generateSequence(2) { it + 1 }
+            .map { GameId("${id.value.take(LONGEST_ID - 8)}-$it") }
+            .first { !fileSystem.exists(path(it)) }
+        val renamed = json.encodeToString(Header(header.schema, free)) + "\n"
+        write(free, Buffer().writeUtf8(renamed).write(content.substring(first.size)).readByteString())
+        // Should this fail, the copy is offered once more, which loses nothing.
+        fileSystem.delete(copy.path)
+        return true
+    }
+
+    /** The game [restore] would bring back that was trashed last, null when there is none. */
+    fun lastTrashed(): GameId? = restorable().firstOrNull()?.id
+
+    /** [load] for the copy [restore] would bring back. @throws okio.IOException when there is none */
+    fun loadTrashed(id: GameId): SavedGame {
+        val copy = restorable().firstOrNull { it.id == id } ?: throw IOException("no trashed game ${id.value}")
+        return fileSystem.read(copy.path) { readGame(id) }
+    }
+
+    /** Latest first. A copy beside a game of its id needs a header, to be given another id. */
+    private fun restorable(): Sequence<Trashed> = trashed().asSequence().filter { copy ->
+        val here = path(copy.id)
+        !fileSystem.exists(here) || (!holds(here, copy.path) && hasHeader(copy.path))
+    }
+
+    /** Whether [file] has every whole line of [other] at its start. False when either cannot be read. */
+    private fun holds(file: Path, other: Path): Boolean = try {
+        wholeLines(file).startsWith(wholeLines(other))
+    } catch (_: IOException) {
+        false
+    }
+
+    private fun hasHeader(file: Path): Boolean = try {
+        wholeLines(file).lines().firstOrNull()?.header() != null
+    } catch (_: IOException) {
+        false
+    }
+
+    /** The file without a torn last line. */
+    private fun wholeLines(file: Path): ByteString = fileSystem.read(file) { readByteString() }.wholeLines()
+
+    private class Trashed(val id: GameId, val number: Long, val path: Path)
+
+    /** Latest first. */
+    private fun trashed(): List<Trashed> = fileSystem.listOrNull(directory).orEmpty()
+        .filter { it.name.endsWith(TRASH_SUFFIX) }
+        .mapNotNull { file ->
+            val name = file.name.removeSuffix(TRASH_SUFFIX)
+            val number = name.substringAfterLast('.').toLongOrNull() ?: return@mapNotNull null
+            Trashed(GameId(name.substringBeforeLast('.')), number, file)
+        }
+        .sortedByDescending { it.number }
 
     /**
      * The files of [ids] one after the other, their bytes unchanged, so that lines this app cannot read survive. A
@@ -65,8 +162,7 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
      */
     fun export(ids: List<GameId>, sink: BufferedSink) {
         for (id in ids) {
-            val bytes = fileSystem.read(path(id)) { readByteString() }
-            val whole = bytes.substring(0, bytes.lastIndexOf(LINE_BREAK) + 1)
+            val whole = wholeLines(path(id))
             if (whole.lines().firstOrNull()?.header() == null) {
                 throw IOException("The file of game ${id.value} is damaged and cannot be exported")
             }
@@ -76,15 +172,25 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
     }
 
     /**
-     * Adds the games of an export and answers with the new ones; one that is already here is left as it is. The whole
-     * of [source] is checked first, so a file of another format adds nothing.
+     * Adds the games of an export that are not here; one that is here is left as it is. The whole of [source] is
+     * checked first, so a file of another format adds nothing.
      *
      * @throws okio.IOException when [source] is not an export or a game cannot be saved
      */
-    fun import(source: BufferedSource): List<GameId> = split(source.readExport())
-        .distinctBy { it.first }
-        .filterNot { fileSystem.exists(path(it.first)) }
-        .map { (id, content) -> id.also { write(it, content) } }
+    fun import(source: BufferedSource): Imported {
+        val (here, new) = split(source.readExport())
+            .distinctBy { it.first }
+            .partition { fileSystem.exists(path(it.first)) }
+        val differing = here.filterNot { (id, content) -> isContent(path(id), content.wholeLines()) }
+        for ((id, content) in new) write(id, content)
+        return Imported(added = new.map { it.first }, differing = differing.map { it.first })
+    }
+
+    private fun isContent(file: Path, content: ByteString): Boolean = try {
+        wholeLines(file) == content
+    } catch (_: IOException) {
+        false
+    }
 
     /**
      * Returns once the record is on the disk itself, so that a flat battery cannot take it back.
@@ -116,7 +222,11 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
 fun newGameId(now: Long, random: Random): GameId =
     GameId("${now.toString(36).padStart(9, '0')}-${random.nextInt(36 * 36 * 36).toString(36).padStart(3, '0')}")
 
+/** How many trashed games stay: enough to take a slip back, few enough that they never add up. */
+const val TRASHED_KEPT = 10
+
 private const val SUFFIX = ".jsonl"
+private const val TRASH_SUFFIX = ".trash"
 private const val SCHEMA = 1
 
 /** Far above what an evening's games add up to, and far below what would exhaust a phone's memory. */
@@ -124,8 +234,10 @@ private const val LARGEST_EXPORT = 32L * 1024 * 1024
 private const val LINE_BREAK_BYTE = '\n'.code.toByte()
 private val LINE_BREAK = "\n".encodeUtf8()
 
+private const val LONGEST_ID = 64
+
 /** What [newGameId] makes. An imported id becomes a file name, so nothing else is let through. */
-private val ID = Regex("[0-9a-z-]{1,64}")
+private val ID = Regex("[0-9a-z-]{1,$LONGEST_ID}")
 
 @Serializable
 private data class Header(@SerialName("schema") val schema: Int, @SerialName("gameId") val gameId: GameId)
@@ -138,6 +250,8 @@ private val json = Json {
 
 /** For telling where the next log of an export begins, also one that a newer app has added to. */
 private val lenient = Json { ignoreUnknownKeys = true }
+
+private fun ByteString.wholeLines(): ByteString = substring(0, lastIndexOf(LINE_BREAK) + 1)
 
 /** Each with its line break; what follows the last one is a line too. */
 private fun ByteString.lines(): List<ByteString> {

@@ -21,11 +21,13 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import orrery.game.score.adjustPoints
 import orrery.store.SettingsFile
+import orrery.testkit.BEN
 import orrery.testkit.game
 
 /** The system's file picker, answering at once with [picked]; null is the user backing out. */
-private class Picker :
+internal class Picker :
     ActivityResultRegistry(),
     ActivityResultRegistryOwner {
     var picked: Uri? = null
@@ -96,10 +98,29 @@ class ArchiveRouteTest {
 
         ask { import() }
         assertEquals(chosen, ids)
+        // What an import brought back is no longer offered as an undo.
+        assertNull(archive.deleted)
         assertEquals("2 games imported.", archive.message)
 
         ask { import() }
         assertEquals("Nothing new: these games are already here.", archive.message)
+    }
+
+    @Test
+    fun `a file with another version of a game here says it was not taken`() {
+        val app = appWithGames(1)
+        show(app)
+        val document = folder.newFile("games.orrery")
+        pick(document)
+        ask { export(ids) }
+        app.openGame(ids.single())
+        app.session.perform { adjustPoints(BEN, 1) }
+        val played = app.session.state.value?.log
+
+        ask { import() }
+        assertEquals("1 game here differs from the file's version, which was not taken.", archive.message)
+        app.openGame(ids.single())
+        assertEquals(played, app.session.state.value?.log)
     }
 
     @Test
@@ -131,13 +152,19 @@ class ArchiveRouteTest {
     }
 
     @Test
-    fun `deleting the open game closes it, also for the next start`() {
+    fun `deleting the open game closes it, also for the next start, and can be undone`() {
         val app = appWithGames(1)
         show(app)
-        ask { delete(ids.single()) }
+        val id = ids.single()
+        ask { delete(id) }
         assertNull(app.session.state.value)
         assertEquals(emptyList(), ids)
         assertNull(device.start().session.state.value)
         assertNull(SettingsFile(device.fileSystem, "/files/settings.json".toPath()).read().lastGame)
+
+        assertEquals(id, archive.deleted?.id)
+        ask { restore(id) }
+        assertEquals(listOf(id), ids)
+        assertNull(archive.deleted)
     }
 }

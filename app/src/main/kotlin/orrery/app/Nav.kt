@@ -89,9 +89,14 @@ fun OrreryApp(
         Screen.Archive -> ArchiveRoute(app, io) { archive ->
             ArchiveScreen(
                 games = archive.games,
+                statistics = archive.statistics,
+                catalog = app.catalog,
                 onOpen = app::openGame,
                 onDelete = archive.delete,
+                deleted = archive.deleted,
+                onRestore = archive.restore,
                 onExport = archive.export,
+                onExportAll = archive.exportAll,
                 onImport = archive.import,
                 message = archive.message,
                 onBack = navigator::back,

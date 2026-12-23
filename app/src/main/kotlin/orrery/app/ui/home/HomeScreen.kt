@@ -16,7 +16,9 @@ import orrery.app.ui.design.Page
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.QuietButton
 import orrery.game.GameId
+import orrery.game.log.GameState
 import orrery.game.score.standings
+import orrery.game.setup.nameOf
 
 /** [newVersion] is the version on offer, if any. */
 @Composable
@@ -63,31 +65,53 @@ fun HomeScreen(
     }
 }
 
+/** Running games first, then the finished ones; what cannot be read to its end comes last. */
 @Composable
 private fun Games(games: List<GameEntry>, onOpen: (GameId) -> Unit, modifier: Modifier = Modifier) {
+    val (damaged, readable) = games.partition { it.damaged }
+    val (finished, running) = readable.partition { it.game?.score?.winner != null }
     Column(modifier, Arrangement.spacedBy(8.dp)) {
-        games.forEach { entry ->
-            val game = entry.game
-            Surface(
-                onClick = { onOpen(entry.id) },
-                Modifier.fillMaxWidth(),
-                enabled = game != null,
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        if (game == null) "Unreadable game" else "Round ${game.round.number}",
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    if (game != null) {
-                        Text(
-                            game.standings().joinToString(", ") { "${it.seat.name} ${it.points}" },
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
+        Group("Running games", running, onOpen)
+        Group("Finished games", finished, onOpen)
+        Group("Damaged games", damaged, onOpen)
+    }
+}
+
+@Composable
+private fun Group(title: String, games: List<GameEntry>, onOpen: (GameId) -> Unit) {
+    if (games.isEmpty()) return
+    Text(title, style = MaterialTheme.typography.titleMedium)
+    games.forEach { GameCard(it, onOpen) }
+}
+
+@Composable
+private fun GameCard(entry: GameEntry, onOpen: (GameId) -> Unit) {
+    val game = entry.game
+    Surface(
+        onClick = { onOpen(entry.id) },
+        Modifier.fillMaxWidth(),
+        enabled = game != null,
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
+            Text(entry.title(), style = MaterialTheme.typography.titleLarge)
+            if (game != null) {
+                Text(
+                    game.standings().joinToString(", ") { "${it.seat.name} ${it.points}" },
+                    style = MaterialTheme.typography.bodyLarge,
+                )
             }
         }
     }
+}
+
+private fun GameEntry.title(): String {
+    val game = game ?: return "Unreadable game"
+    return if (damaged) "Partly unreadable, round ${game.round.number}" else game.title()
+}
+
+private fun GameState.title(): String {
+    val winner = score.winner ?: return "Round ${round.number}"
+    return "Round ${round.number}, ${nameOf(winner)} won"
 }
