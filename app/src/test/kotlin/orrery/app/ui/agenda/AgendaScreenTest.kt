@@ -54,8 +54,11 @@ import orrery.game.agenda.Choice
 import orrery.game.agenda.agendaCards
 import orrery.game.agenda.openAgenda
 import orrery.game.agenda.playRider
+import orrery.game.setup.editRuleset
 import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
+import orrery.testkit.CATALOG
 import orrery.testkit.CLEO
 import orrery.testkit.Script
 import orrery.testkit.abstain
@@ -338,6 +341,17 @@ class AgendaScreenTest {
         type("Card or name", "Minister of War")
         tap("Minister of War")
         sees(play.state.agendaCards("Minister of War").first().summary)
+    }
+
+    @Test
+    fun `an open card keeps its text when its box is taken out of the game`() {
+        val play = game(seats = 3, ruleset = BASE_GAME.copy(pok = true)) {
+            agendaPhase()
+            openCard("articles_war")
+            act { editRuleset(BASE_GAME) }
+        }
+        show(play)
+        sees(CATALOG.agendas.single { it.id.value == "articles_war" }.summary)
     }
 
     @Test

@@ -127,7 +127,7 @@ internal fun GameState.votedOn(): OpenAgenda? {
 }
 
 /** The catalog card of [open], when it was picked from there. */
-internal fun GameState.openCard(open: OpenAgenda): Agenda? = open.card?.let(setup.ruleset::agenda)
+fun GameState.openCard(open: OpenAgenda): Agenda? = open.card?.let(setup.ruleset::agenda)
 
 /** Whether resolving the open agenda gives a point to whoever controls the elected planet, who must be named. */
 fun GameState.needsPointFor(): Boolean {

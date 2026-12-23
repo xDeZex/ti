@@ -36,9 +36,9 @@ import orrery.catalog.AgendaOutcome
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.OpenAgenda
-import orrery.game.agenda.agendaCards
 import orrery.game.agenda.agendasDone
 import orrery.game.agenda.choices
+import orrery.game.agenda.openCard
 import orrery.game.agenda.suggestions
 import orrery.game.agenda.tally
 import orrery.game.agenda.voter
@@ -56,9 +56,7 @@ internal const val MOST_OFFERED = 6
 /** What the card does, when it was picked from the catalog. */
 @Composable
 internal fun Summary(state: GameState, open: OpenAgenda) {
-    open.card
-        ?.let { id -> state.agendaCards("").firstOrNull { it.id == id } }
-        ?.let { Text(it.summary, style = MaterialTheme.typography.bodyMedium) }
+    state.openCard(open)?.let { Text(it.summary, style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable
