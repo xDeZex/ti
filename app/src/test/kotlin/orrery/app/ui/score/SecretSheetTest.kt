@@ -29,6 +29,7 @@ import orrery.catalog.ObjectiveId
 import orrery.game.event.GameEvent
 import orrery.game.score.toggleScore
 import orrery.testkit.ANNA
+import orrery.testkit.BEN
 import orrery.testkit.Script
 import orrery.testkit.game
 
@@ -71,6 +72,14 @@ class SecretSheetTest {
         compose.onNodeWithText("Scored: $name").assertDoesNotExist()
         compose.onNodeWithContentDescription("Close").performClick()
         chip().assertIsNotSelected()
+    }
+
+    @Test
+    fun `a secret another seat has scored is not offered`() {
+        show(game(seats = 3) { score(BEN, secret) })
+        open()
+        compose.onNodeWithText("Search secrets").assertExists()
+        compose.onNodeWithText(name).assertDoesNotExist()
     }
 
     @Test

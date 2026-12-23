@@ -24,6 +24,7 @@ import orrery.game.setup.isEliminated
 import orrery.game.setup.seatsPlaying
 import orrery.game.sheet.Counter
 import orrery.game.sheet.count
+import orrery.game.sheet.faction
 import orrery.game.sheet.planetsOf
 
 data class Standing(val seat: Seat, val points: Int)
@@ -77,6 +78,22 @@ fun GameState.scoredSecrets(seat: SeatId): List<Objective> = ledger(seat)
 
 /** The secret objectives of this game's boxes, without those a law has made public. */
 fun GameState.secretObjectives(): List<Objective> = setup.ruleset.objectives().filter { isSecret(it) }
+
+/** The secrets [seat] can still score: not those it has, and not those taken. */
+fun GameState.secretsToScore(seat: SeatId): List<Objective> =
+    secretObjectives() - scoredSecrets(seat).toSet() - takenSecrets(seat)
+
+/** The ability of a faction that may score what others have scored. */
+private const val SCORES_TAKEN_SECRETS = "plotsplots"
+
+/**
+ * The secrets [seat] cannot score because another seat has: each card exists once. An eliminated seat's cards go back
+ * into the deck.
+ */
+internal fun GameState.takenSecrets(seat: SeatId): Set<Objective> {
+    if (faction(seat)?.abilities.orEmpty().any { it.id == SCORES_TAKEN_SECRETS }) return emptySet()
+    return setup.seats.filter { it.id != seat && !isEliminated(it.id) }.flatMap { scoredSecrets(it.id) }.toSet()
+}
 
 /** The seat's live grants, oldest first. */
 fun GameState.ledger(seat: SeatId): List<Grant> = score.grants.filter { it.seat == seat }

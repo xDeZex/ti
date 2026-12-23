@@ -11,13 +11,13 @@ import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.score.scoredSecrets
-import orrery.game.score.secretObjectives
+import orrery.game.score.secretsToScore
 import orrery.game.score.toggleScore
 import orrery.game.setup.isEliminated
 
 /**
- * One seat's secrets: those it has scored, to take back, and the others, where a pick scores and closes. Closing also
- * brings into sight whatever advice says against the pick.
+ * One seat's secrets: those it has scored, to take back, and those it can still score, where a pick scores and closes.
+ * Closing also brings into sight whatever advice says against the pick.
  */
 @Composable
 internal fun SecretSheet(state: GameState, seat: Seat, onAct: (Command) -> Unit, onClose: () -> Unit) {
@@ -39,7 +39,7 @@ internal fun SecretSheet(state: GameState, seat: Seat, onAct: (Command) -> Unit,
             }
         }
         if (!state.isEliminated(seat.id)) {
-            CardRows("Search secrets", state.secretObjectives() - scored.toSet(), { it.name }) { card ->
+            CardRows("Search secrets", state.secretsToScore(seat.id), { it.name }) { card ->
                 onAct { toggleScore(seat.id, card.id) }
                 onClose()
             }

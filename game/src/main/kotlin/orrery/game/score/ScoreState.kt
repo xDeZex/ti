@@ -214,12 +214,11 @@ private fun adviseObjective(state: GameState, event: VpGranted): List<Advice> {
         it.round == state.round.number && it.phase == Phase.Status && state.countsAsSecret(it.source) == secret
     }
     val atLimit = state.round.phase == Phase.Status && limit != null && scoredNow >= limit
-    val others = state.score.grants.any { it.seat != event.seat && it.source == source }
     val held = (state.scoredSecrets(event.seat) + card).distinct().size
     return listOfNotNull(
         (if (secret) SECRET_LIMIT else PUBLIC_LIMIT).takeIf { atLimit },
         SECRET_CAP.takeIf { secret && held > state.capFor(event.seat) },
-        SECRET_TAKEN.takeIf { secret && others },
+        SECRET_TAKEN.takeIf { card in state.takenSecrets(event.seat) },
     )
 }
 

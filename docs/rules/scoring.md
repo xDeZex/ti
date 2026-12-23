@@ -35,7 +35,8 @@ Confidence tags: **[R]** read in an official rulebook (PoK Living Rules Referenc
 
 - Max 3 secrets per player, scored and unscored together. Drawing a 4th means returning an unscored one and shuffling. [R]
 - Relic **The Obsidian** (PoK, id `obsidian`): draw 1 secret on gaining it, and your limit becomes 4. [D]
-- **Firmament / Obsidian faction (TE):** may also score secrets that other players have already scored. These give no VP (a plot card instead) and ignore both the limit and the per-round cap. They do count as scored objectives for unlocking the hero. [D: ability data, wiki FAQ]
+- **Firmament faction (TE):** may also score secrets that other players have already scored. These give no VP (a plot card instead) and ignore both the limit and the per-round cap. They do count as scored objectives for unlocking the hero. The ability is gone once the faction turns into the Obsidian. [D: ability data, wiki FAQ]
+- Otherwise a scored secret is out of reach for everyone else: there is one card of each. An eliminated player's secrets, scored or not, are shuffled back into the deck, so those can be scored again. [R]
 - **Firmament commander:** planets in systems with your ships count as yours for scoring secrets. [D]
 - `classified`: the chosen secret turns public and stops counting against its owner's 3. [C]
 - **TE expedition:** one of its costs is discarding an unscored secret. [R] TE Mecatol Rex's legendary ability (The Galactic Council) can trade one secret for a new draw at the end of your turn. [D]
