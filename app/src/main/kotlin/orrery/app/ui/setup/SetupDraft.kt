@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import orrery.app.DraftedTable
 import orrery.catalog.Catalog
+import orrery.catalog.DEFAULT_VP_TARGET
 import orrery.catalog.Faction
 import orrery.catalog.FactionId
 import orrery.catalog.Ruleset
@@ -23,14 +24,15 @@ import orrery.game.setup.movedTo
 import orrery.game.setup.playable
 import orrery.game.setup.randomFaction
 import orrery.game.setup.randomFactions
+import orrery.game.setup.recolored
 import orrery.game.setup.sameGroup
 import orrery.game.setup.withFaction
 
 /** The game being set up, as far as it has been entered. */
 @Serializable
-internal data class Draft(
+internal data class SetupDraft(
     val count: Int = 6,
-    val config: RulesetConfig = RulesetConfig(false, false, vpTarget = 10, galacticEvents = emptySet()),
+    val config: RulesetConfig = RulesetConfig(false, false, vpTarget = DEFAULT_VP_TARGET, galacticEvents = emptySet()),
     /** All eight, so that a name survives a lower count chosen by mistake. */
     val seats: List<Seat> = defaultSeats(SEAT_COUNTS.last),
     val speaker: SeatId = SeatId(0),
@@ -39,14 +41,14 @@ internal data class Draft(
     /** Factions given up to the rules, each back with its box unless its seat holds another by then. */
     val shelved: Map<SeatId, FactionId> = emptyMap(),
     /** The form a finished draft pushed aside, kept until the user wants it back. */
-    val replaced: Draft? = null,
+    val replaced: SetupDraft? = null,
     /** Whether it was last time's group that pushed [replaced] aside, and not a draft. */
     val afterGroup: Boolean = false,
 ) {
     /** Whether anything is entered; what is kept aside does not count. */
-    val entered: Boolean get() = form() != Draft()
+    val entered: Boolean get() = form() != SetupDraft()
 
-    private fun form(): Draft = copy(replaced = null, afterGroup = false)
+    private fun form(): SetupDraft = copy(replaced = null, afterGroup = false)
 
     /** The seats of the players at the table. */
     val table: List<Seat> get() = seats.take(count)
@@ -60,13 +62,13 @@ internal data class Draft(
     /** Who starts with the token; the first seat when the chosen one is not at the table. */
     val firstSpeaker: SeatId get() = speaker.takeIf { it.index < count } ?: SeatId(0)
 
-    fun withTable(table: List<Seat>): Draft = copy(seats = table + seats.drop(table.size))
+    fun withTable(table: List<Seat>): SetupDraft = copy(seats = table + seats.drop(table.size))
 
     /**
      * The players of [group] in their places again, without factions, under [config] where it is known; places beyond
      * them get the colours left. This form is kept in [replaced], unless nothing changes.
      */
-    fun seating(group: List<Seat>, config: RulesetConfig?, catalog: Catalog): Draft {
+    fun seating(group: List<Seat>, config: RulesetConfig?, catalog: Catalog): SetupDraft {
         val seated = sitting(group.sameGroup(), SeatId(0))
         val again = config?.let { seated.playing(it, catalog) } ?: seated
         return if (again.form() == form()) this else again.copy(replaced = this, afterGroup = true)
@@ -76,14 +78,14 @@ internal data class Draft(
      * What a finished draft gave: its players, factions, speaker and boxes, with this form kept in [replaced]. This
      * form itself when it already is just that.
      */
-    fun drafted(from: DraftedTable): Draft {
-        val form = Draft().sitting(from.seats, from.speaker).copy(config = from.config)
+    fun drafted(from: DraftedTable): SetupDraft {
+        val form = SetupDraft().sitting(from.seats, from.speaker).copy(config = from.config)
         if (form() == form) return this
         return form.copy(replaced = if (entered) this else replaced, afterGroup = false)
     }
 
     /** [again] in the first places; places beyond them get the colours left. */
-    private fun sitting(again: List<Seat>, speaker: SeatId): Draft {
+    private fun sitting(again: List<Seat>, speaker: SeatId): SetupDraft {
         val colors = PlayerColor.entries - again.map { it.color }.toSet()
         val rest = defaultSeats(SEAT_COUNTS.last).drop(again.size)
         return copy(
@@ -96,8 +98,13 @@ internal data class Draft(
         )
     }
 
+    fun renamed(seat: SeatId, name: String): SetupDraft =
+        copy(seats = seats.map { if (it.id == seat) it.copy(name = name) else it })
+
+    fun recolored(seat: SeatId, color: PlayerColor): SetupDraft = copy(seats = seats.recolored(seat, color))
+
     /** The player at the place [from] sits at [to] instead; the speaker, the factions and what was dealt go along. */
-    fun moved(from: Int, to: Int): Draft {
+    fun moved(from: Int, to: Int): SetupDraft {
         fun SeatId.moved() = afterMove(SeatId(from), to, count)
         return withTable(table.movedTo(SeatId(from), to)).copy(
             speaker = firstSpeaker.moved(),
@@ -110,7 +117,7 @@ internal data class Draft(
      * Under other rules. A faction they do not allow is shelved until they do, a faction they allow is never
      * touched, and a galactic event they do not have is given up.
      */
-    fun playing(config: RulesetConfig, catalog: Catalog): Draft {
+    fun playing(config: RulesetConfig, catalog: Catalog): SetupDraft {
         val ruleset = Ruleset(config, catalog)
         val events = ruleset.galacticEvents().map { it.id }.toSet()
         // What the seats hold comes first; then what was shelved returns where it still fits.
@@ -137,22 +144,22 @@ internal data class Draft(
         return offers[seat.id].orEmpty().mapNotNull { open[it] }
     }
 
-    fun choose(seat: SeatId, faction: FactionId?, ruleset: Ruleset): Draft =
+    fun choose(seat: SeatId, faction: FactionId?, ruleset: Ruleset): SetupDraft =
         copy(seats = seats.withFaction(seat, faction, ruleset), offers = offers - seat, shelved = shelved - seat)
 
-    fun random(seat: SeatId, ruleset: Ruleset, random: Random): Draft =
+    fun random(seat: SeatId, ruleset: Ruleset, random: Random): SetupDraft =
         dealt(table.randomFaction(seat, ruleset, random), ruleset)
             .copy(offers = offers - seat, shelved = shelved - seat)
 
     /** A random faction for every player without one. */
-    fun randomRest(ruleset: Ruleset, random: Random): Draft =
+    fun randomRest(ruleset: Ruleset, random: Random): SetupDraft =
         dealt(table.randomFactions(ruleset, random), ruleset).copy(offers = emptyMap())
 
-    fun offer(perSeat: Int, ruleset: Ruleset, random: Random): Draft =
+    fun offer(perSeat: Int, ruleset: Ruleset, random: Random): SetupDraft =
         copy(offers = table.factionOffers(perSeat, ruleset, random))
 
     /** The seats away from the table give up what [table] now holds. */
-    private fun dealt(table: List<Seat>, ruleset: Ruleset): Draft = withTable(table).let {
+    private fun dealt(table: List<Seat>, ruleset: Ruleset): SetupDraft = withTable(table).let {
         it.copy(seats = it.seats.playable(ruleset))
     }
 
@@ -161,7 +168,7 @@ internal data class Draft(
     fun write(): String = json.encodeToString(this)
 
     companion object {
-        val Saver = Saver<Draft, String>({ it.write() }, { json.decodeFromString(it) })
+        val Saver = Saver<SetupDraft, String>({ it.write() }, { json.decodeFromString(it) })
 
         // What an older or newer app wrote is read as far as it goes.
         private val json = Json {
@@ -170,9 +177,9 @@ internal data class Draft(
         }
 
         /** What [write] wrote, fit for [catalog]; null when there is nothing, or nothing setup can show. */
-        fun read(text: String?, catalog: Catalog): Draft? {
+        fun read(text: String?, catalog: Catalog): SetupDraft? {
             val draft = try {
-                json.decodeFromString<Draft>(text ?: return null)
+                json.decodeFromString<SetupDraft>(text ?: return null)
             } catch (_: IllegalArgumentException) {
                 // Not only bad JSON: the values check themselves too.
                 return null
@@ -180,7 +187,7 @@ internal data class Draft(
             return draft.fit(catalog)
         }
 
-        private fun Draft.fit(catalog: Catalog): Draft? {
+        private fun SetupDraft.fit(catalog: Catalog): SetupDraft? {
             val whole = count in SEAT_COUNTS && seats.map { it.id.index } == (0 until SEAT_COUNTS.last).toList()
             if (!whole) return null
             // A faction this version does not have is given up.

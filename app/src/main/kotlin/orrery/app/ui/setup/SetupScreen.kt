@@ -1,16 +1,7 @@
 package orrery.app.ui.setup
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,39 +21,25 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 import orrery.app.DraftedTable
-import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.NoAction
 import orrery.app.ui.design.Padded
-import orrery.app.ui.design.PrimaryButton
-import orrery.app.ui.design.Problem
 import orrery.app.ui.design.SeatState
-import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Segments
-import orrery.app.ui.design.TextAction
-import orrery.app.ui.design.ToggleChip
-import orrery.app.ui.design.TopBar
-import orrery.app.ui.design.TwoPanes
-import orrery.app.ui.design.Window
-import orrery.app.ui.design.grouped
-import orrery.app.ui.design.touchTarget
 import orrery.catalog.Catalog
 import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
 import orrery.game.Seat
 import orrery.game.event.GameEvent
-import orrery.game.log.Advice
 import orrery.game.setup.SEAT_COUNTS
 import orrery.game.setup.checklist
 import orrery.game.setup.randomSpeaker
-import orrery.game.setup.recolored
 import orrery.game.setup.tableAdvice
 
 private val OFFERS = listOf(2, 3)
@@ -87,14 +64,14 @@ fun SetupScreen(
     lastConfig: RulesetConfig? = null,
     onDraftFirst: () -> Unit = {},
 ) {
-    var draft by rememberSaveable(stateSaver = Draft.Saver) {
-        val kept = Draft.read(saved, catalog) ?: Draft()
+    var draft by rememberSaveable(stateSaver = SetupDraft.Saver) {
+        val kept = SetupDraft.read(saved, catalog) ?: SetupDraft()
         mutableStateOf(drafted?.let(kept::drafted) ?: kept)
     }
     // Kept as it is entered, so that neither leaving nor a killed process loses it.
-    LaunchedEffect(draft) { onDraft(draft.takeIf { it != Draft() }?.write()) }
-    var startedOver by remember { mutableStateOf<Draft?>(null) }
-    var wentBack by remember { mutableStateOf<Draft?>(null) } // the form left for the one that was kept aside
+    LaunchedEffect(draft) { onDraft(draft.takeIf { it != SetupDraft() }?.write()) }
+    var startedOver by remember { mutableStateOf<SetupDraft?>(null) }
+    var wentBack by remember { mutableStateOf<SetupDraft?>(null) } // the form left for the one that was kept aside
     var open by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var picking by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var listing by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
@@ -116,7 +93,7 @@ fun SetupScreen(
         draft = draft.playing(config, catalog)
     }
 
-    fun goBack(earlier: Draft) {
+    fun goBack(earlier: SetupDraft) {
         wentBack = draft
         draft = earlier
     }
@@ -128,7 +105,7 @@ fun SetupScreen(
             add(
                 MenuAct("Start over") {
                     startedOver = draft
-                    draft = Draft(replaced = draft.replaced, afterGroup = draft.afterGroup)
+                    draft = SetupDraft(replaced = draft.replaced, afterGroup = draft.afterGroup)
                     open = null
                 },
             )
@@ -202,7 +179,7 @@ fun SetupScreen(
                         },
                     ) {
                         NameAndColor(seat, onColor = {
-                            draft = draft.copy(seats = draft.seats.recolored(seat.id, it))
+                            draft = draft.recolored(seat.id, it)
                         }) {
                             val field = remember { FocusRequester() }
                             LaunchedEffect(next) {
@@ -215,11 +192,7 @@ fun SetupScreen(
                             NameInput(
                                 seat.name,
                                 seat,
-                                onName = { name ->
-                                    draft = draft.copy(
-                                        seats = draft.seats.map { if (it.id == seat.id) it.copy(name = name) else it },
-                                    )
-                                },
+                                onName = { draft = draft.renamed(seat.id, it) },
                                 modifier = Modifier.focusRequester(field),
                                 imeAction = if (last) ImeAction.Done else ImeAction.Next,
                                 keyboardActions = KeyboardActions(
@@ -275,7 +248,7 @@ fun SetupScreen(
                 onStart = {
                     failure = onStart(draft.create())
                     // Starting clears what setup kept; what was pushed aside is for the next time.
-                    if (failure == null) draft.replaced?.takeIf { it != Draft() }?.let { onDraft(it.write()) }
+                    if (failure == null) draft.replaced?.takeIf { it != SetupDraft() }?.let { onDraft(it.write()) }
                 },
                 players = players,
                 before = {
@@ -307,90 +280,4 @@ fun SetupScreen(
         )
     }
     listing?.let { draft.seats[it].faction }?.let(ruleset::checklist)?.let { ChecklistDialog(it) { listing = null } }
-}
-
-/**
- * The form between its top bar and its dock: [before], the [players] and [after] in one column, or the players beside
- * the rest on a tablet. Above Start stand why there is no game yet and what the table may want to know.
- */
-@Composable
-private fun SetupForm(
-    support: String,
-    acts: List<MenuAct>,
-    advice: List<Advice>,
-    failure: String?,
-    onBack: () -> Unit,
-    onStart: () -> Unit,
-    before: @Composable () -> Unit,
-    players: @Composable () -> Unit,
-    after: @Composable () -> Unit,
-) = Window {
-    Column(Modifier.safeDrawingPadding()) {
-        TopBar("New game", onBack, support, acts)
-        Box(Modifier.weight(1f)) {
-            TwoPanes(side = players) {
-                ActionPane(
-                    dock = {
-                        if (failure != null || advice.isNotEmpty()) {
-                            Tiles {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    failure?.let { Problem(it) }
-                                    advice.forEach { Text(it.text, style = MaterialTheme.typography.bodyMedium) }
-                                }
-                            }
-                        }
-                        Acts(secondary = null) { PrimaryButton("Start", onStart) }
-                    },
-                ) { expanded ->
-                    before()
-                    if (!expanded) players()
-                    after()
-                }
-            }
-        }
-    }
-}
-
-/** The ways to leave a choice to chance. */
-@Composable
-private fun DrawLots(acts: List<MenuAct>) = Box {
-    var open by remember { mutableStateOf(false) }
-    TextAction("Draw lots", { open = true })
-    DropdownMenu(open, { open = false }, Modifier.grouped()) {
-        acts.forEach { act ->
-            DropdownMenuItem(
-                text = { Text(act.text, style = MaterialTheme.typography.bodyLarge) },
-                onClick = {
-                    open = false
-                    act.run()
-                },
-                Modifier.heightIn(min = touchTarget()),
-            )
-        }
-    }
-}
-
-/** What "Pick from N" dealt to a seat: a tap takes one. */
-@Composable
-private fun Offers(factions: List<String>, onTake: (Int) -> Unit) = Padded {
-    Text("Take one:", style = MaterialTheme.typography.bodyMedium)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        factions.forEachIndexed { index, name -> ToggleChip(name, on = false) { onTake(index) } }
-    }
-}
-
-/** One place up or down the table order; [onMove] gets -1 or 1. */
-@Composable
-private fun Moves(number: Int, count: Int, onMove: (Int) -> Unit) = Padded {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(Triple("Move up", "Move player $number up", -1), Triple("Move down", "Move player $number down", 1))
-            .forEach { (text, description, by) ->
-                SecondaryButton(
-                    text,
-                    { onMove(by) },
-                    Modifier.weight(1f).semantics { contentDescription = description },
-                    enabled = number - 1 + by in 0 until count,
-                )
-            }
-    }
 }

@@ -65,10 +65,10 @@ class DraftedSetupTest {
         compose.onNodeWithText(text).performClick()
     }
 
-    private val earlier = Draft(count = 8, seats = defaultSeats(8).map { it.copy(name = "Old ${it.id.index}") })
+    private val earlier = SetupDraft(count = 8, seats = defaultSeats(8).map { it.copy(name = "Old ${it.id.index}") })
     private val back = "Back to the form before the draft"
 
-    private fun form() = checkNotNull(Draft.read(kept, CATALOG))
+    private fun form() = checkNotNull(SetupDraft.read(kept, CATALOG))
 
     private fun start() {
         compose.onNodeWithText("Start").performClick()
@@ -109,7 +109,7 @@ class DraftedSetupTest {
 
     @Test
     fun `the finished draft comes before what was entered in setup earlier`() {
-        open(saved = Draft().copy(count = 8).write())
+        open(saved = SetupDraft().copy(count = 8).write())
         compose.openSeat(1, "Ada")
         described("Name of player 1").assertTextContains("Ada")
         start()
@@ -139,7 +139,7 @@ class DraftedSetupTest {
         compose.onNodeWithContentDescription("More").performClick()
         compose.onNodeWithText("Start over").assertDoesNotExist()
         compose.waitForIdle()
-        assertEquals(Draft(replaced = earlier), form())
+        assertEquals(SetupDraft(replaced = earlier), form())
         compose.onNodeWithText(back).performClick()
         compose.openSeat(1, "Old 0")
         described("Name of player 1").assertTextContains("Old 0")
@@ -147,14 +147,14 @@ class DraftedSetupTest {
 
     @Test
     fun `an empty earlier form is not kept`() {
-        open(saved = Draft().write())
+        open(saved = SetupDraft().write())
         compose.onNodeWithContentDescription("More").performClick()
         compose.onNodeWithText(back).assertDoesNotExist()
     }
 
     @Test
     fun `the same drafted form opened again keeps what it pushed aside`() {
-        val saved = Draft().drafted(table).copy(replaced = earlier)
+        val saved = SetupDraft().drafted(table).copy(replaced = earlier)
         open(saved = saved.write())
         compose.waitForIdle()
         assertEquals(saved, form())
@@ -162,7 +162,7 @@ class DraftedSetupTest {
 
     @Test
     fun `a drafted form that was changed is kept aside whole`() {
-        val changed = Draft().drafted(table).copy(count = 5, replaced = earlier)
+        val changed = SetupDraft().drafted(table).copy(count = 5, replaced = earlier)
         open(saved = changed.write())
         compose.waitForIdle()
         assertEquals(changed, form().replaced)
@@ -170,7 +170,7 @@ class DraftedSetupTest {
 
     @Test
     fun `an empty form passes on what it holds aside`() {
-        open(saved = Draft(replaced = earlier).write())
+        open(saved = SetupDraft(replaced = earlier).write())
         compose.waitForIdle()
         assertEquals(earlier, form().replaced)
     }
@@ -181,12 +181,12 @@ class DraftedSetupTest {
         open(saved = earlier.write())
         start()
         compose.waitForIdle()
-        assertEquals(Draft().drafted(table).copy(replaced = earlier), form())
+        assertEquals(SetupDraft().drafted(table).copy(replaced = earlier), form())
     }
 
     @Test
     fun `the form kept aside is made fit for the catalog`() {
         val unknown = earlier.copy(seats = earlier.seats.map { it.copy(faction = FactionId("nobody")) })
-        assertEquals(earlier, Draft.read(Draft(replaced = unknown).write(), CATALOG)?.replaced)
+        assertEquals(earlier, SetupDraft.read(SetupDraft(replaced = unknown).write(), CATALOG)?.replaced)
     }
 }

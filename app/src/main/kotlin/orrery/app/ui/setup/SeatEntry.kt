@@ -7,14 +7,18 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -24,11 +28,14 @@ import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Padded
+import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatRow
 import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.chosenLine
 import orrery.app.ui.design.fieldColors
+import orrery.app.ui.design.itemLine
 import orrery.app.ui.design.tappable
+import orrery.app.ui.design.touchTarget
 import orrery.game.PlayerColor
 import orrery.game.Seat
 
@@ -117,4 +124,23 @@ internal fun NameInput(
         keyboardActions = keyboardActions,
         colors = fieldColors(),
     )
+}
+
+/** One player colour as its glyph, to be chosen. */
+@Composable
+private fun ColorButton(color: PlayerColor, description: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        Modifier
+            .size(touchTarget())
+            .selectable(selected, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        shape = MaterialTheme.shapes.small,
+        color = if (selected) colors.surfaceContainerHighest else colors.surfaceContainer,
+        border = if (selected) chosenLine() else itemLine(),
+    ) {
+        Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            SeatGlyph(color, Modifier.size(32.dp))
+        }
+    }
 }
