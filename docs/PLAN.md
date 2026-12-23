@@ -2,7 +2,7 @@
 
 The one plan that is executed. Judged from draft plans on 2026-12-23; the drafts and the reasons are kept outside the repo. An implementer needs this file, `docs/rules/` (the rules reference, part of the repo), `docs/dev-environment.md` and the code. Where this file and another disagree, this file wins.
 
-Nothing here is built yet. Items marked **[prove]** are assumptions that the named package must confirm or replace, and report.
+S0.1 is built; the rest is not. Items marked **[prove]** are assumptions that the named package must confirm or replace, and report.
 
 ## 1. Product
 
@@ -220,7 +220,7 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
 
 - No `if (thundersEdge)` outside `Ruleset`.
 - The nine data files have moved from `docs/rules/data/` to `catalog/src/main/resources/catalog/`; `docs/rules/*.md` stay where they are and link there. New data files go straight there.
-- `Catalog.load()` reads the class-path resources once; in the app, off the main thread before the first screen. **[prove S0.1]** that the resources survive R8 in the release APK.
+- `Catalog.load()` reads the class-path resources once; in the app, off the main thread before the first screen. The resources survive R8 (the smoke looks for a card name in the release build).
 - Every entry keeps its `expansion`/`set`, `current` and confidence fields. The contract test checks: unique ids, every reference resolves, counts per box match `_meta`, every summary is at most 200 characters.
 
 ### Persistence (`:store`)
@@ -297,12 +297,12 @@ An earlier candidate set (Kotlin 2.5.0, AGP 9.5.3, Gradle 9.9.4, compile SDK 37.
 | Compose BOM | **2026.06.01** (Compose 1.11.4) | the newest whose libraries accept compile SDK 36; from 2026.09.00 on they require 37. activity-compose 1.13.1 |
 | kotlinx-serialization-json / coroutines | 1.13.0 / 1.11.0 | |
 | Okio and okio-fakefilesystem | 3.18.2 | |
-| Robolectric / Roborazzi | 4.18.1 / 1.82.0 | **[prove S0.1]** Roborazzi with built-in Kotlin |
+| Robolectric / Roborazzi | 4.18.1 / 1.82.0 | Roborazzi works with built-in Kotlin |
 | JUnit | 4.13.2 | |
 | ktlint | 1.8.0, the stand-alone CLI | not 2.0.0 (two weeks old). No Spotless, no Gradle run to format |
 | Actions | checkout v7, setup-java v6, gradle/actions/setup-gradle v6, upload-artifact v7, reactivecircus/android-emulator-runner v2.38.0 | pinned by commit SHA; release is made with `gh` |
 
-**[prove S0.1], time-boxed to 45 minutes:** the hello app builds, tests under Robolectric, minifies and starts on the runner's emulator with this set. If it does not, S0.1 switches to the set that already built a debug app (Kotlin 2.5.0, AGP 9.5.3, Gradle 9.9.4, compile SDK 37.2, **target still 36**, BOM 2026.12.00) and must then see the minified APK run on the runner's emulator before going on. S0.1 writes the chosen set into `libs.versions.toml` and `docs/dev-environment.md`. After S0.1 the version catalog changes only through the coordinator.
+S0.1 proved this set: it builds, tests under Robolectric, minifies, and the minified app starts on the runner's emulator. The version catalog changes only through the coordinator. The JVM modules compile against Java 17 (`-Xjdk-release`), because they also run on Android 12, which lacks newer methods.
 
 Not used, on purpose: Room, DataStore, Hilt or Koin, Navigation, ViewModel, material3-adaptive, kotlinx-datetime, Ktor, detekt (alpha only for AGP 9), Konsist, Kover, Spotless, Kotest, Turbine, MockWebServer.
 
