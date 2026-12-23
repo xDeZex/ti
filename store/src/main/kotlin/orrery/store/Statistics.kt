@@ -1,6 +1,5 @@
 package orrery.store
 
-import okio.IOException
 import orrery.catalog.Catalog
 import orrery.catalog.FactionId
 import orrery.catalog.VpSourceId
@@ -76,16 +75,13 @@ fun GameFiles.statistics(catalog: Catalog): ArchiveStatistics {
     val logs = mutableListOf<GameLog>()
     val damaged = mutableListOf<GameId>()
     for (id in ids().sortedBy { it.value }) {
-        val saved = try {
-            load(id)
-        } catch (_: IOException) {
+        val log = try {
+            val saved = load(id)
+            saved.log.takeIf { !saved.readOnly && fold(catalog, it.liveActs).setup.seats.isNotEmpty() }
+        } catch (_: Exception) { // Not only what reading throws: whatever it is, it is reported and hides no other.
             null
         }
-        if (saved == null || saved.readOnly || fold(catalog, saved.log.liveActs).setup.seats.isEmpty()) {
-            damaged += id
-        } else {
-            logs += saved.log
-        }
+        if (log == null) damaged += id else logs += log
     }
     return ArchiveStatistics(statistics(catalog, logs), damaged)
 }

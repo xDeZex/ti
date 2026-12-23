@@ -56,7 +56,9 @@ fun OrreryApp(
     // Android closes the app when it has installed the update, so no game can be opened until then.
     when (val screen = if (update is UpdateState.Installing) Screen.About else navigator.current) {
         Screen.Home -> {
-            val games by produceState<List<GameEntry>>(emptyList()) { value = withContext(io) { app.savedGames() } }
+            val games by produceState<List<GameEntry>>(emptyList(), app.unopened) {
+                value = withContext(io) { app.savedGames() }
+            }
             HomeScreen(
                 appName = appName,
                 versionName = versionName,
@@ -69,6 +71,7 @@ fun OrreryApp(
                 onCombat = { navigator.open(Screen.Battle) },
                 onReference = { navigator.open(Screen.Library) },
                 onAbout = { navigator.open(Screen.About) },
+                afterCrash = app.afterCrash,
             )
         }
 

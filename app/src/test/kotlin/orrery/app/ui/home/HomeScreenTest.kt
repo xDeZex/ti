@@ -6,7 +6,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import kotlin.test.assertEquals
+import okio.ForwardingFileSystem
+import okio.Path
 import okio.Path.Companion.toPath
+import okio.Source
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +59,37 @@ class HomeScreenTest {
         compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").assertIsDisplayed()
         compose.onNodeWithText("Unreadable game").assertIsNotEnabled().performClick()
         compose.onNodeWithText("New game").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a start after a crash says so at home, until a game is opened`() {
+        val device = Device()
+        device.start(game(seats = 3) { points(BEN, 4) })
+        val app = device.start(crashedAt = 1_000)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("stopped unexpectedly", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").performClick()
+        compose.runOnIdle { app.navigator.home() }
+        compose.onNodeWithText("stopped unexpectedly", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a game that fails to open turns up as damaged`() {
+        val device = Device()
+        val id = device.start(game(seats = 3) { points(BEN, 4) }).session.state.value!!.id
+        var fails = false
+        val failing = device.failing(id)
+        val files = object : ForwardingFileSystem(device.fileSystem) {
+            override fun source(file: Path): Source = if (fails) failing.source(file) else super.source(file)
+        }
+        device.start().navigator.home()
+        val app = device.start(games = files)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").assertIsDisplayed()
+        fails = true
+        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").performClick()
+        compose.onNodeWithText("Damaged games").assertIsDisplayed()
+        compose.onNodeWithText("Unreadable game").assertIsNotEnabled()
     }
 
     @Test

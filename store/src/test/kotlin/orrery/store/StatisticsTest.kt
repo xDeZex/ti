@@ -3,7 +3,10 @@ package orrery.store
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import okio.Buffer
+import okio.ForwardingFileSystem
+import okio.Path
 import okio.Path.Companion.toPath
+import okio.Source
 import okio.fakefilesystem.FakeFileSystem
 import orrery.catalog.FactionId
 import orrery.catalog.ObjectiveId
@@ -129,6 +132,20 @@ class StatisticsTest {
         }
         val damaged = listOf("header-only", "junk", "newer").map(::GameId)
         assertEquals(ArchiveStatistics(expected, damaged), files.statistics(CATALOG))
+    }
+
+    @Test
+    fun `a file whose reading fails in a way nobody foresaw is damaged and hides no other`() {
+        saveAll()
+        put("z", "anything")
+        val failing = object : ForwardingFileSystem(fileSystem) {
+            override fun source(file: Path): Source {
+                check(file.name != "z.jsonl") { "a fault nobody has foreseen" }
+                return super.source(file)
+            }
+        }
+        val result = GameFiles(failing, "/games".toPath()).statistics(CATALOG)
+        assertEquals(ArchiveStatistics(expected, listOf(GameId("z"))), result)
     }
 
     @Test

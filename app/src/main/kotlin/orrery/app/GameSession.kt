@@ -1,5 +1,7 @@
 package orrery.app
 
+import java.util.logging.Level
+import java.util.logging.Logger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +23,9 @@ import orrery.game.log.summary
 import orrery.store.Clock
 import orrery.store.GameFiles
 import orrery.store.UncertainAppendException
+
+/** Not Android's log, which plain unit tests do not have; on the device it ends up there. */
+internal val logger: Logger = Logger.getLogger("Orrery")
 
 /**
  * The open game.
@@ -60,13 +65,16 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
         _state.value = stateOf(id, GameLog(listOf(first)))
     }
 
-    /** False when there is no such game, or not one act of it can be read. */
-    fun open(id: GameId): Boolean {
-        val saved = try {
-            files.load(id)
-        } catch (_: IOException) {
-            return false
-        }
+    /** False, and logged, when there is no such game, not one act of it can be read, or showing it fails. */
+    fun open(id: GameId): Boolean = try {
+        load(id)
+    } catch (e: Exception) { // Whatever a file or a fault in this app throws, the players must get back to Home.
+        logger.log(Level.SEVERE, "The game ${id.value} cannot be opened", e)
+        false
+    }
+
+    private fun load(id: GameId): Boolean {
+        val saved = files.load(id)
         if (saved.log.liveActs.isEmpty()) return false
         _state.value = stateOf(id, saved.log).copy(
             readOnly = saved.readOnly,

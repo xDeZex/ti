@@ -6,11 +6,16 @@ import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import okio.FileSystem
+import okio.ForwardingFileSystem
+import okio.Path
 import okio.Path.Companion.toPath
+import okio.Source
 import okio.buffer
 import okio.fakefilesystem.FakeFileSystem
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.update.UpdateState
+import orrery.game.GameId
 import orrery.store.GameFiles
 import orrery.store.SettingsFile
 import orrery.store.Theme
@@ -26,13 +31,23 @@ class Device {
     val fileSystem = FakeFileSystem()
     val clock = FakeClock(1_800_000_000_000)
 
-    fun start() = AppState(
+    /** [crashedAt] is when the process before died of a crash, [games] what the game files are read through. */
+    fun start(crashedAt: Long = 0, games: FileSystem = fileSystem) = AppState(
         catalog = CATALOG,
-        files = GameFiles(fileSystem, "/files/games".toPath()),
+        files = GameFiles(games, "/files/games".toPath()),
         settings = SettingsFile(fileSystem, "/files/settings.json".toPath()),
         clock = clock,
         random = Random(1),
+        crashedAt = crashedAt,
     )
+
+    /** The files, with every read of the game [id] failing as a fault nobody has foreseen would. */
+    fun failing(id: GameId): FileSystem = object : ForwardingFileSystem(fileSystem) {
+        override fun source(file: Path): Source {
+            check(!file.name.startsWith(id.value)) { "a fault nobody has foreseen" }
+            return super.source(file)
+        }
+    }
 
     /** A process that has [play] open on [screen]. */
     fun start(play: Script, screen: Screen.InGame = Screen.Now) = start().also { app ->

@@ -14,13 +14,14 @@ import androidx.compose.ui.unit.dp
 import orrery.app.GameEntry
 import orrery.app.ui.design.Page
 import orrery.app.ui.design.PrimaryButton
+import orrery.app.ui.design.Problem
 import orrery.app.ui.design.QuietButton
 import orrery.game.GameId
 import orrery.game.log.GameState
 import orrery.game.score.standings
 import orrery.game.setup.nameOf
 
-/** [newVersion] is the version on offer, if any. */
+/** [newVersion] is the version on offer, if any. [afterCrash] says that this start left a game closed after a crash. */
 @Composable
 fun HomeScreen(
     appName: String,
@@ -34,10 +35,12 @@ fun HomeScreen(
     onCombat: () -> Unit,
     onReference: () -> Unit,
     onAbout: () -> Unit,
+    afterCrash: Boolean = false,
 ) {
     val heading = @Composable {
         Text(appName, style = MaterialTheme.typography.displayMedium)
         Text("Version $versionName", style = MaterialTheme.typography.bodyLarge)
+        if (afterCrash) Problem("Orrery stopped unexpectedly, so it started here. Saved games are not lost.")
         PrimaryButton("New game", onNewGame)
         if (newVersion != null) QuietButton("Update available: $newVersion", onAbout)
     }

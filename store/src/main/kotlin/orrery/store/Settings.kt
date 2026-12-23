@@ -34,6 +34,8 @@ data class TableLook(val flat: Boolean = false, val shift: Int = 0, val turn: In
  * @property lastGame the game that was open
  * @property lastScreens the screens that were open, as the app wrote them down
  * @property lastGroup the seats of the game that was started last
+ * @property answeredCrash when the crash happened that a start last answered by opening no game, in epoch milliseconds;
+ * 0 for never
  */
 @Serializable
 data class Settings(
@@ -43,6 +45,7 @@ data class Settings(
     val theme: Theme = Theme.Night,
     val lastGroup: List<Seat> = emptyList(),
     val table: TableLook = TableLook(),
+    val answeredCrash: Long = 0,
 )
 
 /** Use one per file: it keeps changes from different threads from undoing each other. */

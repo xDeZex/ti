@@ -3,6 +3,7 @@ package orrery.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.util.logging.Level
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -15,6 +16,8 @@ import orrery.game.Seat
 import orrery.game.event.GameCreated
 import orrery.game.event.GameEvent
 import orrery.game.log.fold
+import orrery.game.score.standings
+import orrery.game.setup.nameOf
 import orrery.store.ArchiveStatistics
 import orrery.store.Clock
 import orrery.store.GameFiles
@@ -33,6 +36,8 @@ class AppState(
     private val settings: SettingsFile,
     val clock: Clock,
     private val random: Random,
+    /** When the process before this one died of a crash, in epoch milliseconds; 0 when it did not. */
+    crashedAt: Long = 0,
 ) {
     val session = GameSession(files, clock, catalog)
     val navigator: Navigator
@@ -49,13 +54,27 @@ class AppState(
     var lastGroup by mutableStateOf(emptyList<Seat>())
         private set
 
+    /** The start followed a crash and no game has been opened since. */
+    var afterCrash by mutableStateOf(false)
+        private set
+
+    /** Games that failed to open. They stay listed as damaged while the process lives. */
+    var unopened by mutableStateOf(emptySet<GameId>())
+        private set
+
     init {
         val last = settings.read()
         theme = last.theme
         lastGroup = last.lastGroup
         table = last.table
-        val resumed = last.lastGame?.let(session::open) ?: false
-        val screens = last.lastScreens?.let(Navigator::read) ?: listOf(Screen.Home)
+        // A start that follows a crash opens no game: what made the app fail, drawing it for one, could do so at every
+        // start, and only from Home can the updater be reached. A crash is answered once.
+        afterCrash = crashedAt != 0L && crashedAt != last.answeredCrash
+        if (afterCrash) {
+            settings.update { it.copy(answeredCrash = crashedAt, lastGame = null, lastScreens = null) }
+        }
+        val resumed = !afterCrash && last.lastGame?.let(::open) == true
+        val screens = last.lastScreens?.takeUnless { afterCrash }?.let(Navigator::read) ?: listOf(Screen.Home)
         navigator = Navigator(
             start = if (resumed) screens else screens.filter { it !is Screen.InGame },
             onChange = ::remember,
@@ -85,13 +104,18 @@ class AppState(
             lastGroup = created.seats
             settings.update { it.copy(lastGroup = created.seats) }
         }
+        afterCrash = false
         navigator.switchTo(Screen.Now)
         return null
     }
 
     fun openGame(id: GameId) {
-        if (session.open(id)) navigator.switchTo(Screen.Now)
+        if (!open(id)) return
+        afterCrash = false
+        navigator.switchTo(Screen.Now)
     }
+
+    private fun open(id: GameId): Boolean = session.open(id).also { if (!it) unopened = unopened + id }
 
     /** The open game is closed and forgotten before its file goes. [restore] takes this back. */
     suspend fun delete(id: GameId, io: CoroutineDispatcher) {
@@ -121,16 +145,22 @@ class AppState(
     val nothingOpen: Boolean get() = navigator.current == Screen.Home || navigator.current == Screen.About
 
     /** Newest first. Reads every file, so not from the main thread. */
-    fun savedGames(): List<GameEntry> = files.ids().sortedByDescending { it.value }.map { entry(it, files::load) }
+    fun savedGames(): List<GameEntry> = files.ids().sortedByDescending { it.value }.map {
+        if (it in unopened) GameEntry(it, game = null, lastPlayed = null) else entry(it, files::load)
+    }
 
-    /** One file that cannot be read must not hide the other games. */
+    /** One game that cannot be read must not hide the others, whatever is wrong with it. */
     private fun entry(id: GameId, load: (GameId) -> SavedGame): GameEntry = try {
         val saved = load(id)
         val log = saved.log
         val game = log.liveActs.takeIf { it.isNotEmpty() }?.let { fold(catalog, it) }
         val damaged = saved.readOnly || game == null || game.setup.seats.isEmpty()
+        // What a list shows is worked out here once, so that a game it cannot be worked out for is a damaged one.
+        game?.standings()
+        game?.score?.winner?.let(game::nameOf)
         GameEntry(id, game, log.records.lastOrNull()?.at, damaged)
-    } catch (_: IOException) {
+    } catch (e: Exception) { // A fault nobody has foreseen must not take Home, and with it the updater, away.
+        logger.log(Level.SEVERE, "The game ${id.value} cannot be listed", e)
         GameEntry(id, game = null, lastPlayed = null)
     }
 

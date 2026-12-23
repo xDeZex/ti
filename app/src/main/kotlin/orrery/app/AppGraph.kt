@@ -12,6 +12,7 @@ import okio.Path.Companion.toOkioPath
 import orrery.app.platform.HttpsClient
 import orrery.app.platform.SessionInstaller
 import orrery.app.platform.SystemClock
+import orrery.app.platform.lastCrashAt
 import orrery.app.update.Updater
 import orrery.catalog.Catalog
 import orrery.store.GameFiles
@@ -32,6 +33,7 @@ class AppGraph(context: Context) {
             settings = settings,
             clock = SystemClock,
             random = Random.Default,
+            crashedAt = context.lastCrashAt(),
         )
     }
 

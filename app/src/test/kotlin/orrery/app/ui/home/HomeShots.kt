@@ -33,7 +33,11 @@ class HomeShots {
     @Config(qualifiers = TABLET)
     fun tablet() = shoot("home-tablet")
 
-    private fun shoot(name: String) {
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneAfterCrash() = shoot("home-after-crash-phone", crashedAt = 1_000)
+
+    private fun shoot(name: String, crashedAt: Long = 0) {
         val device = Device()
         device.start(
             game(seats = 3) {
@@ -50,7 +54,7 @@ class HomeShots {
             },
         ).navigator.home()
         device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
-        val app = device.start()
+        val app = device.start(crashedAt)
         compose.setContent { Shell(app, UpdateState.Available(release(57))) }
         compose.shoot(name)
     }
