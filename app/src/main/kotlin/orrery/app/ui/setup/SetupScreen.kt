@@ -102,7 +102,7 @@ fun SetupScreen(onStart: (List<GameEvent>) -> Unit, onBack: () -> Unit) {
 
 @Composable
 private fun Choice(values: List<Int>, chosen: Int, label: (Int) -> String, onChoose: (Int) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         values.forEach { value ->
             FilterChip(value == chosen, { onChoose(value) }, { Text(label(value)) }, Modifier.heightIn(min = 48.dp))
         }
@@ -130,7 +130,7 @@ private fun Player(
         )
     }
     if (coloring) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PlayerColor.entries.forEach { color ->
                 ColorButton(color, color.name, color == seat.color) { onColor(color) }
             }

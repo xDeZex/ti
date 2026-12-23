@@ -15,13 +15,16 @@ import orrery.app.R
 private val Ink = Color(0xFF0E1116)
 private val InkRaised = Color(0xFF1A2029)
 private val InkText = Color(0xFFF1EDE4)
+private val InkSelected = Color(0xFF3A4454)
 private val InkBrass = Color(0xFFD9A441)
 
 private val Paper = Color(0xFFF4F0E6)
 private val PaperRaised = Color(0xFFFFFFFF)
 private val PaperText = Color(0xFF14181F)
+private val PaperSelected = Color(0xFFD8D1C0)
 private val PaperBrass = Color(0xFF8A5E00)
 
+// `secondaryContainer` is what Material's chips turn when chosen: inverted, like the chosen destination.
 // `primary` is brass and belongs to the primary action and the active seat only.
 private val Night = darkColorScheme(
     primary = InkBrass,
@@ -31,6 +34,9 @@ private val Night = darkColorScheme(
     surface = Ink,
     onSurface = InkText,
     surfaceContainer = InkRaised,
+    surfaceContainerHighest = InkSelected,
+    secondaryContainer = InkText,
+    onSecondaryContainer = Ink,
     outline = InkText.copy(alpha = 0.6f),
     outlineVariant = InkText.copy(alpha = 0.35f),
 )
@@ -43,6 +49,9 @@ private val Day = lightColorScheme(
     surface = Paper,
     onSurface = PaperText,
     surfaceContainer = PaperRaised,
+    surfaceContainerHighest = PaperSelected,
+    secondaryContainer = PaperText,
+    onSecondaryContainer = Paper,
     outline = PaperText.copy(alpha = 0.6f),
     outlineVariant = PaperText.copy(alpha = 0.35f),
 )
