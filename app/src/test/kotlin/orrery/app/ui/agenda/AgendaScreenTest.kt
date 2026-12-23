@@ -1,0 +1,226 @@
+package orrery.app.ui.agenda
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import kotlin.test.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import orrery.app.Device
+import orrery.app.PHONE
+import orrery.app.Shell
+import orrery.game.agenda.agendaCards
+import orrery.testkit.BEN
+import orrery.testkit.agendaPhase
+import orrery.testkit.game
+import orrery.testkit.openAgenda
+import orrery.testkit.openCard
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = PHONE)
+class AgendaScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    /** A button, not the field or the line of text that says the same. */
+    private fun tap(text: String) =
+        compose.onNode(hasText(text) and hasClickAction() and !hasSetTextAction()).performScrollTo().performClick()
+
+    /** A side or a seat to vote for. */
+    private fun choose(text: String) = compose.onNode(hasText(text) and isSelectable()).performScrollTo().performClick()
+
+    private fun type(label: String, text: String) =
+        compose.onNodeWithText(label).performScrollTo().performTextInput(text)
+
+    private fun sees(text: String) = compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+
+    /** The undo bar stands outside the scrolling pane. */
+    private fun tapBar(verb: String) = compose.onNodeWithText("$verb:", substring = true).performClick()
+
+    @Test
+    fun `an agenda is voted through, its outcome recorded, undone and redone`() {
+        val app = Device().start(game(seats = 3) { agendaPhase() })
+        compose.setContent { Shell(app) }
+        type("Card or name", "Test motion")
+        tap("Open agenda")
+
+        tap("For")
+        tap("3")
+        tap("Cast")
+        sees("For 3")
+
+        tap("Against")
+        tap("2")
+        tap("Cast")
+        sees("Against 2")
+
+        tap("Abstain")
+        tap("Record For")
+        sees("Test motion: For")
+        sees("Agenda 2")
+
+        tapBar("Undo")
+        sees("Record For")
+        tapBar("Redo")
+        sees("Test motion: For")
+    }
+
+    @Test
+    fun `without votes the speaker decides, and after two agendas the round can end`() {
+        val app = Device().start(game(seats = 3) { agendaPhase() })
+        compose.setContent { Shell(app) }
+        for (outcome in listOf("For", "Against")) {
+            tap("Open agenda")
+            repeat(3) { tap("Abstain") }
+            sees("No majority: Anna, the speaker, decides")
+            tap("Speaker: $outcome")
+        }
+        sees("Agenda 1: For")
+        sees("Agenda 2: Against")
+        compose.onNodeWithText("Next round").assertDoesNotExist()
+        compose.onNodeWithText("Start round 2").performClick()
+        sees("Round 2 · Strategy")
+    }
+
+    @Test
+    fun `a card is found by typing and opens with its summary`() {
+        val play = game(seats = 3) { agendaPhase() }
+        val app = Device().start(play)
+        compose.setContent { Shell(app) }
+        type("Card or name", "Minister of War")
+        tap("Minister of War")
+        sees(play.state.agendaCards("Minister of War").first().summary)
+    }
+
+    @Test
+    fun `a player is elected`() {
+        val app = Device().start(game(seats = 3) { agendaPhase() })
+        compose.setContent { Shell(app) }
+        tap("A player")
+        tap("Open agenda")
+        choose("Ben")
+        tap("2")
+        tap("Cast")
+        sees("Ben 2")
+        repeat(2) { tap("Abstain") }
+        tap("Record Ben")
+        sees("Agenda 1: Ben")
+    }
+
+    @Test
+    fun `a name is typed once and tapped by the next voter`() {
+        val app = Device().start(game(seats = 3) { agendaPhase() })
+        compose.setContent { Shell(app) }
+        tap("A planet or name")
+        tap("Open agenda")
+        type("Name", "Jord")
+        tap("2")
+        tap("Cast")
+        choose("Jord")
+        tap("3")
+        tap("Cast")
+        sees("Jord 5")
+        tap("Abstain")
+        tap("Record Jord")
+        sees("Agenda 1: Jord")
+    }
+
+    @Test
+    fun `two quick taps on Cast cannot vote for two seats`() {
+        val app = Device().start(
+            game(seats = 3) {
+                agendaPhase()
+                openAgenda("Test motion")
+            },
+        )
+        compose.setContent { Shell(app) }
+        tap("For")
+        tap("3")
+        val cast = compose.onNode(hasText("Cast") and hasClickAction()).performScrollTo()
+        // No frame between the taps, so the second lands on the ballot the first one was cast from.
+        compose.mainClock.autoAdvance = false
+        cast.performClick()
+        cast.performClick()
+        compose.mainClock.autoAdvance = true
+
+        sees("For 3")
+        sees("Cleo votes")
+        val votes = app.session.state.value?.game?.agenda?.open?.votes.orEmpty()
+        assertEquals(listOf(BEN), votes.map { it.seat })
+    }
+
+    @Test
+    fun `a rider is played before the first vote and stays listed`() {
+        val app = Device().start(
+            game(seats = 3) {
+                agendaPhase()
+                openAgenda("Test motion")
+            },
+        )
+        compose.setContent { Shell(app) }
+        tap("Rider or prediction")
+        choose("Cleo")
+        choose("Against")
+        tap("Imperial Rider")
+        tap("Add")
+        compose.onNodeWithText("Cleo predicts Against", substring = true).performScrollTo().assertIsDisplayed()
+
+        tap("For")
+        tap("3")
+        tap("Cast")
+        compose.onNodeWithText("Rider or prediction").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a faction that does not vote can vote anyway`() {
+        val app = Device().start(
+            withNekro(3) {
+                agendaPhase()
+                openAgenda("Test motion")
+            },
+        )
+        compose.setContent { Shell(app) }
+        sees("Ben's faction does not vote.")
+        tap("Ben votes anyway")
+        tap("For")
+        tap("4")
+        tap("Cast")
+        // Held back: cancelling keeps the vote as typed.
+        compose.onNodeWithText("Cancel").performClick()
+        tap("Cast")
+        compose.onNodeWithText("Anyway").performClick()
+        sees("For 4")
+        compose.onNodeWithText("Ben votes anyway").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the controller of an elected planet is asked for and scores`() {
+        val app = Device().start(
+            game(seats = 3) {
+                agendaPhase()
+                openCard("holy_planet_of_ixth")
+            },
+        )
+        compose.setContent { Shell(app) }
+        type("Name", "Lodor")
+        tap("2")
+        tap("Cast")
+        repeat(2) { tap("Abstain") }
+        tap("Record Lodor")
+        sees("Who controls Lodor?")
+        choose("Ben")
+        compose.onNodeWithText("Score").performClick()
+        compose.onNodeWithContentDescription("Ben has 1").performScrollTo().assertIsDisplayed()
+    }
+}

@@ -1,0 +1,130 @@
+package orrery.app.ui.agenda
+
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import orrery.app.Device
+import orrery.app.PHONE
+import orrery.app.Shell
+import orrery.app.TABLET
+import orrery.app.shoot
+import orrery.catalog.AgendaOutcome
+import orrery.catalog.AgendaType
+import orrery.game.agenda.Choice
+import orrery.game.agenda.openAgenda
+import orrery.game.agenda.playRider
+import orrery.testkit.ANNA
+import orrery.testkit.BEN
+import orrery.testkit.CLEO
+import orrery.testkit.DAN
+import orrery.testkit.Script
+import orrery.testkit.abstain
+import orrery.testkit.agendaPhase
+import orrery.testkit.game
+import orrery.testkit.openAgenda
+import orrery.testkit.vote
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class AgendaShots {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phone() = shootVoting("agenda-phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun tablet() = shootVoting("agenda-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneResult() {
+        show {
+            vote(Choice.For, 14)
+            vote(Choice.Against, 9)
+            repeat(4) { abstain() }
+        }
+        compose.shoot("agenda-result-phone")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneElect() {
+        val play = game(seats = 6) {
+            agendaPhase()
+            act { openAgenda("Minister of War", AgendaType.Law, AgendaOutcome.ElectPlayer) }
+            vote(Choice.Player(ANNA), 14)
+            vote(Choice.Player(BEN), 9)
+        }
+        val app = Device().start(play)
+        compose.setContent { Shell(app) }
+        compose.onNode(hasText("Ben") and isSelectable()).performClick()
+        compose.shoot("agenda-elect-phone")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneOpen() {
+        val app = Device().start(game(seats = 6) { agendaPhase() })
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Card or name").performTextInput("Minister")
+        compose.shoot("agenda-open-phone")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneRider() {
+        show {}
+        compose.onNodeWithText("Rider or prediction").performScrollTo().performClick()
+        compose.onNode(hasText("Cleo") and isSelectable()).performClick()
+        compose.onNode(hasText("Against") and isSelectable()).performClick()
+        compose.shoot("agenda-rider-phone")
+    }
+
+    /** The most that stands around a ballot: riders, the button for another and a seat that does not vote. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneCrowded() {
+        val play = withNekro(6) {
+            agendaPhase()
+            openAgenda("Minister of War")
+            act { playRider(CLEO, Choice.Against, true) }
+            act { playRider(DAN, Choice.For) }
+        }
+        val app = Device().start(play)
+        compose.setContent { Shell(app) }
+        compose.shoot("agenda-crowded-phone")
+    }
+
+    private fun shootVoting(name: String) {
+        show {
+            vote(Choice.For, 14)
+            vote(Choice.Against, 9)
+        }
+        compose.onNode(hasText("For") and isSelectable()).performClick()
+        compose.onNodeWithText("7").performClick()
+        compose.shoot(name)
+    }
+
+    private fun show(votes: Script.() -> Unit) {
+        val play = game(seats = 6) {
+            agendaPhase()
+            openAgenda("Minister of War")
+            votes()
+        }
+        val app = Device().start(play)
+        compose.setContent { Shell(app) }
+    }
+}

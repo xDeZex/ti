@@ -15,7 +15,8 @@ class RandomPlayTest {
             setOf<String?>("GameCreated", "TurnEnded", "Passed", "PhaseEntered", "VpGranted", "VpRevoked") +
                 setOf("StrategyCardPicked", "StrategyCardPlayed", "SecondaryAnswered", "SecondariesClosed") +
                 setOf("SpeakerSet", "NaaluTokenSet", "ActiveSeatSet", "PassedSet", "StatusStepDone") +
-                setOf("GameEnded", "GameReopened", "ObjectiveRevealed", "ObjectiveRemoved", "SecretCountSet"),
+                setOf("GameEnded", "GameReopened", "ObjectiveRevealed", "ObjectiveRemoved", "SecretCountSet") +
+                setOf("AgendaOpened", "VoteCast", "AgendaResolved", "RiderPlayed", "LawEnacted", "LawRemoved"),
             drawn,
         )
     }

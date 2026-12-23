@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.ScrollingPane
 import orrery.game.SeatId
+import orrery.game.agenda.AGENDAS_PER_ROUND
+import orrery.game.agenda.agendasThisRound
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.Phase
@@ -61,13 +64,18 @@ private fun WinnerPanel(state: GameState, winner: SeatId) = ScrollingPane {
     Headline(state, above = "Round ${state.round.number}", title = "${state.nameOf(winner)} has won")
 }
 
-/** The way out of the agenda phase stands below its panel. */
+/** The way out of the agenda phase stands below its panel, and is the thing to tap once the agendas are done. */
 @Composable
 private fun AgendaPhase(state: GameState, onAct: (Command) -> Unit, agenda: @Composable () -> Unit) = Column {
     Box(Modifier.weight(1f)) { agenda() }
-    QuietButton(
-        "Start round ${state.round.number + 1}",
-        { onAct { nextRound() } },
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-    )
+    // In the middle of a vote it would only be in the way.
+    if (state.agenda.open != null) return@Column
+    val text = "Start round ${state.round.number + 1}"
+    val start = { onAct { nextRound() } }
+    val place = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    if (state.agendasThisRound().size < AGENDAS_PER_ROUND) {
+        QuietButton(text, start, place)
+    } else {
+        PrimaryButton(text, start, place)
+    }
 }

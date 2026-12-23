@@ -98,6 +98,26 @@ class PlayTest {
         compose.onNodeWithText("Open score").assertDoesNotExist()
     }
 
+    @Test
+    fun `once the custodians are gone the status phase leads to the agendas and they to the next round`() {
+        app = device.start(game(seats = 3) { everyonePasses() })
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Finish all: Round 2").assertIsDisplayed()
+        tap("Open score")
+        compose.onNodeWithContentDescription("1. Anna 0").performClick()
+        compose.onNodeWithText("Custodians", substring = true).performScrollTo().performClick()
+        tap("Now")
+        tap("Finish all: Agenda phase")
+        repeat(2) {
+            compose.onNodeWithText("Open agenda").performScrollTo().performClick()
+            compose.onNodeWithText("Start round 2").assertDoesNotExist()
+            repeat(3) { compose.onNodeWithText("Abstain").performScrollTo().performClick() }
+            compose.onNodeWithText("Speaker: For").performScrollTo().performClick()
+        }
+        tap("Start round 2")
+        compose.onNodeWithText("Round 2 · Strategy").assertIsDisplayed()
+    }
+
     private fun scoreFirstObjective() {
         val objective = checkNotNull(app.session.state.value).game.unrevealed().first()
         compose.onNodeWithText("Reveal objective").performScrollTo().performClick()
