@@ -19,12 +19,15 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.Buffer
+import okio.ByteString
 import okio.buffer
 import okio.sink
 import okio.source
 import orrery.game.GameId
 import orrery.store.ArchiveStatistics
+import orrery.store.Difference
 import orrery.store.Imported
+import orrery.store.PartialImportException
 
 /** The saved games and what can be done with them. [message] says how the last of that went, when there is a say. */
 class Archive(
@@ -40,7 +43,14 @@ class Archive(
     /** Every game that can be read, into one file; the message says how many, and how many were left out. */
     val exportAll: () -> Unit,
     val import: () -> Unit,
+    /** The games the last import found a longer copy of; each is taken only when the user says so. */
+    val longer: List<LongerCopy>,
+    val replace: (GameId) -> Unit,
+    val keep: (GameId) -> Unit,
 )
+
+/** A game [here] and the longer copy of it that an imported file holds. */
+class LongerCopy(val here: GameEntry, val inFile: GameEntry, val content: ByteString)
 
 /** What one reading of the files gave. */
 private class Saved(
@@ -56,6 +66,7 @@ fun ArchiveRoute(app: AppState, io: CoroutineDispatcher, content: @Composable (A
     val scope = rememberCoroutineScope()
     var changes by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
+    var longer by remember { mutableStateOf(listOf<LongerCopy>()) }
     // Saveable: Android may kill the app while the picker is in front of it.
     var exporting by rememberSaveable { mutableStateOf(listOf<String>()) }
     // What to say once the file is written; only an export of all games has something to say.
@@ -102,11 +113,21 @@ fun ArchiveRoute(app: AppState, io: CoroutineDispatcher, content: @Composable (A
     val open = rememberLauncherForActivityResult(OpenDocument()) { document ->
         if (document != null) {
             attempt("Not imported") {
-                val imported = withContext(io) {
-                    checkNotNull(resolver.openInputStream(document)) { "the file cannot be opened" }
-                        .source().buffer().use(app::import)
+                val (said, offers) = withContext(io) {
+                    var failure: PartialImportException? = null
+                    val imported = try {
+                        checkNotNull(resolver.openInputStream(document)) { "the file cannot be opened" }
+                            .source().buffer().use(app::import)
+                    } catch (e: PartialImportException) {
+                        failure = e
+                        e.imported
+                    }
+                    val offers = imported.differing.filter { it.difference == Difference.Longer }
+                        .map { LongerCopy(app.savedGame(it.id), app.copyOf(it.id, it.copy), it.copy) }
+                    said(imported, failure) to offers
                 }
-                said(imported)
+                longer = offers
+                said
             }
         }
     }
@@ -124,6 +145,7 @@ fun ArchiveRoute(app: AppState, io: CoroutineDispatcher, content: @Composable (A
             message = message,
             deleted = saved.deleted,
             delete = { id ->
+                longer = longer.filter { it.here.id != id }
                 attempt("Not deleted") {
                     app.delete(id, io)
                     null
@@ -147,20 +169,70 @@ fun ArchiveRoute(app: AppState, io: CoroutineDispatcher, content: @Composable (A
                 export(readable.map { it.id }, "$count exported.$leftOut")
             },
             import = { pick { open.launch(arrayOf("*/*")) } },
+            longer = longer,
+            replace = { id ->
+                longer.find { it.here.id == id }?.let { offer ->
+                    attempt("Not replaced") {
+                        val replaced = app.replaceWithLonger(id, offer.content)
+                        longer = longer - offer
+                        if (replaced) {
+                            "Replaced with the longer copy."
+                        } else {
+                            "Not replaced: the game here has changed since the import."
+                        }
+                    }
+                }
+            },
+            keep = { id ->
+                message = null
+                longer = longer.filter { it.here.id != id }
+            },
         ),
     )
 }
 
-private fun said(imported: Imported): String {
-    val added = when (val count = imported.added.size) {
-        0 -> null
-        1 -> "1 game imported."
+private fun said(imported: Imported, failure: PartialImportException?): String {
+    val count = imported.added.size
+    val added = when {
+        failure != null -> {
+            val done = if (count == 0) {
+                "Nothing was imported: it"
+            } else {
+                "$count of ${failure.wanted} games imported, then it"
+            }
+            "$done failed: ${failure.message ?: "the file cannot be written"}."
+        }
+
+        count == 0 -> null
+
+        count == 1 -> "1 game imported."
+
         else -> "$count games imported."
     }
-    val kept = when (val count = imported.differing.size) {
-        0 -> null
-        1 -> "1 game here differs from the file's version, which was not taken."
-        else -> "$count games here differ from the file's versions, which were not taken."
+    val kept = imported.differing.groupingBy { it.difference }.eachCount()
+        .toSortedMap()
+        .map { (difference, games) -> difference.said(games) }
+    return (listOfNotNull(added) + kept).joinToString(" ").ifEmpty { "Nothing new: these games are already here." }
+}
+
+private fun Difference.said(games: Int): String {
+    val one = games == 1
+    val count = if (one) "1 game" else "$games games"
+    return when (this) {
+        Difference.Longer -> "The file has a longer copy of $count."
+
+        Difference.LongerUnreadable ->
+            "The file has a longer copy of $count that this Orrery cannot read, perhaps because a newer one wrote " +
+                "it. Nothing here was changed for ${if (one) "it" else "them"}."
+
+        Difference.Shorter ->
+            "$count ${if (one) "is" else "are"} further along here than in the file and " +
+                "${if (one) "was left as it is" else "were left as they are"}."
+
+        Difference.Diverged ->
+            "$count went another way here than in the file; the ${if (one) "one" else "ones"} here " +
+                "${if (one) "was" else "were"} kept."
+
+        Difference.Unknown -> "$count here cannot be read, so the file's copy was not taken."
     }
-    return listOfNotNull(added, kept).joinToString(" ").ifEmpty { "Nothing new: these games are already here." }
 }

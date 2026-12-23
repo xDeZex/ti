@@ -7,6 +7,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import okio.Buffer
+import okio.ByteString
+import okio.ByteString.Companion.encodeUtf8
 import okio.IOException
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
@@ -335,14 +337,90 @@ class GameFilesTest {
         assertEquals(emptyList(), imported(exported("one", "one-2")))
     }
 
+    private fun differences(text: String) = files.import(Buffer().writeUtf8(text)).differing.map { it.difference }
+
     @Test
-    fun `an import tells a game that is here in another version from one that is the same`() {
+    fun `an import tells the same game, a shorter, a longer and a diverged copy apart`() {
         save()
         val old = exported("one")
         assertEquals(Imported(emptyList(), emptyList()), files.import(Buffer().writeUtf8(old)))
+
         files.append(id, Undo(1))
-        assertEquals(Imported(emptyList(), listOf(id)), files.import(Buffer().writeUtf8(old)))
+        val new = exported("one")
+        assertEquals(listOf(Difference.Shorter), differences(old))
         assertEquals(play.log + Undo(1), files.load(id).log)
+
+        put("one", old)
+        assertEquals(listOf(Difference.Longer), differences(new))
+        assertEquals(listOf(Difference.Longer), differences(new + "{\"t\":\"ac"))
+        assertEquals(listOf(Difference.LongerUnreadable), differences(new + "{\"t\":\"from the future\"}\n"))
+        assertEquals(play.log, files.load(id).log)
+
+        files.append(id, Undo(2))
+        assertEquals(listOf(Difference.Diverged), differences(new))
+    }
+
+    @Test
+    fun `a game whose file cannot be read is not said to differ either way`() {
+        save()
+        val copy = exported("one")
+        fileSystem.delete(path)
+        fileSystem.createDirectory(path)
+        assertEquals(listOf(Difference.Unknown), differences(copy))
+    }
+
+    /** The game saved, and the copy of it that holds one record more. */
+    private fun longerCopy(): ByteString {
+        save()
+        val old = text("one")
+        files.append(id, Undo(1))
+        val new = text("one")
+        put("one", old)
+        return new.encodeUtf8()
+    }
+
+    @Test
+    fun `a longer copy takes the place of the game`() {
+        val copy = longerCopy()
+        assertTrue(files.replaceWithLonger(id, copy))
+        assertEquals(play.log + Undo(1), files.load(id).log)
+        assertEquals(listOf("one.jsonl"), fileSystem.list("/games".toPath()).map { it.name })
+    }
+
+    @Test
+    fun `a copy that no longer only adds to the game is not taken`() {
+        val copy = longerCopy()
+        files.append(id, Undo(2))
+        assertFalse(files.replaceWithLonger(id, copy))
+        assertEquals(play.log + Undo(2), files.load(id).log)
+
+        files.delete(id)
+        assertFalse(files.replaceWithLonger(id, copy))
+        assertEquals(emptyList(), files.ids())
+    }
+
+    @Test
+    fun `a replacement that cannot be written leaves the game as it was`() {
+        val copy = longerCopy()
+        val flaky = FlakyFileSystem(fileSystem).apply { failNextWrite = true }
+        assertFailsWith<IOException> { GameFiles(flaky, "/games".toPath()).replaceWithLonger(id, copy) }
+        assertEquals(play.log, files.load(id).log)
+    }
+
+    @Test
+    fun `an import that fails partway says what it added`() {
+        put("a", header("a"))
+        put("b", header("b"))
+        val export = exported("a", "b")
+        files.delete(GameId("a"))
+        files.delete(GameId("b"))
+        // Where b would be written first stands a folder that cannot be cleared.
+        fileSystem.createDirectories("/games/b.tmp/full".toPath())
+
+        val failure = assertFailsWith<PartialImportException> { files.import(Buffer().writeUtf8(export)) }
+        assertEquals(Imported(listOf(GameId("a")), emptyList()), failure.imported)
+        assertEquals(2, failure.wanted)
+        assertEquals(listOf(GameId("a")), files.ids())
     }
 
     @Test

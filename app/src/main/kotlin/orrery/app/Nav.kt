@@ -103,6 +103,9 @@ fun OrreryApp(
                 onExport = archive.export,
                 onExportAll = archive.exportAll,
                 onImport = archive.import,
+                longer = archive.longer,
+                onReplace = archive.replace,
+                onKeep = archive.keep,
                 message = archive.message,
                 onBack = navigator::back,
             )

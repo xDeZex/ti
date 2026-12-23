@@ -30,8 +30,33 @@ data class SavedGame(val id: GameId, val log: GameLog, val torn: Boolean, val un
     val readOnly: Boolean get() = unreadableLine != null
 }
 
+/** How the copy of a game in an imported file stands to the game here, when the two are not the same. */
+enum class Difference {
+    /** The copy holds all of the game here and more after it. */
+    Longer,
+
+    /** As [Longer], with lines this app cannot read: taking it would leave a game that cannot be played on. */
+    LongerUnreadable,
+
+    /** The game here holds all of the copy and more after it. */
+    Shorter,
+
+    /** Each holds something the other does not. */
+    Diverged,
+
+    /** The file of the game here cannot be read, so the two cannot be compared. */
+    Unknown,
+}
+
+/** A game that is here and was left as it is, with the file's [copy] of it, as [GameFiles.replaceWithLonger] takes it. */
+data class Differing(val id: GameId, val difference: Difference, val copy: ByteString)
+
 /** What an import did: the games [added], and those left as they are though the file holds a [differing] version. */
-data class Imported(val added: List<GameId>, val differing: List<GameId>)
+data class Imported(val added: List<GameId>, val differing: List<Differing>)
+
+/** An import failed after it began to write: [imported] is what it did do, of [wanted] games that were new. */
+class PartialImportException(val imported: Imported, val wanted: Int, cause: IOException) :
+    IOException(cause.message, cause)
 
 /**
  * An append failed and could not be undone: the file may or may not hold the record, so whoever shows the game has to
@@ -175,21 +200,56 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
      * Adds the games of an export that are not here; one that is here is left as it is. The whole of [source] is
      * checked first, so a file of another format adds nothing.
      *
-     * @throws okio.IOException when [source] is not an export or a game cannot be saved
+     * @throws okio.IOException when [source] is not an export
+     * @throws PartialImportException when a game cannot be saved; those saved before it stay
      */
     fun import(source: BufferedSource): Imported {
         val (here, new) = split(source.readExport())
             .distinctBy { it.first }
             .partition { fileSystem.exists(path(it.first)) }
-        val differing = here.filterNot { (id, content) -> isContent(path(id), content.wholeLines()) }
-        for ((id, content) in new) write(id, content)
-        return Imported(added = new.map { it.first }, differing = differing.map { it.first })
+        val differing = here.mapNotNull { (id, copy) -> difference(id, copy)?.let { Differing(id, it, copy) } }
+        val added = mutableListOf<GameId>()
+        for ((id, content) in new) {
+            try {
+                write(id, content)
+            } catch (e: IOException) {
+                throw PartialImportException(Imported(added, differing), new.size, e)
+            }
+            added += id
+        }
+        return Imported(added, differing)
     }
 
-    private fun isContent(file: Path, content: ByteString): Boolean = try {
-        wholeLines(file) == content
-    } catch (_: IOException) {
-        false
+    /**
+     * Puts [copy] in the place of the game [id], in one rename. False, and nothing is changed, unless the copy still is
+     * [Difference.Longer] than the game here. Whoever shows the game has to load it again.
+     *
+     * @throws okio.IOException when it cannot be saved; the game here is then as it was
+     */
+    fun replaceWithLonger(id: GameId, copy: ByteString): Boolean {
+        if (difference(id, copy) != Difference.Longer) return false
+        write(id, copy.wholeLines())
+        return true
+    }
+
+    /** [load] for a copy that is not a file of this device. */
+    fun readCopy(id: GameId, copy: ByteString): SavedGame = Buffer().write(copy).readGame(id)
+
+    /** Null when the copy is the game here. Lines are compared, so a torn last line counts on neither side. */
+    private fun difference(id: GameId, copy: ByteString): Difference? {
+        val here = try {
+            wholeLines(path(id))
+        } catch (_: IOException) {
+            return Difference.Unknown
+        }
+        val there = copy.wholeLines()
+        return when {
+            there == here -> null
+            here.startsWith(there) -> Difference.Shorter
+            !there.startsWith(here) -> Difference.Diverged
+            readCopy(id, there).readOnly -> Difference.LongerUnreadable
+            else -> Difference.Longer
+        }
     }
 
     /**

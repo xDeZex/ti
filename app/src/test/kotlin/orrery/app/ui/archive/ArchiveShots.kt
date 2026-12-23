@@ -7,6 +7,8 @@ import androidx.compose.ui.test.performScrollTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toPath
+import okio.buffer
+import okio.sink
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -42,6 +44,33 @@ class ArchiveShots {
     @Test
     @Config(qualifiers = TABLET)
     fun tablet() = shoot("archive-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun longerCopyPhone() = shootLongerCopy("archive-longer-copy-phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun longerCopyTablet() = shootLongerCopy("archive-longer-copy-tablet")
+
+    private fun shootLongerCopy(name: String) {
+        val device = Device()
+        val app = device.start()
+        app.save(finished)
+        app.save(running)
+        val id = app.savedGames().first().id
+        val document = folder.newFile("games.orrery")
+        document.sink().buffer().use { app.export(listOf(id), it) }
+        // The game here misses the last tap of the document.
+        val shorter = document.readLines().dropLast(1).joinToString("") { "$it\n" }
+        device.fileSystem.write("/files/games/${id.value}.jsonl".toPath()) { writeUtf8(shorter) }
+        app.navigator.open(Screen.Archive)
+        val picker = Picker()
+        picker.pick(document)
+        compose.show(app, picker)
+        compose.onNodeWithText("Import games").performClick()
+        compose.shoot(name)
+    }
 
     private fun shoot(name: String) {
         val device = Device()

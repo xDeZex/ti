@@ -21,6 +21,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import orrery.app.GameEntry
+import orrery.app.LongerCopy
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.Window
@@ -44,6 +45,9 @@ fun ArchiveScreen(
     onExport: (List<GameId>) -> Unit,
     onExportAll: () -> Unit,
     onImport: () -> Unit,
+    longer: List<LongerCopy>,
+    onReplace: (GameId) -> Unit,
+    onKeep: (GameId) -> Unit,
     message: String?,
     onBack: () -> Unit,
 ) = Window {
@@ -56,6 +60,7 @@ fun ArchiveScreen(
                     QuietButton("Import games", onImport)
                     if (games.any { it.game != null }) QuietButton("Export all games", onExportAll)
                     message?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                    longer.forEach { Offer(it, onReplace, onKeep) }
                 }
                 val totals = @Composable { statistics?.let { StatisticsSection(it, catalog) } }
                 if (expanded) {
@@ -84,6 +89,32 @@ fun ArchiveScreen(
         }
     }
 }
+
+/** The user decides; both sides are described, as the standings alone may not tell them apart. */
+@Composable
+private fun Offer(copy: LongerCopy, onReplace: (GameId) -> Unit, onKeep: (GameId) -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+            Text("Longer copy in the file", style = MaterialTheme.typography.titleLarge)
+            val here = copy.here.described()
+            Text("Here: $here", style = MaterialTheme.typography.bodyLarge)
+            Text("In the file: ${copy.inFile.described()}", style = MaterialTheme.typography.bodyLarge)
+            QuietButton(
+                "Replace with longer copy",
+                { onReplace(copy.here.id) },
+                Modifier.named("Replace with longer copy $here"),
+            )
+            QuietButton("Keep the game here", { onKeep(copy.here.id) }, Modifier.named("Keep $here"))
+        }
+    }
+}
+
+private fun GameEntry.described(): String =
+    listOfNotNull(title(), game?.standingsLine(), lastPlayed?.let { "Last played ${time(it)}" }).joinToString(". ")
 
 @Composable
 private fun Games(

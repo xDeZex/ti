@@ -21,6 +21,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import orrery.game.GameId
 import orrery.game.score.adjustPoints
 import orrery.store.SettingsFile
 import orrery.testkit.BEN
@@ -109,7 +110,7 @@ class ArchiveRouteTest {
     }
 
     @Test
-    fun `a file with another version of a game here says it was not taken`() {
+    fun `a file with an older version of a game here says it was not taken`() {
         val app = appWithGames(1)
         show(app)
         val document = folder.newFile("games.orrery")
@@ -120,9 +121,112 @@ class ArchiveRouteTest {
         val played = app.session.state.value?.log
 
         ask { import() }
-        assertEquals("1 game here differs from the file's version, which was not taken.", archive.message)
+        assertEquals("1 game is further along here than in the file and was left as it is.", archive.message)
         app.openGame(ids.single())
         assertEquals(played, app.session.state.value?.log)
+    }
+
+    /** One game played on for a point and exported into a document, which is picked. */
+    private fun exportedAfterAPoint(app: AppState): File {
+        val document = folder.newFile("games.orrery")
+        pick(document)
+        app.openGame(ids.single())
+        app.session.perform { adjustPoints(BEN, 1) }
+        ask { export(ids) }
+        return document
+    }
+
+    /** The game here goes back to what [document] held before its last tap, and is opened so. */
+    private fun AppState.fallBehind(document: File, id: GameId) {
+        val shorter = document.readLines().dropLast(1).joinToString("") { "$it\n" }
+        device.fileSystem.write("/files/games/${id.value}.jsonl".toPath()) { writeUtf8(shorter) }
+        openGame(id)
+    }
+
+    @Test
+    fun `a longer copy of the open game is offered, and taking it moves the open game on`() {
+        val app = appWithGames(1)
+        show(app)
+        val id = ids.single()
+        val document = exportedAfterAPoint(app)
+        val longer = app.session.state.value?.log
+        app.fallBehind(document, id)
+
+        ask { import() }
+        assertEquals("The file has a longer copy of 1 game.", archive.message)
+        assertEquals(listOf(id), archive.longer.map { it.inFile.id })
+
+        ask { replace(id) }
+        assertEquals("Replaced with the longer copy.", archive.message)
+        assertEquals(longer, app.session.state.value?.log)
+        assertEquals(emptyList(), archive.longer)
+    }
+
+    @Test
+    fun `a longer copy that is not wanted changes nothing`() {
+        val app = appWithGames(1)
+        show(app)
+        val id = ids.single()
+        app.fallBehind(exportedAfterAPoint(app), id)
+        val here = app.session.state.value?.log
+
+        ask { import() }
+        ask { keep(id) }
+        assertEquals(emptyList(), archive.longer)
+        app.openGame(id)
+        assertEquals(here, app.session.state.value?.log)
+    }
+
+    @Test
+    fun `a game that was played on since the offer is not replaced`() {
+        val app = appWithGames(1)
+        show(app)
+        val id = ids.single()
+        app.fallBehind(exportedAfterAPoint(app), id)
+        ask { import() }
+        app.session.perform { adjustPoints(BEN, 2) }
+        val here = app.session.state.value?.log
+
+        ask { replace(id) }
+        assertEquals("Not replaced: the game here has changed since the import.", archive.message)
+        assertEquals(here, app.session.state.value?.log)
+        app.openGame(id)
+        assertEquals(here, app.session.state.value?.log)
+    }
+
+    @Test
+    fun `a shorter copy is told apart from one that went another way`() {
+        val app = appWithGames(1)
+        show(app)
+        val id = ids.single()
+        val document = exportedAfterAPoint(app)
+
+        app.session.perform { adjustPoints(BEN, 1) }
+        ask { import() }
+        assertEquals("1 game is further along here than in the file and was left as it is.", archive.message)
+
+        app.fallBehind(document, id)
+        app.session.perform { adjustPoints(BEN, 2) }
+        ask { import() }
+        assertEquals("1 game went another way here than in the file; the one here was kept.", archive.message)
+        assertEquals(emptyList(), archive.longer)
+    }
+
+    @Test
+    fun `an import that fails partway says what was added before`() {
+        val app = appWithGames(2)
+        show(app)
+        val chosen = ids
+        val document = folder.newFile("games.orrery")
+        pick(document)
+        ask { export(chosen) }
+        chosen.forEach { id -> ask { delete(id) } }
+        // Where the second game would be written first stands a folder that cannot be cleared.
+        device.fileSystem.createDirectories("/files/games/${chosen[1].value}.tmp/full".toPath())
+
+        ask { import() }
+        assertEquals(listOf(chosen[0]), ids)
+        assertEquals(true, archive.message?.startsWith("1 of 2 games imported, then it failed:"))
     }
 
     @Test

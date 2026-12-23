@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import okio.BufferedSink
 import okio.BufferedSource
+import okio.ByteString
 import okio.IOException
 import orrery.catalog.Catalog
 import orrery.game.GameId
@@ -137,6 +138,22 @@ class AppState(
 
     /** Reads and writes files, so not from the main thread. See [GameFiles.import]. */
     fun import(source: BufferedSource): Imported = files.import(source)
+
+    /** A saved game as a list shows it. Reads the file, so not from the main thread. */
+    fun savedGame(id: GameId): GameEntry = entry(id, files::load)
+
+    /** [savedGame] for the [copy] of it in an imported file. */
+    fun copyOf(id: GameId, copy: ByteString): GameEntry = entry(id) { files.readCopy(it, copy) }
+
+    /**
+     * See [GameFiles.replaceWithLonger]; the open game is loaded again. Writes on the main thread, as the session does,
+     * so that no tap can come between the file and what is shown.
+     */
+    fun replaceWithLonger(id: GameId, copy: ByteString): Boolean {
+        if (!files.replaceWithLonger(id, copy)) return false
+        if (session.state.value?.id == id && !session.open(id)) session.close()
+        return true
+    }
 
     /** Reads every file, so not from the main thread. See [orrery.store.statistics]. */
     fun statistics(): ArchiveStatistics = files.statistics(catalog)

@@ -19,6 +19,7 @@ import kotlin.test.assertEquals
 import okio.Path.Companion.toPath
 import okio.buffer
 import okio.fakefilesystem.FakeFileSystem
+import okio.sink
 import okio.source
 import org.junit.Rule
 import org.junit.Test
@@ -31,7 +32,12 @@ import orrery.app.PHONE
 import orrery.app.Picker
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.game.GrantId
+import orrery.game.event.VpGranted
+import orrery.game.log.Act
+import orrery.game.score.VpSource
 import orrery.store.GameFiles
+import orrery.testkit.ANNA
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
@@ -196,6 +202,31 @@ class ArchiveScreenTest {
         compose.onNodeWithText("Finished", substring = true).assertDoesNotExist()
         val id = files(fresh).ids().single()
         assertEquals(files(old).load(id).log, files(fresh).load(id).log)
+    }
+
+    @Test
+    fun `a longer copy in an imported file is described and taken with one tap`() {
+        val device = Device()
+        val app = device.start()
+        app.save(running)
+        compose.show(app, picker)
+        tap("Archive")
+        val document = folder.newFile("games.orrery")
+        picker.pick(document)
+        export("Round 1")
+        // What another device made of the game since: one point more for Anna.
+        val longer = GameFiles(FakeFileSystem(), "/elsewhere".toPath())
+        val id = document.source().buffer().use(longer::import).added.single()
+        longer.append(id, Act(device.clock.time + 1, listOf(VpGranted(GrantId(9), ANNA, VpSource.Custodians, 1))))
+        document.sink().buffer().use { longer.export(listOf(id), it) }
+
+        tap("Import games")
+        compose.onNodeWithText("In the file: Round 1. Ben 4, Anna 1, Cleo 0", substring = true).assertExists()
+        compose.onNodeWithText("Replace with longer copy").performScrollTo().performClick()
+
+        compose.onNodeWithText("Replaced with the longer copy.").assertExists()
+        compose.onNodeWithText("Longer copy in the file").assertDoesNotExist()
+        compose.onNodeWithText("Ben 4, Anna 1, Cleo 0").assertExists()
     }
 
     @Test
