@@ -51,6 +51,15 @@ class AboutScreenTest {
     }
 
     @Test
+    fun `an offer does not stand in the way of looking for a newer one`() {
+        update = UpdateState.Available(release(57))
+        compose.onNodeWithText("Check for updates").performClick()
+        update = UpdateState.Failed("No luck.", release(57))
+        compose.onNodeWithText("Check for updates").performClick()
+        assertEquals(listOf("check", "check"), taps)
+    }
+
+    @Test
     fun `tells how the update is going`() {
         update = UpdateState.UpToDate
         compose.onNodeWithText("Up to date").assertIsDisplayed()

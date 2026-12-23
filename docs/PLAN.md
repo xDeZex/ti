@@ -344,7 +344,9 @@ Memory on the dev machine is limited. So:
   2. Decode the keystore to `$RUNNER_TEMP`, build the signed release APK with `-PversionCode=$(git rev-list --count HEAD)` (checkout with full history).
   3. `apksigner verify`, and compare the certificate SHA-256 with `signing/cert-sha256.txt`.
   4. **Smoke on the runner's emulator** (API 36, KVM): `tools/ci/smoke.sh`. Install the previous release if one exists, start a game, give a point, force-stop, install the new APK over it, start, and find the same score. The script drives `adb` and taps by text from `uiautomator dump`; its screenshots are uploaded as an artifact. The same script can run against `emu.sh` on the dev machine (**DEFERRED**).
+     Beside it, the same code built as version 1 updates itself in the app to the release now published, so a broken updater is never released.
   5. Publish release `v<versionCode>`, marked latest, with `orrery.apk`, `update.json` and `mapping.txt`. Notes are the commit subjects since the previous release.
+  6. **After publishing**, on a fresh emulator: the previous release, installed from GitHub, updates itself in the app to the new one. Screenshots are the artifact `smoke-update`.
 - Lint: errors fail, no baseline file.
 
 ### Versioning

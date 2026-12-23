@@ -5,6 +5,7 @@ import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -94,11 +95,12 @@ class Updater(
             withContext(io) { download(release) }
             _state.value = UpdateState.Installing(release)
             installer.install(apk)
-        } catch (e: IOException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) { // see look()
             "The download failed: ${reason(e)}."
-        } finally {
-            withContext(io) { fileSystem.delete(apk) }
         }
+        withContext(io) { discard(apk) }
         if (failure != null) _state.value = UpdateState.Failed(failure, release)
     }
 
@@ -109,7 +111,10 @@ class Updater(
         val before = _state.value
         val result = try {
             withContext(io) { fetchOffer() }?.let(UpdateState::Available) ?: UpdateState.UpToDate
-        } catch (e: IOException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Whatever it is: an app that crashes while it looks for its update can never be repaired by one.
             UpdateState.Failed("The check failed: ${reason(e)}.", release = null)
         }
         val silent = !asked && result is UpdateState.Failed
@@ -146,6 +151,14 @@ class Updater(
         null
     }
 
+    /** What cannot be deleted now is overwritten or deleted later. */
+    private fun discard(path: Path) {
+        try {
+            fileSystem.delete(path)
+        } catch (_: IOException) {
+        }
+    }
+
     private fun download(release: Release) {
         fileSystem.createDirectories(directory)
         val body = HashingSource.sha256(http.get(release.apkUrl))
@@ -167,7 +180,7 @@ class Updater(
     }
 }
 
-private fun reason(e: IOException): String = when (e) {
+private fun reason(e: Exception): String = when (e) {
     is UnknownHostException, is ConnectException, is NoRouteToHostException, is SocketTimeoutException ->
         "no connection to GitHub"
 

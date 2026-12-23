@@ -49,6 +49,7 @@ private fun Update(state: UpdateState, onCheck: () -> Unit, onUpdate: () -> Unit
 
         is UpdateState.Available -> {
             PrimaryButton("Update to ${state.release.versionName}", onUpdate)
+            QuietButton("Check for updates", onCheck)
             if (state.release.notes.isNotBlank()) Paragraph(state.release.notes)
         }
 
@@ -62,6 +63,8 @@ private fun Update(state: UpdateState, onCheck: () -> Unit, onUpdate: () -> Unit
         is UpdateState.Failed -> {
             Paragraph(state.reason)
             PrimaryButton("Try again", if (state.release == null) onCheck else onUpdate)
+            // The release on offer may be the broken one, and a newer one out.
+            if (state.release != null) QuietButton("Check for updates", onCheck)
         }
     }
 }

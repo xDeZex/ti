@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # The release on a booted emulator, driven through the screen.
 #   smoke.sh install CODE APK   before publishing: APK over the previous release, starts and shows its version
+#   smoke.sh updater CODE APK   before publishing: APK, the new code built as version 1, updates itself to the release
+#                               now published, so a broken updater is never released
 #   smoke.sh update CODE        after publishing: the previous release updates itself to CODE from GitHub
 # Needs adb with one device, gh logged in, GITHUB_REPOSITORY. Screenshots, logcat and result.txt go to
 # $SMOKE_OUT (default build/smoke), also on failure.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-usage="usage: smoke.sh install CODE APK | update CODE"
+usage="usage: smoke.sh install CODE APK | updater CODE APK | update CODE"
 mode=${1:?$usage} code=${2:?$usage}
 pkg=io.github.xdezex.orrery
 activity=orrery.app.MainActivity
@@ -142,7 +144,7 @@ install_over_previous() {
 
 # The published update.json, read as the app reads it. GitHub may serve the old one for a moment.
 expect_published() {
-    local url=https://github.com/$repo/releases/latest/download/update.json found='' deadline=$((SECONDS + 120))
+    local code=$1 url=https://github.com/$repo/releases/latest/download/update.json found='' deadline=$((SECONDS + 120))
     while :; do
         found=$(curl -fsSL "$url" | jq -r .versionCode) || found=''
         [ "$found" != "$code" ] || return 0
@@ -151,9 +153,9 @@ expect_published() {
     done
 }
 
-# Until the installed version code is $code. Answers Android's own question if it comes, and records that.
+# follow_update CODE: until that version code is installed. Answers Android's own question if it comes, and records that.
 follow_update() {
-    local deadline=$((SECONDS + 240)) asked=no last='' now button
+    local code=$1 deadline=$((SECONDS + 240)) asked=no last='' now button
     while [ "$(version_code)" != "$code" ]; do
         [ "$SECONDS" -lt "$deadline" ] || die "v$code was not installed within 240 s; on screen: $(on_screen)"
         dump || continue
@@ -180,31 +182,47 @@ follow_update() {
 }
 
 update_from_previous() {
-    local previous old_pid new_pid
+    local previous
     previous=$("$here/previous-release.sh" "$code")
     if [ -z "$previous" ]; then
         record "Skipped: no release before v$code, so there is nothing to update from."
         return
     fi
-    expect_published
     fetch_previous "$previous"
-    adb install "$work/orrery.apk"
+    update_itself "$work/orrery.apk" "${previous#v}" "$code"
+}
+
+update_to_published() {
+    local published
+    published=$("$here/previous-release.sh" "$code")
+    if [ -z "$published" ]; then
+        record "Skipped: nothing is published yet, so the new updater has nothing to fetch."
+        return
+    fi
+    update_itself "$1" 1 "${published#v}"
+}
+
+# update_itself APK FROM TO: installs APK, whose version code is FROM, and lets it fetch and install TO.
+update_itself() {
+    local apk=$1 from=$2 to=$3 old_pid new_pid
+    expect_published "$to"
+    adb install "$apk"
     # On a real device its user allows this once by hand, in Settings: "Install unknown apps", Orrery.
     adb shell appops set "$pkg" REQUEST_INSTALL_PACKAGES allow
 
     start
-    expect "Version 0.${previous#v}"
-    expect_code "${previous#v}"
-    shot "previous-$previous"
+    expect "Version 0.$from"
+    expect_code "$from"
+    shot "before-v$from"
     # Found by the app's own check on its first start.
-    tap "Update available: 0.$code" 90
-    expect "Update to 0.$code"
+    tap "Update available: 0.$to" 90
+    expect "Update to 0.$to"
     shot "update-offered"
     expect_alive
     old_pid=$(adb shell pidof "$pkg")
-    tap "Update to 0.$code"
+    tap "Update to 0.$to"
     shot "update-tapped"
-    follow_update
+    follow_update "$to"
     shot "installed"
 
     new_pid=$(adb shell pidof "$pkg") || new_pid=''
@@ -214,11 +232,11 @@ update_from_previous() {
         say "the old process was replaced (now: ${new_pid:-none}); starting the app again"
         start
     fi
-    expect "Version 0.$code"
-    expect_code "$code"
-    shot "updated-v$code"
+    expect "Version 0.$to"
+    expect_code "$to"
+    shot "updated-v$to"
     expect_alive
-    record "$previous updated itself to v$code from GitHub."
+    record "v$from updated itself to v$to from GitHub."
 }
 
 : > "$out/result.txt"
@@ -229,6 +247,7 @@ adb shell settings put global hide_error_dialogs 1
 
 case $mode in
     install) install_over_previous "${3:?$usage}" ;;
+    updater) update_to_published "${3:?$usage}" ;;
     update) update_from_previous ;;
     *) die "$usage" ;;
 esac

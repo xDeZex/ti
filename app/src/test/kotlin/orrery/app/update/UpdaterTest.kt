@@ -122,6 +122,15 @@ class UpdaterTest {
         )
     }
 
+    @Test
+    fun `an unforeseen failure is a reason and never a crash`() = runTest {
+        val updater = updater(http = { throw SecurityException("no network for you") })
+        updater.start()
+        assertEquals(UpdateState.Idle, updater.state.value)
+        updater.check()
+        assertEquals(UpdateState.Failed("The check failed: no network for you.", null), updater.state.value)
+    }
+
     // Starting
 
     @Test

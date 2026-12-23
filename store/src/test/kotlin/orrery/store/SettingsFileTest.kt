@@ -29,4 +29,10 @@ class SettingsFileTest {
         fileSystem.write(path) { writeUtf8("{\"lastUpd") }
         assertEquals(Settings(), file.read())
     }
+
+    @Test
+    fun `a file that cannot be read falls back to the defaults`() {
+        fileSystem.createDirectories(path)
+        assertEquals(Settings(), file.read())
+    }
 }
