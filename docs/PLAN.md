@@ -375,7 +375,7 @@ Done by the **coordinator** before S0.1 needs it, not by an implementer:
 
 1. Check `https://github.com/xDeZex/ti/releases/latest/download/update.json` on app start when the last check is over 24 h old, and on demand from About. Offline is silent on the automatic check; the manual check states the reason for a failure and never says "up to date" after one.
 2. Offer only a higher `versionCode`, as a quiet badge on the home screen. **Never inside a game.**
-3. Download to `cacheDir/update/` with progress; check size and SHA-256; delete on mismatch.
+3. Download to `cacheDir/update/` with progress; check size and SHA-256; delete on mismatch. An update that ends while something is open on the screen is installed only after another tap.
 4. Install through a `PackageInstaller` session with `USER_ACTION_NOT_REQUIRED`. Permissions: `INTERNET`, `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`. Always handle `STATUS_PENDING_USER_ACTION` by starting the intent Android returns, and every failure status with a retry.
 5. The decision logic (compare, throttle, states) is plain Kotlin behind `Http` and `Clock`; `platform/Installer` is the thin Android part.
 

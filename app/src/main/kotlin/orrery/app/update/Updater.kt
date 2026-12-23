@@ -16,6 +16,7 @@ import okio.FileSystem
 import okio.HashingSource
 import okio.IOException
 import okio.Path
+import okio.blackholeSink
 import okio.buffer
 import orrery.store.Clock
 import orrery.store.Http
@@ -32,7 +33,7 @@ private const val CHUNK = 64 * 1024L
  *
  * Call it from one thread; blocking work moves to [io].
  *
- * @param mayClose returns when nothing is lost if the app closes, as installing makes it do
+ * @param mayClose whether nothing is lost if the app closes now, as installing makes it do
  * @param directory holds only the updater's files and is deleted when there is nothing to offer
  */
 class Updater(
@@ -43,7 +44,7 @@ class Updater(
     private val fileSystem: FileSystem,
     private val directory: Path,
     private val installer: Installer,
-    private val mayClose: suspend () -> Unit,
+    private val mayClose: suspend () -> Boolean,
     private val io: CoroutineContext,
 ) {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
@@ -96,7 +97,10 @@ class Updater(
         }
     }
 
-    /** Downloads and installs the release on offer. */
+    /**
+     * Downloads the release on offer, unless that is done, and installs it. When the app may not close by then,
+     * it waits for the next call: an installation never starts on its own.
+     */
     suspend fun update() {
         val release = _state.value.release ?: return
         if (installingOrDownloading()) return
@@ -108,8 +112,11 @@ class Updater(
         }
         _state.value = UpdateState.Downloading(release, 0)
         val failure = try {
-            withContext(io) { download(release) }
-            mayClose()
+            withContext(io) { if (!isDownloaded(release)) download(release) }
+            if (!mayClose()) {
+                _state.value = UpdateState.ReadyToInstall(release)
+                return
+            }
             _state.value = UpdateState.Installing(release)
             installer.install(apk)
         } catch (e: CancellationException) {
@@ -136,6 +143,8 @@ class Updater(
             UpdateState.Failed("The check failed: ${reason(e)}.", release = null)
         }
         val silent = !asked && result is UpdateState.Failed
+        // The same offer again does not undo the download.
+        if (before is UpdateState.ReadyToInstall && result == UpdateState.Available(before.release)) return true
         val overtaken = !asked && _state.value != before
         if (!silent && !overtaken) _state.value = result
         return !silent
@@ -176,6 +185,17 @@ class Updater(
             fileSystem.delete(path)
         } catch (_: IOException) {
         }
+    }
+
+    /** Whether an earlier call left the whole, unchanged file behind. */
+    private fun isDownloaded(release: Release): Boolean = try {
+        fileSystem.metadataOrNull(apk)?.size == release.size &&
+            HashingSource.sha256(fileSystem.source(apk)).use { file ->
+                file.buffer().readAll(blackholeSink())
+                file.hash.hex() == release.sha256.lowercase()
+            }
+    } catch (_: IOException) { // download it again
+        false
     }
 
     private fun download(release: Release) {

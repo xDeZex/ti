@@ -38,6 +38,10 @@ class AboutShots {
     @Config(qualifiers = PHONE)
     fun `failure on phone`() = shoot(failure, "about-update-failed-phone")
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `ready on phone`() = shoot(UpdateState.ReadyToInstall(release(57)), "about-update-ready-phone")
+
     private fun shoot(update: UpdateState, name: String) {
         val app = Device().start()
         compose.setContent { Shell(app, update) }

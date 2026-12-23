@@ -72,6 +72,14 @@ class AboutScreenTest {
     }
 
     @Test
+    fun `a downloaded update is installed by a tap`() {
+        update = UpdateState.ReadyToInstall(release(57))
+        compose.onNodeWithText("Ready to install").assertIsDisplayed()
+        compose.onNodeWithText("Install 0.57").performClick()
+        assertEquals(listOf("update"), taps)
+    }
+
+    @Test
     fun `try again repeats the step that failed`() {
         update = UpdateState.Failed("No luck.", release = null)
         compose.onNodeWithText("No luck.").assertIsDisplayed()

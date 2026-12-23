@@ -63,7 +63,7 @@ class UpdaterTest {
     private fun updater(
         installed: Int = INSTALLED,
         http: Http = this.http,
-        mayClose: suspend () -> Unit = {},
+        mayClose: suspend () -> Boolean = { true },
         io: CoroutineContext = EmptyCoroutineContext,
     ) = Updater(installed, http, clock, settings, files, directory, installer, mayClose, io)
 
@@ -255,19 +255,57 @@ class UpdaterTest {
     }
 
     @Test
-    fun `installs only when the app may close`() = runTest {
+    fun `an update that ends while something is open waits for another tap`() = runTest {
         publish(release(57))
-        val gameLeft = CompletableDeferred<Unit>()
-        val updater = updater(mayClose = gameLeft::await)
+        var open = true
+        val updater = updater(mayClose = { !open })
         updater.check()
-        val update = launch { updater.update() }
+        updater.update()
+        assertEquals(UpdateState.ReadyToInstall(release(57)), updater.state.value)
+
+        open = false
         testScheduler.advanceUntilIdle()
-        assertEquals(UpdateState.Downloading(release(57), 100), updater.state.value)
         assertEquals(emptyList(), installer.installed)
 
-        gameLeft.complete(Unit)
-        update.join()
+        updater.update()
         assertEquals(listOf(APK), installer.installed)
+        assertEquals(1, http.requests.count { it == release(57).apkUrl })
+    }
+
+    @Test
+    fun `a tap while something is open installs nothing`() = runTest {
+        publish(release(57))
+        val updater = updater(mayClose = { false })
+        updater.check()
+        updater.update()
+        updater.update()
+        assertEquals(UpdateState.ReadyToInstall(release(57)), updater.state.value)
+        assertEquals(emptyList(), installer.installed)
+    }
+
+    @Test
+    fun `a downloaded file that changed is downloaded again`() = runTest {
+        publish(release(57))
+        var open = true
+        val updater = updater(mayClose = { !open })
+        updater.check()
+        updater.update()
+        files.write(directory / "update.apk") { writeUtf8("x".repeat(APK.size)) }
+        open = false
+        updater.update()
+        assertEquals(listOf(APK), installer.installed)
+        assertEquals(2, http.requests.count { it == release(57).apkUrl })
+    }
+
+    @Test
+    fun `the daily check keeps a downloaded offer ready`() = runTest {
+        publish(release(57))
+        val updater = updater(mayClose = { false })
+        updater.check()
+        updater.update()
+        clock.time += 25 * HOUR
+        updater.start()
+        assertEquals(UpdateState.ReadyToInstall(release(57)), updater.state.value)
     }
 
     @Test

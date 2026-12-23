@@ -45,7 +45,7 @@ class AppGraph(context: Context) {
         fileSystem = FileSystem.SYSTEM,
         directory = context.cacheDir.toOkioPath() / "update",
         installer = installer,
-        mayClose = { app.await().awaitNothingOpen() },
+        mayClose = { app.await().nothingOpen },
         io = Dispatchers.IO,
     )
 }

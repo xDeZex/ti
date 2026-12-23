@@ -3,10 +3,8 @@ package orrery.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okio.BufferedSink
 import okio.BufferedSource
@@ -117,10 +115,8 @@ class AppState(
     /** Reads every file, so not from the main thread. See [orrery.store.statistics]. */
     fun statistics(): ArchiveStatistics = files.statistics(catalog)
 
-    /** Returns once neither a game nor anything else that is being worked on is on the screen. */
-    suspend fun awaitNothingOpen() {
-        snapshotFlow { navigator.current }.first { it == Screen.Home || it == Screen.About }
-    }
+    /** Neither a game nor anything else that is being worked on is on the screen. */
+    val nothingOpen: Boolean get() = navigator.current == Screen.Home || navigator.current == Screen.About
 
     /** Newest first. Reads every file, so not from the main thread. */
     fun savedGames(): List<GameEntry> = files.ids().sortedByDescending { it.value }.map { entry(it, files::load) }

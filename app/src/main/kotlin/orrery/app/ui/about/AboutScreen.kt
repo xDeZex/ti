@@ -55,6 +55,13 @@ private fun Update(state: UpdateState, onCheck: () -> Unit, onUpdate: () -> Unit
 
         is UpdateState.Downloading -> Paragraph("Downloading ${state.percent} %")
 
+        is UpdateState.ReadyToInstall -> {
+            Paragraph("Ready to install")
+            PrimaryButton("Install ${state.release.versionName}", onUpdate)
+            QuietButton("Check for updates", onCheck)
+            Paragraph("The app closes to install it.")
+        }
+
         is UpdateState.Installing -> {
             Paragraph("Installing")
             Paragraph("The app closes when this is done. Open it again to use the new version.")

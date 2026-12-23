@@ -9,10 +9,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,24 +44,14 @@ class UpdateInGameTest {
     }
 
     @Test
-    fun `an update waits until the game is left`() {
+    fun `the app may close only when nothing is open`() {
         val app = Device().start(game(seats = 3) {})
         compose.setContent { Shell(app, update) }
-        var mayClose = false
-        val scope = CoroutineScope(Dispatchers.Main)
-        compose.runOnIdle {
-            scope.launch {
-                app.awaitNothingOpen()
-                mayClose = true
-            }
-        }
         compose.onNodeWithText("Score").performClick()
-        compose.runOnIdle { assertFalse(mayClose) }
+        compose.runOnIdle { assertFalse(app.nothingOpen) }
 
         compose.runOnIdle { app.navigator.home() }
-        compose.waitForIdle()
-        compose.runOnIdle { assertTrue(mayClose) }
-        scope.cancel()
+        compose.runOnIdle { assertTrue(app.nothingOpen) }
     }
 
     @Test
