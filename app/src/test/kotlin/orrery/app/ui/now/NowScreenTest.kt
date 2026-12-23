@@ -62,6 +62,7 @@ import orrery.game.event.SecondaryAnswered
 import orrery.game.event.SpeakerSet
 import orrery.game.event.StrategyCardPlayed
 import orrery.game.log.Command
+import orrery.game.log.GameState
 import orrery.game.log.setPassed
 import orrery.game.round.Phase
 import orrery.game.round.followers
@@ -88,10 +89,19 @@ class NowScreenTest {
 
     private val acts = mutableListOf<List<GameEvent>>()
 
-    private fun show(play: Script, side: Boolean = true) = compose.setContent {
+    private fun show(play: Script, side: Boolean = true) =
+        show({ play.state }, { acts += play.state.it() }, side = side)
+
+    /** The screen alone. [state] is read as it is composed, so a change of what it reads shows. */
+    private fun show(
+        state: () -> GameState,
+        onAct: (Command) -> Unit = {},
+        onScore: () -> Unit = {},
+        side: Boolean = true,
+    ) = compose.setContent {
         OrreryTheme {
             Window {
-                NowScreen(play.state, { acts += play.state.it() }, agenda = { Text("agenda slot") }, side = side)
+                NowScreen(state(), onAct, agenda = { Text("agenda slot") }, onScore = onScore, side = side)
             }
         }
     }
@@ -258,7 +268,7 @@ class NowScreenTest {
     fun `the last of eight is brought into view when its turn comes`() {
         val play = game(seats = 8)
         var state by mutableStateOf(play.state)
-        compose.setContent { OrreryTheme { Window { NowScreen(state, {}, agenda = {}) } } }
+        show({ state })
         repeat(7) { play.endTurn() }
         compose.runOnIdle { state = play.state }
         compose.onNodeWithContentDescription("Hugo has 0", useUnmergedTree = true).assertIsDisplayed()
@@ -331,7 +341,7 @@ class NowScreenTest {
             play.act(it)
             state = play.state
         }
-        compose.setContent { OrreryTheme { Window { NowScreen(state, onAct, agenda = {}) } } }
+        show({ state }, onAct)
     }
 
     /** Where each follower's row and two answers are. */
@@ -419,9 +429,7 @@ class NowScreenTest {
     private fun scoresObjectives() {
         var opened = 0
         val play = dealt { play(8) }
-        compose.setContent {
-            OrreryTheme { Window { NowScreen(play.state, {}, agenda = {}, onScore = { opened++ }) } }
-        }
+        show({ play.state }, onScore = { opened++ })
         compose.assertScreenRules()
         compose.onNodeWithText("Score objectives").assertIsDisplayed().performClick()
         assertEquals(1, opened)
@@ -500,13 +508,12 @@ class NowScreenTest {
     @Test
     fun `a game that is over names its winner and offers nothing, whatever the phase`() {
         var phase by mutableStateOf(Phase.Strategy)
-        compose.setContent {
-            val play = game(seats = 3, startIn = Phase.Strategy) {
+        show({
+            game(seats = 3, startIn = Phase.Strategy) {
                 if (phase != Phase.Strategy) act { listOf(PhaseEntered(phase)) }
                 endGame(BEN)
-            }
-            OrreryTheme { Window { NowScreen(play.state, {}, agenda = { Text("agenda slot") }) } }
-        }
+            }.state
+        })
         Phase.entries.forEach {
             phase = it
             compose.onNodeWithText("Ben has won").assertIsDisplayed()
