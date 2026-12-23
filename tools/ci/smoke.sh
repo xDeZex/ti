@@ -4,11 +4,13 @@
 #   smoke.sh updater CODE APK   before publishing: APK, the new code built as version 1, updates itself to the release
 #                               now published, so a broken updater is never released
 #   smoke.sh update CODE        after publishing: the previous release updates itself to CODE from GitHub
+#   smoke.sh play CODE          CODE is installed and shows its home screen: starts a game and leaves it as `play` says.
+#                               `install` calls this on the script of the previous release, which knows its own screens
 # Needs adb with one device, gh logged in, GITHUB_REPOSITORY. Screenshots, logcat and result.txt go to
 # $SMOKE_OUT (default build/smoke), also on failure.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-usage="usage: smoke.sh install CODE APK | updater CODE APK | update CODE"
+usage="usage: smoke.sh install CODE APK | updater CODE APK | update CODE | play CODE"
 mode=${1:?$usage} code=${2:?$usage}
 pkg=io.github.xdezex.orrery
 activity=orrery.app.MainActivity
@@ -113,6 +115,7 @@ fetch_previous() {
 }
 
 # play: a new game with a turn, and a point that is undone and redone. Leaves the app on the score.
+# The next release's expect_resumed looks for this game: three players, Player 2 on 1 point, Player 3 next.
 play() {
     tap "New game"
     tap "3 players"
@@ -136,6 +139,22 @@ expect_resumed() {
     expect "Next: Player 3"
 }
 
+# play_previous TAG: a game in the previous release, through the script of its own tag. Fails when it had no games.
+play_previous() {
+    local source=$work/source
+    mkdir "$source"
+    gh api "repos/$repo/tarball/$1" | tar -xz --strip-components=1 -C "$source" ||
+        die "the source of $1 could not be fetched"
+    if grep -q '^    play) ' "$source/tools/ci/smoke.sh"; then
+        say "playing $1 with its own script"
+        SMOKE_OUT=$out/$1 "$source/tools/ci/smoke.sh" play "${1#v}" || die "$1 could not be played; see $1/result.txt"
+        return
+    fi
+    # Up to v17 the script had no such mode, and up to v5 the app had no games.
+    seen "New game" 5 || return 1
+    play
+}
+
 install_over_previous() {
     local apk=$1 previous played=no
     previous=$("$here/previous-release.sh" "$code")
@@ -149,11 +168,7 @@ install_over_previous() {
         else
             echo "::warning title=Smoke install::$previous does not show its version; on screen: $(on_screen)"
         fi
-        # The first releases had no games.
-        if seen "New game" 5; then
-            play
-            played=yes
-        fi
+        if play_previous "$previous"; then played=yes; fi
         shot "previous-$previous"
         adb shell am force-stop "$pkg"
     else
@@ -295,6 +310,7 @@ case $mode in
     install) install_over_previous "${3:?$usage}" ;;
     updater) update_to_published "${3:?$usage}" ;;
     update) update_from_previous ;;
+    play) play ;;
     *) die "$usage" ;;
 esac
 say "passed"
