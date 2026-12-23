@@ -3,6 +3,7 @@ package orrery.app
 import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import java.io.File
@@ -377,7 +379,8 @@ private fun combat(app: (Picker) -> AppState) = listOf(
 private fun fight(odds: (Picker) -> AppState): List<Sight> {
     fun at(name: String, then: ComposeContentTestRule.() -> Unit = {}) = Sight(name, odds) {
         listOf("Attacker Fighter", "Attacker Dreadnought", "Defender Cruiser", "Defender Cruiser").forEach {
-            pressDescribed("More: $it")
+            // Not by touch: the odds come when they are ready, and move what lies under them.
+            onNodeWithContentDescription("More: $it").performSemanticsAction(SemanticsActions.OnClick)
         }
         press("Fight it out")
         then()
