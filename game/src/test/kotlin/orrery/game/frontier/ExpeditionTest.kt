@@ -10,6 +10,7 @@ import orrery.game.event.SliceClaimed
 import orrery.game.log.advise
 import orrery.game.log.fold
 import orrery.game.log.summary
+import orrery.game.round.giveSpeaker
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.testkit.ANNA
@@ -102,6 +103,58 @@ class ExpeditionTest {
             claim(CLEO, "resources")
         }
         assertEquals(listOf("expedition.secondClaim"), play.advice(CLEO, "influence"))
+    }
+
+    @Test
+    fun `the only seat left claims once for the turn it ended and again for the one it is in`() {
+        val play = edge {
+            endTurn()
+            pass()
+            pass()
+            endTurn()
+            claim(ANNA, "resources")
+        }
+        assertEquals(emptyList(), play.advice(ANNA, "influence"))
+        play.claim(ANNA, "influence")
+        play.endTurn()
+        play.endTurn()
+        assertEquals(emptyList(), play.advice(ANNA, "trade_goods"))
+    }
+
+    @Test
+    fun `the only seat left claims twice around one End turn`() {
+        val play = edge {
+            endTurn()
+            pass()
+            pass()
+            claim(ANNA, "resources")
+            endTurn()
+        }
+        assertEquals(listOf("expedition.secondClaim"), play.advice(ANNA, "influence"))
+    }
+
+    @Test
+    fun `a late correction keeps the turn of the claim it corrects`() {
+        val play = edge {
+            endTurn()
+            claim(CLEO, "resources") // meant for Anna
+            endTurn()
+            endTurn()
+            claim(ANNA, "resources")
+        }
+        assertEquals(emptyList(), play.advice(ANNA, "influence"))
+    }
+
+    @Test
+    fun `a claim after the round has turned is not one of the new round's first turn`() {
+        val play = edge {
+            everyonePasses()
+            finishStatus()
+            claim(CLEO, "resources")
+            act { giveSpeaker(CLEO) }
+            startActionPhase()
+        }
+        assertEquals(emptyList(), play.advice(CLEO, "influence"))
     }
 
     @Test

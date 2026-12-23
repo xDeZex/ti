@@ -29,8 +29,8 @@ data class FrontierState(
     val lastRoll: FractureRoll? = null,
 )
 
-/** [turn] is the turn the slice was claimed at the end of. */
-data class Claim(val seat: SeatId, val turn: TurnNumber)
+/** [turn] is the turn the slice was claimed at the end of; [late] when "End turn" was tapped before the claim. */
+data class Claim(val seat: SeatId, val turn: TurnNumber, val late: Boolean = false)
 
 /** The [turn]th turn of a [round], counted from 1. */
 data class TurnNumber(val round: Int, val turn: Int)
@@ -43,7 +43,7 @@ internal fun reduce(state: GameState, event: FrontierEvent, at: Long): FrontierS
         is SliceClaimed -> if (state.seat(event.seat) != null &&
             state.setup.ruleset.expeditionSlice(event.slice) != null
         ) {
-            frontier.copy(claims = frontier.claims + (event.slice to Claim(event.seat, state.claimTurn(event.seat))))
+            frontier.copy(claims = frontier.claims + (event.slice to state.claimOf(event.seat, event.slice)))
         } else {
             frontier
         }

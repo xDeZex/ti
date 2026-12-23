@@ -8,6 +8,7 @@ import orrery.game.event.GameEvent
 import orrery.game.event.SliceClaimed
 import orrery.game.log.Advice
 import orrery.game.log.GameState
+import orrery.game.round.Phase
 import orrery.game.round.activeSeat
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
@@ -38,22 +39,33 @@ fun GameState.claimSlice(seat: SeatId, slice: ExpeditionSliceId): List<GameEvent
 internal fun GameState.sliceName(id: ExpeditionSliceId): String = setup.ruleset.expeditionSlice(id)?.name ?: id.value
 
 /**
- * The turn a claim by [seat] belongs to. A slice is claimed as a turn ends, so the table may tap "End turn" before the
- * claim or after it: the seat whose turn has just ended still claims for that one.
+ * The claim [seat] would make on [slice] now. Taking a claimed slice corrects who claimed it, not when.
+ *
+ * A slice is claimed as a turn ends, so the table may tap "End turn" before the claim or after it: the seat whose turn
+ * has just ended still claims for that one. A seat that is alone in the round is at once in its next turn, so it has one
+ * such late claim, and the one after that is for the turn it is in.
  */
-internal fun GameState.claimTurn(seat: SeatId): TurnNumber {
-    val justEnded = seat == round.lastTurn && seat != activeSeat()
-    return TurnNumber(round.number, if (justEnded) round.turnsEnded else round.turnsEnded + 1)
+internal fun GameState.claimOf(seat: SeatId, slice: ExpeditionSliceId): Claim {
+    frontier.claims[slice]?.let { return it.copy(seat = seat) }
+    // The turns of the round before are no longer counted; no turn of this one has the number 0.
+    if (round.phase == Phase.Strategy) return Claim(seat, TurnNumber(round.number, 0))
+    val ended = TurnNumber(round.number, round.turnsEnded)
+    val late = seat == round.lastTurn &&
+        (seat != activeSeat() || frontier.claims.values.none { it.seat == seat && it.turn == ended && it.late })
+    return Claim(seat, if (late) ended else ended.copy(turn = ended.turn + 1), late)
 }
 
 internal fun GameState.adviseClaim(event: SliceClaimed): List<Advice> {
     val holder = claimant(event.slice)
-    val claim = Claim(event.seat, claimTurn(event.seat))
+    val turn = claimOf(event.seat, event.slice).turn
+    val another = frontier.claims.any { (slice, claim) ->
+        slice != event.slice && claim.seat == event.seat && claim.turn == turn
+    }
     return listOfNotNull(
         holder?.let {
             Advice("expedition.claimed", "${nameOf(it)} has already claimed the ${sliceName(event.slice)} slice.")
         },
         Advice("expedition.secondClaim", "${nameOf(event.seat)} has already claimed a slice this turn.")
-            .takeIf { claim in frontier.claims.values },
+            .takeIf { another },
     )
 }
