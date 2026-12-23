@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import orrery.catalog.FactionId
 import orrery.game.event.ClockPaused
 import orrery.game.event.ClockResumed
 import orrery.game.event.GameEvent
@@ -19,6 +20,7 @@ import orrery.game.round.pass
 import orrery.game.score.adjustPoints
 import orrery.game.score.endGame
 import orrery.game.score.reopenGame
+import orrery.game.setup.setFaction
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CATALOG
@@ -74,6 +76,18 @@ class ClockTest {
         play.at(50_000) { endTurn() }
         assertFalse(play.state.clock.paused)
         assertEquals(listOf(1_000L, 2_000L, 0L), play.seatTimes(52_000))
+    }
+
+    @Test
+    fun `a correction that leaves the turn where it is does not end a pause`() {
+        val play = game(seats = 3, startIn = Phase.Strategy) {
+            pick(1, 2, 3, 4, 5, 6)
+            startActionPhase()
+            act { pauseClock() }
+            act { setFaction(CLEO, FactionId("naalu")) }
+        }
+        assertEquals(ANNA, play.state.onTheMove())
+        assertTrue(play.state.clock.paused)
     }
 
     @Test

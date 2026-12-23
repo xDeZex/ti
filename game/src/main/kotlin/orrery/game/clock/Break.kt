@@ -5,6 +5,7 @@ import orrery.game.event.ClockPaused
 import orrery.game.event.ClockResumed
 import orrery.game.event.RoundEvent
 import orrery.game.event.TimeAway
+import orrery.game.event.TurnKept
 import orrery.game.log.Act
 
 /** Time the table did not play, which stays uncounted when the act that says so is withdrawn. */
@@ -25,7 +26,7 @@ internal fun List<Break>.within(from: Long, until: Long): Long {
 internal val Act.isClockOnly: Boolean get() = events.all { it is ClockEvent }
 
 /** The game is played on, which also ends a pause. */
-internal val Act.playsOn: Boolean get() = events.any { it is RoundEvent }
+internal val Act.playsOn: Boolean get() = events.any { it is RoundEvent && it !is TurnKept }
 
 /** The pause this act began: until one of the acts [after] it ended it, or else until [now]. */
 internal fun Act.pause(after: List<Act>, now: Long): Break? = if (ClockPaused in events) {
