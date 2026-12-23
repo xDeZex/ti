@@ -49,7 +49,7 @@ class StatusPanelTest {
     }
 
     private fun show(play: Script) = compose.setContent {
-        OrreryTheme { Window { StatusPanel(play.state) { acts += play.state.it() } } }
+        OrreryTheme { Window { StatusPanel(play.state, { acts += play.state.it() }, onScore = null) } }
     }
 
     private fun spoken(state: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)

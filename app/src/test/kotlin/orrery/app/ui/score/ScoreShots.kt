@@ -1,6 +1,10 @@
 package orrery.app.ui.score
 
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,6 +17,10 @@ import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.shoot
+import orrery.catalog.ObjectiveId
+import orrery.catalog.VpSourceId
+import orrery.game.score.addPoints
+import orrery.game.score.toggleScore
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.testkit.ANNA
@@ -44,13 +52,50 @@ class ScoreShots {
         compose.shoot("score-crowded-phone")
     }
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `seat ledger on phone`() = shootLedger("score-ledger-phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `seat ledger on tablet`() = shootLedger("score-ledger-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `end of game dialog on phone`() = shootEndGame("score-end-game-phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `end of game dialog on tablet`() = shootEndGame("score-end-game-tablet")
+
+    private fun shootLedger(name: String) {
+        val play = game(seats = 6) {
+            reveal(ObjectiveId("corner"))
+            score(BEN, ObjectiveId("corner"))
+            act { addPoints(BEN, VpSourceId("sftt")) }
+            act { toggleScore(BEN, ObjectiveId("ans")) }
+        }
+        val app = Device().start(play, Screen.Score)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithContentDescription("1. Ben 3").performClick()
+        compose.shoot(name)
+    }
+
+    private fun shootEndGame(name: String) {
+        val app = Device().start(game(seats = 6) { points(BEN, 10) }, Screen.Score)
+        compose.setContent { Shell(app) }
+        compose.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
     private fun shoot(name: String) {
         val play = game(seats = 6) {
             endTurn()
             pass()
             endTurn()
             points(ANNA, 3)
-            points(BEN, 5)
+            points(BEN, 4)
+            reveal(ObjectiveId("corner"))
+            score(BEN, ObjectiveId("corner"))
         }
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }

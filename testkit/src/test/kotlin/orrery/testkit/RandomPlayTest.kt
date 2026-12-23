@@ -13,9 +13,9 @@ class RandomPlayTest {
             .mapTo(mutableSetOf()) { it::class.simpleName }
         assertEquals(
             setOf<String?>("GameCreated", "TurnEnded", "Passed", "PhaseEntered", "VpGranted", "VpRevoked") +
-                setOf("GameEnded", "GameReopened") +
                 setOf("StrategyCardPicked", "StrategyCardPlayed", "SecondaryAnswered", "SecondariesClosed") +
-                setOf("SpeakerSet", "NaaluTokenSet", "ActiveSeatSet", "PassedSet", "StatusStepDone"),
+                setOf("SpeakerSet", "NaaluTokenSet", "ActiveSeatSet", "PassedSet", "StatusStepDone") +
+                setOf("GameEnded", "GameReopened", "ObjectiveRevealed", "ObjectiveRemoved", "SecretCountSet"),
             drawn,
         )
     }

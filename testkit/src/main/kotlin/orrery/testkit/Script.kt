@@ -1,7 +1,10 @@
 package orrery.testkit
 
 import orrery.catalog.Catalog
+import orrery.catalog.ObjectiveId
 import orrery.catalog.RulesetConfig
+import orrery.catalog.VpSourceId
+import orrery.game.GrantId
 import orrery.game.SeatId
 import orrery.game.event.GameEvent
 import orrery.game.event.PhaseEntered
@@ -24,9 +27,16 @@ import orrery.game.round.pass
 import orrery.game.round.pick
 import orrery.game.round.play
 import orrery.game.round.startActionPhase
+import orrery.game.score.addPoints
 import orrery.game.score.adjustPoints
 import orrery.game.score.endGame
+import orrery.game.score.losePoint
 import orrery.game.score.reopenGame
+import orrery.game.score.reveal
+import orrery.game.score.setSecretCount
+import orrery.game.score.toggleScore
+import orrery.game.score.transferPoint
+import orrery.game.score.unreveal
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 
@@ -123,6 +133,21 @@ class Script(first: List<GameEvent>) {
     fun nextRound() = act { nextRound() }
 
     fun points(seat: SeatId, change: Int) = act { adjustPoints(seat, change) }
+
+    fun reveal(objective: ObjectiveId) = act { reveal(objective) }
+
+    fun score(seat: SeatId, objective: ObjectiveId) = act { toggleScore(seat, objective) }
+
+    fun unreveal(objective: ObjectiveId) = act { unreveal(objective) }
+
+    fun secrets(seat: SeatId, count: Int) = act { setSecretCount(seat, count) }
+
+    /** [source] is an id of the catalog's `vp-sources.json`. */
+    fun addPoints(seat: SeatId, source: String, sign: Int = 1) = act { addPoints(seat, VpSourceId(source), sign) }
+
+    fun transfer(grant: GrantId, to: SeatId) = act { transferPoint(grant, to) }
+
+    fun lose(grant: GrantId) = act { losePoint(grant) }
 
     fun endGame(seat: SeatId) = act { endGame(seat) }
 

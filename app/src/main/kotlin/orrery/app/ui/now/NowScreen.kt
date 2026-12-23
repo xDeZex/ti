@@ -19,7 +19,7 @@ import orrery.game.setup.nameOf
 
 /**
  * The panel of the current phase, or the winner once the game is over. [agenda] is the agenda phase's; [score] stands
- * beside it where there is room.
+ * beside it where there is room, and otherwise [onScore] opens it when it is time to score.
  */
 @Composable
 fun NowScreen(
@@ -27,24 +27,33 @@ fun NowScreen(
     onAct: (Command) -> Unit,
     agenda: @Composable () -> Unit,
     score: (@Composable () -> Unit)? = null,
+    onScore: () -> Unit = {},
 ) {
     Row {
         Box(Modifier.weight(1f)) {
             val winner = state.score.winner
-            if (winner != null) WinnerPanel(state, winner) else PhasePanel(state, onAct, agenda)
+            if (winner != null) {
+                WinnerPanel(state, winner)
+            } else {
+                PhasePanel(state, onAct, agenda, onScore.takeIf { score == null })
+            }
         }
         if (score != null) Box(Modifier.weight(1f)) { score() }
     }
 }
 
 @Composable
-private fun PhasePanel(state: GameState, onAct: (Command) -> Unit, agenda: @Composable () -> Unit) =
-    when (state.round.phase) {
-        Phase.Strategy -> StrategyPanel(state, onAct)
-        Phase.Action -> ActionPanel(state, onAct)
-        Phase.Status -> StatusPanel(state, onAct)
-        Phase.Agenda -> AgendaPhase(state, onAct, agenda)
-    }
+private fun PhasePanel(
+    state: GameState,
+    onAct: (Command) -> Unit,
+    agenda: @Composable () -> Unit,
+    onScore: (() -> Unit)?,
+) = when (state.round.phase) {
+    Phase.Strategy -> StrategyPanel(state, onAct)
+    Phase.Action -> ActionPanel(state, onAct, onScore)
+    Phase.Status -> StatusPanel(state, onAct, onScore)
+    Phase.Agenda -> AgendaPhase(state, onAct, agenda)
+}
 
 /** Nothing to tap: whoever wants to play on takes the end back. */
 @Composable

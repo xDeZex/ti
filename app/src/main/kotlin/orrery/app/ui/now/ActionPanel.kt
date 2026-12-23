@@ -22,9 +22,9 @@ import orrery.game.setup.nameOf
 
 /** Whose turn it is, or, while a strategy card is being played, who still has to answer it. */
 @Composable
-internal fun ActionPanel(state: GameState, onAct: (Command) -> Unit) {
+internal fun ActionPanel(state: GameState, onAct: (Command) -> Unit, onScore: (() -> Unit)?) {
     val action = state.round.strategicAction
-    if (action == null) TurnPanel(state, onAct) else SecondariesPanel(state, action, onAct)
+    if (action == null) TurnPanel(state, onAct) else SecondariesPanel(state, action, onAct, onScore)
 }
 
 @Composable

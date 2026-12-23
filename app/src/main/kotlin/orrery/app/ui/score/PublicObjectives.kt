@@ -1,0 +1,90 @@
+package orrery.app.ui.score
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.SeatGlyph
+import orrery.catalog.Objective
+import orrery.game.Seat
+import orrery.game.log.Command
+import orrery.game.log.GameState
+import orrery.game.score.deckSpent
+import orrery.game.score.endGame
+import orrery.game.score.hasScored
+import orrery.game.score.leader
+import orrery.game.score.reveal
+import orrery.game.score.revealedObjectives
+import orrery.game.score.toggleScore
+import orrery.game.score.unreveal
+import orrery.game.score.unrevealed
+
+/** The public objectives face up, each with one button per seat: a tap scores it, another takes it back. */
+@Composable
+internal fun PublicObjectives(state: GameState, onAct: (Command) -> Unit) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    Text("Public objectives", style = MaterialTheme.typography.titleLarge)
+    state.revealedObjectives().forEach { ObjectiveCard(state, it, onAct) }
+    if (choosing) {
+        CardSearch(
+            "Search objectives",
+            state.unrevealed(),
+            title = { "${it.name} · stage ${it.stage}" },
+            onClose = { choosing = false },
+        ) {
+            onAct { reveal(it.id) }
+            choosing = false
+        }
+    } else {
+        QuietButton("Reveal objective", { choosing = true })
+    }
+    if (state.deckSpent() && state.score.winner == null) {
+        QuietButton("No card left to reveal", { onAct { endGame(leader()) } })
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ObjectiveCard(state: GameState, objective: Objective, onAct: (Command) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("${objective.name} · ${objective.vp} VP", style = MaterialTheme.typography.titleMedium)
+        Text(objective.condition, style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.setup.seats.forEach { seat ->
+                ScoreToggle(seat, objective, state.hasScored(seat.id, objective.id)) {
+                    onAct { toggleScore(seat.id, objective.id) }
+                }
+            }
+        }
+        QuietButton("Remove ${objective.name}", { onAct { unreveal(objective.id) } })
+    }
+}
+
+@Composable
+private fun ScoreToggle(seat: Seat, objective: Objective, scored: Boolean, onToggle: () -> Unit) {
+    FilterChip(
+        selected = scored,
+        onClick = onToggle,
+        label = { Text(seat.name, style = MaterialTheme.typography.titleMedium) },
+        modifier = Modifier
+            .heightIn(min = 56.dp)
+            .semantics { contentDescription = "${seat.name}: ${objective.name}" },
+        leadingIcon = { SeatGlyph(seat.color, Modifier.size(20.dp)) },
+        trailingIcon = if (scored) ({ Text("✓") }) else null,
+    )
+}

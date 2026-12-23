@@ -23,9 +23,17 @@ import orrery.game.round.speakerOwed
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 
-/** Who still owes an answer to the strategy card being played. It goes away with the last answer, or in one tap. */
+/**
+ * Who still owes an answer to the strategy card being played. It goes away with the last answer, or in one tap.
+ * [onScore] is null where the score is on screen already.
+ */
 @Composable
-internal fun SecondariesPanel(state: GameState, action: StrategicAction, onAct: (Command) -> Unit) = PinnedPane(
+internal fun SecondariesPanel(
+    state: GameState,
+    action: StrategicAction,
+    onAct: (Command) -> Unit,
+    onScore: (() -> Unit)?,
+) = PinnedPane(
     buttons = { PrimaryButton("Everyone's done", { onAct { closeSecondaries() } }, Modifier.fillMaxWidth()) },
 ) { expanded ->
     val type = MaterialTheme.typography
@@ -34,6 +42,7 @@ internal fun SecondariesPanel(state: GameState, action: StrategicAction, onAct: 
         "${state.nameOf(action.seat)} plays ${card.initiative} ${card.name}",
         style = if (expanded) type.displayMedium else type.headlineLarge,
     )
+    if (card.scoresPoints && onScore != null) QuietButton("Open score", onScore)
     if (state.speakerOwed()) {
         Text("Who is the new speaker?", style = type.titleLarge)
         SeatChoice(state.setup.seats.filter { it.id != state.speaker() }) { seat -> onAct { giveSpeaker(seat) } }

@@ -3,7 +3,7 @@ package orrery.game.round
 import orrery.catalog.StrategyCard
 import orrery.game.SeatId
 import orrery.game.log.GameState
-import orrery.game.score.VpSource
+import orrery.game.score.custodiansTaken
 import orrery.game.score.isOver
 import orrery.game.setup.SEAT_COUNTS
 
@@ -77,9 +77,6 @@ fun GameState.speakerOwed(): Boolean = round.strategicAction?.let { action ->
 /** What is left of the status phase, in its order. */
 fun GameState.stepsToDo(): List<StatusStep> =
     if (round.phase == Phase.Status && !isOver()) StatusStep.entries.filter { it !in round.stepsDone } else emptyList()
-
-/** Someone has taken the custodians token, so there are agenda phases from now on. */
-fun GameState.custodiansTaken(): Boolean = score.grants.any { it.source == VpSource.Custodians }
 
 /** The agenda phase once the custodians are gone, until then the next round. */
 fun GameState.phaseAfterStatus(): Phase = if (custodiansTaken()) Phase.Agenda else Phase.Strategy

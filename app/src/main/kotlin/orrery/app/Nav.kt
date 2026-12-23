@@ -22,6 +22,7 @@ import orrery.app.ui.home.HomeScreen
 import orrery.app.ui.now.NowScreen
 import orrery.app.ui.players.PlayersScreen
 import orrery.app.ui.reference.ReferenceScreen
+import orrery.app.ui.score.EndGamePrompt
 import orrery.app.ui.score.ScoreScreen
 import orrery.app.ui.setup.SeatsScreen
 import orrery.app.ui.setup.SetupScreen
@@ -118,6 +119,7 @@ private fun InGame(
 ) {
     val navigator = app.navigator
     AdviceGate(app.session, screen) { act ->
+        if (!session.readOnly) EndGamePrompt(session.game, act)
         if (screen == Screen.Table) {
             TableScreen(
                 session = session,
@@ -154,6 +156,7 @@ private fun Framed(
                 onAct = act,
                 agenda = { AgendaPanel(game, act) },
                 score = if (LocalExpanded.current) ({ ScoreScreen(game, act) }) else null,
+                onScore = { navigator.switchTo(Screen.Score) },
             )
 
             Screen.Score -> ScoreScreen(game, act)

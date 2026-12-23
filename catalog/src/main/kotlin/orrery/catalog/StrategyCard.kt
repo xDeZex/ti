@@ -29,6 +29,9 @@ data class StrategyCard(
     /** Whoever plays it hands on the speaker token. */
     val movesSpeaker: Boolean get() = id == POLITICS
 
+    /** Whoever plays it scores there and then, not in the status phase. */
+    val scoresPoints: Boolean get() = id == IMPERIAL
+
     val box: Box
         get() = when (set) {
             "base" -> Box.Base
@@ -39,3 +42,4 @@ data class StrategyCard(
 }
 
 private val POLITICS = StrategyCardId("politics")
+private val IMPERIAL = StrategyCardId("imperial")

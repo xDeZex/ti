@@ -39,7 +39,8 @@ class PointsTest {
             act { listOf(VpRevoked(GrantId(99))) }
             points(BEN, 2)
         }
-        assertEquals(listOf(Grant(GrantId(2), BEN, VpSource.Manual(), 2)), play.state.score.grants)
+        val left = play.state.score.grants.map { Triple(it.id, it.seat, it.points) }
+        assertEquals(listOf(Triple(GrantId(2), BEN, 2)), left)
     }
 
     @Test

@@ -1,10 +1,18 @@
 package orrery.game.score
 
+import orrery.catalog.ObjectiveId
+import orrery.catalog.VpSourceId
+import orrery.catalog.VpValue
+import orrery.game.GrantId
 import orrery.game.SeatId
 import orrery.game.event.GameEnded
 import orrery.game.event.GameEvent
 import orrery.game.event.GameReopened
+import orrery.game.event.ObjectiveRemoved
+import orrery.game.event.ObjectiveRevealed
+import orrery.game.event.SecretCountSet
 import orrery.game.event.VpGranted
+import orrery.game.event.VpRevoked
 import orrery.game.log.Act
 import orrery.game.log.GameState
 import orrery.game.log.plus
@@ -28,6 +36,62 @@ fun GameState.grants(changes: List<PointChange>, clamp: Boolean = false): List<G
 /** Moves the seat's score by [change], as far as 0 and the target allow; nothing when it cannot move. */
 fun GameState.adjustPoints(seat: SeatId, change: Int): List<GameEvent> =
     grants(listOf(PointChange(seat, change, VpSource.Manual())), clamp = true)
+
+/** Turns a public objective face up; nothing when it already is or is not in this game. */
+fun GameState.reveal(objective: ObjectiveId): List<GameEvent> =
+    listOfNotNull(objective.takeIf { id -> unrevealed().any { it.id == id } }?.let(::ObjectiveRevealed))
+
+/** One tap of the scoring grid: the seat scores the objective, or takes it back when it already has. */
+fun GameState.toggleScore(seat: SeatId, objective: ObjectiveId): List<GameEvent> {
+    val source = VpSource.Objective(objective)
+    val held = score.grants.filter { it.seat == seat && it.source == source }
+    if (held.isNotEmpty()) return held.map { VpRevoked(it.id) }
+    val card = setup.ruleset.objective(objective) ?: return emptyList()
+    return listOf(VpGranted(nextGrant(), seat, source, card.vp))
+}
+
+/** Takes a public objective out of play, and the points scored on it with it. */
+fun GameState.unreveal(objective: ObjectiveId): List<GameEvent> {
+    if (objective !in score.revealed) return emptyList()
+    val source = VpSource.Objective(objective)
+    return score.grants.filter { it.source == source }.map { VpRevoked(it.id) } + ObjectiveRemoved(objective)
+}
+
+/** A count below the secrets already scored is raised to them. */
+fun GameState.setSecretCount(seat: SeatId, count: Int): List<GameEvent> {
+    if (seat(seat) == null || count < 0) return emptyList()
+    val then = maxOf(count, scoredSecrets(seat).size)
+    return if (then == secretCount(seat)) emptyList() else listOf(SecretCountSet(seat, then))
+}
+
+/**
+ * Points from one of the [addableSources], [sign] -1 for a source that costs them. A source whose value depends on
+ * the game gives one point a time.
+ */
+fun GameState.addPoints(seat: SeatId, source: VpSourceId, sign: Int = 1): List<GameEvent> {
+    val entry = addableSources().find { it.id == source }
+    if (entry == null || seat(seat) == null) return emptyList()
+    val from = when (source.value) {
+        "custodians" -> VpSource.Custodians
+        "imperial" -> VpSource.Imperial
+        else -> VpSource.Named(source)
+    }
+    val points = when (val value = entry.vp) {
+        is VpValue.Fixed -> value.points
+        is VpValue.Varies -> 1
+    }
+    return listOf(VpGranted(nextGrant(), seat, from, points * sign))
+}
+
+/** Moves a point to [to], in one act. */
+fun GameState.transferPoint(grant: GrantId, to: SeatId): List<GameEvent> {
+    val held = score.grants.find { it.id == grant }
+    if (held == null || held.seat == to || seat(to) == null) return emptyList()
+    return listOf(VpRevoked(grant), VpGranted(nextGrant(), to, held.source, held.points))
+}
+
+fun GameState.losePoint(grant: GrantId): List<GameEvent> =
+    if (score.grants.any { it.id == grant }) listOf(VpRevoked(grant)) else emptyList()
 
 private fun GameState.grantFor(change: PointChange, clamp: Boolean): VpGranted? {
     if (seat(change.seat) == null) return null

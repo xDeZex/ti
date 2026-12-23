@@ -9,11 +9,17 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import orrery.game.round.Phase
+import orrery.game.round.activeSeat
+import orrery.game.score.points
+import orrery.game.score.unrevealed
+import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.game
 
@@ -46,19 +52,58 @@ class PlayTest {
         compose.onNodeWithText("Next: Player 1").assertIsDisplayed()
 
         tap("Score")
-        compose.onNodeWithContentDescription("Player 2 plus 1").performClick()
+        compose.onNodeWithContentDescription("Player 2 plus 1").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Player 2 has 1").assertIsDisplayed()
         tap("Undo: Player 2 +1 VP")
         compose.onNodeWithContentDescription("Player 2 has 0").assertIsDisplayed()
         tap("Redo: Player 2 +1 VP")
 
         app = device.start()
-        compose.onNodeWithContentDescription("Player 2 has 1").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Player 2 has 1").performScrollTo().assertIsDisplayed()
         tap("Now")
         compose.onNodeWithText("Next: Player 1").assertIsDisplayed()
         tap("Undo: Player 2 +1 VP")
         tap("Undo: Player 3 ended turn")
         compose.onNodeWithText("Next: Player 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun `playing Imperial leads to the objective it scores, and back to the followers`() {
+        app = device.start(
+            game(seats = 3, startIn = Phase.Strategy) {
+                pick(8, 2, 3, 4, 5, 6)
+                startActionPhase()
+            },
+        )
+        compose.setContent { Shell(app) }
+        while (checkNotNull(app.session.state.value).game.activeSeat() != ANNA) tap("End turn")
+        tap("Play Imperial")
+        tap("Open score")
+        scoreFirstObjective()
+        tap("Now")
+        tap("Everyone's done")
+        compose.onNodeWithText("Open score").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the status phase leads to the objectives, and is still there afterwards`() {
+        app = device.start(game(seats = 3) { everyonePasses() })
+        compose.setContent { Shell(app) }
+        tap("Open score")
+        scoreFirstObjective()
+        tap("Now")
+        tap("Score objectives, in initiative order")
+        compose.onNodeWithText("Open score").assertIsDisplayed()
+        tap("Reveal a public objective")
+        compose.onNodeWithText("Open score").assertDoesNotExist()
+    }
+
+    private fun scoreFirstObjective() {
+        val objective = checkNotNull(app.session.state.value).game.unrevealed().first()
+        compose.onNodeWithText("Reveal objective").performScrollTo().performClick()
+        compose.onNodeWithText("${objective.name} · stage ${objective.stage}").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Anna: ${objective.name}").performScrollTo().performClick()
+        assertEquals(objective.vp, checkNotNull(app.session.state.value).game.points(ANNA))
     }
 
     @Test

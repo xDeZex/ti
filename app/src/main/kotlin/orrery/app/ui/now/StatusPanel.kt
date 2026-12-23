@@ -36,11 +36,19 @@ import orrery.game.round.phaseAfterStatus
 import orrery.game.round.stepsToDo
 import orrery.game.setup.nameOf
 
-/** The status phase as a checklist, one tap per step, and the way out of it, done or not. */
+/**
+ * The status phase as a checklist, one tap per step, and the way out of it, done or not. [onScore] is null where the
+ * score is on screen already.
+ */
 @Composable
-internal fun StatusPanel(state: GameState, onAct: (Command) -> Unit) {
+internal fun StatusPanel(state: GameState, onAct: (Command) -> Unit, onScore: (() -> Unit)?) {
     val toDo = state.stepsToDo()
-    PinnedPane(buttons = { WaysOut(state, done = toDo.isEmpty(), onAct) }) {
+    PinnedPane(buttons = {
+        if (onScore != null && toDo.any { it in ON_SCORE }) {
+            QuietButton("Open score", onScore, Modifier.fillMaxWidth())
+        }
+        WaysOut(state, done = toDo.isEmpty(), onAct)
+    }) {
         Text("Round ${state.round.number} · Status", style = MaterialTheme.typography.titleLarge)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StatusStep.entries.forEachIndexed { index, step ->
@@ -63,6 +71,9 @@ internal fun StatusPanel(state: GameState, onAct: (Command) -> Unit) {
         }
     }
 }
+
+/** The steps that are recorded on the score. */
+private val ON_SCORE = setOf(StatusStep.ScoreObjectives, StatusStep.RevealObjective)
 
 /** The next phase, and the other one for a table that sees it differently. */
 @Composable
