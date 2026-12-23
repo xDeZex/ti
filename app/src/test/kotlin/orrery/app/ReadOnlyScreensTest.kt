@@ -161,8 +161,8 @@ private fun looks(screen: Screen.InGame): List<Look> = when (screen) {
         Look("the summary", ::full, screen) { press("Summary") },
     )
 
-    // Neither is given a way to act: what is set there is the question, not the game.
-    Screen.Combat, Screen.Reference -> emptyList()
+    // None is given a way to act on the game: what is set there is the question, and a battle is its own.
+    Screen.Combat, Screen.Fight, Screen.Reference -> emptyList()
 }
 
 private fun ComposeContentTestRule.press(text: String) = onNode(hasText(text) and hasClickAction()).tapped()
