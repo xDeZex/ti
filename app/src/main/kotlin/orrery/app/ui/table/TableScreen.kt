@@ -56,7 +56,8 @@ fun TableScreen(
         session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp)) }
         Unit
     }
-    val undoBar = @Composable { UndoBar(session.undo, session.redo, onUndo, onRedo) }
+    // A read-only game drops every act, so it offers no way to take one back.
+    val undoBar = @Composable { if (!session.readOnly) UndoBar(session.undo, session.redo, onUndo, onRedo) }
     // The next player's button stands where the last one's stood, so a second tap must not act for them.
     val moving = rememberHandover(game.moment()).moving
     val onTurn = { command: Command -> if (!moving) onAct(command) }

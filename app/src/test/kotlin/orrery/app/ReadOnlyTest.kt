@@ -111,6 +111,8 @@ class ReadOnlyTest {
             ),
     )
 
+    private fun undoBar() = mapOf("a turn" to (turn to listOf("Undo", "Redo")))
+
     @Test
     @Config(qualifiers = PHONE)
     fun `the dock of Now offers no act`() = offered(moments(), Screen.Now, TableLook())
@@ -128,6 +130,18 @@ class ReadOnlyTest {
     @Config(qualifiers = TABLET)
     fun `nor lying flat`() =
         offered(mapOf("a turn" to (turn to turnActs + "Pause")), Screen.Table, TableLook(flat = true))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `Now has no undo bar`() = offered(undoBar(), Screen.Now, TableLook())
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `nor has the table view, standing`() = offered(undoBar(), Screen.Table, TableLook())
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `nor lying flat on the table`() = offered(undoBar(), Screen.Table, TableLook(flat = true))
 
     @Test
     @Config(qualifiers = PHONE)

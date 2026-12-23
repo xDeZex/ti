@@ -72,7 +72,7 @@ fun GameFrame(
                 if (!crowded) TopOfGame(session.game, screen, bar, onOpen, onBack)
                 session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp)) }
                 Box(Modifier.weight(1f)) { CompositionLocalProvider(LocalBarActs provides bar, content = content) }
-                if (!typing) UndoBar(session.undo, session.redo, onUndo, onRedo)
+                if (!typing && !session.readOnly) UndoBar(session.undo, session.redo, onUndo, onRedo)
                 if (!rail && !typing) destinations()
             }
         }
