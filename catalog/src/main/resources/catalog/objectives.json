@@ -699,7 +699,7 @@
    "phase": "status",
    "vp": 1,
    "expansion": "base",
-   "condition": "Have 2 faction technologies. Copies made by the Nekro assimilator tokens do not count (see notes).",
+   "condition": "Have 2 faction technologies. The card leaves out Nekro's Valefar Assimilators; a community ruling counts one while it copies another faction's technology.",
    "check": {
     "kind": "faction_techs",
     "count": 2

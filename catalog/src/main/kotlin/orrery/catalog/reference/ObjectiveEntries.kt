@@ -26,8 +26,7 @@ private fun Objective.entry(): Entry {
         box = box,
         details =
             listOfNotNull(
-                // The data's pointer to its own notes leads nowhere here.
-                Section("Condition", listOf(condition.replace(" (see notes)", ""))),
+                Section("Condition", listOf(condition)),
                 Section("Scoring", listOf("$kindName, worth $points.", scored)),
                 revised?.let { Section("Printing", listOf("Reworded in ${it.label}.")) },
             ),

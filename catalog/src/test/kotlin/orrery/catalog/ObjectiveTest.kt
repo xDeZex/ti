@@ -61,4 +61,10 @@ class ObjectiveTest {
         assertEquals(Box.Codex3, byId.getValue("mew").revised)
         assertNull(byId.getValue("corner").revised)
     }
+
+    @Test
+    fun `no condition sends the reader to notes the app does not show`() {
+        val pointing = objectives.filter { "see notes" in it.condition }
+        assertEquals(emptyList(), pointing.map { "${it.id.value}: ${it.condition}" })
+    }
 }
