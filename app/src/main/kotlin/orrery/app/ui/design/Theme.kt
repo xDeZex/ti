@@ -1,10 +1,16 @@
 package orrery.app.ui.design
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import orrery.app.R
 
 private val Ink = Color(0xFF0E1116)
 private val InkRaised = Color(0xFF1A2029)
@@ -39,8 +45,42 @@ private val Day = lightColorScheme(
     outline = PaperText.copy(alpha = 0.6f),
 )
 
+private val Barlow = FontFamily(
+    Font(R.font.barlow_regular, FontWeight.Normal),
+    Font(R.font.barlow_medium, FontWeight.Medium),
+    Font(R.font.barlow_semibold, FontWeight.SemiBold),
+)
+
+private val BarlowCondensed = FontFamily(Font(R.font.barlow_condensed_semibold, FontWeight.SemiBold))
+
+/** Names and numerals: tabular figures keep a changing number from moving. */
+private fun TextStyle.condensed() =
+    copy(fontFamily = BarlowCondensed, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+
+private fun TextStyle.text() = copy(fontFamily = Barlow)
+
+private val Type = Typography().run {
+    Typography(
+        displayLarge = displayLarge.condensed(),
+        displayMedium = displayMedium.condensed(),
+        displaySmall = displaySmall.condensed(),
+        headlineLarge = headlineLarge.condensed(),
+        headlineMedium = headlineMedium.condensed(),
+        headlineSmall = headlineSmall.condensed(),
+        titleLarge = titleLarge.condensed(),
+        titleMedium = titleMedium.text(),
+        titleSmall = titleSmall.text(),
+        bodyLarge = bodyLarge.text(),
+        bodyMedium = bodyMedium.text(),
+        bodySmall = bodySmall.text(),
+        labelLarge = labelLarge.text(),
+        labelMedium = labelMedium.text(),
+        labelSmall = labelSmall.text(),
+    )
+}
+
 /** Night unless asked otherwise: the table decides, not the system setting. */
 @Composable
 fun OrreryTheme(day: Boolean = false, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (day) Day else Night, content = content)
+    MaterialTheme(colorScheme = if (day) Day else Night, typography = Type, content = content)
 }
