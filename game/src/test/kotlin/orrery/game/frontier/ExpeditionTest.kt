@@ -134,6 +134,34 @@ class ExpeditionTest {
     }
 
     @Test
+    fun `a corrected claim takes back the breakthrough and the roll it brought`() {
+        val play = edge { claim(ANNA, "resources") }
+        play.claim(BEN, "resources")
+        assertEquals(listOf(false, true), listOf(ANNA, BEN).map(play.state::hasBreakthrough))
+        assertEquals(listOf(BEN), play.state.frontier.rollsOwed)
+    }
+
+    @Test
+    fun `a seat with another claim keeps its breakthrough`() {
+        val play = edge {
+            claim(ANNA, "resources")
+            claim(ANNA, "influence")
+            claim(BEN, "resources")
+        }
+        assertEquals(true, play.state.hasBreakthrough(ANNA))
+    }
+
+    @Test
+    fun `a corrected claim closes the Fracture the Cabal opened by it`() {
+        val seats = defaultSeats(3).map { if (it.id == BEN) it.copy(faction = FactionId("cabal")) else it }
+        val play = Script(createGame(seats, EDGE_GAME))
+        play.claim(BEN, "resources")
+        play.claim(ANNA, "resources")
+        assertEquals(false, play.state.isFractureOpen())
+        assertEquals(ANNA, play.state.fractureRoller())
+    }
+
+    @Test
     fun `the act says who claimed what`() {
         val acts = edge { claim(BEN, "trade_goods") }.log.liveActs
         assertEquals(
