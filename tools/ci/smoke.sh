@@ -112,8 +112,32 @@ fetch_previous() {
     say "previous release: $1"
 }
 
+# play: a new game with a turn, and a point that is undone and redone. Leaves the app on the score.
+play() {
+    tap "New game"
+    tap "3 players"
+    tap "Start"
+    tap "End turn"
+    expect "Undo: Player 1 ended turn"
+    tap "Score"
+    tap "Player 2 plus 1"
+    expect "Player 2 has 1"
+    tap "Undo: Player 2 +1 VP"
+    expect "Player 2 has 0"
+    tap "Redo: Player 2 +1 VP"
+    expect "Player 2 has 1"
+}
+# expect_resumed: the game of `play` came back on the same screen, turn and score.
+expect_resumed() {
+    expect "Player 2 has 1"
+    expect "Undo: Player 2 +1 VP"
+    shot "$1"
+    tap "Now"
+    expect "Next: Player 3"
+}
+
 install_over_previous() {
-    local apk=$1 previous
+    local apk=$1 previous played=no
     previous=$("$here/previous-release.sh" "$code")
     if [ -n "$previous" ]; then
         fetch_previous "$previous"
@@ -125,6 +149,11 @@ install_over_previous() {
         else
             echo "::warning title=Smoke install::$previous does not show its version; on screen: $(on_screen)"
         fi
+        # The first releases had no games.
+        if seen "New game" 5; then
+            play
+            played=yes
+        fi
         shot "previous-$previous"
         adb shell am force-stop "$pkg"
     else
@@ -134,9 +163,26 @@ install_over_previous() {
     adb install -r "$apk"
     expect_code "$code"
     start
-    expect "Version 0.$code"
+    if [ "$played" = no ]; then
+        expect "Version 0.$code"
+        play
+        shot "played"
+        adb shell am force-stop "$pkg"
+        start
+        expect_resumed "resumed"
+        record "v$code found its game again after being killed."
+    else
+        expect_resumed "resumed-over-$previous"
+        record "v$code found the game of $previous again."
+    fi
+    tap "Tools"
+    tap "Reference"
     # From the catalog: the data files survived R8 and packaging.
     expect "Leadership"
+    tap "Tools"
+    tap "All games"
+    expect "Version 0.$code"
+    expect "Player 2 1, Player 1 0, Player 3 0"
     shot "new-v$code"
     expect_alive
     record "v$code starts${previous:+ after installing over $previous}."
