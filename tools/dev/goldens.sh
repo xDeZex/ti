@@ -12,7 +12,8 @@ branch=${1:-$(git branch --show-current)}
 
 run=$(gh run list --workflow ci.yml --branch "$branch" --limit 1 --json databaseId,status,headSha \
     --jq '.[] | "\(.databaseId) \(.status) \(.headSha)"')
-read -r id status sha <<<"$run" || { echo "goldens: no CI run for $branch" >&2; exit 1; }
+[ -n "$run" ] || { echo "goldens: no CI run for $branch" >&2; exit 1; }
+read -r id status sha <<<"$run"
 [ "$status" = completed ] || { echo "goldens: run $id is still $status" >&2; exit 1; }
 [ "$sha" = "$(git rev-parse HEAD)" ] || echo "goldens: note: the pictures are of $sha, not of this commit" >&2
 
