@@ -139,20 +139,13 @@ expect_resumed() {
     expect "Next: Player 3"
 }
 
-# play_previous TAG: a game in the previous release, through the script of its own tag. Fails when it had no games.
+# play_previous TAG: a game in the previous release, through the script of its own tag.
 play_previous() {
     local source=$work/source
     mkdir "$source"
-    gh api "repos/$repo/tarball/$1" | tar -xz --strip-components=1 -C "$source" ||
-        die "the source of $1 could not be fetched"
-    if grep -q '^    play) ' "$source/tools/ci/smoke.sh"; then
-        say "playing $1 with its own script"
-        SMOKE_OUT=$out/$1 "$source/tools/ci/smoke.sh" play "${1#v}" || die "$1 could not be played; see $1/result.txt"
-        return
-    fi
-    # Up to v17 the script had no such mode, and up to v5 the app had no games.
-    seen "New game" 5 || return 1
-    play
+    gh api "repos/$repo/tarball/$1" | tar -xz --strip-components=1 -C "$source"
+    say "playing $1 with its own script"
+    SMOKE_OUT=$out/$1 "$source/tools/ci/smoke.sh" play "${1#v}" || die "$1 could not be played; see $1/result.txt"
 }
 
 install_over_previous() {
@@ -165,10 +158,11 @@ install_over_previous() {
         # A broken published release must not stop the release that repairs it.
         if seen "Version 0.${previous#v}"; then
             say "previous release runs"
+            play_previous "$previous"
+            played=yes
         else
             echo "::warning title=Smoke install::$previous does not show its version; on screen: $(on_screen)"
         fi
-        if play_previous "$previous"; then played=yes; fi
         shot "previous-$previous"
         adb shell am force-stop "$pkg"
     else
