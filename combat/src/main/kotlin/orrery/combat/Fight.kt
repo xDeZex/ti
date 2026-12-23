@@ -3,7 +3,6 @@ package orrery.combat
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import orrery.catalog.CombatWindow
-import orrery.catalog.Dice
 import orrery.catalog.RollType
 import orrery.catalog.UnitProfile
 import orrery.catalog.UnitType
@@ -42,6 +41,8 @@ data class Fight(
     val exchange: Exchange = Exchange(attacker, defender),
     /** How many ships have joined since the start, gone ones included, so that no two ever share an id. */
     val joined: Int = 0,
+    /** What the cards of each side do. */
+    val powers: Map<Side, Powers> = emptyMap(),
 ) {
     val step: FightStep? get() = steps.firstOrNull()
 
@@ -50,30 +51,38 @@ data class Fight(
     /** What [side] has rolled in this round, or null while it has not. */
     fun salvo(side: Side): Salvo? = salvos.lastOrNull { it.round == round && it.side == side }
 
+    fun powers(side: Side): Powers = powers[side] ?: Powers()
+
     /** The dice [side] would roll now, one entry for each: what it needs, by ship. */
     fun dice(side: Side): List<Pair<UnitProfile, Int>> = toRoll(side).map { it.card to it.needs }
 
     /** The dice [side] would roll now, ship by ship. */
     fun toRoll(side: Side): List<DueDie> {
-        val nonFighters = squads(side.enemy).filter { it.card.type != UnitType.Fighter }.sumOf { it.standing }
         val extra = played<Play.ExtraDie>(side).filter { it.roll == RollType.Combat }.groupingBy { it.ship }.eachCount()
         return squads(side).flatMap { squad ->
-            val each = when (val dice = squad.card.combat?.dice) {
-                is Dice.Fixed -> dice.count
-                Dice.PerOpponentNonFighterShip -> nonFighters
-                null -> 0
-            }
+            val shot = shot(side, squad.card) ?: return@flatMap emptyList()
             squad.ships.filter { it.state != ShipState.Lost }.flatMap { ship ->
-                List(each + (extra[ship.id] ?: 0)) { DueDie(squad.card, ship.id, needs(side, squad.card, ship.id)) }
+                List(shot.dice + (extra[ship.id] ?: 0)) { die(side, shot, squad.card, ship.id) }
             }
         }
     }
 
-    /** What a combat die of this [ship] needs in this round. */
-    private fun needs(side: Side, card: UnitProfile, ship: Int): Int {
-        val bonus = matchup.party(side).bonus +
-            played<Play.Bonus>(side).filter { it.covers(RollType.Combat, card, ship) }.sumOf { it.amount }
-        return checkNotNull(card.combat).hitsOn - bonus
+    /** What the ships of a [card] roll in this round. */
+    private fun shot(side: Side, card: UnitProfile): Shot? {
+        val party = matchup.party(side)
+        val standing = squads(side).filter { it.standing > 0 }
+        return Gunnery(Battlefield.Space, powers(side), powers(side.enemy), party.bonus, party.reroll).combat(
+            card,
+            texts = standing.flatMap { powers(side).of(it.card) },
+            firstRound = round == 1,
+            targets = squads(side.enemy).filter { it.card.type != UnitType.Fighter }.sumOf { it.standing },
+        )
+    }
+
+    /** One die of a [shot] by this [ship]. */
+    private fun die(side: Side, shot: Shot, card: UnitProfile, ship: Int): DueDie {
+        val bonus = played<Play.Bonus>(side).filter { it.covers(RollType.Combat, card, ship) }.sumOf { it.amount }
+        return DueDie(card, ship, shot.needs - bonus)
     }
 
     /** The plays of a kind on [side] that work in this round. */
@@ -283,7 +292,8 @@ data class Fight(
     private fun throwOneMore(play: Play.ExtraDie, lying: Salvo): Fight {
         val card = exchange.began(play.on).first { squad -> squad.ships.any { it.id == play.ship } }.card
         return throwing { face ->
-            val die = RolledDie(card, face(), needs(play.on, card, play.ship), ship = play.ship)
+            val due = die(play.on, checkNotNull(shot(play.on, card)), card, play.ship)
+            val die = RolledDie(card, face(), due.needs, ship = play.ship)
             replacing(lying, lying.copy(dice = lying.dice + die))
         }
     }

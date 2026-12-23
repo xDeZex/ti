@@ -91,17 +91,20 @@ internal fun Catalog.force(matchup: Matchup, side: Side): Force {
     val units = party.counts.filterValues { it > 0 }.mapNotNull { (type, count) ->
         card(party, type, field)?.takeIf { takesPart(it, field, side) }?.let { it to count }
     }.toMap()
-    val chosen = choices(field, side, party.faction).filter { it.id in party.modifiers }
-    return Force(
-        units = units,
-        effects = (passives(field, side, party.faction) + chosen).flatMap { modifier ->
+    return Force(units, powers(matchup, side, units.keys), party.bonus, party.reroll)
+}
+
+/** What [side] has on this battlefield: its faction's abilities, what was chosen, and the texts of its [cards]. */
+internal fun Catalog.powers(matchup: Matchup, side: Side, cards: Collection<UnitProfile>): Powers {
+    val party = matchup.party(side)
+    val chosen = choices(matchup.field, side, party.faction).filter { it.id in party.modifiers }
+    return Powers(
+        effects = (passives(matchup.field, side, party.faction) + chosen).flatMap { modifier ->
             val enemy = matchup.party(side.enemy)
             modifier.effects.filter { !it.needsSardakk || enemy.faction?.value == "sardakk" }
                 .map { Active(it, firstRound = modifier.id.value in spentInFirstRound) }
         },
-        texts = units.keys.associateWith { texts(it) },
-        bonus = party.bonus,
-        reroll = party.reroll,
+        texts = cards.associate { it.id to texts(it) }.filterValues { it.isNotEmpty() },
     )
 }
 

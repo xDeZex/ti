@@ -26,14 +26,14 @@ internal enum class Assignment { Sustain, NoSustain, Barrage, RaidingBarrage }
  */
 internal class Corps(private val field: Battlefield, private val force: Force, enemy: Force) {
     val groups: List<Group> = force.units.filter { (card, count) -> count > 0 && field.fights(card) }
-        .map { (card, count) -> Group(card, count, force.texts[card].orEmpty()) }
+        .map { (card, count) -> Group(card, count, force.powers.of(card)) }
         .sortedWith(compareBy(lossOrder) { it.card })
 
     /** In reach but not in the fight: they roll for their abilities and cannot be lost. */
     private val support = force.units.filter { (card, count) -> count > 0 && !field.fights(card) }
 
-    val effects = force.effects
-    private val enemyEffects = enemy.effects
+    val effects = force.powers.effects
+    private val gunnery = Gunnery(field, force.powers, enemy.powers, force.bonus, force.reroll)
 
     private val states = ArrayList<IntArray>()
     private val ids = HashMap<List<Int>, Int>()
@@ -58,10 +58,10 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
     private fun standing(state: Int): Map<UnitProfile, Int> =
         groups.indices.associate { groups[it].card to count(state, it) }.filterValues { it > 0 } + support
 
-    fun standingTexts(state: Int): List<CombatEffect> = standing(state).keys.flatMap { force.texts[it].orEmpty() }
+    fun standingTexts(state: Int): List<CombatEffect> = standing(state).keys.flatMap { force.powers.of(it) }
 
     /** This side's effect for the whole force. */
-    inline fun <reified E : CombatEffect> effect(): E? = effects.firstNotNullOfOrNull { it.effect as? E }
+    inline fun <reified E : CombatEffect> effect(): E? = force.powers.effect()
 
     /** Whether a unit standing in [state] carries such an effect. */
     inline fun <reified E : CombatEffect> text(state: Int, fits: (E) -> Boolean): Boolean =
@@ -81,45 +81,13 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
 
     private fun rollCombat(state: Int, firstRound: Boolean, targets: Int): Volley {
         val texts = standingTexts(state)
-        val heavyFire = texts.firstNotNullOfOrNull { it as? CombatEffect.RestrictAssignment }
         val rollers = groups.mapIndexedNotNull { index, group ->
-            val roll = group.card.combat
             val count = count(state, index)
-            if (roll == null || count == 0) return@mapIndexedNotNull null
-            val printed = when (val dice = roll.dice) {
-                is Dice.Fixed -> dice.count
-                Dice.PerOpponentNonFighterShip -> targets
-            }
-            val extra = texts.count { it is CombatEffect.ExtraDice && group.card.type == UnitType.Mech }
-            Roller(
-                count = count,
-                dice = printed + extra,
-                hitsOn = roll.hitsOn,
-                bonus = force.bonus + bonus(RollType.Combat, group.card, firstRound) + textBonus(group, texts),
-                critical = group.texts.firstNotNullOfOrNull { it as? CombatEffect.ExtraHits }?.let(::critical),
-                heavy = heavyFire != null && (heavyFire in group.texts || group.card.type.selector in heavyFire.units),
-            )
+            if (count == 0) return@mapIndexedNotNull null
+            gunnery.combat(group.card, texts, firstRound, targets)?.let { Roller(count, it) }
         }
-        val reroll = force.reroll || rerolls(RollType.Combat, firstRound)
-        return volley(rollers, RollType.Combat, firstRound, reroll) { it.multiplied(multiplier(RollType.Combat)) }
+        return volley(rollers, RollType.Combat, firstRound) { it.multiplied(gunnery.multiplier(RollType.Combat)) }
     }
-
-    private fun critical(effect: CombatEffect.ExtraHits) =
-        Critical(checkNotNull(effect.perNaturalDieAtLeast), effect.value.fixed)
-
-    /** What standing units add to the combat rolls of [group]. */
-    private fun textBonus(group: Group, texts: List<CombatEffect>): Int {
-        val others = texts.filterIsInstance<CombatEffect.RollModifier>()
-            .filter { UnitSelector.OwnOtherShips in it.units && it !in group.texts }
-        val shielded = group.card.type == UnitType.Infantry &&
-            texts.any { it is CombatEffect.IgnoreAbility && it.ability == UnitAbility.Fragile }
-        val fragile = if (shielded) modifiers(effects).filter { it.isFragile }.sumOf { it.value.fixed } else 0
-        return others.sumOf { it.value.fixed } - fragile
-    }
-
-    /** The only standing penalty a side has on its own combat rolls. */
-    private val CombatEffect.RollModifier.isFragile get() =
-        target == EffectTarget.Self && RollType.Combat in rolls && value.fixed < 0
 
     /** Barrage, space cannon or bombardment by every standing unit [mayFire] lets through. Asked the same way each time. */
     fun abilityVolley(
@@ -135,15 +103,10 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
         change: (DoubleArray) -> DoubleArray,
         mayFire: (UnitProfile) -> Boolean,
     ): Volley {
-        val heavy =
-            kind == RollType.SpaceCannon && field == Battlefield.Space &&
-                effect<CombatEffect.RestrictAssignment>() != null
         val rollers = standing(state).filterKeys(mayFire).mapNotNull { (card, count) ->
-            card.ability(kind)?.let { Roller(count, it.dice, it.hitsOn, bonus(kind, card, false), null, heavy) }
+            gunnery.ability(card, kind)?.let { Roller(count, it) }
         }
-        return volley(rollers, kind, firstRound = false, rerolls(kind, false)) {
-            change(it.multiplied(multiplier(kind)))
-        }
+        return volley(rollers, kind, firstRound = false) { change(it.multiplied(gunnery.multiplier(kind))) }
     }
 
     /** Dice rolled by single ships outside the rounds, at their combat value (Mentak's Ambush). */
@@ -162,58 +125,26 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
         return Volley.of(hits, certain)
     }
 
-    private class Roller(
-        val count: Int,
-        val dice: Int,
-        val hitsOn: Int,
-        val bonus: Int,
-        val critical: Critical?,
-        val heavy: Boolean,
-    )
+    /** [count] units that roll the same. */
+    private class Roller(val count: Int, val shot: Shot)
 
     private fun volley(
         rollers: List<Roller>,
         kind: RollType,
         firstRound: Boolean,
-        reroll: Boolean,
         change: (DoubleArray) -> DoubleArray,
     ): Volley {
+        val reroll = gunnery.rerolls(kind, firstRound)
         var free = certain
         var heavy = certain
-        fun roll(roller: Roller, dice: Int) {
-            val die = die(roller.hitsOn, roller.bonus, reroll, roller.critical)
-            repeat(dice) { if (roller.heavy) heavy *= die else free *= die }
+        fun roll(shot: Shot, dice: Int) {
+            val die = die(shot.hitsOn, shot.bonus, reroll, shot.critical)
+            repeat(dice) { if (shot.heavy) heavy *= die else free *= die }
         }
-        rollers.forEach { roll(it, it.count * it.dice) }
-        // An extra die goes to the unit most likely to hit.
-        rollers.minByOrNull { it.hitsOn - it.bonus }?.let { best -> roll(best, extraDice(kind, firstRound)) }
+        rollers.forEach { roll(it.shot, it.count * it.shot.dice) }
+        rollers.best { it.shot.needs }?.let { roll(it.shot, gunnery.extraDice(kind, firstRound)) }
         return Volley.of(change(free), change(heavy))
     }
-
-    private fun active(firstRound: Boolean) = effects.filter { firstRound || !it.firstRound }.map { it.effect }
-
-    private fun extraDice(kind: RollType, firstRound: Boolean) =
-        active(firstRound).filterIsInstance<CombatEffect.ExtraDice>().filter { kind in it.rolls }
-            .sumOf { it.value.fixed }
-
-    private fun rerolls(kind: RollType, firstRound: Boolean) =
-        active(firstRound).any { it is CombatEffect.Reroll && kind in it.rolls }
-
-    private fun multiplier(kind: RollType) =
-        active(firstRound = false).filterIsInstance<CombatEffect.MultiplyHits>().filter { kind in it.rolls }
-            .fold(1) { all, it -> all * it.value.fixed }
-
-    private fun modifiers(from: List<Active>) = from.mapNotNull { it.effect as? CombatEffect.RollModifier }
-
-    private fun bonus(kind: RollType, card: UnitProfile, firstRound: Boolean): Int {
-        fun sum(from: List<Active>, target: EffectTarget) = modifiers(from.filter { firstRound || !it.firstRound })
-            .filter { it.target == target && kind in it.rolls && it.covers(card) }
-            .sumOf { it.value.fixed }
-        return sum(effects, EffectTarget.Self) + sum(enemyEffects, EffectTarget.Opponent)
-    }
-
-    private fun CombatEffect.RollModifier.covers(card: UnitProfile) =
-        units.isEmpty() || card.type.selector in units || (UnitSelector.Ships in units && card.isShip)
 
     // Losing
 
@@ -283,7 +214,7 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
 
     // Between the rolls
 
-    private fun hasText(fits: (CombatEffect) -> Boolean) = force.texts.values.any { it.any(fits) }
+    private fun hasText(fits: (CombatEffect) -> Boolean) = force.powers.texts.values.any { it.any(fits) }
     private val selfRepairs = field == Battlefield.Space && hasText { it is CombatEffect.Repair }
     private val throwsBack = field == Battlefield.Ground && hasText { it is CombatEffect.ProduceHits }
     private val explosive = field == Battlefield.Space && hasText { it.takesEveryShip }
@@ -372,7 +303,7 @@ internal val Amount.fixed: Int get() = when (this) {
 }
 
 /** The effects' word for units of this type, where they have one. */
-private val UnitType.selector: UnitSelector? get() = when (this) {
+internal val UnitType.selector: UnitSelector? get() = when (this) {
     UnitType.Cruiser -> UnitSelector.Cruiser
     UnitType.Destroyer -> UnitSelector.Destroyer
     UnitType.Dreadnought -> UnitSelector.Dreadnought
