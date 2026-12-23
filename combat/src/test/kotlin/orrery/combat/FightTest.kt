@@ -27,6 +27,8 @@ private fun Party.hopeless() = copy(bonus = -10)
 private fun fight(attacker: Party, defender: Party, seed: Long = 1) =
     checkNotNull(Matchup(attacker = attacker, defender = defender).fight(catalog, seed))
 
+private val Squad.counts get() = listOf(whole, damaged, lost)
+
 private fun Fight.rollBoth() = roll().roll()
 
 private fun Fight.squad(side: Side, type: UnitType) = squads(side).single { it.card.type == type }
@@ -132,12 +134,20 @@ class FightTest {
     @Test
     fun `whole ships sustain before any is lost and damaged ones are lost first`() {
         val card = fight(party(Dreadnought to 1), party(Cruiser to 1)).attacker.single().card
-        val squad = Squad(card, whole = 2, damaged = 1)
+        val squad = Squad(card, List(3) { Ship(it) }).taking(1)
         assertEquals(5, squad.room)
-        assertEquals(Squad(card, whole = 1, damaged = 2), squad.taking(1))
-        assertEquals(Squad(card, whole = 0, damaged = 3), squad.taking(2))
-        assertEquals(Squad(card, whole = 0, damaged = 2, lost = 1), squad.taking(3))
-        assertEquals(Squad(card, whole = 0, damaged = 0, lost = 3), squad.taking(5))
+        assertEquals(listOf(1, 2, 0), squad.taking(1).counts)
+        assertEquals(listOf(0, 3, 0), squad.taking(2).counts)
+        assertEquals(listOf(0, 2, 1), squad.taking(3).counts)
+        assertEquals(listOf(0, 0, 3), squad.taking(5).counts)
+    }
+
+    @Test
+    fun `the same ship that sustained is the one lost next`() {
+        val squad = Squad(checkNotNull(catalog.card(Party(), Dreadnought, Battlefield.Space)), List(2) { Ship(it) })
+        val damaged = squad.taking(1)
+        assertEquals(listOf(Ship(0, ShipState.Damaged), Ship(1)), damaged.ships)
+        assertEquals(listOf(ShipState.Lost, ShipState.Damaged), damaged.taking(2).ships.map { it.state })
     }
 
     @Test
@@ -227,7 +237,15 @@ class FightTest {
         val fight = fight(attacker, party(Cruiser to 9).hopeless())
         assertNull(fight.ending)
         val spent = fight.copy(
-            attacker = fight.attacker.map { if (it.card.type == WarSun) it.copy(whole = 0, lost = 1) else it },
+            attacker = fight.attacker.map {
+                if (it.card.type ==
+                    WarSun
+                ) {
+                    it.copy(ships = listOf(Ship(0, ShipState.Lost)))
+                } else {
+                    it
+                }
+            },
             steps = listOf(FightStep.TakeHits(Defender, 1)),
         )
         assertEquals(Ending.Stalemate, spent.take(spent.suggestion()).ending)

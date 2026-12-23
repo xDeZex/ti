@@ -8,8 +8,16 @@ import orrery.catalog.UnitType
 
 private const val FACES = 10
 
-/** The ships of one kind on one side of a [Fight]. */
-data class Squad(val card: UnitProfile, val whole: Int, val damaged: Int = 0, val lost: Int = 0) {
+enum class ShipState { Whole, Damaged, Lost }
+
+/** One ship of a [Fight]. What happens to it, happens to it alone. [id] is its own within its side. */
+data class Ship(val id: Int, val state: ShipState = ShipState.Whole)
+
+/** The ships of one kind on one side of a [Fight], the lost ones too. */
+data class Squad(val card: UnitProfile, val ships: List<Ship>) {
+    val whole: Int get() = count(ShipState.Whole)
+    val damaged: Int get() = count(ShipState.Damaged)
+    val lost: Int get() = count(ShipState.Lost)
     val standing: Int get() = whole + damaged
 
     /** The most hits it can take before nothing of it is left. */
@@ -18,17 +26,22 @@ data class Squad(val card: UnitProfile, val whole: Int, val damaged: Int = 0, va
     /** The whole ships that can still sustain a hit. */
     internal val sustains: Int get() = if (card.abilities.sustainDamage) whole else 0
 
+    private fun count(state: ShipState) = ships.count { it.state == state }
+
     /** After [hits]: whole ships sustain first, as long as they can, then ships are lost, damaged ones first. */
     fun taking(hits: Int): Squad {
         val sustained = minOf(hits, sustains)
-        val hurt = damaged + sustained
         val destroyed = minOf(hits - sustained, standing)
-        val damagedLost = minOf(destroyed, hurt)
-        return copy(
-            whole = whole - sustained - (destroyed - damagedLost),
-            damaged = hurt - damagedLost,
-            lost = lost + destroyed,
-        )
+        val hurt = turning(sustained, ShipState.Whole, ShipState.Damaged)
+        val damagedLost = minOf(destroyed, hurt.damaged)
+        return hurt.turning(damagedLost, ShipState.Damaged, ShipState.Lost)
+            .turning(destroyed - damagedLost, ShipState.Whole, ShipState.Lost)
+    }
+
+    /** The first [count] ships that are [from] become [to]. */
+    private fun turning(count: Int, from: ShipState, to: ShipState): Squad {
+        val turned = ships.filter { it.state == from }.take(count).map { it.id }.toSet()
+        return copy(ships = ships.map { if (it.id in turned) it.copy(state = to) else it })
     }
 }
 
@@ -225,9 +238,12 @@ private fun Catalog.cards(matchup: Matchup, side: Side): Map<UnitProfile, Int> {
 /** Null until this is a space battle with a ship on each side. */
 fun Matchup.fight(catalog: Catalog, seed: Long): Fight? {
     if (field != Battlefield.Space) return null
-    fun squads(side: Side) = catalog.cards(this, side).filterKeys { it.isShip }
-        .map { (card, count) -> Squad(card, count) }
-        .sortedWith(compareBy(lossOrder.reversed()) { it.card })
+    fun squads(side: Side): List<Squad> {
+        val cards = catalog.cards(this, side).filterKeys { it.isShip }.toList()
+            .sortedWith(compareBy(lossOrder.reversed()) { it.first })
+        var next = 0
+        return cards.map { (card, count) -> Squad(card, List(count) { Ship(next++) }) }
+    }
     val attackers = squads(Side.Attacker)
     val defenders = squads(Side.Defender)
     if (attackers.isEmpty() || defenders.isEmpty()) return null
