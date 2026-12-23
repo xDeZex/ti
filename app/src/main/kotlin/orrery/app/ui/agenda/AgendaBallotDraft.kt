@@ -1,0 +1,157 @@
+package orrery.app.ui.agenda
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.NumberPad
+import orrery.app.ui.design.PrimaryButton
+import orrery.app.ui.design.grouped
+import orrery.app.ui.design.sideMargin
+import orrery.game.SeatId
+import orrery.game.agenda.Choice
+import orrery.game.agenda.OpenAgenda
+import orrery.game.agenda.Vote
+import orrery.game.agenda.votesFromPlanets
+import orrery.game.log.GameState
+
+/**
+ * A vote as it is made up. One opened again starts from what was [cast]; a new one, or an abstention, from what the
+ * voter has [fromPlanets].
+ */
+@Stable
+internal class BallotDraft(cast: Vote?, val fromPlanets: Int?) {
+    var choice by mutableStateOf(cast?.choice)
+    private var typed by mutableStateOf(cast?.votes?.takeIf { it > 0 })
+    val votes: Int get() = typed ?: fromPlanets ?: 0
+
+    /** What it still needs before it can be cast. */
+    val awaited: String?
+        get() = when {
+            choice == null -> "Choose an outcome"
+            votes == 0 -> "Enter the votes"
+            else -> null
+        }
+
+    /** [padded] is what the number pad makes of [votes]. */
+    fun type(padded: Int) {
+        typed = if (typed == null) typedOver(votes, padded) else padded
+    }
+}
+
+/** Starts over with each voter, after each vote and after an undo. */
+@Composable
+internal fun rememberBallotDraft(state: GameState, open: OpenAgenda, voter: SeatId, cast: Vote?): BallotDraft {
+    val fromPlanets = state.votesFromPlanets(voter)
+    return remember(open, voter, cast, fromPlanets) { BallotDraft(cast, fromPlanets) }
+}
+
+/** The number pad as high as the pane and its dock, on the dock's ground, its number small for all keys to be whole. */
+@Composable
+internal fun LowPad(draft: BallotDraft) = Column(
+    Modifier
+        .fillMaxHeight()
+        .grouped()
+        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 16.dp),
+    Arrangement.Center,
+) {
+    val type = MaterialTheme.typography
+    MaterialTheme(typography = type.copy(displayMedium = type.headlineMedium)) { NumberPad(draft.votes, draft::type) }
+}
+
+/**
+ * The number pad on the right; on the left, as high as the pad, [content], what is awaited and the [acts]. Content that
+ * [informs] stands on the screen's background, which the dock leaves open there.
+ */
+@Composable
+internal fun BesidePad(
+    draft: BallotDraft,
+    acts: @Composable () -> Unit,
+    informs: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val margin = sideMargin()
+    val open = if (informs) MaterialTheme.colorScheme.background else Color.Transparent
+    Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(8.dp)) {
+            // No height of its own, so that the pad beside it sets the row's.
+            Column(
+                Modifier
+                    .weight(1f)
+                    .height(0.dp)
+                    .drawBehind {
+                        // From the edge of the screen to halfway to the pad.
+                        val left = margin.toPx()
+                        drawRect(open, Offset(-left, 0f), Size(left + size.width + 8.dp.toPx(), size.height))
+                    }
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = if (informs) 8.dp else 0.dp),
+                Arrangement.spacedBy(8.dp),
+            ) { content() }
+            FromPlanets(draft)
+            Awaited(draft)
+            acts()
+        }
+        NumberPad(draft.votes, draft::type)
+    }
+}
+
+/** The number of votes, typed, under what the planets say. */
+@Composable
+internal fun Votes(draft: BallotDraft, modifier: Modifier) =
+    Column(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+        FromPlanets(draft)
+        NumberPad(draft.votes, draft::type)
+    }
+
+@Composable
+internal fun FromPlanets(draft: BallotDraft) {
+    draft.fromPlanets?.let { Text("From tracked planets: $it", style = MaterialTheme.typography.bodyMedium) }
+}
+
+@Composable
+internal fun Awaited(draft: BallotDraft, modifier: Modifier = Modifier) {
+    draft.awaited?.let { Text(it, modifier, style = MaterialTheme.typography.bodyMedium) }
+}
+
+@Composable
+internal fun Cast(draft: BallotDraft, onCast: (Choice, Int) -> Unit) {
+    val choice = draft.choice
+    val votes = draft.votes
+    PrimaryButton(
+        "Cast",
+        { if (choice != null) onCast(choice, votes) },
+        Modifier.fillMaxWidth(),
+        enabled = draft.awaited == null,
+    )
+}
+
+/**
+ * [padded] is what the number pad makes of [filledIn], a number nobody typed. A digit starts a new number instead of
+ * being added to it; Delete and Clear do as they say.
+ */
+private fun typedOver(filledIn: Int, padded: Int) = if (filledIn > 0 && padded / 10 == filledIn) padded % 10 else padded
