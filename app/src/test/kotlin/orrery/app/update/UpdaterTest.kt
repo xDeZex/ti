@@ -7,10 +7,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -53,9 +57,17 @@ class UpdaterTest {
             settingsOpened = true
         }
 
+        override val awaitingUser = MutableStateFlow(false)
+
+        /** Android says nothing until [report] is completed. */
+        var silent = false
+        var report = CompletableDeferred<String?>()
+
         override suspend fun install(apk: Path): String? {
             installed += files.read(apk) { readByteString() }
-            return failure
+            if (!silent) return failure
+            report = CompletableDeferred()
+            return report.await()
         }
     }
 
@@ -393,6 +405,62 @@ class UpdaterTest {
         installer.failure = null
         updater.update()
         assertEquals(UpdateState.Installing(release(57)), updater.state.value)
+    }
+
+    @Test
+    fun `an installation Android never reports on ends with a reason and can be tried again`() = runTest {
+        publish(release(57))
+        installer.silent = true
+        val updater = updater()
+        updater.check()
+        updater.update() // virtual time runs on until the limit
+        assertEquals(INSTALL_LIMIT.inWholeMilliseconds, testScheduler.currentTime)
+        val failed = UpdateState.Failed("Android did not finish the installation.", release(57))
+        assertEquals(failed, updater.state.value)
+        assertNoApkLeft()
+
+        installer.report.complete(null)
+        testScheduler.advanceUntilIdle()
+        assertEquals(failed, updater.state.value)
+
+        installer.silent = false
+        updater.update()
+        assertEquals(UpdateState.Installing(release(57)), updater.state.value)
+    }
+
+    @Test
+    fun `the limit does not run while Android asks the user`() = runTest {
+        publish(release(57))
+        installer.silent = true
+        val updater = updater()
+        updater.check()
+        val update = launch { updater.update() }
+        runCurrent()
+        installer.awaitingUser.value = true
+        advanceTimeBy(1.hours)
+        assertEquals(UpdateState.Installing(release(57)), updater.state.value)
+
+        installer.awaitingUser.value = false
+        advanceTimeBy(INSTALL_LIMIT - 1.seconds)
+        assertEquals(UpdateState.Installing(release(57)), updater.state.value)
+        update.join()
+        assertIs<UpdateState.Failed>(updater.state.value)
+    }
+
+    @Test
+    fun `Android's report after the user answered is taken`() = runTest {
+        publish(release(57))
+        installer.silent = true
+        val updater = updater()
+        updater.check()
+        val update = launch { updater.update() }
+        runCurrent()
+        installer.awaitingUser.value = true
+        advanceTimeBy(1.hours)
+        installer.awaitingUser.value = false
+        installer.report.complete("The installation was cancelled.")
+        update.join()
+        assertEquals(UpdateState.Failed("The installation was cancelled.", release(57)), updater.state.value)
     }
 
     @Test

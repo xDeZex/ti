@@ -6,11 +6,17 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.HashingSource
@@ -27,6 +33,9 @@ private const val CHECK_INTERVAL = 24 * 60 * 60 * 1000L
 /** Android can still block the network while an app starts. */
 private val RETRY_AFTER = listOf(5.seconds, 30.seconds)
 private const val CHUNK = 64 * 1024L
+
+/** How long Android may take over an installation while it is not asking the user anything. */
+internal val INSTALL_LIMIT = 2.minutes
 
 /**
  * Finds, downloads and installs newer releases.
@@ -118,7 +127,7 @@ class Updater(
                 return
             }
             _state.value = UpdateState.Installing(release)
-            installer.install(apk)
+            installInTime()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) { // see look()
@@ -126,6 +135,26 @@ class Updater(
         }
         withContext(io) { discard(apk) }
         if (failure != null) _state.value = UpdateState.Failed(failure, release)
+    }
+
+    /** Android does not always report back, and [UpdateState.Installing] keeps every game closed until it does. */
+    private suspend fun installInTime(): String? = coroutineScope {
+        val installation = async { installer.install(apk) }
+        val limit = launch {
+            installer.awaitingUser.collectLatest { awaiting ->
+                if (awaiting) return@collectLatest
+                delay(INSTALL_LIMIT)
+                installation.cancel()
+            }
+        }
+        try {
+            installation.await()
+        } catch (_: CancellationException) {
+            ensureActive() // else it was the limit
+            "Android did not finish the installation."
+        } finally {
+            limit.cancel()
+        }
     }
 
     private fun installingOrDownloading() =

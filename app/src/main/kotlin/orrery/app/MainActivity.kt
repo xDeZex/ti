@@ -69,10 +69,18 @@ class MainActivity : ComponentActivity() {
         graph.scope.launch { graph.updater.start() }
     }
 
-    /** Only while started, because Android ignores an activity launched from the background. */
+    override fun onResume() {
+        super.onResume()
+        graph.installer.confirmationClosed()
+    }
+
+    /**
+     * Only while resumed: Android ignores an activity launched from the background, and every [onResume] after this
+     * then means that the confirmation is gone.
+     */
     private fun showInstallConfirmations() {
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 graph.installer.confirmation.filterNotNull().collect { intent ->
                     graph.installer.confirmationShown()
                     confirmInstall.launch(intent)

@@ -16,25 +16,18 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.Path
 import orrery.app.App
 import orrery.app.update.Installer
 
-/** How long Android may take to report after its confirmation has closed. */
-private const val CLOSED_GRACE = 60_000L
-
 /** Installs through a [PackageInstaller] session, silently where Android allows it. Call it from the main thread. */
 class SessionInstaller(private val context: Context) : Installer {
     private class Waiting(val sessionId: Int) {
         val outcome = CompletableDeferred<String?>()
-        val confirmationClosed = CompletableDeferred<Unit>()
     }
 
     private val sessions get() = context.packageManager.packageInstaller
@@ -49,9 +42,15 @@ class SessionInstaller(private val context: Context) : Installer {
         _confirmation.value = null
     }
 
-    /** Some ways out of the confirmation are never reported, so from here the wait has an end. */
+    private val _awaitingUser = MutableStateFlow(false)
+    override val awaitingUser: StateFlow<Boolean> = _awaitingUser.asStateFlow()
+
+    /**
+     * For when the activity is in front, so no confirmation is over it: it was answered, or left in a way that
+     * Android does not report. One that is still to be shown keeps the user awaited.
+     */
     fun confirmationClosed() {
-        waiting?.confirmationClosed?.complete(Unit)
+        if (_confirmation.value == null) _awaitingUser.value = false
     }
 
     override fun mayInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
@@ -70,7 +69,7 @@ class SessionInstaller(private val context: Context) : Installer {
         val current = Waiting(withContext(Dispatchers.IO) { stage(apk.toFile()) })
         waiting = current
         withContext(Dispatchers.IO) { commit(current.sessionId) }
-        outcome(current)
+        current.outcome.await()
     } catch (e: IOException) {
         refusal(e)
     } catch (e: SecurityException) {
@@ -80,17 +79,19 @@ class SessionInstaller(private val context: Context) : Installer {
     } catch (e: IllegalStateException) {
         refusal(e)
     } finally {
+        // Without an outcome it was given up, and must not happen later, in the middle of a game.
+        waiting?.takeUnless { it.outcome.isCompleted }?.let { abandon(it.sessionId) }
         waiting = null
         _confirmation.value = null
+        _awaitingUser.value = false
     }
 
-    private suspend fun outcome(current: Waiting): String? = coroutineScope {
-        val limit = launch {
-            current.confirmationClosed.await()
-            delay(CLOSED_GRACE)
-            current.outcome.complete("Android did not finish the installation.")
+    private fun abandon(sessionId: Int) {
+        try {
+            sessions.abandonSession(sessionId)
+        } catch (_: SecurityException) {
+            // Android has already closed it.
         }
-        current.outcome.await().also { limit.cancel() }
     }
 
     private fun stage(apk: File): Int {
@@ -136,6 +137,7 @@ class SessionInstaller(private val context: Context) : Installer {
                 if (question !=
                     null
                 ) {
+                    _awaitingUser.value = true
                     _confirmation.value = question
                 } else {
                     current.outcome.complete(installFailure(status, message))
