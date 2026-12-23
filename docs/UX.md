@@ -176,7 +176,7 @@ Home ─ Continue ────────────────────�
 | Players | Each player's sheet | destination; a row in the turn order | same; back to the list | StageBar; the glyph and name stay in the sheet's header |
 | Tools | Everything looked up or rarely done | destination | a row | StageBar |
 | Combat, Reference | Look-ups | Now's bar; Tools | back returns to the screen they came from | TopBar with round and phase |
-| Battle | A space battle rolled out by the two who fight it, on one device | "Fight it out" in the result of Combat | Done; back keeps the battle for "Continue the battle" | TopBar, in a game with round and phase; the battle's own round above the dice |
+| Battle | A space battle rolled out by the two who fight it, on one device | "Fight it out" in the result of Combat | Done; back keeps the battle for "Continue the battle", also after a restart | TopBar, in a game with round and phase; the battle's own round above the dice |
 | Table view | Now for the middle of the table | Now's bar; Tools | "Leave table view", back | StageBar in Stand, round and phase in Flat's middle |
 
 Rules of movement:
@@ -225,4 +225,5 @@ What a picture does not tell:
 - **Battle, the dice:** a phone has the dice of one side open, those thrown last, and one line for the other; both sides' dice and the ships do not fit. More than a dozen dice close while hits are placed. Dice lie until the next roll and say "from round 1" once the round has moved on.
 - **Battle, the suspense:** while dice tumble nothing gives the outcome away: no hit count, no next round, no ending, no brass. "Show all" stands where the brass was.
 - **Battle, a step back** gives the same dice again, so it corrects a slip and never buys a better roll. "Start over" and "Fight again" can be stepped back from as well (R13).
+- **Battle, one at a time:** it belongs to the game it was opened in, or to none from home, and only there does "Continue the battle" show. Starting another, there or elsewhere, takes its place. Each game has its own sides on Combat, and so has home.
 - **Timeline:** an act is one row and opens in place for "Rewind to here", so that more acts fit on the screen. The rewind says how many acts it takes back.

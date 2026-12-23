@@ -15,6 +15,7 @@ import orrery.app.platform.SystemClock
 import orrery.app.platform.lastCrashAt
 import orrery.app.update.Updater
 import orrery.catalog.Catalog
+import orrery.store.BattleFile
 import orrery.store.GameFiles
 import orrery.store.SettingsFile
 
@@ -31,6 +32,7 @@ class AppGraph(context: Context) {
             catalog = Catalog.load(),
             files = GameFiles(FileSystem.SYSTEM, files / "games"),
             settings = settings,
+            battle = BattleFile(FileSystem.SYSTEM, files / "battle.json"),
             clock = SystemClock,
             random = Random.Default,
             crashedAt = context.lastCrashAt(),

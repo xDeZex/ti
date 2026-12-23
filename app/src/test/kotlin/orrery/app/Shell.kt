@@ -37,6 +37,7 @@ import okio.fakefilesystem.FakeFileSystem
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.update.UpdateState
 import orrery.game.GameId
+import orrery.store.BattleFile
 import orrery.store.GameFiles
 import orrery.store.SettingsFile
 import orrery.store.Theme
@@ -63,6 +64,7 @@ class Device {
         catalog = CATALOG,
         files = GameFiles(games, "/files/games".toPath()),
         settings = SettingsFile(fileSystem, "/files/settings.json".toPath()),
+        battle = BattleFile(fileSystem, "/files/battle.json".toPath()),
         clock = clock,
         random = Random(1),
         crashedAt = crashedAt,

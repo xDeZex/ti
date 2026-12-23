@@ -21,6 +21,7 @@ import orrery.game.log.fold
 import orrery.game.score.standings
 import orrery.game.setup.nameOf
 import orrery.store.ArchiveStatistics
+import orrery.store.BattleFile
 import orrery.store.Clock
 import orrery.store.GameFiles
 import orrery.store.Imported
@@ -36,6 +37,7 @@ class AppState(
     val catalog: Catalog,
     private val files: GameFiles,
     private val settings: SettingsFile,
+    battle: BattleFile,
     val clock: Clock,
     /** What chance decides, a new game's id or a faction, is drawn from this. */
     val random: Random,
@@ -44,6 +46,7 @@ class AppState(
 ) {
     val session = GameSession(files, clock, catalog)
     val navigator: Navigator
+    val combat = Combatants(battle)
 
     /** How the whole app looks. */
     var theme by mutableStateOf(Theme.Night)

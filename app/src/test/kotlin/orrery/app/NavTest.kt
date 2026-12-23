@@ -240,19 +240,52 @@ class NavTest {
     }
 
     @Test
-    fun `a battle is not saved, so a restart in one leads to the odds`() {
+    fun `a killed battle is back on its screen, can be stepped back, and is still there from the odds`() {
         app = device.start(game(seats = 3), Screen.Combat)
         show()
         intoBattle()
+        compose.onNodeWithText("Attacker rolls 1 die").performClick()
         restart()
-        compose.runOnIdle { assertEquals(Screen.Combat, app.navigator.current) }
+        compose.runOnIdle { assertEquals(Screen.Fight, app.navigator.current) }
+        compose.onNodeWithText("Defender rolls 1 die").assertIsDisplayed()
 
+        compose.fromMore("Step back")
+        restart()
+        compose.onNodeWithText("Attacker rolls 1 die").assertIsDisplayed()
+
+        compose.back()
+        restart()
+        compose.onNodeWithText("Continue the battle").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a killed battle from home is back on its screen, and in no game`() {
+        app = device.start(game(seats = 3))
         app.navigator.home()
         app.navigator.open(Screen.Battle)
-        compose.waitForIdle()
+        show()
         intoBattle()
         restart()
-        compose.runOnIdle { assertEquals(Screen.Battle, app.navigator.current) }
+        compose.runOnIdle { assertEquals(Screen.Skirmish, app.navigator.current) }
+        compose.onNodeWithText("Attacker rolls 1 die").assertIsDisplayed()
+
+        compose.runOnUiThread {
+            app.openGame(app.savedGames().single().id)
+            app.navigator.open(Screen.Combat)
+        }
+        compose.onNodeWithText("Continue the battle").assertDoesNotExist()
+        compose.runOnUiThread { app.navigator.open(Screen.Fight) }
+        compose.runOnIdle { assertEquals(Screen.Combat, app.navigator.current) }
+    }
+
+    @Test
+    fun `a battle whose file is broken leads back to the odds`() {
+        app = device.start(game(seats = 3), Screen.Combat)
+        show()
+        intoBattle()
+        device.fileSystem.write("/files/battle.json".toPath()) { writeUtf8("{nonsense") }
+        restart()
+        compose.runOnIdle { assertEquals(Screen.Combat, app.navigator.current) }
     }
 
     @Test

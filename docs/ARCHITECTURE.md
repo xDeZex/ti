@@ -23,7 +23,7 @@ Out, and not prepared for: joined phones, guest web pages or any network play (i
 | `:game` | JVM | Log, events, state, reducers, queries, commands, advice | `:catalog` |
 | `:combat` | JVM | Odds engine, and battles played step by step | `:catalog` |
 | `:galaxy` | JVM | Hex map, map strings, draft | `:catalog` |
-| `:store` | JVM | Game files, settings, export and import, statistics over files | `:game` |
+| `:store` | JVM | Game files, settings, the battle being played, export and import, statistics over files | `:game` |
 | `:testkit` | JVM, tests only | Game scripts, seeded generators, fakes | `:game`, `:store` |
 | `:app` | Android | Compose UI by feature, session, update, platform adapters | all |
 
@@ -57,6 +57,8 @@ Games on people's devices outlive every version of the app.
 - **Old grants keep their score.** A `VpGranted` with `capped` moves the score like a marker on the track: it stops at 0 and at the target, and what is cut off is gone. Every command writes `capped = true`. A grant without it, from before the field, adds to a sum that goes past both edges and is clamped only when shown.
 - **A saved draft is dealt again.** A galaxy draft in progress is kept as its settings, seed and picks. So the order of the `Random` calls in `Slices.kt` and `Draft.kt` is part of the format, and so is what they deal from: the factions with their names, and the tiles with their planets. Changing any of it silently changes drafts on devices, and no test sees that.
 - **Every saved log folds for ever.** `store/src/test/resources/logs` holds games as released versions wrote them, with the standings they showed (`SavedLogsTest`). When the format grows, add a real log written by the release that has it. Never edit one.
+
+**Nothing is promised to a battle.** The one being played out is in `battle.json`, apart from the games and in no export, until it is done. The file holds the start, the acts since and the state they led to. A start replays the acts; when this version cannot read them, or they lead elsewhere, the battle goes on from the saved state without steps back. When that cannot be read either, there is no battle and its screen leads back to the odds. `:store` keeps it as text, since it does not know `:combat`.
 
 ## Game facts
 

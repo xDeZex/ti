@@ -22,4 +22,4 @@ The code uses these words.
 | Squad | The ships of one kind on one side of a fight, each with its own state |
 | Salvo | The dice one side rolled in one round |
 | Losses | Which ships their owner lets sustain a hit or be destroyed |
-| Course | Every state a fight has been through, so that a step can be taken back. Kept in memory only |
+| Course | A fight's start and the acts since, from which every state it has been through follows, so that a step can be taken back. Kept until the battle is done |
