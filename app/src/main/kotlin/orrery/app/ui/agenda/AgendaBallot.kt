@@ -152,7 +152,7 @@ private fun rememberDraft(state: GameState, open: OpenAgenda, voter: SeatId, cas
 /**
  * The ballot of [voter]. Cast and Abstain stand below what scrolls; where there is room for it the whole ballot does,
  * and what else there is to tap stands beside the number pad. A phone on its side has the pad beside all the rest, and
- * one upright scrolls to it once an outcome is chosen. The keyboard, up for a name, gets that room. The [votes] cast so
+ * one upright scrolls to it once an outcome is chosen. The keyboard, up for a name, gets that room. The votes cast so
  * far and who is next are left out when they stand [beside] this.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -164,8 +164,7 @@ internal fun Ballot(
     onAct: (Command) -> Unit,
     busy: Boolean,
     onRide: (() -> Unit)?,
-    votes: @Composable () -> Unit,
-    nonVoters: @Composable () -> Unit,
+    onOpenBallot: (SeatId) -> Unit,
     beside: Boolean,
 ) = BoxWithConstraints {
     val seat = state.seat(voter) ?: return@BoxWithConstraints
@@ -187,7 +186,9 @@ internal fun Ballot(
 
     val soFar = @Composable {
         if (!beside) {
-            if (open.votes.isNotEmpty()) Section("Votes so far") { votes() }
+            if (open.votes.isNotEmpty()) {
+                Section("Votes so far") { CastVotes(state, open) { onOpenBallot(it.seat) } }
+            }
             Waiting(state, open, voter)
         }
     }
@@ -238,7 +239,7 @@ internal fun Ballot(
                                 if (onRide != null || barred) {
                                     Section(null) {
                                         onRide?.let { RiderButton(it) }
-                                        nonVoters()
+                                        NonVoters(state, onOpenBallot)
                                     }
                                 }
                                 soFar()
@@ -292,7 +293,7 @@ internal fun Ballot(
                 if (!roomy) {
                     onRide?.let { Section("Before the first vote") { RiderButton(it) } }
                     soFar()
-                    if (barred) Section("Not asked to vote") { nonVoters() }
+                    if (barred) Section("Not asked to vote") { NonVoters(state, onOpenBallot) }
                 }
             }
         }

@@ -32,6 +32,7 @@ import orrery.game.agenda.agendasDone
 import orrery.game.agenda.choices
 import orrery.game.agenda.leading
 import orrery.game.agenda.needsPointFor
+import orrery.game.agenda.nonVoters
 import orrery.game.agenda.resolveAgenda
 import orrery.game.agenda.tally
 import orrery.game.agenda.word
@@ -42,15 +43,19 @@ import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 import orrery.game.setup.seatsPlaying
 
-/** Everyone has voted: [votes], unless they stand beside this, the outcome to record, and [more] that can change it. */
+/**
+ * Everyone has voted: the votes, unless they stand [beside] this, the outcome to record, and what can still change the
+ * votes.
+ */
 @Composable
 internal fun Voted(
     state: GameState,
     open: OpenAgenda,
     onAct: (Command) -> Unit,
     busy: Boolean,
-    votes: (@Composable () -> Unit)?,
-    more: (@Composable () -> Unit)?,
+    onRide: (() -> Unit)?,
+    onOpenBallot: (SeatId) -> Unit,
+    beside: Boolean,
 ) {
     // An outcome waiting for who controls the planet, before it is recorded.
     var pending by remember(open) { mutableStateOf<Choice?>(null) }
@@ -64,6 +69,12 @@ internal fun Voted(
     val nobody = state.tally().values.all { it == 0 }
     val winner = leading.singleOrNull().takeUnless { nobody }
     val speaker = state.nameOf(state.speaker())
+    // Rows of a group: the votes and their menus, a rider, and those who are not asked.
+    val rows = @Composable {
+        if (!beside) CastVotes(state, open) { onOpenBallot(it.seat) }
+        onRide?.let { RiderButton(it) }
+        NonVoters(state, onOpenBallot)
+    }
     ActionPane(
         dock = if (winner != null && elected == null) {
             {
@@ -88,18 +99,15 @@ internal fun Voted(
                 WhoControls(state, elected, { seat -> onAct { resolveAgenda(elected, seat) } }) { pending = null }
 
             winner != null -> Section(null) {
-                votes?.invoke()
-                more?.invoke()
+                rows()
                 OtherOutcomes(state, open, listOf(winner), record)
             }
 
             else -> {
                 SpeakerDecides(state, open, leading, record)
-                if (votes != null || more != null) {
-                    Section("Votes".takeIf { votes != null }) {
-                        votes?.invoke()
-                        more?.invoke()
-                    }
+                val titled = !beside && open.votes.isNotEmpty()
+                if (titled || onRide != null || state.nonVoters().isNotEmpty()) {
+                    Section("Votes".takeIf { titled }) { rows() }
                 }
             }
         }

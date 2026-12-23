@@ -11,7 +11,6 @@ import orrery.app.ui.design.rememberHandover
 import orrery.game.SeatId
 import orrery.game.agenda.OpenAgenda
 import orrery.game.agenda.agendasThisRound
-import orrery.game.agenda.nonVoters
 import orrery.game.agenda.voter
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -55,23 +54,11 @@ private fun OnTheTable(
     val voter = state.voter()
     // Riders come before the first vote.
     val onRide = { riding = true }.takeIf { open.votes.isEmpty() }
-    val votes = @Composable { CastVotes(state, open) { inSheet = it.seat } }
-    val nonVoters = @Composable { NonVoters(state) { inSheet = it } }
+    val onOpenBallot = { seat: SeatId -> inSheet = seat }
     if (voter == null) {
-        val more = @Composable {
-            onRide?.let { RiderButton(it) }
-            nonVoters()
-        }
-        Voted(
-            state,
-            open,
-            onAct,
-            busy,
-            votes.takeUnless { beside || open.votes.isEmpty() },
-            more.takeIf { onRide != null || state.nonVoters().isNotEmpty() },
-        )
+        Voted(state, open, onAct, busy, onRide, onOpenBallot, beside)
     } else {
-        Ballot(state, open, voter, onAct, busy, onRide, votes, nonVoters, beside)
+        Ballot(state, open, voter, onAct, busy, onRide, onOpenBallot, beside)
     }
     if (riding) {
         Advised(state, onAct, onAnyway) { act -> RiderSheet(state, open, act) { riding = false } }
