@@ -1,5 +1,6 @@
 package orrery.game.sheet
 
+import orrery.catalog.PlanetKind
 import orrery.game.SeatId
 import orrery.game.event.CounterSet
 import orrery.game.log.Advice
@@ -7,14 +8,23 @@ import orrery.game.log.GameState
 
 private val pools = listOf(Counter.Tactic, Counter.Fleet, Counter.Strategy)
 
-/** The most commodities the seat's faction holds; null while no faction is chosen. */
-fun GameState.commodityCap(seat: SeatId): Int? = faction(seat)?.commodities
+/**
+ * The most commodities the seat holds: its faction's number and one more for each space station. Null while no faction
+ * is chosen, or where there is no limit.
+ */
+fun GameState.commodityCap(seat: SeatId): Int? {
+    if (setup.ruleset.commoditiesUnlimited) return null
+    return faction(seat)?.commodities?.plus(stations(seat))
+}
+
+private fun GameState.stations(seat: SeatId): Int = planetsOf(seat).count { it.planet.kind == PlanetKind.SpaceStation }
 
 /** Why the commodities would be too many at [value]; null when they would not. */
 fun GameState.commodityAdvice(seat: SeatId, value: Int = count(seat, Counter.Commodities)): Advice? {
     val cap = commodityCap(seat) ?: return null
     if (value <= cap) return null
-    return Advice("commodities.overCap", "This faction holds at most $cap commodities.")
+    val who = if (stations(seat) == 0) "This faction" else "With its space stations this seat"
+    return Advice("commodities.overCap", "$who holds at most $cap commodities.")
 }
 
 /** The tokens in the three command pools. */

@@ -62,6 +62,12 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
 
     fun with(config: RulesetConfig): Ruleset = Ruleset(config, catalog)
 
+    /** Whether a seat may hold any number of commodities. */
+    val commoditiesUnlimited: Boolean
+        get() = galacticEventsInPlay().any {
+            it.effect?.commodityLimit == GalacticEvent.CommodityLimit.Unlimited
+        }
+
     fun has(box: Box): Boolean = when (box) {
         Box.Base, Box.Codex1, Box.Codex2, Box.Codex4 -> true
         Box.ProphecyOfKings -> config.pok
