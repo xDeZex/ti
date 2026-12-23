@@ -36,6 +36,7 @@ class Device {
 
     /** A process that has [play] open on [screen]. */
     fun start(play: Script, screen: Screen.InGame = Screen.Now) = start().also { app ->
+        app.navigator.home()
         app.startGame(play.log.liveActs.first().events)
         play.log.liveActs.drop(1).forEach { app.session.perform { it.events } }
         app.navigator.switchTo(Screen.Now)

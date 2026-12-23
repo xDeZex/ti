@@ -76,8 +76,10 @@ class ArchiveRouteTest {
     }
 
     private fun appWithGames(count: Int) = device.start().also { app ->
-        repeat(count) { app.startGame(game(seats = 3).log.liveActs.first().events) }
-        app.navigator.home()
+        repeat(count) {
+            app.startGame(game(seats = 3).log.liveActs.first().events)
+            app.navigator.home()
+        }
     }
 
     private val ids get() = archive.games.map { it.id }

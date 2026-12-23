@@ -39,6 +39,34 @@ class AppStateTest {
     }
 
     @Test
+    fun `a second tap on start makes no second game`() {
+        val app = device.start()
+        app.navigator.open(Screen.Setup)
+        assertNull(app.startGame(events))
+        assertNull(app.startGame(events))
+        assertEquals(1, app.savedGames().size)
+        assertEquals(Screen.Now, app.navigator.current)
+    }
+
+    @Test
+    fun `a start that failed can be tried again, and a later game from home starts`() {
+        val app = device.start()
+        app.navigator.open(Screen.Setup)
+        device.fileSystem.createDirectories("/files".toPath())
+        device.fileSystem.write("/files/games".toPath()) { writeUtf8("in the way") }
+        assertNotNull(app.startGame(events))
+        device.fileSystem.delete("/files/games".toPath())
+        assertNull(app.startGame(events))
+        assertEquals(1, app.savedGames().size)
+
+        app.navigator.home()
+        app.navigator.open(Screen.Setup)
+        device.clock.time += 60_000
+        assertNull(app.startGame(events))
+        assertEquals(2, app.savedGames().size)
+    }
+
+    @Test
     fun `the chosen theme is still there after a restart`() {
         assertEquals(Theme.Night, device.start().theme)
         device.start().chooseTheme(Theme.Day)

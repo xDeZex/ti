@@ -74,6 +74,8 @@ class AppState(
 
     /** Null when the game has started, else what went wrong, in words; then nothing has changed. */
     fun startGame(events: List<GameEvent>): String? {
+        // A second tap on Start: the first has already left setup for its game.
+        if (navigator.current is Screen.InGame) return null
         try {
             session.create(newGameId(clock.now(), random), events)
         } catch (e: IOException) {
