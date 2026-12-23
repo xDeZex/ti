@@ -5,13 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +31,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * The game on the screen drops every act, so none is offered and no hint asks for one. What only leads elsewhere stays.
@@ -168,15 +166,35 @@ private fun TileLines(modifier: Modifier, content: @Composable RowScope.() -> Un
     }
 }
 
+/**
+ * Each fills its share, whatever its own modifier says, and is as high as the other. In a narrow dock the smaller share
+ * grows to its longest word rather than breaking it.
+ */
 @Composable
-private fun ActLine(modifier: Modifier, secondary: (@Composable () -> Unit)?, primary: @Composable () -> Unit) =
-    Row(modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
-        // Each fills its share, whatever its own modifier says, and is as high as the other.
-        if (secondary != null) {
-            Box(Modifier.weight(2f).fillMaxHeight(), propagateMinConstraints = true) { secondary() }
-        }
-        Box(Modifier.weight(5f).fillMaxHeight(), propagateMinConstraints = true) { primary() }
+private fun ActLine(modifier: Modifier, secondary: (@Composable () -> Unit)?, primary: @Composable () -> Unit) = Layout(
+    {
+        if (secondary != null) Box(propagateMinConstraints = true) { secondary() }
+        Box(propagateMinConstraints = true) { primary() }
+    },
+    modifier,
+) { acts, constraints ->
+    val gap = 8.dp.roundToPx()
+    val whole = constraints.maxWidth
+    val widths = if (acts.size == 1) {
+        listOf(whole)
+    } else {
+        val room = whole - gap
+        val less = maxOf((room * 2 / 7f).roundToInt(), acts[0].minIntrinsicWidth(Constraints.Infinity))
+            .coerceAtMost(room / 2)
+        listOf(less, room - less)
     }
+    val height = acts.zip(widths).maxOf { (act, width) -> act.minIntrinsicHeight(width) }
+    val placed = acts.zip(widths).map { (act, width) -> act.measure(Constraints.fixed(width, height)) }
+    layout(whole, height) {
+        placed.first().placeRelative(0, 0)
+        placed.drop(1).forEach { it.placeRelative(widths[0] + gap, 0) }
+    }
+}
 
 /** Takes the taps before anything inside sees them. */
 private fun Modifier.deaf(busy: Boolean): Modifier = pointerInput(busy) {

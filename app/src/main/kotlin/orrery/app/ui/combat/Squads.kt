@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.SeatGlyph
@@ -50,9 +51,12 @@ private const val HIGHEST_FACE = 10
 
 /** How many ships have their place beside the name of their kind. */
 private const val BESIDE = 3
-private const val BESIDE_LOW = 2
 
-/** The ships of one [side]. While its owner is [losing] some, each is a thing to tap, and shows what would become of it. */
+/**
+ * The ships of one [side]. While its owner is [losing] some, each is a thing to tap, and shows what would become of it.
+ *
+ * @param named whether it says whose they are; where the height is short, what stands above may have said it
+ */
 @Composable
 internal fun Squads(
     fight: Fight,
@@ -62,10 +66,14 @@ internal fun Squads(
     losing: Losing?,
     onLosing: (Losing) -> Unit,
     modifier: Modifier = Modifier,
-) = Section(side.label, modifier) {
-    if (faction != null) Owner(faction, player)
+    named: Boolean = true,
+) = Section(side.label.takeIf { named }, modifier) {
+    if (named && faction != null) Owner(faction, player)
     val dice = fight.dice(side)
-    fight.squads(side).forEach { squad ->
+    val low = LocalLow.current
+    // Where the height is short, only what can be chosen has a place in it.
+    val shown = fight.squads(side).filter { losing == null || !low || it.standing > 0 }
+    shown.forEach { squad ->
         val needs = dice.filter { (card, _) -> card == squad.card }.map { (_, needs) -> needs }
         val row = Modifier.fillMaxWidth().heightIn(min = rowHeight()).padding(horizontal = 16.dp, vertical = 8.dp)
         if (losing == null || squad.standing == 0) {
@@ -73,7 +81,17 @@ internal fun Squads(
                 Kind(squad, needs)
                 Pips(squad)
             }
-        } else if (squad.ships.size <= if (LocalLow.current) BESIDE_LOW else BESIDE) {
+        } else if (low) {
+            // Beside the name if there is room, whatever the size of the text.
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Kind(squad, needs, Modifier.padding(end = 12.dp), MaterialTheme.typography.titleSmall)
+                Ships(side, squad, losing, onLosing)
+            }
+        } else if (squad.ships.size <= BESIDE) {
             Row(row, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Kind(squad, needs, Modifier.weight(1f))
                 Ships(side, squad, losing, onLosing)
@@ -99,7 +117,12 @@ private fun Owner(faction: String, player: Seat?) = Row(
 
 /** What the ships of a [squad] are, and what each of their dice [needs]. */
 @Composable
-private fun Kind(squad: Squad, needs: List<Int>, modifier: Modifier = Modifier) = FlowRow(
+private fun Kind(
+    squad: Squad,
+    needs: List<Int>,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+) = FlowRow(
     modifier,
     horizontalArrangement = Arrangement.spacedBy(8.dp),
     itemVerticalAlignment = Alignment.CenterVertically,
@@ -107,7 +130,7 @@ private fun Kind(squad: Squad, needs: List<Int>, modifier: Modifier = Modifier) 
     val card = squad.card
     val colors = MaterialTheme.colorScheme
     val ink = if (squad.standing > 0) colors.onSurface else colors.dim
-    Text(card.name, color = ink, style = MaterialTheme.typography.titleMedium)
+    Text(card.name, color = ink, style = style)
     val value = when {
         needs.isEmpty() -> null
         needs.first() > HIGHEST_FACE -> "cannot hit"
@@ -146,6 +169,7 @@ private fun Ships(side: Side, squad: Squad, losing: Losing, onLosing: (Losing) -
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     squad.ships.zip(squad.after(losing.losses).ships).forEachIndexed { index, (ship, then) ->
+        if (ship.state == ShipState.Lost && LocalLow.current) return@forEachIndexed
         val fate = losing.fate(ship)
         val chosen = fate != Fate.Spared
         val next = losing.next(squad, ship)

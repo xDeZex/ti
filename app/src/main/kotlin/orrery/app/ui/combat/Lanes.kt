@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.LocalExpanded
-import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.dim
 import orrery.combat.Fight
 import orrery.combat.Salvo
@@ -51,7 +50,7 @@ internal fun Lanes(
         LocalExpanded.current -> Side.entries
 
         else -> listOf(shaken ?: Side.entries.lastOrNull { salvos.getValue(it) != null } ?: Side.Attacker)
-            .filterNot { taking && (LocalLow.current || (salvos.getValue(it)?.dice.orEmpty().size > MANY)) }
+            .filterNot { taking && salvos.getValue(it)?.dice.orEmpty().size > MANY }
     }
     BothSides(gap = 8.dp) { side, modifier ->
         val salvo = salvos.getValue(side)

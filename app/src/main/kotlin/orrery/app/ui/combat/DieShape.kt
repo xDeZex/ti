@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
 import orrery.app.ui.design.dim
 
 /** The numerals 1 to 10, measured once for every die of a lane. They grow with the die, not with the font scale. */
@@ -48,7 +49,8 @@ private fun TextMeasurer.numerals(style: TextStyle, density: Density, height: Dp
     return (1..10).map { measure("$it", style.copy(fontSize = font, lineHeight = font), density = density) }
 }
 
-private fun firstFaceSize(die: Dp) = max(die * 0.42f, 16.dp)
+/** Readable, but on a small die not so large that it hides it. */
+private fun firstFaceSize(die: Dp) = max(die * 0.42f, min(16.dp, die * 0.6f))
 
 /**
  * A ten-sided die as [pose] says at the moment of drawing. Landed, a hit is full of light and a miss only an outline;

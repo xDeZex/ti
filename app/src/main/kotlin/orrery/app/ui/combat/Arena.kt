@@ -31,44 +31,28 @@ import orrery.combat.Salvo
 import orrery.combat.Side
 import orrery.combat.Squad
 
-/**
- * The round or how it all ended, and what was rolled: the dice in their [lanes], or their result alone. At the end only
- * dice that ended it still count: those of a last round without a hit.
- */
+/** The round or how it all ended, and what was rolled: the dice in their [lanes], or their result alone. */
 @Composable
-internal fun Arena(course: Course, moment: Moment, onFast: (Boolean) -> Unit, lanes: @Composable () -> Unit) {
-    val over = moment as? Moment.Over
-    val dice = over == null || Side.entries.mapNotNull(course::salvo).run { isNotEmpty() && all { it.hits == 0 } }
-    val top = @Composable { if (over == null) Head(course, moment, onFast) else Outcome(course.now, over.ending) }
-    val rolled = @Composable { if (course.fast) HitCounts(course) else lanes() }
-    if (LocalLow.current && moment is Moment.Hit) {
-        // One line, so that the ships to choose from show under it.
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Round(course, moment)
-            Box(Modifier.weight(1f)) { rolled() }
-            Pace(course.fast, onFast)
-        }
-    } else if (LocalLow.current && dice) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { top() }
-            Box(Modifier.weight(3f)) { rolled() }
-        }
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            top()
-            if (dice) rolled()
+internal fun Arena(course: Course, moment: Moment, onFast: (Boolean) -> Unit, lanes: @Composable () -> Unit) =
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (moment is Moment.Over) Outcome(course.now, moment.ending) else Head(course, moment, onFast)
+        if (course.showsDice(moment)) {
+            if (course.fast) HitCounts(course) else lanes()
         }
     }
-}
+
+/** At the end only dice that ended it still count: those of a last round without a hit. */
+internal fun Course.showsDice(moment: Moment): Boolean =
+    moment !is Moment.Over || Side.entries.mapNotNull(::salvo).run { isNotEmpty() && all { it.hits == 0 } }
 
 @Composable
-private fun HitCounts(course: Course) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+internal fun HitCounts(course: Course) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
     Side.entries.forEach { side -> HitCount(side, course.now.salvos.lastOrNull { it.side == side }) }
 }
 
 @Composable
-private fun Head(course: Course, moment: Moment, onFast: (Boolean) -> Unit) =
-    // Beside the dice, in a low window, the two have no width for one line.
+internal fun Head(course: Course, moment: Moment, onFast: (Boolean) -> Unit) =
+    // Beside the ships, in a low window, large text has no width for one line.
     FlowRow(
         Modifier.fillMaxWidth(),
         Arrangement.SpaceBetween,
@@ -84,7 +68,7 @@ private fun Round(course: Course, moment: Moment) = Column {
     Text(
         "Round ${course.round(moment)}",
         Modifier.semantics { heading() },
-        style = MaterialTheme.typography.headlineMedium,
+        style = MaterialTheme.typography.run { if (LocalLow.current) titleLarge else headlineMedium },
     )
     val leaves = course.now.retreating
     if (leaves != null && !course.now.canAnnounce) {
@@ -105,7 +89,7 @@ private fun RowScope.HitCount(side: Side, salvo: Salvo?) = Surface(
 ) {
     val round = salvo?.let { "${if (it.hits == 1) "hit" else "hits"} in round ${it.round}" } ?: "not rolled yet"
     Column(
-        Modifier.padding(if (LocalLow.current) 4.dp else 12.dp).clearAndSetSemantics {
+        Modifier.padding(if (LocalLow.current) 8.dp else 12.dp).clearAndSetSemantics {
             contentDescription = "${side.label}: ${listOfNotNull(salvo?.hits, round).joinToString(" ")}"
             liveRegion = LiveRegionMode.Polite
         },
@@ -114,14 +98,14 @@ private fun RowScope.HitCount(side: Side, salvo: Salvo?) = Surface(
         Text(side.label, style = MaterialTheme.typography.titleMedium)
         val type = MaterialTheme.typography
         val low = LocalLow.current
-        Text("${salvo?.hits ?: "–"}", style = if (low) type.headlineMedium else type.displayLarge)
+        Text("${salvo?.hits ?: "–"}", style = if (low) type.displaySmall else type.displayLarge)
         Text(round, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
-/** How it ended, and what is left of it. */
+/** How it ended, and unless the ships say it themselves what each side [keeps]. */
 @Composable
-internal fun Outcome(fight: Fight, ending: Ending) = StageTitle(
+internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = StageTitle(
     when (ending) {
         is Ending.Won -> "${ending.side.label} wins"
         is Ending.Retreated -> "${ending.side.label} retreats"
@@ -129,7 +113,11 @@ internal fun Outcome(fight: Fight, ending: Ending) = StageTitle(
         Ending.Stalemate -> "Neither side can hit"
     },
     listOfNotNull("The attacker has to retreat".takeIf { ending == Ending.Stalemate })
-        .plus(Side.entries.mapNotNull { side -> left(fight.squads(side))?.let { "${side.label} keeps $it" } })
+        .plus(
+            Side.entries.filter {
+                keeps
+            }.mapNotNull { side -> left(fight.squads(side))?.let { "${side.label} keeps $it" } },
+        )
         .plus("Over in round ${fight.round}")
         .joinToString("\n"),
 )

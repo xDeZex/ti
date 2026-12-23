@@ -73,46 +73,12 @@ class FightShots {
 
     /** As the odds of a game lead to it; Anna and Ben are the two who fight. */
     private fun inGame(name: String, matchup: Matchup, rolls: Int = 2) {
-        val seats = defaultSeats(6).mapIndexed { index, seat ->
-            val name = listOf("Anna", "Bartholomew the Great", "Cleo", "Dan", "Eve", "Finn")[index]
-            seat.copy(name = name, faction = listOf("l1z1x", "sol").getOrNull(index)?.let(::FactionId))
-        }
-        val app = Device().start(Script(createGame(seats, BASE_GAME)), Screen.Combat)
-        compose.setContent { Shell(app) }
-        compose.tapDescribed("Attacker is Anna")
-        compose.tapDescribed("Defender is Bartholomew the Great")
-        for ((side, party) in Side.entries.associateWith(matchup::party)) {
-            party.counts.forEach { (type, count) ->
-                repeat(count) { compose.tapDescribed("More: ${side.label} ${type.label}") }
-            }
-        }
-        compose.tapAsShown("Fight it out")
+        compose.fightInGame(matchup)
         listOf("Attacker rolls", "Defender rolls").take(rolls).forEach {
             compose.onNode(hasText(it, substring = true) and hasClickAction()).performClick()
         }
         compose.shoot(name)
     }
-
-    private val large = Matchup(
-        attacker = Party(
-            counts = mapOf(
-                UnitType.Flagship to 1,
-                UnitType.WarSun to 2,
-                UnitType.Dreadnought to 5,
-                UnitType.Cruiser to 4,
-                UnitType.Fighter to 9,
-            ),
-        ),
-        defender = Party(
-            counts = mapOf(
-                UnitType.Dreadnought to 5,
-                UnitType.Carrier to 4,
-                UnitType.Cruiser to 6,
-                UnitType.Destroyer to 5,
-                UnitType.Fighter to 10,
-            ),
-        ),
-    )
 
     private fun ready(name: String) {
         show()
@@ -259,13 +225,46 @@ class FightShots {
 
     @Test
     @Config(qualifiers = PHONE_INSET)
-    fun largeInGameOnPhone() = inGame("fight-large-in-game-phone", large)
+    fun largeInGameOnPhone() = inGame("fight-large-in-game-phone", LargeFleets)
 
     @Test
     @Config(qualifiers = PHONE_INSET)
-    fun largeRolledInGameOnPhone() = inGame("fight-large-rolled-in-game-phone", large, rolls = 1)
+    fun largeRolledInGameOnPhone() = inGame("fight-large-rolled-in-game-phone", LargeFleets, rolls = 1)
 
     @Test
     @Config(qualifiers = PHONE_SIDEWAYS_INSET)
-    fun largeInGameOnPhoneSideways() = inGame("fight-large-in-game-phone-sideways", large)
+    fun largeInGameOnPhoneSideways() = inGame("fight-large-in-game-phone-sideways", LargeFleets)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun largeRolledInGameOnPhoneSideways() = inGame("fight-large-rolled-in-game-phone-sideways", LargeFleets, rolls = 1)
+
+    /** Some dice have come down, the others still roll. */
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun tumblingOnPhoneSideways() {
+        show()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.tapAsShown("Attacker rolls 8 dice")
+        compose.mainClock.advanceTimeBy(1_600)
+        compose.shoot("fight-tumbling-phone-sideways")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun overOnPhoneSideways() = over("fight-over-phone-sideways")
+
+    @Test
+    @Config(qualifiers = SMALL_PHONE_SIDEWAYS_INSET)
+    fun hitOnSmallPhoneSideways() = hit("fight-hit-small-phone-sideways")
+
+    @Test
+    @Config(qualifiers = SMALL_PHONE_SIDEWAYS_INSET)
+    fun largeInGameOnSmallPhoneSideways() = inGame("fight-large-in-game-small-phone-sideways", LargeFleets)
+
+    @Test
+    @Config(qualifiers = SMALL_PHONE_SIDEWAYS_INSET, fontScale = 1.3f)
+    fun largeInGameOnSmallPhoneSidewaysLargeText() =
+        inGame("fight-large-in-game-small-phone-sideways-large-text", LargeFleets)
 }

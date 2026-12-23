@@ -1,0 +1,120 @@
+package orrery.app.ui.combat
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.dim
+import orrery.combat.Fight
+import orrery.combat.Salvo
+import orrery.combat.Side
+
+/**
+ * The [Arena] where it stands beside the ships and the dock, in a window too low to stand above them: the round or how
+ * it ended, and below it what was rolled, which has the rest of the height and never scrolls.
+ */
+@Composable
+internal fun SidewaysArena(
+    course: Course,
+    moment: Moment,
+    salvos: Map<Side, Salvo?>,
+    tumbles: Map<Side, Tumble>,
+    shaken: Side?,
+    onFast: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) = Column(modifier, Arrangement.spacedBy(8.dp)) {
+    if (moment is Moment.Over) {
+        // The ships that are left stand beside it.
+        Outcome(course.now, moment.ending, keeps = false)
+    } else {
+        Head(course, moment, onFast)
+    }
+    if (course.showsDice(moment)) {
+        if (course.fast) {
+            HitCounts(course)
+        } else {
+            val open = shaken
+                // The dice that did it to them.
+                ?: (moment as? Moment.Hit)?.side?.enemy
+                ?: Side.entries.lastOrNull { salvos.getValue(it) != null }
+                ?: Side.Attacker
+            OpenDice(course.now, open, salvos, tumbles, shaken, course.round(moment), Modifier.weight(1f))
+        }
+    }
+}
+
+private val Side.enemy get() = Side.entries.first { it != this }
+
+/** The dice of the side that is [open], under a tab with its result; the other side has only the tab. */
+@Composable
+private fun OpenDice(
+    fight: Fight,
+    open: Side,
+    salvos: Map<Side, Salvo?>,
+    tumbles: Map<Side, Tumble>,
+    shaken: Side?,
+    round: Int,
+    modifier: Modifier,
+) = Column(modifier.fillMaxWidth()) {
+    val ground = MaterialTheme.colorScheme.surfaceContainerLow
+    val corner = MaterialTheme.shapes.medium
+    val none = CornerSize(0.dp)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Side.entries.forEach { side ->
+            val salvo = salvos.getValue(side)
+            Tab(
+                side = side,
+                result = if (salvo == null) {
+                    dice(fight.dice(side).size)
+                } else {
+                    hitsText(hitsSoFar(salvo, tumbles.getValue(side)))
+                },
+                from = salvo?.round.takeIf { it != round },
+                open = side == open,
+                modifier = Modifier.weight(1f).background(
+                    if (side == open) ground else Color.Transparent,
+                    corner.copy(bottomStart = none, bottomEnd = none),
+                ),
+            )
+        }
+    }
+    val under = if (open == Side.Attacker) corner.copy(topStart = none) else corner.copy(topEnd = none)
+    Box(Modifier.weight(1f).background(ground, under).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        DiceLane(
+            fight.dice(open),
+            salvos.getValue(open),
+            tumbles.getValue(open),
+            shaken == open,
+            Modifier.fillMaxSize(),
+            fitted = true,
+        )
+    }
+}
+
+/** [from] is the round the dice are from when that is over. */
+@Composable
+private fun Tab(side: Side, result: String, from: Int?, open: Boolean, modifier: Modifier) = FlowRow(
+    modifier.semantics(mergeDescendants = true) {}.padding(horizontal = 12.dp, vertical = 4.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    Text(side.label, color = if (open) colors.onSurface else colors.dim, style = type.bodyMedium)
+    Text(result, style = type.titleMedium)
+    if (from != null) Text("round $from", color = colors.dim, style = type.bodySmall)
+}

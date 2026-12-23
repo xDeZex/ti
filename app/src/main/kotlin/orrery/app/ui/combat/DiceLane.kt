@@ -9,9 +9,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,13 +27,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.dim
 import orrery.app.ui.design.rememberTick
 import orrery.catalog.UnitProfile
@@ -92,6 +101,9 @@ private class Opened(var yet: Boolean = false)
 /**
  * One side's dice. Before the roll [waiting] lie there face down, one per die with what it needs, and tremble while
  * [shaken]. Then [salvo], as far as [tumble] has come.
+ *
+ * @param fitted whether the dice are made small enough for the height there is, or are only counted where they are too many
+ *   for it. How many they are in all and what they hit is then for others to say.
  */
 @Composable
 internal fun DiceLane(
@@ -100,6 +112,7 @@ internal fun DiceLane(
     tumble: Tumble,
     shaken: Boolean,
     modifier: Modifier = Modifier,
+    fitted: Boolean = false,
 ) {
     val groups = remember(waiting, salvo) {
         if (salvo == null) {
@@ -123,6 +136,10 @@ internal fun DiceLane(
         },
         Arrangement.spacedBy(8.dp),
     ) {
+        if (fitted) {
+            FittedDice(groups, salvo, tumble, shaken)
+            return@Column
+        }
         Dice(groups, dieSize(count), salvo, tumble, shaken)
         if (salvo == null) {
             Text(
@@ -131,41 +148,119 @@ internal fun DiceLane(
                 style = MaterialTheme.typography.headlineLarge,
             )
         } else {
-            Hits(groups, salvo, tumble)
+            val hits = hitsSoFar(salvo, tumble)
+            Text(if (lies) hits(hits) else counted(hits), style = MaterialTheme.typography.headlineLarge)
         }
     }
 }
 
 @Composable
 private fun Dice(groups: List<DieGroup>, size: Dp, salvo: Salvo?, tumble: Tumble, shaken: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    val numerals = rememberDieNumerals(size)
-    val phase = if (shaken && salvo == null) rememberTremble() else null
-    val roll = remember(groups) { DieRoll(groups.sumOf { it.dice.size }) }
+    val look = rememberLook(groups, size, salvo, tumble, shaken)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         groups.forEach { group ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(group.label, color = colors.dim, style = MaterialTheme.typography.labelMedium)
+                GroupLabel(group)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    group.dice.forEachIndexed { place, die ->
-                        val index = group.first + place
-                        val rolled = die.rolled
-                        val shape = if (salvo == null || rolled == null) {
-                            Modifier.die(numerals, colors) { phase?.let { tremble(index, it.value) } ?: Blank }
-                        } else {
-                            Modifier.die(numerals, colors, rolled.hits, rolled.rerolled) {
-                                roll.pose(index, rolled.face, tumble.time(salvo))
-                            }
-                        }
-                        Spacer(Modifier.size(size).then(shape))
-                    }
+                    group.dice.forEachIndexed { place, die -> Spacer(look(group.first + place, die)) }
                 }
+            }
+        }
+    }
+}
+
+/** As large as the height allows, or counted by kind where even the smallest that can be read are too many. */
+@Composable
+private fun FittedDice(groups: List<DieGroup>, salvo: Salvo?, tumble: Tumble, shaken: Boolean) =
+    SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
+        val free = Constraints(maxWidth = constraints.maxWidth)
+        val largest = FittedSizes.firstNotNullOfOrNull { size ->
+            subcompose(size) { DenseDice(groups, size, salvo, tumble, shaken) }.single().measure(free)
+                .takeIf { it.height <= constraints.maxHeight }
+        }
+        val shown = largest
+            ?: subcompose(Unit) { CountedDice(groups, salvo, tumble) }.single().measure(constraints)
+        layout(constraints.maxWidth, constraints.maxHeight) { shown.place(0, 0) }
+    }
+
+/** What waits of each kind, or how many of it have hit so far, in letters as large as the height allows. */
+@Composable
+private fun CountedDice(groups: List<DieGroup>, salvo: Salvo?, tumble: Tumble) {
+    val roll = remember(groups) { DieRoll(groups.sumOf { it.dice.size }) }
+    val landed by remember(groups, salvo, tumble) {
+        derivedStateOf { if (salvo == null) 0 else roll.landed(tumble.time(salvo)) }
+    }
+    val style = MaterialTheme.typography.bodyMedium
+    Text(
+        groups.joinToString(" · ") { group ->
+            val hits = group.dice.take((landed - group.first).coerceAtLeast(0)).count { it.rolled?.hits == true }
+            val count = group.dice.size
+            "${group.label}: " + if (salvo == null) dice(count) else "$hits of $count hit"
+        },
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize),
+        style = style.copy(lineHeight = 1.3.em),
+    )
+}
+
+/** One kind of ship after the other, each named on the line of its dice. */
+@Composable
+private fun DenseDice(groups: List<DieGroup>, size: Dp, salvo: Salvo?, tumble: Tumble, shaken: Boolean) {
+    val look = rememberLook(groups, size, salvo, tumble, shaken)
+    val gap = size / 6
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        groups.forEach { group ->
+            group.dice.forEachIndexed { place, die ->
+                val last = place == group.dice.lastIndex
+                Row(
+                    Modifier.padding(end = if (last) 8.dp else 0.dp),
+                    Arrangement.spacedBy(6.dp),
+                    Alignment.CenterVertically,
+                ) {
+                    // Never alone at the end of a line.
+                    if (place == 0) GroupLabel(group)
+                    Spacer(look(group.first + place, die))
+                }
+            }
+        }
+    }
+}
+
+private val FittedSizes = listOf(56.dp, 50.dp, 44.dp, 38.dp, 32.dp, 28.dp, 24.dp, 20.dp)
+
+@Composable
+private fun GroupLabel(group: DieGroup) =
+    Text(group.label, color = MaterialTheme.colorScheme.dim, style = MaterialTheme.typography.labelMedium)
+
+/** How to draw a die of this [size], by its place in the lane. */
+@Composable
+private fun rememberLook(
+    groups: List<DieGroup>,
+    size: Dp,
+    salvo: Salvo?,
+    tumble: Tumble,
+    shaken: Boolean,
+): (Int, Die) -> Modifier {
+    val colors = MaterialTheme.colorScheme
+    val numerals = rememberDieNumerals(size)
+    val phase = if (shaken && salvo == null) rememberTremble() else null
+    val roll = remember(groups) { DieRoll(groups.sumOf { it.dice.size }) }
+    return { index, die ->
+        val rolled = die.rolled
+        if (salvo == null || rolled == null) {
+            Modifier.size(size).die(numerals, colors) { phase?.let { tremble(index, it.value) } ?: Blank }
+        } else {
+            Modifier.size(size).die(numerals, colors, rolled.hits, rolled.rerolled) {
+                roll.pose(index, rolled.face, tumble.time(salvo))
             }
         }
     }
@@ -177,15 +272,15 @@ private val Blank = DiePose(face = null, landed = false)
 private fun rememberTremble(): State<Float> =
     rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(1000, easing = LinearEasing)))
 
-/** The hits among the dice that have landed. */
+/** How many of the dice of [salvo] that have landed hit. */
 @Composable
-private fun Hits(groups: List<DieGroup>, salvo: Salvo, tumble: Tumble) {
-    val hits by remember(groups, salvo, tumble) {
-        val order = groups.flatMap { it.dice }.mapNotNull { it.rolled }
+internal fun hitsSoFar(salvo: Salvo, tumble: Tumble): Int {
+    val hits by remember(salvo, tumble) {
+        val order = grouped(salvo.dice.map { Die(it.card, it.needs, it) }).flatMap { it.dice }.mapNotNull { it.rolled }
         val roll = DieRoll(order.size)
         derivedStateOf { order.take(roll.landed(tumble.time(salvo))).count { it.hits } }
     }
-    Text(if (tumble.lies(salvo)) hits(hits) else counted(hits), style = MaterialTheme.typography.headlineLarge)
+    return hits
 }
 
 private class Die(val card: UnitProfile, val needs: Int, val rolled: RolledDie?)
