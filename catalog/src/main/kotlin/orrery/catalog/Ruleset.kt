@@ -119,10 +119,8 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
         val factions = factionIds()
         val byId = catalog.technologies.associateBy { it.id }
         return catalog.technologies.filter {
-            val next = it.supersededBy?.let { id -> byId[id]?.box }
-            // I.I.H.Q. became a breakthrough, so it names no successor box of its own.
-            val successor = if (it.movedToBreakthroughId != null) Box.ThundersEdge else next
-            inPrint(it.current, it.box, successor) && inGame(it.factionId, factions)
+            inPrint(it.current, it.box, it.supersededBy?.let { next -> byId[next]?.box }) &&
+                inGame(it.factionId, factions)
         }
     }
 
@@ -144,8 +142,6 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
         val reprinted = boxed.filter { it.box == Box.ThundersEdge }.map { it.name }.toSet()
         return boxed.filter { it.box == Box.ThundersEdge || it.name !in reprinted }
     }
-
-    fun systems(): List<SystemTile> = catalog.systems.filter { has(it.box) }
 
     fun agendas(): List<Agenda> =
         catalog.agendas.filter { it.current && has(it.box) && !(config.pok && it.removedWithPok) }

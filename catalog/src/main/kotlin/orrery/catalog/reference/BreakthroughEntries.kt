@@ -5,7 +5,7 @@ import orrery.catalog.Catalog
 import orrery.catalog.TechSpecialty
 
 internal fun Catalog.breakthroughEntries(): List<Entry> = breakthroughs.map { card ->
-    val faction = factionName(card)
+    val faction = ownerName(card.factionId)
     Entry(
         kind = EntryKind.Breakthrough,
         id = card.id.value,
@@ -23,16 +23,7 @@ internal fun Catalog.breakthroughEntries(): List<Entry> = breakthroughs.map { ca
     )
 }
 
-/** The Keleres card belongs to no single faction item: its name is what the variants' names share. */
-private fun Catalog.factionName(card: Breakthrough): String = factions.firstOrNull { it.id == card.factionId }?.name
-    ?: variantNames(card).first().substringBefore(" - ")
-
-private fun Catalog.variantNames(card: Breakthrough): List<String> = card.factionIds.map { id ->
-    factions.first {
-        it.id ==
-            id
-    }.name
-}
+private fun Catalog.variantNames(card: Breakthrough): List<String> = card.factionIds.map(::ownerName)
 
 private fun Catalog.otherFace(card: Breakthrough): String? {
     val id = card.flipsTo ?: card.flipsFrom ?: return null

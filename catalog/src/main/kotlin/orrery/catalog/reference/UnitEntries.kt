@@ -39,11 +39,7 @@ private fun Catalog.unitEntry(unit: UnitProfile) = Entry(
 /** Lower case for use inside a subtitle, except for an abbreviation. */
 private fun String.replaceFirstWord() = if (this == "PDS") this else lowercase()
 
-private fun Catalog.unitOwner(id: FactionId): String = when (id.value) {
-    "keleres" -> "The Council Keleres"
-    "neutral" -> "Neutral"
-    else -> factions.first { it.id == id }.name
-}
+private fun Catalog.unitOwner(id: FactionId): String = if (id.value == "neutral") "Neutral" else ownerName(id)
 
 private fun Catalog.ownerLine(id: FactionId?) = when (id?.value) {
     null -> "Generic unit, used unless a faction has its own"

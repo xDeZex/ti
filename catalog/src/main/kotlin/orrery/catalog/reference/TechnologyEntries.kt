@@ -1,7 +1,6 @@
 package orrery.catalog.reference
 
 import orrery.catalog.Catalog
-import orrery.catalog.FactionId
 import orrery.catalog.Prerequisites
 import orrery.catalog.TechColor
 import orrery.catalog.Technology
@@ -15,7 +14,7 @@ private fun Catalog.technologyEntry(tech: Technology) = Entry(
     subtitle =
         listOfNotNull(
             kindLabel(tech.color),
-            tech.factionId?.let(::techOwner),
+            tech.factionId?.let(::ownerName),
             if (tech.current) null else "earlier printing (${tech.box.label})",
         ).joinToString(", "),
     box = tech.box,
@@ -24,14 +23,11 @@ private fun Catalog.technologyEntry(tech: Technology) = Entry(
             Section(null, listOf(tech.summary)),
             Section("Colour", listOf(colourLine(tech.color))),
             Section("Prerequisites", listOf(prerequisiteLine(tech.prerequisites))),
-            Section("Faction", listOf(tech.factionId?.let(::techOwner) ?: "Any faction can research it")),
+            Section("Faction", listOf(tech.factionId?.let(::ownerName) ?: "Any faction can research it")),
             Section("Related", relatedLines(tech)),
         ).filter { it.lines.isNotEmpty() },
     older = !tech.current,
 )
-
-private fun Catalog.techOwner(id: FactionId): String =
-    if (id.value == "keleres") "The Council Keleres" else factions.first { it.id == id }.name
 
 private fun kindLabel(color: TechColor) = when (color) {
     TechColor.Blue -> "Blue technology"
@@ -75,7 +71,7 @@ private fun Catalog.relatedLines(tech: Technology): List<String> {
         }
         tech.flipSideId?.let {
             val other = byId.getValue(it)
-            val owner = other.factionId?.let { faction -> " (${techOwner(faction)})" }.orEmpty()
+            val owner = other.factionId?.let { faction -> " (${ownerName(faction)})" }.orEmpty()
             add("Other side of the card: ${other.name}$owner")
         }
         if (!tech.researchable) add("Cannot be researched: reached only by flipping the card")

@@ -52,18 +52,6 @@ enum class LawPlacement {
 }
 
 @Serializable
-enum class AgendaLimit {
-    @SerialName("fleet_pool")
-    FleetPool,
-
-    @SerialName("action_card_hand")
-    ActionCardHand,
-
-    @SerialName("pds_per_planet")
-    PdsPerPlanet,
-}
-
-@Serializable
 enum class AgendaRedraw {
     @SerialName("no_laws_in_play")
     NoLawsInPlay,
@@ -100,7 +88,6 @@ data class Agenda(
     val lawPlacement: LawPlacement? = null,
     val planetTrait: PlanetTrait? = null,
     val planetExcludes: List<PlanetExclusion> = emptyList(),
-    val changesLimit: AgendaLimit? = null,
     val redrawIf: AgendaRedraw? = null,
     val supersededBy: AgendaId? = null,
     val vpSourceId: VpSourceId? = null,

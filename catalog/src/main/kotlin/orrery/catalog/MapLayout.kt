@@ -23,15 +23,14 @@ data class MapLayout(
     val seats: List<Place>,
 ) {
     /**
-     * One hex, in cube coordinates. [ringIndex] counts clockwise from the top of the ring. [neighbours] holds six
-     * entries in the order N, NE, SE, S, SW, NW, null where the board ends. [seat] is set on home positions only.
+     * One hex, in cube coordinates. [neighbours] holds six entries in the order N, NE, SE, S, SW, NW, null where the
+     * board ends. [seat] is set on home positions only.
      */
     @Serializable
     data class Position(
         val mapIndex: Int,
         val id: MapPositionId,
         val ring: Int,
-        val ringIndex: Int,
         val q: Int,
         val r: Int,
         val s: Int,

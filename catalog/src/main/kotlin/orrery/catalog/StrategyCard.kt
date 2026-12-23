@@ -1,5 +1,6 @@
 package orrery.catalog
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -16,7 +17,7 @@ data class StrategyCard(
     val id: StrategyCardId,
     val name: String,
     val initiative: Int,
-    val set: String,
+    @SerialName("set") val box: Box,
     val current: Boolean,
     val primary: List<String> = emptyList(),
     val secondary: List<String> = emptyList(),
@@ -24,21 +25,12 @@ data class StrategyCard(
     val confidence: String = "",
     val replaces: StrategyCardId? = null,
     val supersededBy: StrategyCardId? = null,
-    val alsoUsedBy: String? = null,
 ) {
     /** Whoever plays it hands on the speaker token. */
     val movesSpeaker: Boolean get() = id == POLITICS
 
     /** Whoever plays it scores there and then, not in the status phase. */
     val scoresPoints: Boolean get() = id == IMPERIAL
-
-    val box: Box
-        get() = when (set) {
-            "base" -> Box.Base
-            "codex1" -> Box.Codex1
-            "thunders-edge" -> Box.ThundersEdge
-            else -> error("strategy card ${id.value}: unknown set $set")
-        }
 }
 
 private val POLITICS = StrategyCardId("politics")

@@ -46,14 +46,6 @@ enum class TechVersion {
     Codex3,
 }
 
-/** Where an id comes from when it is not the community data's. */
-@Serializable
-enum class TechIdSource {
-    /** An old printing whose id was invented for this catalog. */
-    @SerialName("local")
-    Local,
-}
-
 /**
  * [factionId] is null for technologies everyone can research; the three Keleres variants share `keleres`.
  * [current] is false for a printing that a later box replaced.
@@ -76,7 +68,6 @@ data class Technology(
     val unitUpgradeOf: TechId? = null,
     /** The other face of a double-sided card. */
     val flipSideId: TechId? = null,
-    val idSource: TechIdSource? = null,
     val movedToBreakthroughId: BreakthroughId? = null,
     /** False for a face that is only reached by flipping the card. */
     val researchable: Boolean = true,

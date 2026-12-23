@@ -70,11 +70,7 @@ enum class Wormhole {
     Epsilon,
 }
 
-/**
- * What a system tile shows. Tokens added during play are game state, not listed here.
- *
- * [physicalTile] is set where one piece of cardboard is split into several entries.
- */
+/** What a system tile shows. Tokens added during play are game state, not listed here. */
 @Serializable
 data class SystemTile(
     val tileId: TileId,
@@ -84,7 +80,5 @@ data class SystemTile(
     val wormholes: List<Wormhole>,
     @SerialName("expansion") val box: Box,
     val factionHome: FactionId? = null,
-    val physicalTile: TileId? = null,
-    val egress: Boolean = false,
     val note: String? = null,
 )
