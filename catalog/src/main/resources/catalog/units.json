@@ -292,6 +292,7 @@
    },
    "reinforcementLimit": 5,
    "special": "Cannot be destroyed by Direct Hit.",
+   "immuneToDirectHit": true,
    "current": true
   },
   {
@@ -1291,6 +1292,7 @@
    },
    "reinforcementLimit": 5,
    "special": "Cannot be destroyed by Direct Hit.",
+   "immuneToDirectHit": true,
    "current": true
   },
   {
@@ -2361,6 +2363,7 @@
    },
    "reinforcementLimit": 5,
    "special": "Direct Hit cannot target it. Once a space round ends it may be sacrificed, taking as many as 2 ships with it.",
+   "immuneToDirectHit": true,
    "current": true
   },
   {

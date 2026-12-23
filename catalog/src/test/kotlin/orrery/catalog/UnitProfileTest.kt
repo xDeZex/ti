@@ -94,4 +94,10 @@ class UnitProfileTest {
             assertEquals(tech.id, byId.getValue(unit).techId, tech.id.value)
         }
     }
+
+    @Test
+    fun `every upgraded dreadnought is immune to Direct Hit and nothing else is`() {
+        val upgraded = units.filter { it.type == UnitType.Dreadnought && it.upgradesFrom != null }
+        assertEquals(upgraded, units.filter { it.immuneToDirectHit })
+    }
 }

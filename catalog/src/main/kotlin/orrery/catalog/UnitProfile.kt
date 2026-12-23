@@ -126,6 +126,8 @@ data class UnitProfile(
     val reinforcementLimitNote: String? = null,
     /** What the numbers do not say, in our words; empty for none. */
     val special: String,
+    /** Direct Hit cannot destroy it. */
+    val immuneToDirectHit: Boolean = false,
     val supersededBy: UnitId? = null,
     val form: UnitForm? = null,
     val current: Boolean,
