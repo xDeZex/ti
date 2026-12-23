@@ -21,7 +21,7 @@ Out, and not prepared for: joined phones, guest web pages or any network play (i
 |---|---|---|---|
 | `:catalog` | JVM | Typed game facts, the JSON data files, `Ruleset` | |
 | `:game` | JVM | Log, events, state, reducers, queries, commands, advice | `:catalog` |
-| `:combat` | JVM | Odds engine | `:catalog` |
+| `:combat` | JVM | Odds engine, and battles played step by step | `:catalog` |
 | `:galaxy` | JVM | Hex map, map strings, draft | `:catalog` |
 | `:store` | JVM | Game files, settings, export and import, statistics over files | `:game` |
 | `:testkit` | JVM, tests only | Game scripts, seeded generators, fakes | `:game`, `:store` |

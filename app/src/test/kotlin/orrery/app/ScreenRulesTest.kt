@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -149,6 +150,7 @@ private fun sights(screen: Screen): List<Sight> = when (screen) {
     Screen.Galaxy -> maps().map { it.copy(lookedUp = true) } + drafts()
     Screen.Library -> reference(outside(screen)).map { it.copy(lookedUp = true) }
     Screen.Battle -> combat(outside(screen)).map { it.copy(lookedUp = true) }
+    Screen.Skirmish -> fight(outside(Screen.Battle))
     Screen.Now -> strategy() + turns() + secondaries() + status() + agenda() + ballots() + results() + overNow()
     Screen.Score -> score().map { it.copy(lookedUp = true) }
     Screen.Players -> players().map { it.copy(lookedUp = true) }
@@ -156,6 +158,7 @@ private fun sights(screen: Screen): List<Sight> = when (screen) {
     Screen.Seats -> seats()
     Screen.Table -> table()
     Screen.Combat -> combat(inGame(Screen.Combat)).map { it.copy(lookedUp = true) }
+    Screen.Fight -> fight(inGame(Screen.Combat))
     Screen.Reference -> reference(inGame(Screen.Reference)).map { it.copy(lookedUp = true) }
     Screen.Laws -> laws().map { it.copy(lookedUp = true) }
     Screen.Frontier -> expedition()
@@ -369,6 +372,45 @@ private fun combat(app: (Picker) -> AppState) = listOf(
     Sight("a faction to choose", app) { pressDescribed("Attacker faction") },
     Sight("on the ground", app) { press("Ground") },
 )
+
+/** From the odds to the battle: what is not saved cannot be started on. */
+private fun fight(odds: (Picker) -> AppState): List<Sight> {
+    fun at(name: String, then: ComposeContentTestRule.() -> Unit = {}) = Sight(name, odds) {
+        listOf("Attacker Fighter", "Attacker Dreadnought", "Defender Cruiser", "Defender Cruiser").forEach {
+            pressDescribed("More: $it")
+        }
+        press("Fight it out")
+        then()
+    }
+
+    fun ComposeContentTestRule.over() {
+        press("Fast")
+        fightToTheEnd()
+    }
+    return listOf(
+        at("ready to roll"),
+        at("one side has rolled") { press("Attacker rolls 2 dice") },
+        at("both have rolled") {
+            press("Attacker rolls 2 dice")
+            press("Defender rolls 2 dice")
+        },
+        at("ships chosen to be lost") {
+            press("Fast")
+            press("Fight round 1")
+            if (onAllNodesWithText("Suggest").fetchSemanticsNodes().isNotEmpty()) press("Suggest")
+        },
+        at("fast") { press("Fast") },
+        at("fast, a round fought") {
+            press("Fast")
+            press("Fight round 1")
+        },
+        at("over") { over() },
+        at("the acts of the bar") {
+            over()
+            if (onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty()) pressDescribed("More")
+        },
+    )
+}
 
 // Now, phase by phase.
 

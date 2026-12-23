@@ -18,3 +18,8 @@ The code uses these words.
 | Catalog | All game facts, loaded from data files |
 | Sheet | What the app tracks for one seat beyond turns and VP |
 | Panel | The part of the Now screen for one phase |
+| Fight | A space battle being played out, one step at a time; the screen calls it "Battle" |
+| Squad | The ships of one kind on one side of a fight, each with its own state |
+| Salvo | The dice one side rolled in one round |
+| Losses | Which ships their owner lets sustain a hit or be destroyed |
+| Course | Every state a fight has been through, so that a step can be taken back. Kept in memory only |

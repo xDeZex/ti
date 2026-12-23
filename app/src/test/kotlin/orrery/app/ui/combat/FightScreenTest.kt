@@ -1,0 +1,343 @@
+package orrery.app.ui.combat
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import orrery.app.PHONE
+import orrery.app.StillTheme
+import orrery.app.TABLET
+import orrery.app.assertNoBrass
+import orrery.app.described
+import orrery.app.fightToTheEnd
+import orrery.app.fromMore
+import orrery.app.tapAsShown
+import orrery.app.tapDescribed
+import orrery.catalog.UnitType
+import orrery.combat.Ending
+import orrery.combat.Fight
+import orrery.combat.FightStep
+import orrery.combat.Matchup
+import orrery.combat.Party
+import orrery.combat.ShipState
+import orrery.combat.Side
+import orrery.combat.fight
+import orrery.testkit.CATALOG
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = PHONE)
+class FightScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val fleets = Matchup(
+        attacker = Party(counts = mapOf(UnitType.Dreadnought to 2, UnitType.Cruiser to 2)),
+        defender = Party(counts = mapOf(UnitType.Cruiser to 3)),
+    )
+
+    private lateinit var fight: Fight
+    private var course by mutableStateOf<Course?>(null)
+    private var done = false
+
+    /** The battle of the first seed that is as [wanted]. */
+    private fun show(matchup: Matchup = fleets, wanted: (Fight) -> Boolean = { true }) {
+        fight = (0L..5_000L).firstNotNullOf { matchup.fight(CATALOG, it)?.takeIf(wanted) }
+        course = Course(fight)
+        compose.setContent {
+            StillTheme {
+                FightScreen(CATALOG, checkNotNull(course), {
+                    course = it
+                }, seed = { 99 }, onDone = { done = true }, onBack = {})
+            }
+        }
+    }
+
+    private val now get() = compose.runOnIdle { checkNotNull(course).now }
+
+    private fun Fight.rolled() = roll().roll()
+
+    /** With every hit taken as suggested. */
+    private fun Fight.foughtOut(): Fight = generateSequence(this) {
+        if (it.step is FightStep.Roll) it.roll() else it.take(it.suggestion())
+    }.first { it.ending != null }
+
+    private fun gone(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
+
+    private fun announce(who: String) = compose.onNode(hasText(who) and isSelectable()).performScrollTo().performClick()
+
+    /** Once everything has come to rest. */
+    private fun stopClock() {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+    }
+
+    /** Lets [millis] go by. */
+    private fun after(millis: Long) = compose.mainClock.advanceTimeBy(millis)
+
+    private fun ship(name: String) = compose.described(name)
+
+    private fun becomes(state: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)
+
+    private fun Fight.states(type: UnitType) = attacker.first { it.card.type == type }.ships.map { it.state }
+
+    @Test
+    fun `nothing is chosen for the owner, who may lose a cruiser rather than sustain`() {
+        show { it.rolled().step == FightStep.TakeHits(Side.Attacker, 2) }
+        compose.tapAsShown("Attacker rolls 4 dice")
+        compose.tapAsShown("Defender rolls 3 dice")
+
+        compose.onNodeWithText("Attacker: 2 hits to place").assertIsDisplayed()
+        compose.onNodeWithText("Take 2 hits").assertIsNotEnabled()
+        ship("Attacker Dreadnought I 1").assert(becomes("whole"))
+        compose.tapDescribed("Attacker Dreadnought I 2")
+        compose.onNodeWithText("Attacker: 1 hit to place").assertIsDisplayed()
+        compose.onNodeWithText("Take 2 hits").assertIsNotEnabled()
+        compose.tapDescribed("Attacker Cruiser I 1")
+        ship("Attacker Cruiser I 1").assert(becomes("lost"))
+        ship("Attacker Cruiser I 2").assertIsNotEnabled()
+        compose.tapAsShown("Take 2 hits")
+
+        assertEquals(listOf(ShipState.Whole, ShipState.Damaged), now.states(UnitType.Dreadnought))
+        assertEquals(listOf(ShipState.Lost, ShipState.Whole), now.states(UnitType.Cruiser))
+    }
+
+    @Test
+    fun `a ship stays, sustains, is lost for both hits, and stays again`() {
+        show { it.rolled().step == FightStep.TakeHits(Side.Attacker, 2) }
+        course = Course(fight.rolled())
+        val name = "Attacker Dreadnought I 1"
+        for ((state, left) in listOf(
+            "sustains" to "1 hit to place",
+            "lost" to "all hits placed",
+            "whole" to "2 hits",
+        )) {
+            compose.tapDescribed(name)
+            ship(name).assert(becomes(state))
+            compose.onNodeWithText("Attacker: $left", substring = true).assertIsDisplayed()
+        }
+        // With one hit left it cannot be lost as well.
+        compose.tapDescribed("Attacker Cruiser I 1")
+        compose.tapDescribed(name)
+        compose.tapDescribed(name)
+        ship(name).assert(becomes("whole"))
+    }
+
+    @Test
+    fun `a damaged ship is lost with one hit`() {
+        show { it.rolled().step == FightStep.TakeHits(Side.Attacker, 1) }
+        val hurt = fight.attacker.map { squad ->
+            squad.copy(ships = squad.ships.map { it.copy(state = ShipState.Damaged) })
+        }
+        course = Course(fight.copy(attacker = hurt).rolled())
+        ship("Attacker Dreadnought I 1").assert(becomes("damaged")).performClick().assert(becomes("lost"))
+        compose.onNodeWithText("Take 1 hit").assertIsEnabled()
+    }
+
+    @Test
+    fun `a suggestion is made when asked for, and waits to be taken`() {
+        show { it.rolled().step == FightStep.TakeHits(Side.Attacker, 2) }
+        course = Course(fight.rolled())
+        compose.tapAsShown("Suggest")
+        ship("Attacker Dreadnought I 1").assert(becomes("sustains"))
+        assertEquals(fight.rolled(), now)
+        compose.tapAsShown("Take 2 hits")
+        assertEquals(listOf(ShipState.Damaged, ShipState.Damaged), now.states(UnitType.Dreadnought))
+    }
+
+    @Test
+    fun `hits that take all there is are placed already`() {
+        val one = Party(counts = mapOf(UnitType.Cruiser to 1))
+        show(Matchup(attacker = one, defender = one)) { it.rolled().step == FightStep.TakeHits(Side.Attacker, 1) }
+        course = Course(fight.rolled())
+        gone("Suggest")
+        ship("Attacker Cruiser I 1").assert(becomes("lost"))
+        assertEquals(fight.rolled(), now)
+        compose.onNodeWithText("Take 1 hit").assertIsEnabled()
+    }
+
+    @Test
+    fun `while the dice tumble there is no brass, and a tap shows them all`() {
+        show()
+        stopClock()
+        compose.tapAsShown("Attacker rolls 4 dice")
+        after(400)
+        compose.assertNoBrass()
+        gone("Defender rolls")
+
+        compose.tapAsShown("Show all")
+        after(400)
+        compose.onNodeWithText("Defender rolls 3 dice").assertIsDisplayed()
+    }
+
+    @Test
+    fun `nothing gives away that nobody hits before the dice lie, and then they stay for the next round`() {
+        show { it.rolled().round == 2 }
+        compose.tapAsShown("Attacker rolls 4 dice")
+        stopClock()
+        compose.tapAsShown("Defender rolls 3 dice")
+        after(400)
+        assertEquals(2, checkNotNull(course).now.round)
+        compose.onNodeWithText("Round 1").assertIsDisplayed()
+        gone("Round 2")
+        gone("from round")
+        compose.assertNoBrass()
+
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Round 2").assertIsDisplayed()
+        compose.onAllNodesWithText("from round 1").assertCountEquals(2)
+        compose.onNodeWithContentDescription("No hits", substring = true).assertExists()
+        compose.tapAsShown("Attacker rolls 4 dice")
+        gone("from round")
+    }
+
+    @Test
+    fun `nothing gives away the end before the dice lie`() {
+        show { it.announce(Side.Defender).rolled().ending == Ending.Retreated(Side.Defender) }
+        announce("Defender")
+        compose.tapAsShown("Attacker rolls 4 dice")
+        compose.onNodeWithText("Defender retreats after it").assertIsDisplayed()
+        gone("Retreat after this round")
+        stopClock()
+        compose.tapAsShown("Defender rolls 3 dice")
+        after(400)
+        gone("Done")
+        compose.onNodeWithText("Round 1").assertIsDisplayed()
+
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Defender retreats").assertIsDisplayed()
+        compose.tapAsShown("Done")
+        assertEquals(true, done)
+    }
+
+    @Test
+    fun `whoever retreats can be changed until the roll`() {
+        show()
+        announce("Defender")
+        assertEquals(Side.Defender, now.retreating)
+        announce("Attacker")
+        assertEquals(Side.Attacker, now.retreating)
+        announce("Nobody")
+        assertEquals(null, now.retreating)
+    }
+
+    @Test
+    fun `holding the button shakes the dice, and letting go rolls them`() {
+        show { it.rolled().round == 2 }
+        val button = compose.onNode(hasText("Attacker rolls 4 dice"))
+        button.performTouchInput { down(center) }
+        assertEquals(fight, now)
+        button.performTouchInput { up() }
+        assertEquals(fight.roll(), now)
+        compose.tapAsShown("Defender rolls 3 dice")
+
+        // The dice of round 1 are taken up again, and lie nowhere until these are thrown.
+        stopClock()
+        compose.onNode(hasText("Attacker rolls 4 dice")).performTouchInput { down(center) }
+        after(300)
+        gone("from round")
+        compose.onNodeWithContentDescription("To roll", substring = true).assertExists()
+        compose.onNode(hasText("Attacker rolls 4 dice")).performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        assertEquals(fight.rolled().roll(), now)
+    }
+
+    @Test
+    fun `fast shows the hits of a round and no dice`() {
+        show { it.rolled().step is FightStep.TakeHits }
+        compose.tapAsShown("Fast")
+        compose.onNodeWithContentDescription("Attacker: not rolled yet").assertIsDisplayed()
+        compose.tapAsShown("Fight round 1")
+
+        assertEquals(fight.rolled(), now)
+        val hits = checkNotNull(now.salvo(Side.Attacker)).hits
+        compose.onNodeWithContentDescription("Attacker: $hits hit", substring = true).assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("Cruiser: ", substring = true).assertCountEquals(0)
+        // Nobody loses a ship without saying which, in Fast either.
+        compose.onNode(hasText("Take ", substring = true) and hasClickAction()).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `to the end, and again with other dice`() {
+        show { it.foughtOut().ending == Ending.Won(Side.Attacker) }
+        compose.tapAsShown("Fast")
+        compose.fightToTheEnd()
+        compose.onNodeWithText("Attacker wins").assertIsDisplayed()
+        compose.onNodeWithText("Attacker keeps", substring = true).assertIsDisplayed()
+
+        compose.tapAsShown("Fight again")
+        assertEquals(fight.copy(seed = 99), now)
+        compose.fromMore("Step back")
+        compose.onNodeWithText("Attacker wins").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a step back leads to the same roll again, and the older dice lie still`() {
+        show { it.rolled().round == 2 }
+        compose.tapAsShown("Attacker rolls 4 dice")
+        compose.tapAsShown("Defender rolls 3 dice")
+        compose.tapAsShown("Attacker rolls 4 dice")
+        val rolled = now
+
+        stopClock()
+        compose.onNodeWithContentDescription("More").performClick()
+        after(500)
+        compose.tapAsShown("Step back")
+        after(500)
+        compose.onAllNodesWithText("from round 1").assertCountEquals(2)
+        compose.onNodeWithText("Attacker rolls 4 dice").assertIsDisplayed()
+
+        compose.mainClock.autoAdvance = true
+        compose.tapAsShown("Attacker rolls 4 dice")
+        assertEquals(rolled, now)
+    }
+
+    @Test
+    fun `start over is a new battle, and can be taken back`() {
+        show()
+        compose.tapAsShown("Attacker rolls 4 dice")
+        val before = now
+        compose.fromMore("Start over")
+        assertEquals(1, now.round)
+        assertNotEquals(before, now)
+        compose.fromMore("Step back")
+        assertEquals(before, now)
+    }
+
+    @Test
+    fun `what is left out is said`() {
+        show(fleets.copy(rounds = 2, attacker = Party(counts = mapOf(UnitType.Destroyer to 1))))
+        compose.onNodeWithText("Not played: Anti-fighter barrage, Stop after round 2").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `a tablet has the dice of both sides open`() {
+        show()
+        compose.onNodeWithContentDescription("To roll: 2 Dreadnought 5+, 2 Cruiser 7+").assertIsDisplayed()
+        compose.onNodeWithContentDescription("To roll: 3 Cruiser 7+").assertIsDisplayed()
+    }
+}

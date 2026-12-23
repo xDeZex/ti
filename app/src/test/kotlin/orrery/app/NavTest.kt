@@ -200,6 +200,61 @@ class NavTest {
         compose.runOnIdle { assertEquals(Screen.Tools, app.navigator.current) }
     }
 
+    /** One cruiser on each side, from the odds that are on the screen. */
+    private fun intoBattle() {
+        compose.tapDescribed("More: Attacker Cruiser")
+        compose.tapDescribed("More: Defender Cruiser")
+        compose.tapAsShown("Fight it out")
+        compose.onNodeWithText("Battle").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a battle leads back to the odds and goes on from there, until it is done`() {
+        show()
+        compose.tap("Combat odds")
+        intoBattle()
+        compose.onNodeWithText("Attacker rolls 1 die").performClick()
+
+        compose.back()
+        compose.onNodeWithText("Continue the battle").performClick()
+        compose.onNodeWithText("Defender rolls 1 die").assertIsDisplayed()
+
+        compose.tapAsShown("Fast")
+        compose.fightToTheEnd()
+        compose.tapAsShown("Done")
+        compose.runOnIdle { assertEquals(Screen.Battle, app.navigator.current) }
+        compose.onNodeWithText("Fight it out").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a battle in a game stands over its odds, and says round and phase`() {
+        app = device.start(game(seats = 3), Screen.Combat)
+        show()
+        intoBattle()
+        compose.runOnIdle { assertEquals(Screen.Fight, app.navigator.current) }
+        sees("Round 1 · Action")
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.runOnIdle { assertEquals(Screen.Combat, app.navigator.current) }
+        compose.onNodeWithText("Continue the battle").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a battle is not saved, so a restart in one leads to the odds`() {
+        app = device.start(game(seats = 3), Screen.Combat)
+        show()
+        intoBattle()
+        restart()
+        compose.runOnIdle { assertEquals(Screen.Combat, app.navigator.current) }
+
+        app.navigator.home()
+        app.navigator.open(Screen.Battle)
+        compose.waitForIdle()
+        intoBattle()
+        restart()
+        compose.runOnIdle { assertEquals(Screen.Battle, app.navigator.current) }
+    }
+
     @Test
     fun `a tap on the destination that is shown returns to its top`() {
         app = device.start(game(seats = 3), Screen.Players)

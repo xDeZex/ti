@@ -1,0 +1,90 @@
+package orrery.app.ui.combat
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.LocalLow
+import orrery.app.ui.design.dim
+import orrery.combat.Fight
+import orrery.combat.Salvo
+import orrery.combat.Side
+
+/** More dice than this take three lines or more of a phone. */
+private const val MANY = 12
+
+/**
+ * The dice of both sides. A phone has no height for the dice of both and the ships as well, so there only those thrown
+ * last lie open, or those in the hand; the other side has a line. While hits are [taking] their toll, dice that would
+ * hide the ships have one too.
+ *
+ * @param shaken the side whose dice are in the hand
+ * @param round what the table calls the present; older dice say when they were thrown
+ * @param highest what the dice of one side may take of the height; beyond it they scroll
+ */
+@Composable
+internal fun Lanes(
+    fight: Fight,
+    salvos: Map<Side, Salvo?>,
+    tumbles: Map<Side, Tumble>,
+    shaken: Side?,
+    round: Int,
+    taking: Boolean,
+    highest: Dp,
+) {
+    val open = when {
+        LocalExpanded.current -> Side.entries
+
+        else -> listOf(shaken ?: Side.entries.lastOrNull { salvos.getValue(it) != null } ?: Side.Attacker)
+            .filterNot { taking && (LocalLow.current || (salvos.getValue(it)?.dice.orEmpty().size > MANY)) }
+    }
+    BothSides(gap = 8.dp) { side, modifier ->
+        val salvo = salvos.getValue(side)
+        val tumble = tumbles.getValue(side)
+        val waiting = fight.dice(side)
+        Surface(
+            modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+                val result = if (salvo == null) dice(waiting.size) else hitsText(salvo.hits).takeIf { tumble.settled }
+                Title(side, salvo?.round.takeIf { it != round }, result.takeIf { side !in open })
+                if (side in open) {
+                    val scroll = rememberScrollState()
+                    // The hits stand below the dice.
+                    LaunchedEffect(tumble.settled, salvo) { if (tumble.settled) scroll.scrollTo(scroll.maxValue) }
+                    Box(Modifier.heightIn(max = highest).verticalScroll(scroll)) {
+                        DiceLane(waiting, salvo, tumble, shaken == side)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Title(side: Side, from: Int?, result: String?) =
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val type = MaterialTheme.typography
+        Text(side.label, Modifier.weight(1f), style = type.titleMedium)
+        if (from != null) {
+            Text("from round $from", color = MaterialTheme.colorScheme.dim, style = type.bodyMedium)
+        }
+        if (result != null) Text(result, style = type.titleLarge)
+    }

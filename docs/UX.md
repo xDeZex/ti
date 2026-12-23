@@ -44,6 +44,10 @@ The brass button on every screen:
 | Agenda, vote again called for | Vote again on <law> | |
 | Ballot, incomplete | none, "Cast" disabled in its place | "Choose an outcome" / "Enter the votes" |
 | Ballot, complete | Cast | |
+| Battle, a side to roll | <Side> rolls N dice; in Fast, Fight round N | "Hold the button to shake the dice" |
+| Battle, dice tumbling | none | "Attacker rolls" |
+| Battle, hits to take | Take N hits, disabled until each is placed | "Attacker: 2 hits to place" |
+| Battle, over | Done | |
 | Vote result, clear | Record <outcome> | |
 | Vote result, tie | none | "Tie: Anna, the speaker, decides" |
 | Agendas done | Start round N | |
@@ -111,7 +115,7 @@ Tests are in `app/src/test`, pictures in `app/src/test/screens`. `ScreenRulesTes
 | Rule | Test | Picture |
 |---|---|---|
 | R1 | `ScreenRulesTest` | |
-| R2 | `AgendaScreenTest`: no brass while nothing is found; a tie waits for the speaker, with nothing in the dock. `NowScreenTest`: with the speaker named, everyone's done is the next thing | `secondaries-tablet`, `agenda-elect-phone` |
+| R2 | `AgendaScreenTest`: no brass while nothing is found; a tie waits for the speaker, with nothing in the dock. `FightScreenTest`: while the dice tumble there is no brass; nothing is chosen for the owner. `NowScreenTest`: with the speaker named, everyone's done is the next thing | `secondaries-tablet`, `agenda-elect-phone` |
 | R3 | `NowScreenTest`: the action phase can start with picks to come, at the end of the screen | `advice-phone` |
 | R4 | `ScreenRulesTest` (brass does not scroll, but on Home) | `now-phone`, `now-tablet`, `table-flat-6-tablet`, `home-tablet` |
 | R5 | `StatusPanelTest`: finishing leads to the next round; finishing leads to the agenda once the custodians are gone | |
@@ -122,7 +126,7 @@ Tests are in `app/src/test`, pictures in `app/src/test/screens`. `ScreenRulesTes
 | R10 | `tools/ci/arch.sh` | |
 | R11 | `NowScreenTest`: an answered row stays as it was, shows its answer and takes no tap. `StatusPanelTest`: a done step says so and cannot be tapped | `design-rows-phone-day` ("This only informs") |
 | R12 | `PlayersScreenTest`: a tap on a technology's name removes nothing, its menu does, and that can be undone. `LedgerTest`: a revealed objective is removed only in edit mode | |
-| R13 | `DraftScreenTest`: a changed setting and start draft drops the picks, which undo brings back | |
+| R13 | `DraftScreenTest`: a changed setting and start draft drops the picks, which undo brings back. `FightScreenTest`: start over is a new battle, and can be taken back | |
 | R14 | | `design-rows-tablet`, `design-rows-phone-day`, `design-choices-phone` |
 | R15 | `ScreenRulesTest` | |
 | R16 | | `design-rows-phone-day`, `design-rows-tablet` |
@@ -172,6 +176,7 @@ Home ─ Continue ────────────────────�
 | Players | Each player's sheet | destination; a row in the turn order | same; back to the list | StageBar; the glyph and name stay in the sheet's header |
 | Tools | Everything looked up or rarely done | destination | a row | StageBar |
 | Combat, Reference | Look-ups | Now's bar; Tools | back returns to the screen they came from | TopBar with round and phase |
+| Battle | A space battle rolled out by the two who fight it, on one device | "Fight it out" in the result of Combat | Done; back keeps the battle for "Continue the battle" | TopBar, in a game with round and phase; the battle's own round above the dice |
 | Table view | Now for the middle of the table | Now's bar; Tools | "Leave table view", back | StageBar in Stand, round and phase in Flat's middle |
 
 Rules of movement:
@@ -215,4 +220,9 @@ What a picture does not tell:
 - **Players on a tablet:** the list shows every seat's goods, technologies and planet totals beside one sheet, so a trade can be judged without two sheets side by side.
 - **Flat:** the active tile holds everything that player can do. The middle holds nothing of the player's.
 - **Combat:** the sides are asked before the units, and the result is in view at every scroll position.
+- **Combat, the way to a battle** stands in the result: the odds and playing it out are two answers to the same question. On a phone on its side it is beside the odds, so that the sides still show below.
+- **Battle, whose loss:** which ships are lost is a decision of play. The app chooses nothing, in Fast either; "Suggest" fills in an answer and still waits for the brass. Only where the hits take everything that side has is it filled in from the start.
+- **Battle, the dice:** a phone has the dice of one side open, those thrown last, and one line for the other; both sides' dice and the ships do not fit. More than a dozen dice close while hits are placed. Dice lie until the next roll and say "from round 1" once the round has moved on.
+- **Battle, the suspense:** while dice tumble nothing gives the outcome away: no hit count, no next round, no ending, no brass. "Show all" stands where the brass was.
+- **Battle, a step back** gives the same dice again, so it corrects a slip and never buys a better roll. "Start over" and "Fight again" can be stepped back from as well (R13).
 - **Timeline:** an act is one row and opens in place for "Rewind to here", so that more acts fit on the screen. The rewind says how many acts it takes back.

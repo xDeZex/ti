@@ -34,6 +34,7 @@ import orrery.combat.Battlefield
 import orrery.combat.Matchup
 import orrery.combat.Odds
 import orrery.combat.Side
+import orrery.combat.fight
 import orrery.game.log.GameState
 
 /** One calculation at a time. One that is overtaken before it starts never runs. */
@@ -45,7 +46,8 @@ private val PaneWidth = 640.dp
 /**
  * The odds stay in view; the sides, their units and what modifies them scroll. Outside a game [onBack] leads away
  * from a bar of its own. In a game the frame has that bar.
- * With a [game], a side can be given to one of its seats.
+ * With a [game], a side can be given to one of its seats. Where the two can fight it out in space, [onFight] leads there;
+ * [round] is how far a battle between them has come.
  */
 @Composable
 fun CombatScreen(
@@ -54,6 +56,8 @@ fun CombatScreen(
     onChange: (Matchup) -> Unit,
     onBack: (() -> Unit)? = null,
     game: GameState? = null,
+    round: Int? = null,
+    onFight: () -> Unit = {},
 ) {
     // The fleets as they were before "Clear", until the next change.
     var cleared by remember { mutableStateOf<Matchup?>(null) }
@@ -71,14 +75,18 @@ fun CombatScreen(
     val odds by produceState<Odds?>(null, catalog, matchup) {
         value = withContext(oneAtATime) { matchup.odds(catalog) }
     }
+    val canFight = remember(catalog, matchup) { matchup.fight(catalog, seed = 0) != null }
+    val result = @Composable {
+        Result(odds, matchup.rounds, if (canFight) ({ FightRow(round, onFight) }) else null)
+    }
     if (onBack == null) {
         ActsInBar(acts)
-        Fight(catalog, matchup, odds, change, game)
+        Sides(catalog, matchup, result, change, game)
     } else {
         Window {
             Column(Modifier.safeDrawingPadding()) {
                 TopBar("Combat odds", onBack, actions = acts)
-                Fight(catalog, matchup, odds, change, game)
+                Sides(catalog, matchup, result, change, game)
             }
         }
     }
@@ -86,7 +94,13 @@ fun CombatScreen(
 
 /** The screen under its bar. */
 @Composable
-private fun Fight(catalog: Catalog, matchup: Matchup, odds: Odds?, onChange: (Matchup) -> Unit, game: GameState?) {
+private fun Sides(
+    catalog: Catalog,
+    matchup: Matchup,
+    result: @Composable () -> Unit,
+    onChange: (Matchup) -> Unit,
+    game: GameState?,
+) {
     if (LocalExpanded.current) {
         Row(
             Modifier.fillMaxSize().padding(horizontal = sideMargin()),
@@ -104,7 +118,7 @@ private fun Fight(catalog: Catalog, matchup: Matchup, odds: Odds?, onChange: (Ma
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight().padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.widthIn(max = PaneWidth)) { Result(odds, matchup.rounds) }
+                Box(Modifier.widthIn(max = PaneWidth)) { result() }
                 Scrolling {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                         Side.entries.forEach {
@@ -119,7 +133,7 @@ private fun Fight(catalog: Catalog, matchup: Matchup, odds: Odds?, onChange: (Ma
     } else {
         Column(Modifier.fillMaxSize().padding(horizontal = sideMargin()), Arrangement.spacedBy(8.dp)) {
             Field(matchup, onChange)
-            Result(odds, matchup.rounds)
+            result()
             Scrolling {
                 Side.entries.forEach { SideSection(catalog, matchup, it, onChange, game) }
                 Fleets(catalog, matchup, onChange)

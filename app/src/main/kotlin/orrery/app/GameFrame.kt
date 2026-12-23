@@ -119,6 +119,7 @@ private fun lookUps(onOpen: (Screen.InGame) -> Unit) = listOf(
 /** Null for a destination, and for the table view, which has no frame. */
 private fun toolTitle(screen: Screen.InGame): String? = when (screen) {
     Screen.Combat -> "Combat odds"
+    Screen.Fight -> "Battle"
     Screen.Reference -> "Reference"
     Screen.Laws -> "Laws"
     Screen.Frontier -> "Expedition"

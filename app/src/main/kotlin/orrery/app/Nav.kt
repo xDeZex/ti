@@ -2,6 +2,8 @@ package orrery.app
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -21,6 +23,8 @@ import orrery.app.ui.agenda.AgendaPanel
 import orrery.app.ui.agenda.LawsScreen
 import orrery.app.ui.archive.ArchiveScreen
 import orrery.app.ui.combat.CombatScreen
+import orrery.app.ui.combat.Course
+import orrery.app.ui.combat.FightScreen
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.frontier.FrontierScreen
 import orrery.app.ui.galaxy.GalaxyScreen
@@ -42,6 +46,7 @@ import orrery.app.ui.tools.ToolGroup
 import orrery.app.ui.tools.ToolsScreen
 import orrery.app.update.UpdateState
 import orrery.combat.Matchup
+import orrery.combat.fight
 import orrery.game.SeatId
 import orrery.game.agenda.laws
 import orrery.game.frontier.expedition
@@ -50,6 +55,13 @@ import orrery.game.log.GameState
 import orrery.game.round.seatsInOrder
 import orrery.game.score.isOver
 import orrery.game.setup.seat
+
+/** What is on the combat screens, kept while someone looks something up in between: the two sides, and their battle. */
+@Stable
+private class Combatants {
+    var matchup by mutableStateOf(Matchup())
+    var battle by mutableStateOf<Course?>(null)
+}
 
 /** The whole app below the theme, and the only place where features meet. */
 @Composable
@@ -64,8 +76,7 @@ fun OrreryApp(
 ) {
     val navigator = app.navigator
     val session by app.session.state.collectAsState()
-    // Kept while someone looks something up in between.
-    var matchup by remember { mutableStateOf(Matchup()) }
+    val combat = remember { Combatants() }
     // What a finished draft fills into setup; the galaxy is kept meanwhile, so back returns to the draft.
     var drafted by remember { mutableStateOf<DraftedTable?>(null) }
     val galaxy = rememberSaveableStateHolder()
@@ -147,23 +158,66 @@ fun OrreryApp(
             )
         }
 
-        Screen.Battle -> CombatScreen(app.catalog, matchup, { matchup = it }, onBack = navigator::back)
+        Screen.Battle -> Odds(app, combat, Screen.Skirmish, onBack = navigator::back)
+
+        Screen.Skirmish -> Battle(app, combat, onBack = navigator::back)
 
         Screen.Library -> ReferenceScreen(app.catalog, onBack = navigator::back)
 
         // A game screen without a game cannot be reached: AppState drops them when the game is gone.
-        is Screen.InGame -> session?.let { StayAwake { InGame(screen, it, app, matchup) { next -> matchup = next } } }
+        is Screen.InGame -> session?.let { StayAwake { InGame(screen, it, app, combat) } }
     }
 }
 
+/** The odds, with the way to the battle on [fight]. Without an [onBack] the frame of the [game] has the way back. */
 @Composable
-private fun InGame(
-    screen: Screen.InGame,
-    session: SessionState,
+private fun Odds(
     app: AppState,
-    matchup: Matchup,
-    onMatchup: (Matchup) -> Unit,
+    combat: Combatants,
+    fight: Screen,
+    onBack: (() -> Unit)? = null,
+    game: GameState? = null,
 ) {
+    val matchup = combat.matchup
+    val running = combat.battle?.now?.takeIf { it.matchup == matchup && it.ending == null }
+    CombatScreen(
+        catalog = app.catalog,
+        matchup = matchup,
+        onChange = { combat.matchup = it },
+        onBack = onBack,
+        game = game,
+        round = running?.round,
+        onFight = {
+            if (running == null) combat.battle = matchup.fight(app.catalog, app.random.nextLong())?.let(::Course)
+            app.navigator.open(fight)
+        },
+    )
+}
+
+/** The battle. It is not saved, so a start on its screen finds none and leads back to the odds. */
+@Composable
+private fun Battle(app: AppState, combat: Combatants, onBack: (() -> Unit)? = null, game: GameState? = null) {
+    val battle = combat.battle
+    if (battle == null) {
+        LaunchedEffect(Unit) { app.navigator.back() }
+        return
+    }
+    FightScreen(
+        catalog = app.catalog,
+        course = battle,
+        onCourse = { combat.battle = it },
+        seed = app.random::nextLong,
+        onDone = {
+            combat.battle = null
+            app.navigator.back()
+        },
+        onBack = onBack,
+        game = game,
+    )
+}
+
+@Composable
+private fun InGame(screen: Screen.InGame, session: SessionState, app: AppState, combat: Combatants) {
     val navigator = app.navigator
     AdviceGate(app.session, screen) { gated ->
         val act = app.leadingToTheWinner(gated)
@@ -192,7 +246,7 @@ private fun InGame(
                 },
             )
         } else {
-            Framed(screen, session, act, app, matchup, onMatchup)
+            Framed(screen, session, act, app, combat)
         }
     }
 }
@@ -234,8 +288,7 @@ private fun Framed(
     session: SessionState,
     act: (Command) -> Unit,
     app: AppState,
-    matchup: Matchup,
-    onMatchup: (Matchup) -> Unit,
+    combat: Combatants,
 ) {
     val navigator = app.navigator
     val game = session.game
@@ -283,7 +336,9 @@ private fun Framed(
 
                 Screen.Tools -> ToolsScreen(tools(session, navigator))
 
-                Screen.Combat -> CombatScreen(session.catalog, matchup, onMatchup, game = game)
+                Screen.Combat -> Odds(app, combat, Screen.Fight, game = game)
+
+                Screen.Fight -> Battle(app, combat, game = game)
 
                 Screen.Reference -> ReferenceScreen(session.catalog, ruleset = game.setup.ruleset)
 

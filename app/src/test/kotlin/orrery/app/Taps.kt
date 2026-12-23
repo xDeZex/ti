@@ -44,3 +44,18 @@ fun ComposeContentTestRule.tapButton(text: String) =
 
 /** A button that stands below the scrolling pane. */
 fun ComposeContentTestRule.pinned(text: String) = onNode(hasText(text) and hasClickAction())
+
+private fun ComposeContentTestRule.shows(text: String) =
+    onAllNodes(hasText(text, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+
+/** Fights a battle in Fast until it is over; the owners take their hits as suggested. */
+fun ComposeContentTestRule.fightToTheEnd() {
+    while (!shows("Done")) {
+        if (shows("Fight round")) {
+            onNode(hasText("Fight round", substring = true)).performClick()
+        } else {
+            if (shows("Suggest")) tapAsShown("Suggest")
+            onNode(hasText("Take ", substring = true) and hasClickAction()).performClick()
+        }
+    }
+}

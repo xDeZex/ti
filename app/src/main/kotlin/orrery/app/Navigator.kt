@@ -39,6 +39,11 @@ sealed interface Screen {
     @SerialName("battle")
     data object Battle : Screen
 
+    /** A battle played out, over the odds opened from home. */
+    @Serializable
+    @SerialName("skirmish")
+    data object Skirmish : Screen
+
     /** Shows the open game. */
     @Serializable
     sealed interface InGame : Screen
@@ -74,6 +79,11 @@ sealed interface Screen {
     @Serializable
     @SerialName("combat")
     data object Combat : InGame
+
+    /** A battle played out, over the odds of a game. */
+    @Serializable
+    @SerialName("fight")
+    data object Fight : InGame
 
     @Serializable
     @SerialName("reference")

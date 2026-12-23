@@ -5,6 +5,7 @@ import orrery.app.ui.design.SeatChips
 import orrery.catalog.FactionId
 import orrery.combat.Party
 import orrery.combat.Side
+import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.log.GameState
 import orrery.game.sheet.faction
@@ -30,6 +31,10 @@ internal fun Party.playedBy(game: GameState, seat: SeatId): Party {
         upgraded = if (game.tracksTech(seat) || another) known else upgraded + known,
     )
 }
+
+/** Who plays [party], when that is sure: the only seat with its faction. */
+internal fun GameState.playerOf(party: Party): Seat? =
+    party.faction?.let { faction -> setup.seats.filter { unitFaction(it.id) == faction }.singleOrNull() }
 
 /** Who fights on [side], one tap. A seat shows as chosen while the side has its faction. */
 @Composable

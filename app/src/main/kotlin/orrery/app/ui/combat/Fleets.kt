@@ -122,7 +122,7 @@ private fun UnitProfile.dice(field: Battlefield): String {
     return dice(roll.dice, roll.hitsOn)
 }
 
-private fun dice(count: Int, hitsOn: Int?) = if (count == 1) "$hitsOn+" else "$count×$hitsOn+"
+internal fun dice(count: Int, hitsOn: Int?) = if (count == 1) "$hitsOn+" else "$count×$hitsOn+"
 
 /** [name] tells the two keys apart for a screen reader. [note] stands small under the value. */
 @Composable

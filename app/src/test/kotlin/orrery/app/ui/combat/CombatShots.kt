@@ -11,6 +11,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import orrery.app.Device
 import orrery.app.PHONE
+import orrery.app.PHONE_SIDEWAYS_INSET
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.StillTheme
@@ -72,6 +73,10 @@ class CombatShots {
     @Test
     @Config(qualifiers = PHONE, fontScale = 1.3f)
     fun largeTextOnPhone() = shoot("combat-phone-large-text", space)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun phoneSideways() = shoot("combat-phone-sideways", space)
 
     @Test
     @Config(qualifiers = PHONE)

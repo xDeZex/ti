@@ -1,6 +1,7 @@
 package orrery.app.ui.design
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -32,7 +33,7 @@ internal val MinHeight = 56.dp
 
 /**
  * The one thing to do next, in brass: at most one in a window, and only when the table owes nothing first. [style] is
- * for a button that is read from further away.
+ * for a button that is read from further away. [interactionSource] tells who listens that it is held down.
  */
 @Composable
 fun PrimaryButton(
@@ -41,11 +42,13 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     style: TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    interactionSource: MutableInteractionSource? = null,
 ) {
     Button(
         onClick,
         modifier.tappable(MinHeight).semantics { if (enabled) this[Brass] = Unit },
         enabled = enabled,
+        interactionSource = interactionSource,
     ) {
         Text(text, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = style)
     }
