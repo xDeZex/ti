@@ -9,7 +9,6 @@ import kotlin.test.assertTrue
 import orrery.catalog.GalacticEventId
 import orrery.catalog.ObjectiveId
 import orrery.catalog.RulesetConfig
-import orrery.game.log.advise
 import orrery.game.round.activeSeat
 import orrery.game.score.toggleScore
 import orrery.game.setup.editRuleset
@@ -31,7 +30,7 @@ class ThundersEdgeTest {
     /** Everyone claims a slice as their turn ends, and rolls with [die] when a roll is due. */
     private fun Script.expedition(die: Random) = SLICES.forEach { slice ->
         val seat = checkNotNull(state.activeSeat())
-        assertEquals(emptyList(), advise(state, state.setup.ruleset, state.claimSlice(seat, slice(slice))))
+        assertEquals(emptyList(), advice { claimSlice(seat, slice(slice)) })
         claim(seat, slice)
         if (state.fractureRoller() != null) rollFracture(state.setup.ruleset.fractureDie.random(die))
         endTurn()
@@ -55,12 +54,12 @@ class ThundersEdgeTest {
     fun `Civilized Society lifts the limit on public objectives`() {
         fun secondPublic(ruleset: RulesetConfig): List<String> {
             val publics = listOf("corner", "develop").map(::ObjectiveId)
-            val state = game(seats = 3, ruleset = ruleset) {
+            val play = game(seats = 3, ruleset = ruleset) {
                 publics.forEach { reveal(it) }
                 everyonePasses()
                 score(BEN, publics[0])
-            }.state
-            return advise(state, state.setup.ruleset, state.toggleScore(BEN, publics[1])).map { it.code }
+            }
+            return play.advice { toggleScore(BEN, publics[1]) }
         }
         assertEquals(listOf("public-limit"), secondPublic(EDGE_GAME))
         val civilized = EDGE_GAME.copy(galacticEvents = setOf(GalacticEventId("civilized_society")))

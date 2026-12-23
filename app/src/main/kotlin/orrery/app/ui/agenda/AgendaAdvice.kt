@@ -34,7 +34,7 @@ internal fun Advised(
     // As at the gate, a game that drops the act has nothing to say against it.
     val readOnly = LocalReadOnly.current
     content { command ->
-        val against = if (readOnly) emptyList() else advise(state, state.setup.ruleset, state.command())
+        val against = if (readOnly) emptyList() else advise(state, state.command())
         if (against.isEmpty()) onAct(command) else held = command to against
     }
     held?.let { (command, advice) ->

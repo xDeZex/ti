@@ -6,7 +6,6 @@ import kotlin.test.assertNull
 import orrery.catalog.GalacticEventId
 import orrery.catalog.ObjectiveId
 import orrery.catalog.VpSourceId
-import orrery.game.SeatId
 import orrery.game.event.PhaseEntered
 import orrery.game.log.setEliminated
 import orrery.game.round.Phase
@@ -15,6 +14,7 @@ import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.Script
+import orrery.testkit.eliminate
 import orrery.testkit.game
 
 private val CORNER = ObjectiveId("corner")
@@ -22,8 +22,6 @@ private val CIVILIZED = BASE_GAME.copy(
     thundersEdge = true,
     galacticEvents = setOf(GalacticEventId("civilized_society")),
 )
-
-private fun Script.eliminate(seat: SeatId) = act { setEliminated(seat, true) }
 
 private fun Script.enter(phase: Phase) = act { listOf(PhaseEntered(phase)) }
 

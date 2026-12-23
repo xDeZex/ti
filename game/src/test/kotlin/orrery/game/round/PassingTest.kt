@@ -9,7 +9,6 @@ import orrery.game.SeatId
 import orrery.game.clock.seatTime
 import orrery.game.event.ActiveSeatSet
 import orrery.game.event.PassedSet
-import orrery.game.log.advise
 import orrery.game.log.returnToRound
 import orrery.game.log.setEliminated
 import orrery.testkit.ANNA
@@ -20,8 +19,6 @@ import orrery.testkit.Script
 import orrery.testkit.game
 
 class PassingTest {
-    private fun Script.passAdvice() = advise(state, state.setup.ruleset, state.pass()).map { it.code }
-
     private fun Script.turnTo(seat: SeatId) = act { listOf(ActiveSeatSet(seat)) }
 
     private fun Script.setPassed(seat: SeatId, passed: Boolean = true) = act { listOf(PassedSet(seat, passed)) }
@@ -32,20 +29,20 @@ class PassingTest {
             pick(1, 2, 3, 4, 5, 6)
             startActionPhase()
         }
-        assertEquals(listOf("unplayed-card"), table.passAdvice().distinct())
+        assertEquals(listOf("unplayed-card"), table.advice { pass() }.distinct())
         table.play(1)
         table.everyonesDone()
         repeat(3) { table.endTurn() }
-        assertEquals(listOf("unplayed-card"), table.passAdvice())
+        assertEquals(listOf("unplayed-card"), table.advice { pass() })
         table.play(4)
         table.everyonesDone()
         repeat(3) { table.endTurn() }
-        assertEquals(emptyList(), table.passAdvice())
+        assertEquals(emptyList(), table.advice { pass() })
     }
 
     @Test
     fun `passing without cards is not advised against`() {
-        assertEquals(emptyList(), game(seats = 3).passAdvice())
+        assertEquals(emptyList(), game(seats = 3).advice { pass() })
     }
 
     @Test
@@ -57,9 +54,9 @@ class PassingTest {
             everyonesDone()
         }
 
-        assertTrue("passed-after-action" in play.passAdvice())
+        assertTrue("passed-after-action" in play.advice { pass() })
         repeat(3) { play.endTurn() }
-        assertTrue("passed-after-action" !in play.passAdvice())
+        assertTrue("passed-after-action" !in play.advice { pass() })
     }
 
     @Test
@@ -191,7 +188,7 @@ class PassingTest {
             everyonePasses()
         }
         val before = table.state.round
-        assertEquals(emptyList(), advise(table.state, table.state.setup.ruleset, table.state.returnToRound(BEN)))
+        assertEquals(emptyList(), table.advice { returnToRound(BEN) })
         val records = table.log.records.size
         table.act { returnToRound(BEN) }
         val back = table.state.round
@@ -252,7 +249,7 @@ class PassingTest {
             act { returnToRound(ANNA) }
         }
         assertEquals(ANNA, table.state.activeSeat())
-        assertTrue("passed-after-action" !in table.passAdvice())
+        assertTrue("passed-after-action" !in table.advice { pass() })
     }
 
     @Test

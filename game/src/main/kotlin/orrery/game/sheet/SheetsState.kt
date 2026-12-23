@@ -3,7 +3,6 @@ package orrery.game.sheet
 import orrery.catalog.Faction
 import orrery.catalog.PlanetId
 import orrery.catalog.RelicId
-import orrery.catalog.Ruleset
 import orrery.catalog.TechId
 import orrery.game.SeatId
 import orrery.game.event.CounterSet
@@ -146,7 +145,7 @@ private val SheetEvent.seat: SeatId
         is NoteSet -> seat
     }
 
-internal fun advise(state: GameState, ruleset: Ruleset, event: SheetEvent): List<Advice> = when (event) {
+internal fun advise(state: GameState, event: SheetEvent): List<Advice> = when (event) {
     is CounterSet -> state.adviseCounter(event)
     is TechGained -> state.adviseTech(event)
     else -> emptyList()

@@ -43,7 +43,7 @@ class AdviceGateShots {
                 AdviceGate(
                     app.session,
                     Screen.Now,
-                    advice = { _, _, _ -> listOf(Advice("test", HELD_BACK)) },
+                    advice = { _, _ -> listOf(Advice("test", HELD_BACK)) },
                 ) { act ->
                     GameFrame(session, Screen.Now, {}, {}, {}) { NowScreen(session.game, act, agenda = {}) }
                 }

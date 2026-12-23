@@ -45,7 +45,7 @@ class AdviceGateTest {
         AdviceGate(
             app.session,
             screen,
-            advice = { _, _, events ->
+            advice = { _, events ->
                 if (events.any { it is TurnEnded }) listOf(Advice("test", REASON)) else emptyList()
             },
         ) { act ->

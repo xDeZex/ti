@@ -11,7 +11,6 @@ import orrery.game.agenda.removeLaw
 import orrery.game.event.PhaseEntered
 import orrery.game.log.PointsFrom
 import orrery.game.log.SourcePoints
-import orrery.game.log.advise
 import orrery.game.log.gameSummary
 import orrery.game.round.Phase
 import orrery.testkit.BEN
@@ -36,7 +35,7 @@ private fun Script.repeal() = act { removeLaw(laws().single().id) }
 
 class PublicSecretTest {
     private fun Script.advice(seat: SeatId, objective: ObjectiveId) =
-        advise(state, state.setup.ruleset, state.toggleScore(seat, objective)).map { it.code }
+        advice { toggleScore(seat, objective) }
 
     @Test
     fun `the elected secret lies among the publics without being a card of the deck`() {

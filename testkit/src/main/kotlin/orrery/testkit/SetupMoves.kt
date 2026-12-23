@@ -4,6 +4,7 @@ import kotlin.random.Random
 import kotlin.random.nextInt
 import orrery.catalog.FactionId
 import orrery.game.PlayerColor
+import orrery.game.SeatId
 import orrery.game.event.EliminatedSet
 import orrery.game.event.GameCreated
 import orrery.game.event.RulesetEdited
@@ -15,6 +16,8 @@ import orrery.game.setup.editRuleset
 import orrery.game.setup.recolorSeat
 import orrery.game.setup.renameSeat
 import orrery.game.setup.setFaction
+
+fun Script.eliminate(seat: SeatId) = act { setEliminated(seat, true) }
 
 internal val setupMoves = Moves(
     sensible = listOf(

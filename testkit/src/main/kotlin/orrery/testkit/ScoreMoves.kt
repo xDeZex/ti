@@ -19,12 +19,16 @@ import orrery.game.score.addableSources
 import orrery.game.score.adjustPoints
 import orrery.game.score.endGame
 import orrery.game.score.losePoint
+import orrery.game.score.points
 import orrery.game.score.reopenGame
 import orrery.game.score.reveal
 import orrery.game.score.setSecretCount
 import orrery.game.score.toggleScore
 import orrery.game.score.transferPoint
 import orrery.game.score.unreveal
+
+/** The points of the first three seats. */
+fun Script.scores() = listOf(ANNA, BEN, CLEO).map { state.points(it) }
 
 internal val scoreMoves = Moves(
     sensible = listOf(

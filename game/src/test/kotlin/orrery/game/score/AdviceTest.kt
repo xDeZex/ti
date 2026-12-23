@@ -31,13 +31,13 @@ private val SECRETS = listOf("fsn", "sar", "csl", "ctr").map(::ObjectiveId)
 
 class AdviceTest {
     private fun codes(state: GameState, events: List<GameEvent>) =
-        advise(state, state.setup.ruleset, events).map { it.code }
+        advise(state, events).map { it.code }
 
     /** The act draws exactly [expected] and still changes the game when done. */
     private fun Script.advised(vararg expected: String, command: GameState.() -> List<GameEvent>) {
         val events = state.command()
         assertEquals(expected.toList(), codes(state, events))
-        advise(state, state.setup.ruleset, events).forEach { assertTrue(it.text.endsWith(".")) }
+        advise(state, events).forEach { assertTrue(it.text.endsWith(".")) }
         val before = state
         act { events }
         assertTrue(state != before, "the act did nothing")

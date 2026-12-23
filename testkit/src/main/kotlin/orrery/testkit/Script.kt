@@ -15,6 +15,7 @@ import orrery.game.log.GameState
 import orrery.game.log.Record
 import orrery.game.log.Redo
 import orrery.game.log.Undo
+import orrery.game.log.advise
 import orrery.game.log.fold
 import orrery.game.round.Phase
 import orrery.game.round.activeSeat
@@ -94,6 +95,9 @@ class Script(first: List<GameEvent>) {
         val events = state.command()
         if (events.isNotEmpty()) record(Act(now, events))
     }
+
+    /** The advice codes [command] would draw now; its events are not applied. */
+    fun advice(command: Command): List<String> = state.let { advise(it, it.command()) }.map { it.code }
 
     /** Like the session: one record for as many acts as can be withdrawn, none when that is nothing. */
     fun undo(acts: Int = 1) {

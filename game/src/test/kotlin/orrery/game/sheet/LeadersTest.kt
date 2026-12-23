@@ -6,14 +6,12 @@ import kotlin.test.assertNull
 import orrery.catalog.FactionId
 import orrery.catalog.GalacticEventId
 import orrery.catalog.RulesetConfig
-import orrery.game.log.advise
 import orrery.game.log.summary
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
-import orrery.testkit.CATALOG
 import orrery.testkit.Script
 
 private val POK = BASE_GAME.copy(pok = true)
@@ -90,10 +88,10 @@ class LeadersTest {
 
     @Test
     fun `going over the faction's commodities or the command tokens is advised`() {
-        val state = factionGame().state
+        val play = factionGame()
 
         fun codes(counter: Counter, change: Int) =
-            advise(state, state.setup.ruleset, state.adjustCounter(ANNA, counter, change)).map { it.code }
+            play.advice { adjustCounter(ANNA, counter, change) }
 
         assertEquals(emptyList(), codes(Counter.Commodities, 6))
         assertEquals(listOf("commodities.overCap"), codes(Counter.Commodities, 7))

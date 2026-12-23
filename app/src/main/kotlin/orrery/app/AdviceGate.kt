@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.AdviceSheet
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.Window
-import orrery.catalog.Ruleset
 import orrery.game.event.GameEvent
 import orrery.game.log.Advice
 import orrery.game.log.Command
@@ -37,7 +36,7 @@ private class Waiting(val command: Command, val advice: List<Advice>, val game: 
 fun AdviceGate(
     session: GameSession,
     screen: Screen,
-    advice: (GameState, Ruleset, List<GameEvent>) -> List<Advice> = ::advise,
+    advice: (GameState, List<GameEvent>) -> List<Advice> = ::advise,
     content: @Composable (act: (Command) -> Unit) -> Unit,
 ) {
     var waiting by remember { mutableStateOf<Waiting?>(null) }
@@ -51,7 +50,7 @@ fun AdviceGate(
 
     val act: (Command) -> Unit = act@{ command ->
         val now = session.state.value ?: return@act
-        val against = if (now.readOnly) emptyList() else advice(now.game, now.ruleset, now.game.command())
+        val against = if (now.readOnly) emptyList() else advice(now.game, now.game.command())
         if (against.isEmpty()) session.perform(command) else waiting = Waiting(command, against, now.game, screen)
     }
 

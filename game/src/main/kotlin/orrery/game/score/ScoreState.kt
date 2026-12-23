@@ -1,7 +1,6 @@
 package orrery.game.score
 
 import orrery.catalog.ObjectiveId
-import orrery.catalog.Ruleset
 import orrery.catalog.imperialRiderSource
 import orrery.catalog.secretCap
 import orrery.game.GrantId
@@ -154,12 +153,12 @@ private fun ScoreState.withTrack(seat: SeatId, track: List<Mark>) = copy(tracks 
 private fun List<Mark>.from(grant: GrantId, change: (Int) -> Int): List<Mark> =
     map { if (it.grant.number >= grant.number) it.copy(sum = change(it.sum)) else it }
 
-internal fun advise(state: GameState, ruleset: Ruleset, event: ScoreEvent): List<Advice> {
+internal fun advise(state: GameState, event: ScoreEvent): List<Advice> {
     val ended = state.score.winner != null && event !is VpRevoked && event != GameReopened
     val broken = when (event) {
-        is VpGranted -> adviseGrant(state, ruleset, event)
-        is ObjectiveRevealed -> adviseReveal(state, ruleset, event.objective)
-        is SecretCountSet -> listOfNotNull(SECRET_CAP.takeIf { event.count > ruleset.capFor(state, event.seat) })
+        is VpGranted -> adviseGrant(state, event)
+        is ObjectiveRevealed -> adviseReveal(state, event.objective)
+        is SecretCountSet -> listOfNotNull(SECRET_CAP.takeIf { event.count > state.capFor(event.seat) })
         else -> emptyList()
     }
     return listOfNotNull(GAME_OVER.takeIf { ended }) + broken
@@ -178,7 +177,8 @@ private val GAME_OVER = Advice("game-over", "The game has already ended.")
 
 private const val STAGE_SIZE = 5
 
-private fun adviseReveal(state: GameState, ruleset: Ruleset, id: ObjectiveId): List<Advice> {
+private fun adviseReveal(state: GameState, id: ObjectiveId): List<Advice> {
+    val ruleset = state.setup.ruleset
     val stage = ruleset.objective(id)?.stage
     if (stage == null || id in state.score.revealed) return emptyList()
     val up = state.score.revealed.mapNotNull { ruleset.objective(it)?.stage }
@@ -193,17 +193,18 @@ private fun adviseReveal(state: GameState, ruleset: Ruleset, id: ObjectiveId): L
     )
 }
 
-private fun adviseGrant(state: GameState, ruleset: Ruleset, event: VpGranted): List<Advice> = listOfNotNull(
-    OVER_TARGET.takeIf { event.points > 0 && state.points(event.seat) >= ruleset.config.vpTarget },
+private fun adviseGrant(state: GameState, event: VpGranted): List<Advice> = listOfNotNull(
+    OVER_TARGET.takeIf { event.points > 0 && state.points(event.seat) >= state.setup.ruleset.config.vpTarget },
     CUSTODIANS_TWICE.takeIf { event.source == VpSource.Custodians && event.points > 0 && state.custodiansTaken() },
-    POINT_HELD.takeIf { event.points > 0 && state.holdsSinglePoint(ruleset, event.source) },
-) + adviseObjective(state, ruleset, event)
+    POINT_HELD.takeIf { event.points > 0 && state.holdsSinglePoint(event.source) },
+) + adviseObjective(state, event)
 
-private fun GameState.holdsSinglePoint(ruleset: Ruleset, source: VpSource) =
-    source is VpSource.Named && ruleset.isSinglePoint(source.id) &&
+private fun GameState.holdsSinglePoint(source: VpSource) =
+    source is VpSource.Named && setup.ruleset.isSinglePoint(source.id) &&
         score.grants.any { it.source == source && it.points > 0 }
 
-private fun adviseObjective(state: GameState, ruleset: Ruleset, event: VpGranted): List<Advice> {
+private fun adviseObjective(state: GameState, event: VpGranted): List<Advice> {
+    val ruleset = state.setup.ruleset
     val source = event.source as? VpSource.Objective ?: return emptyList()
     val card = ruleset.objective(source.id) ?: return emptyList()
     val secret = state.isSecret(card)
@@ -217,12 +218,12 @@ private fun adviseObjective(state: GameState, ruleset: Ruleset, event: VpGranted
     val held = (state.scoredSecrets(event.seat) + card).distinct().size
     return listOfNotNull(
         (if (secret) SECRET_LIMIT else PUBLIC_LIMIT).takeIf { atLimit },
-        SECRET_CAP.takeIf { secret && held > ruleset.capFor(state, event.seat) },
+        SECRET_CAP.takeIf { secret && held > state.capFor(event.seat) },
         SECRET_TAKEN.takeIf { secret && others },
     )
 }
 
-private fun Ruleset.capFor(state: GameState, seat: SeatId) = secretCap(state.relicsOf(seat))
+private fun GameState.capFor(seat: SeatId) = setup.ruleset.secretCap(relicsOf(seat))
 
 /** Null for points that are not from an objective. */
 private fun GameState.countsAsSecret(source: VpSource): Boolean? =

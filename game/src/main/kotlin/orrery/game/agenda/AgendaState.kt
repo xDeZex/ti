@@ -3,7 +3,6 @@ package orrery.game.agenda
 import orrery.catalog.AgendaId
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
-import orrery.catalog.Ruleset
 import orrery.catalog.VpSourceId
 import orrery.game.SeatId
 import orrery.game.event.AgendaEvent
@@ -142,8 +141,7 @@ internal fun GameState.isPossible(choice: Choice) = when (choice) {
     is Choice.Named -> choice.name.isNotBlank()
 }
 
-@Suppress("UNUSED_PARAMETER") // the same shape as every family's advise
-internal fun advise(state: GameState, ruleset: Ruleset, event: AgendaEvent): List<Advice> {
+internal fun advise(state: GameState, event: AgendaEvent): List<Advice> {
     if (event !is VoteCast || state.agenda.open == null || !state.mayRecord(event)) return emptyList()
     state.voteBar(event.seat)?.let { return listOf(it) }
     if (event.seat == state.voter()) return emptyList()

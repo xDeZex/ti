@@ -19,12 +19,10 @@ import orrery.testkit.GRETA
 import orrery.testkit.HUGO
 import orrery.testkit.Script
 import orrery.testkit.game
+import orrery.testkit.goods
 
 /** Whole rounds as a table plays them, with no correction anywhere. */
 class WholeRoundsTest {
-    private fun Script.goods() = state.setup.ruleset.strategyCards()
-        .mapNotNull { card -> state.round.tradeGoods[card.id]?.let { card.initiative to it } }.toMap()
-
     private fun Script.assertAt(number: Int, phase: Phase, speaker: SeatId) {
         assertEquals(number, state.round.number)
         assertEquals(phase, state.round.phase)

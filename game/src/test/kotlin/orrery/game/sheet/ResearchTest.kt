@@ -36,7 +36,7 @@ private fun Script.option(tech: String): ResearchOption? =
     state.researchOptions(ANNA).find { it.tech.id == TechId(tech) }
 
 private fun Script.advice(tech: String): List<String> =
-    advise(state, state.setup.ruleset, listOf(TechGained(ANNA, TechId(tech)))).map { it.code }
+    advise(state, listOf(TechGained(ANNA, TechId(tech)))).map { it.code }
 
 class ResearchTest {
     @Test

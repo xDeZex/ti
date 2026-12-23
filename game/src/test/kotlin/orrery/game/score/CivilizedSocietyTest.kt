@@ -156,7 +156,7 @@ class CivilizedSocietyTest {
         val play = game(ruleset = CIVILIZED)
         (second.take(5) + first.take(5)).forEach { card ->
             val state = play.state
-            assertEquals(emptyList(), advise(state, state.setup.ruleset, listOf(ObjectiveRevealed(card.id))))
+            assertEquals(emptyList(), advise(state, listOf(ObjectiveRevealed(card.id))))
             play.reveal(card.id)
         }
         assertEquals(10, play.state.score.revealed.size)

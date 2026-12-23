@@ -6,7 +6,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import orrery.catalog.ObjectiveId
 import orrery.game.agenda.Choice
-import orrery.game.log.advise
 import orrery.testkit.Script
 import orrery.testkit.game
 import orrery.testkit.openCard
@@ -33,7 +32,7 @@ private fun Script.incentive(outcome: Choice) {
 
 class ExtraPublicsTest {
     private fun Script.advice(objective: ObjectiveId) =
-        advise(state, state.setup.ruleset, state.reveal(objective)).map { it.code }
+        advice { reveal(objective) }
 
     @Test
     fun `an extra public leaves the deck with its ten cards`() {

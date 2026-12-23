@@ -38,6 +38,10 @@ import orrery.game.round.startActionPhase
 import orrery.game.round.startStatusPhase
 import orrery.game.round.swapCards
 
+/** The trade goods lying on strategy cards, by initiative. */
+fun Script.goods() = state.setup.ruleset.strategyCards()
+    .mapNotNull { card -> state.round.tradeGoods[card.id]?.let { card.initiative to it } }.toMap()
+
 internal val roundMoves = Moves(
     sensible = listOf(
         { random -> pick(anyCard(random)) },

@@ -16,8 +16,9 @@ import orrery.game.log.GameState
 fun tableAdvice(seats: List<Seat>, ruleset: Ruleset): List<Advice> = issues(seats, ruleset).map { it.advice }
 
 /** An edit is only spoken against for what it brings about, not for what was accepted before it. */
-internal fun advise(state: GameState, ruleset: Ruleset, event: SetupEvent): List<Advice> {
+internal fun advise(state: GameState, event: SetupEvent): List<Advice> {
     val seats = state.setup.seats
+    val ruleset = state.setup.ruleset
     return when (event) {
         is GameCreated -> if (seats.isEmpty()) {
             val table = event.seats.mapIndexed { index, seat -> seat.copy(id = SeatId(index)) }

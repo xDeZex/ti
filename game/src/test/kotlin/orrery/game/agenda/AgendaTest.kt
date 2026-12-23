@@ -16,7 +16,6 @@ import orrery.game.event.RiderPlayed
 import orrery.game.event.VoteCast
 import orrery.game.event.VoteChanged
 import orrery.game.log.Act
-import orrery.game.log.Command
 import orrery.game.log.advise
 import orrery.game.log.setEliminated
 import orrery.game.log.summary
@@ -69,7 +68,7 @@ class AgendaTest {
         assertEquals(listOf(CLEO, ANNA), play.state.votingOrder())
         assertEquals(CLEO, play.state.voter())
         val events = listOf(VoteCast(BEN, Choice.For, 2))
-        val advice = advise(play.state, play.state.setup.ruleset, events)
+        val advice = advise(play.state, events)
         assertEquals(listOf("agenda.cannotVote"), advice.map { it.code })
     }
 
@@ -177,7 +176,7 @@ class AgendaTest {
         assertEquals(listOf(CLEO, DAN, BEN), play.state.votingOrder())
         assertEquals(listOf(ANNA), play.state.nonVoters())
         val events = play.state.castVote(Choice.For, 2, ANNA)
-        val advice = advise(play.state, play.state.setup.ruleset, events)
+        val advice = advise(play.state, events)
         assertEquals(listOf("agenda.executed"), advice.map { it.code })
         play.resolve(Choice.For)
         play.nextRound()
@@ -202,7 +201,7 @@ class AgendaTest {
     fun `a vote out of turn counts but is warned about`() {
         val play = game(seats = 3) { openAgenda() }
         val events = listOf(VoteCast(ANNA, Choice.For, 2))
-        val advice = advise(play.state, play.state.setup.ruleset, events)
+        val advice = advise(play.state, events)
         assertEquals(listOf("agenda.outOfTurn"), advice.map { it.code })
         play.act { events }
         assertEquals(2, play.state.tally()[Choice.For])
@@ -355,17 +354,15 @@ class AgendaTest {
     @Test
     fun `only a vote out of turn or by a faction that does not vote is advised`() {
         val play = factionGame(3, ANNA, BEN to "nekro")
-        fun advised(command: Command) =
-            advise(play.state, play.state.setup.ruleset, play.state.command()).map { it.code }
-        assertEquals(emptyList(), advised { openAgenda() })
+        assertEquals(emptyList(), play.advice { openAgenda() })
         play.openAgenda(type = AgendaType.Law)
-        assertEquals(emptyList(), advised { castVote(Choice.For, 2, CLEO) })
-        assertEquals(emptyList(), advised { abstain(CLEO) })
-        assertEquals(emptyList(), advised { playRider(ANNA, Choice.For, imperial = true) })
+        assertEquals(emptyList(), play.advice { castVote(Choice.For, 2, CLEO) })
+        assertEquals(emptyList(), play.advice { abstain(CLEO) })
+        assertEquals(emptyList(), play.advice { playRider(ANNA, Choice.For, imperial = true) })
         play.rider(ANNA, Choice.For)
-        assertEquals(emptyList(), advised { resolveAgenda(Choice.For) })
-        assertEquals(listOf("agenda.outOfTurn"), advised { abstain(ANNA) })
-        assertEquals(listOf("agenda.cannotVote"), advised { abstain(BEN) })
+        assertEquals(emptyList(), play.advice { resolveAgenda(Choice.For) })
+        assertEquals(listOf("agenda.outOfTurn"), play.advice { abstain(ANNA) })
+        assertEquals(listOf("agenda.cannotVote"), play.advice { abstain(BEN) })
     }
 
     private fun factionGame(seats: Int, speaker: SeatId, vararg factions: Pair<SeatId, String>): Script {

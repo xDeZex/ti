@@ -7,7 +7,6 @@ import orrery.catalog.ExpeditionSliceId
 import orrery.catalog.FactionId
 import orrery.game.SeatId
 import orrery.game.event.SliceClaimed
-import orrery.game.log.advise
 import orrery.game.log.fold
 import orrery.game.log.summary
 import orrery.game.round.giveSpeaker
@@ -36,9 +35,8 @@ class ExpeditionTest {
 
     private fun Script.claimants() = state.expedition().map { it.claimant?.name }
 
-    private fun Script.advice(seat: SeatId, slice: String) = state.let {
-        advise(it, it.setup.ruleset, it.claimSlice(seat, ExpeditionSliceId(slice))).map { advice -> advice.code }
-    }
+    private fun Script.advice(seat: SeatId, slice: String) =
+        advice { claimSlice(seat, ExpeditionSliceId(slice)) }
 
     @Test
     fun `six slices start free, and a claim is undone and redone`() {

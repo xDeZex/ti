@@ -2,7 +2,6 @@ package orrery.game.round
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import orrery.catalog.Ruleset
 import orrery.catalog.StrategyCardId
 import orrery.game.SeatId
 import orrery.game.event.ActiveSeatSet
@@ -277,7 +276,7 @@ private fun RoundState.goodsAdded(picks: Map<StrategyCardId, SeatId>) =
 
 private fun GameState.mayAct(seat: SeatId) = round.phase == Phase.Action && seat(seat) != null && seat !in round.passed
 
-internal fun advise(state: GameState, ruleset: Ruleset, event: RoundEvent): List<Advice> = when (event) {
+internal fun advise(state: GameState, event: RoundEvent): List<Advice> = when (event) {
     is Passed -> state.unplayedCards(event.seat).map { Advice("unplayed-card", "${it.name} is still unplayed.") } +
         listOfNotNull(passedAfterAction(state, event.seat), speakerDropped(state))
 
@@ -291,16 +290,16 @@ internal fun advise(state: GameState, ruleset: Ruleset, event: RoundEvent): List
 
     is PhaseEntered -> listOfNotNull(tooEarly(state, event.phase))
 
-    is StrategyCardsSet -> tooMany(state, ruleset, event)
+    is StrategyCardsSet -> tooMany(state, event)
 
     else -> emptyList()
 }
 
 /** A correction that gives a seat more cards than it may pick. */
-private fun tooMany(state: GameState, ruleset: Ruleset, event: StrategyCardsSet): List<Advice> {
+private fun tooMany(state: GameState, event: StrategyCardsSet): List<Advice> {
     val before = state.round.picks
     val after = before + event.holders
-    val allowed = ruleset.picksPerSeat(state.setup.seats.size)
+    val allowed = state.setup.ruleset.picksPerSeat(state.setup.seats.size)
     return event.holders.values.filterNotNull().distinct().mapNotNull { seat ->
         val count = after.values.count { it == seat }
         Advice("too-many-cards", "${state.nameOf(seat)} would hold $count strategy cards.")

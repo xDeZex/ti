@@ -10,13 +10,11 @@ import orrery.testkit.CLEO
 import orrery.testkit.DAN
 import orrery.testkit.Script
 import orrery.testkit.game
+import orrery.testkit.goods
 
 class StrategyPicksTest {
     private fun picking(seats: Int, speaker: SeatId = ANNA, play: Script.() -> Unit = {}) =
         game(seats, speaker = speaker, startIn = Phase.Strategy, play = play)
-
-    private fun Script.goods() = state.setup.ruleset.strategyCards()
-        .mapNotNull { card -> state.round.tradeGoods[card.id]?.let { card.initiative to it } }.toMap()
 
     @Test
     fun `three and four players pick twice, both times from the speaker`() {

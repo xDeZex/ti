@@ -9,7 +9,6 @@ import orrery.catalog.AgendaId
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
 import orrery.catalog.VpSourceId
-import orrery.game.SeatId
 import orrery.game.event.LawEnacted
 import orrery.game.event.LawRemoved
 import orrery.game.log.Act
@@ -20,13 +19,13 @@ import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
-import orrery.testkit.Script
 import orrery.testkit.agendaPhase
 import orrery.testkit.game
 import orrery.testkit.openAgenda
 import orrery.testkit.openCard
 import orrery.testkit.removeLaw
 import orrery.testkit.resolve
+import orrery.testkit.scores
 import orrery.testkit.vote
 
 class LawTest {
@@ -266,6 +265,4 @@ class LawTest {
         }
         assertEquals(1, play.state.resolveAgenda(Choice.For).size)
     }
-
-    private fun Script.scores() = (0 until 3).map { state.points(SeatId(it)) }
 }

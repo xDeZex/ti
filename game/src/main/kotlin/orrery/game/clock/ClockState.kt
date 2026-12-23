@@ -1,6 +1,5 @@
 package orrery.game.clock
 
-import orrery.catalog.Ruleset
 import orrery.game.SeatId
 import orrery.game.event.ClockEvent
 import orrery.game.event.ClockPaused
@@ -74,7 +73,7 @@ private fun <K> Map<K, Long>.add(key: K, millis: Long): Map<K, Long> {
     return if (sum == 0L) this - key else this + (key to sum)
 }
 
-internal fun advise(state: GameState, ruleset: Ruleset, event: ClockEvent): List<Advice> = emptyList()
+internal fun advise(state: GameState, event: ClockEvent): List<Advice> = emptyList()
 
 internal fun summarize(state: GameState, event: ClockEvent): String = when (event) {
     is ClockPaused -> "Paused"

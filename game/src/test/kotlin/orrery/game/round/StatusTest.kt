@@ -5,7 +5,6 @@ import kotlin.test.assertEquals
 import orrery.game.SeatId
 import orrery.game.event.VpGranted
 import orrery.game.event.VpRevoked
-import orrery.game.log.advise
 import orrery.game.score.VpSource
 import orrery.game.score.nextGrant
 import orrery.testkit.ANNA
@@ -24,7 +23,7 @@ class StatusTest {
 
     private fun Script.grant(seat: SeatId, source: VpSource) = act { listOf(VpGranted(nextGrant(), seat, source, 1)) }
 
-    private fun Script.codes(next: Phase) = advise(state, state.setup.ruleset, state.finishStatus(next)).map { it.code }
+    private fun Script.codes(next: Phase) = advice { finishStatus(next) }
 
     @Test
     fun `the steps are offered in the order of the rules`() {
@@ -138,7 +137,7 @@ class StatusTest {
     @Test
     fun `starting the action phase with picks still to come is advised against`() {
         val play = game(seats = 3, startIn = Phase.Strategy)
-        fun codes() = advise(play.state, play.state.setup.ruleset, play.state.startActionPhase()).map { it.code }
+        fun codes() = play.advice { startActionPhase() }
         assertEquals(emptyList(), codes())
         play.pick(1, 2, 3, 4, 5)
         assertEquals(listOf("picks-missing"), codes())

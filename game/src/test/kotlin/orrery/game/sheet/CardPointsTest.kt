@@ -10,13 +10,13 @@ import orrery.game.event.RelicGained
 import orrery.game.log.Act
 import orrery.game.log.advise
 import orrery.game.log.summary
-import orrery.game.score.points
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.Script
 import orrery.testkit.game
+import orrery.testkit.scores
 import orrery.testkit.styx
 
 private val SHARD = RelicId("shard")
@@ -26,8 +26,6 @@ private val BOXES = BASE_GAME.copy(pok = true, thundersEdge = true)
 /** A card on a seat's sheet that is worth a point while held brings the point, in the same act. */
 class CardPointsTest {
     private fun play(script: Script.() -> Unit = {}) = game(seats = 3, ruleset = BOXES, play = script)
-
-    private fun Script.scores() = listOf(ANNA, BEN, CLEO).map(state::points)
 
     private val cards: List<Pair<Script.(SeatId) -> Unit, Script.(SeatId) -> Unit>> = listOf(
         Pair({ seat -> act { gainRelic(seat, SHARD) } }, { seat -> act { loseRelic(seat, SHARD) } }),
@@ -111,7 +109,7 @@ class CardPointsTest {
     fun `the act says both the card and the point, without advice`() {
         val play = play { act { gainRelic(ANNA, SHARD) } }
         val events = play.state.gainRelic(BEN, SHARD)
-        assertEquals(emptyList(), advise(play.state, play.state.setup.ruleset, events))
+        assertEquals(emptyList(), advise(play.state, events))
         assertEquals(
             "Ben gained Shard of the Throne, Anna −1 Shard of the Throne (relic), " +
                 "Ben +1 Shard of the Throne (relic)",

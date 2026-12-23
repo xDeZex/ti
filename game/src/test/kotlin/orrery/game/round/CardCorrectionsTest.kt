@@ -6,7 +6,6 @@ import orrery.catalog.StrategyCardId
 import orrery.game.SeatId
 import orrery.game.event.StrategyCardsSet
 import orrery.game.event.TurnKept
-import orrery.game.log.advise
 import orrery.game.log.setEliminated
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
@@ -145,11 +144,11 @@ class CardCorrectionsTest {
 
     @Test
     fun `more cards than a seat picks are advised against`() {
-        val state = dealt().state
-        val codes = advise(state, state.setup.ruleset, state.giveCard(leadership, BEN)).map { it.code }
+        val table = dealt()
+        val codes = table.advice { giveCard(leadership, BEN) }
 
         assertEquals(listOf("too-many-cards"), codes)
-        assertEquals(emptyList(), advise(state, state.setup.ruleset, state.swapCards(leadership, diplomacy)))
-        assertEquals(listOf(StrategyCardsSet(mapOf(leadership to null))), state.putCardBack(leadership))
+        assertEquals(emptyList(), table.advice { swapCards(leadership, diplomacy) })
+        assertEquals(listOf(StrategyCardsSet(mapOf(leadership to null))), table.state.putCardBack(leadership))
     }
 }

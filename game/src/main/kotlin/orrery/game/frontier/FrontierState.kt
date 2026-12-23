@@ -1,7 +1,6 @@
 package orrery.game.frontier
 
 import orrery.catalog.ExpeditionSliceId
-import orrery.catalog.Ruleset
 import orrery.game.SeatId
 import orrery.game.event.BreakthroughSet
 import orrery.game.event.FractureOpenSet
@@ -103,8 +102,8 @@ private fun GameState.withBreakthrough(event: BreakthroughSet): FrontierState {
 
 private val NOT_IN_GAME = Advice("frontier.notInGame", "This game is played without Thunder's Edge.")
 
-internal fun advise(state: GameState, ruleset: Ruleset, event: FrontierEvent): List<Advice> =
-    listOfNotNull(NOT_IN_GAME.takeIf { !ruleset.hasExpedition }) +
+internal fun advise(state: GameState, event: FrontierEvent): List<Advice> =
+    listOfNotNull(NOT_IN_GAME.takeIf { !state.setup.ruleset.hasExpedition }) +
         if (event is SliceClaimed) state.adviseClaim(event) else emptyList()
 
 internal fun summarize(state: GameState, event: FrontierEvent): String = when (event) {

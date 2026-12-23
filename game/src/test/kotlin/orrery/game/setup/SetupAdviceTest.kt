@@ -7,14 +7,12 @@ import orrery.catalog.Ruleset
 import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.SeatId
-import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.log.advise
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CATALOG
-import orrery.testkit.Script
 import orrery.testkit.game
 
 class SetupAdviceTest {
@@ -26,8 +24,6 @@ class SetupAdviceTest {
     }
 
     private fun codes(seats: List<Seat>, ruleset: Ruleset) = tableAdvice(seats, ruleset).map { it.code }
-
-    private fun Script.codes(command: Command) = advise(state, state.setup.ruleset, state.command()).map { it.code }
 
     @Test
     fun `a sound table has no advice`() {
@@ -62,16 +58,16 @@ class SetupAdviceTest {
     fun `creating a game advises the same as its table`() {
         val state = GameState.initial(CATALOG)
         val events = createGame(defaultSeats(7), BASE_GAME, SeatId(0))
-        assertEquals(listOf("seats_need_pok"), advise(state, state.setup.ruleset, events).map { it.code })
+        assertEquals(listOf("seats_need_pok"), advise(state, events).map { it.code })
     }
 
     @Test
     fun `an edit is advised only for what it brings about`() {
         val play = game(seats = 3)
-        assertEquals(listOf("color_taken"), play.codes { recolorSeat(BEN, PlayerColor.Red) })
+        assertEquals(listOf("color_taken"), play.advice { recolorSeat(BEN, PlayerColor.Red) })
         play.act { recolorSeat(BEN, PlayerColor.Red) }
-        assertEquals(emptyList(), play.codes { renameSeat(BEN, "Benny") })
-        assertEquals(listOf("faction_unavailable"), play.codes { setFaction(ANNA, FactionId("argent")) })
+        assertEquals(emptyList(), play.advice { renameSeat(BEN, "Benny") })
+        assertEquals(listOf("faction_unavailable"), play.advice { setFaction(ANNA, FactionId("argent")) })
     }
 
     @Test
@@ -79,6 +75,6 @@ class SetupAdviceTest {
         val play = game(seats = 3, ruleset = BASE_GAME.copy(pok = true)) {
             act { setFaction(ANNA, FactionId("argent")) }
         }
-        assertEquals(listOf("faction_unavailable"), play.codes { editRuleset(BASE_GAME) })
+        assertEquals(listOf("faction_unavailable"), play.advice { editRuleset(BASE_GAME) })
     }
 }

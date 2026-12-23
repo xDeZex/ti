@@ -8,8 +8,6 @@ import kotlin.test.assertTrue
 import orrery.catalog.StrategyCardId
 import orrery.game.SeatId
 import orrery.game.event.SpeakerSet
-import orrery.game.log.Command
-import orrery.game.log.advise
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
@@ -191,15 +189,14 @@ class StrategicActionTest {
     @Test
     fun `ending Politics while the speaker choice is owed is advised against`() {
         val play = politics()
-        fun codes(command: Command) = advise(play.state, play.state.setup.ruleset, play.state.command()).map { it.code }
 
-        assertEquals(listOf("speaker-unchosen"), codes { closeSecondaries() })
-        assertEquals(listOf("speaker-unchosen"), codes { endTurn() })
-        assertTrue("speaker-unchosen" in codes { pass() })
+        assertEquals(listOf("speaker-unchosen"), play.advice { closeSecondaries() })
+        assertEquals(listOf("speaker-unchosen"), play.advice { endTurn() })
+        assertTrue("speaker-unchosen" in play.advice { pass() })
 
         play.speakerTo(BEN)
-        assertEquals(emptyList(), codes { closeSecondaries() })
-        assertEquals(emptyList(), codes { endTurn() })
+        assertEquals(emptyList(), play.advice { closeSecondaries() })
+        assertEquals(emptyList(), play.advice { endTurn() })
     }
 
     @Test
@@ -222,9 +219,7 @@ class StrategicActionTest {
             play(1)
             everyonesDone()
         }
-        fun codes() = play.state.run {
-            advise(this, setup.ruleset, play(StrategyCardId("construction-original"))).map { it.code }
-        }
+        fun codes() = play.advice { play(StrategyCardId("construction-original")) }
         assertEquals(listOf("second-action"), codes())
         repeat(3) { play.endTurn() }
         assertEquals(emptyList(), codes())

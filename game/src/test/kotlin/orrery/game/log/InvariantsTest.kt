@@ -96,7 +96,7 @@ class InvariantsTest {
     fun `words and advice never throw`() = games.forEach { play ->
         play.log.liveActs.forEachIndexed { index, act ->
             val before = fold(CATALOG, play.log.liveActs.take(index))
-            advise(before, before.setup.ruleset, act.events)
+            advise(before, act.events)
             summary(before, act)
         }
     }

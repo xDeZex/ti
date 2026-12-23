@@ -29,9 +29,8 @@ import orrery.testkit.DAN
 import orrery.testkit.EVE
 import orrery.testkit.FINN
 import orrery.testkit.Script
+import orrery.testkit.eliminate
 import orrery.testkit.game
-
-private fun Script.eliminate(seat: SeatId) = act { setEliminated(seat, true) }
 
 private fun Script.restore(seat: SeatId) = act { setEliminated(seat, false) }
 

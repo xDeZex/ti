@@ -27,6 +27,7 @@ import orrery.testkit.openAgenda
 import orrery.testkit.openCard
 import orrery.testkit.resolve
 import orrery.testkit.rider
+import orrery.testkit.scores
 import orrery.testkit.vote
 
 class RiderTest {
@@ -131,7 +132,7 @@ class RiderTest {
         assertEquals(listOf(BEN, CLEO), play.state.nonVoters())
         for (seat in listOf(BEN, CLEO)) {
             val events = play.state.castVote(Choice.For, 2, seat)
-            val advice = advise(play.state, play.state.setup.ruleset, events)
+            val advice = advise(play.state, events)
             assertEquals(listOf("agenda.rider"), advice.map { it.code })
         }
         play.vote(Choice.For, 2, BEN)
@@ -156,7 +157,7 @@ class RiderTest {
         play.openAgenda()
         assertEquals(listOf(BEN), play.state.nonVoters())
         val events = play.state.castVote(Choice.For, 2, BEN)
-        val advice = advise(play.state, play.state.setup.ruleset, events)
+        val advice = advise(play.state, events)
         assertEquals(listOf("agenda.cannotVote"), advice.map { it.code })
         play.vote(Choice.For, 2, BEN)
         assertEquals(2, play.state.tally()[Choice.For])
@@ -164,8 +165,6 @@ class RiderTest {
         assertEquals(CLEO, play.state.voter())
         assertEquals(emptyList(), play.state.castVote(Choice.For, 2, BEN))
     }
-
-    private fun Script.scores() = (0 until 3).map { state.points(SeatId(it)) }
 
     @Test
     fun `the card's points reach the target before a rider's`() {

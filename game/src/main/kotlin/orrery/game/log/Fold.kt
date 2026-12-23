@@ -1,7 +1,6 @@
 package orrery.game.log
 
 import orrery.catalog.Catalog
-import orrery.catalog.Ruleset
 import orrery.game.agenda.advise as adviseAgenda
 import orrery.game.agenda.reduce as reduceAgenda
 import orrery.game.agenda.summarize as summarizeAgenda
@@ -67,16 +66,16 @@ private fun GameState.after(event: GameEvent, at: Long): GameState = when (event
 data class Advice(val code: String, val text: String)
 
 /** What speaks against doing [events] in [state], before they are done. Empty means fine. */
-fun advise(state: GameState, ruleset: Ruleset, events: List<GameEvent>): List<Advice> =
+fun advise(state: GameState, events: List<GameEvent>): List<Advice> =
     alongside(state, events, at = 0) { before, event ->
         when (event) {
-            is SetupEvent -> adviseSetup(before, ruleset, event)
-            is RoundEvent -> adviseRound(before, ruleset, event)
-            is ScoreEvent -> adviseScore(before, ruleset, event)
-            is AgendaEvent -> adviseAgenda(before, ruleset, event)
-            is SheetEvent -> adviseSheet(before, ruleset, event)
-            is FrontierEvent -> adviseFrontier(before, ruleset, event)
-            is ClockEvent -> adviseClock(before, ruleset, event)
+            is SetupEvent -> adviseSetup(before, event)
+            is RoundEvent -> adviseRound(before, event)
+            is ScoreEvent -> adviseScore(before, event)
+            is AgendaEvent -> adviseAgenda(before, event)
+            is SheetEvent -> adviseSheet(before, event)
+            is FrontierEvent -> adviseFrontier(before, event)
+            is ClockEvent -> adviseClock(before, event)
         }
     }.flatten().distinct()
 
