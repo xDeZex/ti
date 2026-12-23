@@ -13,10 +13,10 @@ import androidx.compose.runtime.produceState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import orrery.app.ui.design.OrreryTheme
-import orrery.catalog.Catalog
 
 class MainActivity : ComponentActivity() {
     private val graph get() = (application as App).graph
@@ -33,17 +33,21 @@ class MainActivity : ComponentActivity() {
 
         val appName = applicationInfo.loadLabel(packageManager).toString()
         setContent {
-            val catalog by produceState<Catalog?>(null) { value = graph.catalog.await() }
+            val app by produceState<AppState?>(null) { value = graph.app.await() }
             val update by graph.updater.state.collectAsState()
             OrreryTheme {
-                OrreryApp(
-                    appName = appName,
-                    versionName = BuildConfig.VERSION_NAME,
-                    catalog = catalog,
-                    update = update,
-                    onCheck = { graph.scope.launch { graph.updater.check() } },
-                    onUpdate = { graph.scope.launch { graph.updater.update() } },
-                )
+                // Until then the launch window's ink stays, for a moment.
+                app?.let {
+                    OrreryApp(
+                        appName = appName,
+                        versionName = BuildConfig.VERSION_NAME,
+                        app = it,
+                        update = update,
+                        io = Dispatchers.IO,
+                        onCheck = { graph.scope.launch { graph.updater.check() } },
+                        onUpdate = { graph.scope.launch { graph.updater.update() } },
+                    )
+                }
             }
         }
     }

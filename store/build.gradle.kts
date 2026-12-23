@@ -13,6 +13,7 @@ dependencies {
     api(libs.okio)
     implementation(libs.serialization.json)
     testImplementation(libs.okio.fakefilesystem)
+    testImplementation(project(":testkit"))
     testImplementation(libs.kotlin.test.junit)
 }
 

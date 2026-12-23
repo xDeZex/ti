@@ -14,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
 import orrery.app.update.UpdateState
@@ -30,7 +31,8 @@ class AboutScreenTest {
 
     @Before
     fun openAbout() {
-        compose.setContent { Shell(update, onCheck = { taps += "check" }, onUpdate = { taps += "update" }) }
+        val app = Device().start()
+        compose.setContent { Shell(app, update, onCheck = { taps += "check" }, onUpdate = { taps += "update" }) }
         compose.onNodeWithText("About").performClick()
     }
 

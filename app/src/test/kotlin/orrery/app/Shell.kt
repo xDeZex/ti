@@ -4,32 +4,47 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.update.UpdateState
-import orrery.catalog.Catalog
-import orrery.catalog.StrategyCard
-import orrery.catalog.StrategyCardId
+import orrery.store.GameFiles
+import orrery.store.SettingsFile
+import orrery.testkit.CATALOG
+import orrery.testkit.FakeClock
+import orrery.testkit.Script
 
 const val PHONE = "w411dp-h914dp-port-420dpi"
 const val TABLET = "w1280dp-h800dp-land-hdpi"
 
-val catalog = Catalog(
-    strategyCards = listOf(
-        StrategyCard(StrategyCardId("trade"), "Trade", initiative = 5, set = "base", current = true),
-        StrategyCard(StrategyCardId("old-warfare"), "Old Warfare", initiative = 6, set = "base", current = false),
-        StrategyCard(StrategyCardId("warfare"), "Warfare", initiative = 6, set = "te", current = true),
-    ),
-)
+/** A device's files. Each [start] is a new process that finds what the last one left. */
+class Device {
+    private val fileSystem = FakeFileSystem()
+    private val clock = FakeClock(1_800_000_000_000)
 
-/** The app as the activity shows it, in a fixed state. */
+    fun start() = AppState(
+        catalog = CATALOG,
+        files = GameFiles(fileSystem, "/files/games".toPath()),
+        settings = SettingsFile(fileSystem, "/files/settings.json".toPath()),
+        clock = clock,
+        random = Random(1),
+    )
+
+    /** A process that has [play] open on [screen]. */
+    fun start(play: Script, screen: Screen.InGame = Screen.Now) = start().also { app ->
+        app.startGame(play.log.liveActs.first().events)
+        play.log.liveActs.drop(1).forEach { app.session.perform(it.events) }
+        app.navigator.switchTo(Screen.Now)
+        if (screen != Screen.Now) app.navigator.open(screen)
+    }
+}
+
+/** The app as the activity shows it. */
 @Composable
-fun Shell(
-    update: UpdateState = UpdateState.Idle,
-    catalog: Catalog? = orrery.app.catalog,
-    onCheck: () -> Unit = {},
-    onUpdate: () -> Unit = {},
-) {
-    OrreryTheme { OrreryApp("Orrery", "0.56", catalog, update, onCheck, onUpdate) }
+fun Shell(app: AppState, update: UpdateState = UpdateState.Idle, onCheck: () -> Unit = {}, onUpdate: () -> Unit = {}) {
+    OrreryTheme { OrreryApp("Orrery", "0.56", app, update, Dispatchers.Unconfined, onCheck, onUpdate) }
 }
 
 fun ComposeContentTestRule.shoot(name: String) = onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")

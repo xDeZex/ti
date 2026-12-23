@@ -9,6 +9,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
 import orrery.app.TABLET
@@ -38,7 +39,8 @@ class AboutShots {
     fun `failure on phone`() = shoot(failure, "about-update-failed-phone")
 
     private fun shoot(update: UpdateState, name: String) {
-        compose.setContent { Shell(update) }
+        val app = Device().start()
+        compose.setContent { Shell(app, update) }
         compose.onNodeWithText("About").performClick()
         compose.shoot(name)
     }

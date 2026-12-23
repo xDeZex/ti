@@ -19,15 +19,16 @@ class NavTest {
 
     @Test
     fun `the back gesture and the back button both return home`() {
-        compose.setContent { Shell() }
+        val app = Device().start()
+        compose.setContent { Shell(app) }
 
         compose.onNodeWithText("About").performClick()
         compose.onNodeWithText("Check for updates").assertIsDisplayed()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithText("Trade").assertIsDisplayed()
+        compose.onNodeWithText("New game").assertIsDisplayed()
 
         compose.onNodeWithText("About").performClick()
         compose.onNodeWithText("Back").performClick()
-        compose.onNodeWithText("Trade").assertIsDisplayed()
+        compose.onNodeWithText("New game").assertIsDisplayed()
     }
 }

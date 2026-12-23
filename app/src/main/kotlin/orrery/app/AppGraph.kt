@@ -1,6 +1,7 @@
 package orrery.app
 
 import android.content.Context
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +14,7 @@ import orrery.app.platform.SessionInstaller
 import orrery.app.platform.SystemClock
 import orrery.app.update.Updater
 import orrery.catalog.Catalog
+import orrery.store.GameFiles
 import orrery.store.SettingsFile
 
 /** Everything that lives as long as the process. */
@@ -20,7 +22,18 @@ class AppGraph(context: Context) {
     /** On the main thread, which is where all app state changes. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    val catalog: Deferred<Catalog> = scope.async(Dispatchers.Default) { Catalog.load() }
+    private val files = context.filesDir.toOkioPath()
+    private val settings = SettingsFile(FileSystem.SYSTEM, files / "settings.json")
+
+    val app: Deferred<AppState> = scope.async(Dispatchers.IO) {
+        AppState(
+            catalog = Catalog.load(),
+            files = GameFiles(FileSystem.SYSTEM, files / "games"),
+            settings = settings,
+            clock = SystemClock,
+            random = Random.Default,
+        )
+    }
 
     val installer = SessionInstaller(context)
 
@@ -28,7 +41,7 @@ class AppGraph(context: Context) {
         installedVersion = BuildConfig.VERSION_CODE,
         http = HttpsClient,
         clock = SystemClock,
-        settings = SettingsFile(FileSystem.SYSTEM, context.filesDir.toOkioPath() / "settings.json"),
+        settings = settings,
         fileSystem = FileSystem.SYSTEM,
         directory = context.cacheDir.toOkioPath() / "update",
         installer = installer,

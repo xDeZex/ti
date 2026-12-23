@@ -135,7 +135,7 @@ class Updater(
         } else {
             fileSystem.deleteRecursively(directory)
         }
-        settings.write(settings.read().copy(lastUpdateCheck = clock.now()))
+        settings.update { it.copy(lastUpdateCheck = clock.now()) }
         return release.takeIf { it.versionCode > installedVersion }
     }
 

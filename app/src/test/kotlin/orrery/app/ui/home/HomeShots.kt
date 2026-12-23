@@ -7,13 +7,15 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.shoot
 import orrery.app.update.UpdateState
 import orrery.app.update.release
-import orrery.catalog.Catalog
+import orrery.testkit.BEN
+import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -30,8 +32,15 @@ class HomeShots {
     fun tablet() = shoot("home-tablet")
 
     private fun shoot(name: String) {
-        val catalog = Catalog.load()
-        compose.setContent { Shell(UpdateState.Available(release(57)), catalog) }
+        val device = Device()
+        device.start(
+            game(seats = 3) {
+                endTurn()
+                points(BEN, 4)
+            },
+        ).navigator.home()
+        val app = device.start()
+        compose.setContent { Shell(app, UpdateState.Available(release(57))) }
         compose.shoot(name)
     }
 }

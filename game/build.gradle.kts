@@ -11,6 +11,7 @@ kotlin {
 dependencies {
     api(project(":catalog"))
     implementation(libs.serialization.json)
+    testImplementation(project(":testkit"))
     testImplementation(libs.kotlin.test.junit)
 }
 
