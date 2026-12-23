@@ -17,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import okio.Path.Companion.toPath
 import org.junit.Rule
 import org.junit.Test
@@ -27,6 +29,7 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
 import orrery.app.ui.design.OrreryTheme
+import orrery.game.SeatId
 import orrery.testkit.CATALOG
 
 @RunWith(RobolectricTestRunner::class)
@@ -153,6 +156,28 @@ class DraftScreenTest {
 
         compose.onNodeWithText("Undo").performClick()
         shows("Pick 18 of 18 · round 3 of 3")
+    }
+
+    @Test
+    fun `only a finished draft starts a game, and back from setup returns to it`() {
+        compose.setContent { Shell(app) }
+        compose.openDraft()
+        val start = "Start a game with this draft"
+        compose.onNodeWithText(start).assertDoesNotExist()
+        compose.finishDraft()
+
+        tap(start)
+        shows("New game")
+        assertNull(app.session.state.value)
+        tap("Back")
+        shows("Draft complete")
+
+        tap(start)
+        tap("Start")
+        compose.waitForIdle()
+        val setup = checkNotNull(app.session.state.value).game.setup
+        assertEquals(6, setup.seats.mapNotNull { it.faction }.toSet().size)
+        assertEquals(SeatId(0), setup.firstSpeaker)
     }
 
     @Test

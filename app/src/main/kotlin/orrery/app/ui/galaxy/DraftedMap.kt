@@ -40,6 +40,7 @@ internal fun DraftedMap(
     expanded: Boolean,
     onBack: () -> Unit,
     onLeave: () -> Unit,
+    onStartGame: () -> Unit,
 ) {
     val map = remember(result) { atlas.parseMapString(result.mapString) }
     val pull = remember(map) { map.pullList(atlas, result.aside) }
@@ -48,6 +49,7 @@ internal fun DraftedMap(
 
     val table: @Composable () -> Unit = {
         Seats(draft)
+        PrimaryButton("Start a game with this draft", onStartGame, Modifier.fillMaxWidth())
         CopyMapString(result.mapString)
         if (result.aside.isNotEmpty()) Text("Also put beside the map: tile ${result.aside.joinToString()}")
         PullListSection(pull)
@@ -101,7 +103,7 @@ private fun Seats(draft: Draft) {
 private fun CopyMapString(mapString: String) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    PrimaryButton("Copy map string", {
+    QuietButton("Copy map string", {
         scope.launch { clipboard.setClipEntry(ClipData.newPlainText("Map string", mapString).toClipEntry()) }
     }, Modifier.fillMaxWidth())
     SelectionContainer { Text(mapString) }

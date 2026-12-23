@@ -4,6 +4,7 @@ import androidx.compose.runtime.saveable.Saver
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import orrery.app.DraftedTable
 import orrery.catalog.Catalog
 import orrery.catalog.Faction
 import orrery.catalog.FactionId
@@ -53,15 +54,20 @@ internal data class Draft(
     fun withTable(table: List<Seat>): Draft = copy(seats = table + seats.drop(table.size))
 
     /** The players of [group] in their places again, without factions; places beyond them get the colours left. */
-    fun seating(group: List<Seat>): Draft {
-        val again = group.sameGroup()
+    fun seating(group: List<Seat>): Draft = sitting(group.sameGroup(), SeatId(0))
+
+    /** What a finished draft gave: its players, factions, speaker and boxes. */
+    fun drafted(from: DraftedTable): Draft = sitting(from.seats, from.speaker).copy(config = from.config)
+
+    /** [again] in the first places; places beyond them get the colours left. */
+    private fun sitting(again: List<Seat>, speaker: SeatId): Draft {
         val colors = PlayerColor.entries - again.map { it.color }.toSet()
         val rest = defaultSeats(SEAT_COUNTS.last).drop(again.size)
         return copy(
             count = again.size.coerceIn(SEAT_COUNTS),
             seats = again + rest.zip(colors) { seat, color -> seat.copy(color = color) } +
                 rest.drop(colors.size),
-            speaker = SeatId(0),
+            speaker = speaker,
             offers = emptyMap(),
             shelved = emptyMap(),
         )

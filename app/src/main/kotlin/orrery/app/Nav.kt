@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -51,6 +52,9 @@ fun OrreryApp(
     val session by app.session.state.collectAsState()
     // Kept while someone looks something up in between.
     var matchup by remember { mutableStateOf(Matchup()) }
+    // What a finished draft fills into setup; the galaxy is kept meanwhile, so back returns to the draft.
+    var drafted by remember { mutableStateOf<DraftedTable?>(null) }
+    val galaxy = rememberSaveableStateHolder()
     BackHandler(enabled = navigator.canGoBack, onBack = navigator::back)
 
     // Android closes the app when it has installed the update, so no game can be opened until then.
@@ -64,10 +68,16 @@ fun OrreryApp(
                 versionName = versionName,
                 games = games,
                 newVersion = update.release?.versionName,
-                onNewGame = { navigator.open(Screen.Setup) },
+                onNewGame = {
+                    drafted = null
+                    navigator.open(Screen.Setup)
+                },
                 onOpen = app::openGame,
                 onArchive = { navigator.open(Screen.Archive) },
-                onGalaxy = { navigator.open(Screen.Galaxy) },
+                onGalaxy = {
+                    galaxy.removeState("galaxy")
+                    navigator.open(Screen.Galaxy)
+                },
                 onCombat = { navigator.open(Screen.Battle) },
                 onReference = { navigator.open(Screen.Library) },
                 onAbout = { navigator.open(Screen.About) },
@@ -91,6 +101,7 @@ fun OrreryApp(
             onBack = navigator::back,
             saved = app.setupDraft,
             onDraft = app::keepSetupDraft,
+            drafted = drafted,
         )
 
         Screen.Archive -> ArchiveRoute(app, io) { archive ->
@@ -113,12 +124,18 @@ fun OrreryApp(
             )
         }
 
-        Screen.Galaxy -> GalaxyScreen(
-            catalog = app.catalog,
-            onBack = navigator::back,
-            saved = app.galaxyDraft,
-            onDraft = app::keepGalaxyDraft,
-        )
+        Screen.Galaxy -> galaxy.SaveableStateProvider("galaxy") {
+            GalaxyScreen(
+                catalog = app.catalog,
+                onBack = navigator::back,
+                saved = app.galaxyDraft,
+                onDraft = app::keepGalaxyDraft,
+                onStartGame = {
+                    drafted = it
+                    navigator.open(Screen.Setup)
+                },
+            )
+        }
 
         Screen.Battle -> CombatScreen(app.catalog, matchup, { matchup = it }, onBack = navigator::back)
 

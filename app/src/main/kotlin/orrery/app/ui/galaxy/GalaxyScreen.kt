@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import kotlinx.coroutines.launch
+import orrery.app.DraftedTable
+import orrery.app.table
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.Page
 import orrery.app.ui.design.QuietButton
@@ -50,14 +52,22 @@ private const val MAP_STRING_LIMIT = 2000
 
 /** [saved] is what [onDraft] was given last, so that the draft is there again. */
 @Composable
-fun GalaxyScreen(catalog: Catalog, onBack: () -> Unit, saved: String? = null, onDraft: (String) -> Unit = {}) {
+fun GalaxyScreen(
+    catalog: Catalog,
+    onBack: () -> Unit,
+    saved: String? = null,
+    onDraft: (String) -> Unit = {},
+    onStartGame: (DraftedTable) -> Unit = {},
+) {
     val atlas = remember(catalog) { Atlas(catalog) }
     var drafting by rememberSaveable { mutableStateOf(false) }
     // Keeps each of the two while the other is in front of it.
     val kept = rememberSaveableStateHolder()
     if (drafting) {
         BackHandler { drafting = false }
-        kept.SaveableStateProvider("draft") { DraftScreen(atlas, saved, onDraft, onBack = { drafting = false }) }
+        kept.SaveableStateProvider("draft") {
+            DraftScreen(atlas, saved, onDraft, onBack = { drafting = false }) { onStartGame(it.table(catalog)) }
+        }
     } else {
         kept.SaveableStateProvider("map") { MapScreen(atlas, onBack, onDraft = { drafting = true }) }
     }

@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
+import orrery.app.DraftedTable
 import orrery.app.ui.design.Page
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.Problem
@@ -41,7 +42,8 @@ private val OFFERS = listOf(2, 3)
 /**
  * [onStart] gets the first act of the new game and answers with null, or with why the game did not start. [lastGroup]
  * holds the seats of the game started last, empty before the first. [saved] is what [onDraft] was given last, so that
- * what was entered is there again; [onDraft] hears null when nothing is entered.
+ * what was entered is there again; [onDraft] hears null when nothing is entered. [drafted] fills the form in from a
+ * finished galaxy draft, before [saved].
  */
 @Composable
 fun SetupScreen(
@@ -52,8 +54,11 @@ fun SetupScreen(
     random: Random = Random.Default,
     saved: String? = null,
     onDraft: (String?) -> Unit = {},
+    drafted: DraftedTable? = null,
 ) {
-    var draft by rememberSaveable(stateSaver = Draft.Saver) { mutableStateOf(Draft.read(saved, catalog) ?: Draft()) }
+    var draft by rememberSaveable(stateSaver = Draft.Saver) {
+        mutableStateOf(drafted?.let(Draft()::drafted) ?: Draft.read(saved, catalog) ?: Draft())
+    }
     // Kept as it is entered, so that neither leaving nor a killed process loses it.
     LaunchedEffect(draft) { onDraft(draft.takeIf { it != Draft() }?.write()) }
     var startedOver by remember { mutableStateOf<Draft?>(null) }

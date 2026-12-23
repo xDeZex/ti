@@ -72,7 +72,13 @@ internal fun newSeed(): Long = Random.nextLong(1, 1_000_000)
 
 /** A draft for six players on one device. */
 @Composable
-internal fun DraftScreen(atlas: Atlas, saved: String?, onDraft: (String) -> Unit, onBack: () -> Unit) {
+internal fun DraftScreen(
+    atlas: Atlas,
+    saved: String?,
+    onDraft: (String) -> Unit,
+    onBack: () -> Unit,
+    onStartGame: (Draft) -> Unit,
+) {
     var state by rememberSaveable(stateSaver = DraftState.Saver) {
         mutableStateOf(DraftState.read(saved) ?: DraftState(DraftSettings(newSeed())))
     }
@@ -99,7 +105,7 @@ internal fun DraftScreen(atlas: Atlas, saved: String?, onDraft: (String) -> Unit
                             state = state.copy(picks = running.pick(it).picks)
                         }, leave)
                     } else {
-                        DraftedMap(atlas, running, result, expanded, onBack, leave)
+                        DraftedMap(atlas, running, result, expanded, onBack, leave) { onStartGame(running) }
                     }
                 }
             }
