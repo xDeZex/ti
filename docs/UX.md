@@ -1,6 +1,6 @@
 # Orrery UX: structure, hierarchy and flow
 
-This is the binding UX spec: structure, hierarchy and flow. [PLAN.md](PLAN.md) section 6 keeps the identity, type, glyphs, sizes, contrast and the "never" list. The redesign is delivered in the work packages of section 8, so a screen whose package is not yet delivered can still differ from what is written here.
+This is the binding UX spec: structure, hierarchy and flow. [PLAN.md](PLAN.md) section 6 keeps the identity, type, glyphs, sizes, contrast and the "never" list. The work packages of section 8 are delivered except S, the sweep.
 
 **The idea in one paragraph.** A game screen has four fixed places: the **stage bar** on top says where in the evening we are, the **stage** says who or what it is about, the **dock** at the bottom holds what can be done now with the one brass button in it, and the **undo bar and destinations** stay below. Everything else on the screen is a row, a segment or a choice inside a titled group. Nothing tappable lies on the bare background.
 
@@ -207,7 +207,7 @@ interface DockScope { @Composable fun Tiles(content: @Composable RowScope.() -> 
 @Composable fun <T> rememberHandover(key: T): Handover           // .moving: Boolean, .content(...) {}
 ```
 
-Changed: `Destinations` (icon over label, indicator pill per R17, 64 dp bar, 104 dp rail), `UndoBar` (icons, 48 dp, same texts), `AdviceSheet` (scrim; "Anyway" tonal, "Cancel" text), `Stepper` (row with 8 dp keys, fits a `Section`), `Page`/`ScrollingPane` (24 dp between children, `TopBar` slot), `SeatTile` (stays for Flat and Stand only), `SeatGlyph` and `InitiativeRing` unchanged but for the animated arc.
+Changed: `Destinations` (icon over label, indicator pill per R17, 64 dp bar, 104 dp rail), `UndoBar` (icons, 48 dp, same texts), `AdviceSheet` (scrim; "Anyway" tonal, "Cancel" text; turned like what opened it, as `Sheet` is), `Stepper` (row with 8 dp keys, fits a `Section`), `Page`/`ScrollingPane` (24 dp between children, `TopBar` slot), `SeatTile` (stays for Flat and Stand only), `SeatGlyph` and `InitiativeRing` unchanged but for the animated arc.
 
 ---
 
@@ -470,7 +470,7 @@ Players     Clockwise around the table                      Draw lots
             ┌ ▲ Player 1   Speaker · no faction   > ┐       six rows visible as a list
             │ ◯ Player 2   no faction             > │       a row opens in place: name, colour, faction,
             └ ...                                   ┘       speaker, up/down, checklist
-Rather draft? ┌ Draft map, factions and seats > ┐
+Rather draft? ┌ Draft map, factions and seats > ┐      opens on Draft; back returns here
 ──────────────────────────────
 [[ Start ]]                     advice texts above it, as today
 ```
@@ -486,6 +486,7 @@ Draft setup: Boxes, Players, Offered, Banned factions >, Seed; dock [[ Start dra
 Picking: stage "✚ Player 1 picks", "Pick 5 of 18"; Segments Slice | Faction | Position; rows or slice cards
          dock: hint + [Undo]; last section "Change setup >"
 Complete: map; seats as rows; dock [ Undo ] [[ Start a game with this draft ]]; "Copy map string" as a row
+          a player keeps the draft's glyph and colour in the game
 Map: string field with Paste as its action; Pull list > ; the map
 ```
 
@@ -511,7 +512,7 @@ Modifiers: Attacker ┌ ... ┐ Defender ┌ ... ┐
 
 - **Laws:** one card per law; "Remove" in its menu.
 - **Expedition:** slice rows (glyph and name of the holder, or "Free"); a tap opens the seat choice in place, back closes it. The roll stands in the dock.
-- **Timeline:** `Segments` Acts | Correct | Summary. Acts are rows under rounds; a tap opens the row in place with "Rewind to here" and how many acts that takes back. Correct is a list of five rows (Points, Speaker, Turn and passing, Strategy cards, Counters); each opens its own form with back. Summary: the winner first, "Share as image" as the top bar action.
+- **Timeline:** `Segments` Acts | Correct | Summary. Acts are rows under rounds; a tap opens the row in place with "Rewind to here" and how many acts that takes back. Correct is a list of five rows (Points, Speaker, Turn and passing, Strategy cards, Counters); each opens its own form, which a cross or back closes; the only arrow is the top bar's. Summary: the winner first, "Share as image" as the top bar action.
 - **Archive:** rows open the game; menu: Export, Delete. Import and Export all are a group "Files". The undo of a delete stays pinned, in the look of the undo bar.
 - **Reference:** as it is, with TopBar and R17.
 - **About:** as it is, with TopBar.

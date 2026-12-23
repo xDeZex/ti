@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -18,11 +19,14 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import orrery.app.AppState
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
+import orrery.app.assertGrouped
+import orrery.app.assertOneBrass
 import orrery.app.ui.design.OrreryTheme
 import orrery.catalog.Catalog
 import orrery.catalog.Ruleset
@@ -54,6 +58,61 @@ class ReferenceScreenTest {
         compose.onNodeWithText("Leadership").assertIsDisplayed()
         back()
         compose.onNodeWithText("Version 0.56").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the top bar's arrow closes an entry and then leaves`() {
+        compose.setContent { Shell(Device().start()) }
+        compose.onNodeWithText("Reference").performClick()
+        search("leadership")
+        compose.onNodeWithText("Leadership").performClick()
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Version 0.56").assertIsDisplayed()
+    }
+
+    @Test
+    fun `in a game a cross closes an entry`() {
+        val app = Device().start(game(seats = 3) {}, Screen.Reference)
+        compose.setContent { Shell(app) }
+        search("leadership")
+        compose.onNodeWithText("Leadership").performClick()
+
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close").assertDoesNotExist()
+    }
+
+    @Test
+    fun `outside a game nothing is brass or loose on a phone`() = audit { Device().start() to true }
+
+    @Test
+    fun `in a game nothing is brass or loose on a phone`() = audit { inGame() to false }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `outside a game nothing is brass or loose on a tablet`() = audit { Device().start() to true }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `in a game nothing is brass or loose on a tablet`() = audit { inGame() to false }
+
+    private fun inGame() = Device().start(game(seats = 3) {}, Screen.Reference)
+
+    /** The list and then an entry; [start] also says whether the way there leads through Home. */
+    private fun audit(start: () -> Pair<AppState, Boolean>) {
+        val (app, fromHome) = start()
+        compose.setContent { Shell(app) }
+        if (fromHome) compose.onNodeWithText("Reference").performClick()
+        compose.assertOneBrass()
+        compose.assertGrouped()
+
+        search("leadership")
+        compose.onNodeWithText("Leadership").performClick()
+        compose.assertOneBrass()
+        compose.assertGrouped()
     }
 
     @Test

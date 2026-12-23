@@ -1,10 +1,10 @@
 package orrery.app.ui.galaxy
 
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -22,7 +22,7 @@ const val MAP_STRING = "18,46,21,47,49,50,45,36,27,20,44,28,37,39,41,33,35,24,23
 
 /** From home to the drawn map; the map is drawn from the typed string. */
 fun ComposeContentTestRule.openGalaxy(mapString: String) {
-    onNodeWithText("Galaxy").performScrollTo().performClick()
+    onNodeWithText("Galaxy and draft").performScrollTo().performClick()
     onNode(hasSetTextAction()).performTextInput(mapString)
     waitUntil(timeoutMillis = 10_000) {
         onAllNodesWithContentDescription("Centre:", substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -31,7 +31,7 @@ fun ComposeContentTestRule.openGalaxy(mapString: String) {
 
 /** From home to the draft, with a fixed seed. */
 fun ComposeContentTestRule.openDraft(seed: String = "7") {
-    onNodeWithText("Galaxy").performScrollTo().performClick()
+    onNodeWithText("Galaxy and draft").performScrollTo().performClick()
     waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Draft").fetchSemanticsNodes().isNotEmpty() }
     onNodeWithText("Draft").performClick()
     waitUntil(timeoutMillis = 10_000) { hasNode("Seed") }
@@ -40,16 +40,26 @@ fun ComposeContentTestRule.openDraft(seed: String = "7") {
 
 fun ComposeContentTestRule.hasNode(text: String): Boolean = onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
-/** All 18 picks: each turn the first button still open. */
-fun ComposeContentTestRule.finishDraft() {
-    onNodeWithText("Start draft").performScrollTo().performClick()
-    repeat(18) {
-        onAllNodes(isPick and isEnabled()).onFirst().performScrollTo().performClick()
-    }
+/** A tap on something in a page or a dock: a dock has nothing to scroll. */
+fun SemanticsNodeInteraction.tapped(): SemanticsNodeInteraction {
+    runCatching { performScrollTo() }
+    return performClick()
 }
 
-/** Every button that takes a position, a faction or a slice. */
-private val isPick = SemanticsMatcher("is a pick") { node ->
-    val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty()
-    node.config.contains(SemanticsActions.OnClick) && text !in setOf("Back", "Change setup", "Undo")
+/** A row that can be picked now. */
+val openPick: SemanticsMatcher = hasTestTag("pick") and isEnabled() and hasClickAction()
+
+/** Shows the rows of [kind] and picks the one called [title]. */
+fun ComposeContentTestRule.choose(kind: String, title: String) {
+    onNodeWithText(kind).performClick()
+    onNode(hasTestTag("pick") and hasText(title)).tapped()
+}
+
+/** [count] picks: each turn the first row still open of the kind shown. */
+fun ComposeContentTestRule.pickFirst(count: Int) = repeat(count) { onAllNodes(openPick).onFirst().tapped() }
+
+/** From the setup through all 18 picks. */
+fun ComposeContentTestRule.finishDraft() {
+    onNodeWithText("Start draft").performClick()
+    pickFirst(18)
 }

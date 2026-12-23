@@ -1,19 +1,18 @@
 package orrery.app.ui.agenda
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.MenuAct
+import orrery.app.ui.design.Padded
+import orrery.app.ui.design.RowMenu
 import orrery.app.ui.design.ScrollingPane
+import orrery.app.ui.design.Section
 import orrery.game.agenda.Choice
 import orrery.game.agenda.laws
 import orrery.game.agenda.removeLaw
@@ -26,22 +25,18 @@ fun LawsScreen(state: GameState, onAct: (Command) -> Unit) = ScrollingPane {
     val laws = state.laws()
     if (laws.isEmpty()) Text("No laws are in play.", style = type.bodyLarge)
     val cards = state.setup.ruleset.agendas()
-    laws.forEach { law ->
-        Surface(
-            Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                Text(law.name, style = type.titleLarge)
+    if (laws.isEmpty()) return@ScrollingPane
+    // One group, so it needs no title: the bar above says "Laws".
+    Section(null, Modifier.widthIn(max = 640.dp)) {
+        laws.forEach { law ->
+            Padded {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(law.name, Modifier.weight(1f), style = type.titleLarge)
+                    RowMenu(law.name, listOf(MenuAct("Remove") { onAct { removeLaw(law.id) } }))
+                }
                 Marked(state, (law.elected as? Choice.Player)?.seat, state.word(law.elected), type.headlineSmall)
                 cards.firstOrNull { it.id == law.card }?.let { Text(it.summary, style = type.bodyMedium) }
                 Text("Passed in round ${law.round}", style = type.bodyMedium)
-                QuietButton(
-                    "Remove",
-                    { onAct { removeLaw(law.id) } },
-                    Modifier.semantics { contentDescription = "Remove ${law.name}" },
-                )
             }
         }
     }

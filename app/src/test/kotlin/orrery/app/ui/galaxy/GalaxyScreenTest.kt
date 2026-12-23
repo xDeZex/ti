@@ -31,6 +31,8 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
 import orrery.app.TABLET
+import orrery.app.assertGrouped
+import orrery.app.assertOneBrass
 import orrery.app.ui.design.OrreryTheme
 import orrery.testkit.CATALOG
 
@@ -90,7 +92,7 @@ class GalaxyScreenTest {
         compose.onNodeWithText("Space stations").assertExists()
         compose.onNodeWithText("Revelation").assertExists()
 
-        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithContentDescription("Close").performClick()
         compose.onNodeWithText("Tile 92").assertDoesNotExist()
         hex("tile 92").assertIsNotSelected()
     }
@@ -179,17 +181,56 @@ class GalaxyScreenTest {
     }
 
     @Test
-    fun `the map and its selection are kept while drafting`() {
+    fun `the segments go to the draft and back, keeping the map and its selection`() {
         compose.setContent { Shell(app) }
         compose.openGalaxy("18,92")
         hex("tile 92").performClick()
+        compose.onNodeWithText("Map").assertIsSelected()
 
-        compose.onNodeWithText("Draft").performScrollTo().performClick()
-        compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Start draft") }
-        compose.onNodeWithText("Back").performScrollTo().performClick()
+        openDraftSegment()
+        compose.onNodeWithText("Draft").assertIsSelected()
+        compose.onNodeWithText("Map").performClick()
 
         compose.onNode(hasSetTextAction()).assert(hasText("18,92"))
         hex("tile 92").assertIsSelected()
+    }
+
+    @Test
+    fun `the arrow and the back gesture go from the draft to the map`() {
+        compose.setContent { Shell(app) }
+        compose.openGalaxy("18")
+
+        openDraftSegment()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Map").assertIsSelected()
+
+        openDraftSegment()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Map").assertIsSelected()
+        compose.onNode(hasSetTextAction()).assert(hasText("18"))
+    }
+
+    @Test
+    fun `the map with its details and pull list keeps to groups and one brass`() = auditFullMap()
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `the wide map with its details and pull list keeps to groups and one brass`() = auditFullMap()
+
+    private fun auditFullMap() {
+        compose.setContent { Shell(app) }
+        compose.openGalaxy(MAP_STRING)
+        compose.onNodeWithText("Pull list").performScrollTo().performClick()
+        hex("tile 18").performScrollTo().performClick()
+        compose.onNodeWithText("Tile 18").assertExists()
+
+        compose.assertGrouped()
+        compose.assertOneBrass()
+    }
+
+    private fun openDraftSegment() {
+        compose.onNodeWithText("Draft").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Start draft") }
     }
 
     @Test
@@ -205,8 +246,8 @@ class GalaxyScreenTest {
     @Test
     fun `back returns home`() {
         compose.setContent { Shell(app) }
-        compose.onNodeWithText("Galaxy").performScrollTo().performClick()
-        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithText("Galaxy and draft").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("New game").assertIsDisplayed()
     }
 }

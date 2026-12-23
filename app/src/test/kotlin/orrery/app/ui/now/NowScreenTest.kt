@@ -8,9 +8,13 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -33,6 +37,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.PHONE_SIDEWAYS
@@ -56,9 +61,15 @@ import orrery.game.event.SecondariesClosed
 import orrery.game.event.SecondaryAnswered
 import orrery.game.event.SpeakerSet
 import orrery.game.event.StrategyCardPlayed
+import orrery.game.log.Command
 import orrery.game.log.setPassed
 import orrery.game.round.Phase
+import orrery.game.round.followers
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
+import orrery.game.setup.nameOf
 import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.Script
@@ -212,23 +223,26 @@ class NowScreenTest {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
         compose.assertOneBrass()
+        compose.assertGrouped()
     }
 
     @Test
     @Config(qualifiers = TABLET)
     fun `eight long names can be told apart, and End turn is whole`() {
         compose.setContent { Shell(Device().start(crowded(), Screen.Now)) }
-        repeat(8) { index ->
-            val written = compose.onAllNodesWithText("Bartholomew the ${index + 1}th", useUnmergedTree = true)
-            val nodes = written.fetchSemanticsNodes()
-            assertTrue(nodes.isNotEmpty())
-            nodes.forEach { node ->
-                val results = mutableListOf<TextLayoutResult>()
-                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-                assertFalse(results.single().run { isLineEllipsized(lineCount - 1) })
-            }
-        }
+        repeat(8) { assertNeverCut("Bartholomew the ${it + 1}th") }
         compose.onNodeWithText("End turn").assertWhole()
+    }
+
+    /** Wherever [name] is written, all of it is. Only native graphics measures text as a device does. */
+    private fun assertNeverCut(name: String) {
+        val nodes = compose.onAllNodesWithText(name, useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(nodes.isNotEmpty(), "$name is not written")
+        nodes.forEach { node ->
+            val results = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            assertFalse(results.single().run { isLineEllipsized(lineCount - 1) }, "$name is cut")
+        }
     }
 
     @Test
@@ -316,6 +330,111 @@ class NowScreenTest {
         )
     }
 
+    /** Like [show], but what is tapped happens. */
+    private fun live(play: Script) {
+        var state by mutableStateOf(play.state)
+        val onAct: (Command) -> Unit = {
+            play.act(it)
+            state = play.state
+        }
+        compose.setContent { OrreryTheme { Window { NowScreen(state, onAct, agenda = {}) } } }
+    }
+
+    /** Where each follower's row and two answers are. */
+    private fun followerBounds(vararg names: String): List<DpRect> = names.flatMap { name ->
+        listOf(
+            compose.onNode(isSelectable() and hasAnyDescendant(hasText(name)), useUnmergedTree = true),
+            compose.onNodeWithContentDescription("$name: Done"),
+            compose.onNodeWithContentDescription("$name: Skip"),
+        ).map { it.getUnclippedBoundsInRoot() }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `an answered row stays as it was, shows its answer and takes no tap`() {
+        val play = dealt { play(8) }
+        live(play)
+        val before = followerBounds("Ben", "Cleo")
+        compose.onNodeWithContentDescription("Ben: Done").performClick()
+        compose.onNodeWithContentDescription("Ben: Done").assertIsSelected().assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Ben: Skip").assertIsNotSelected().assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Cleo: Done").assertIsEnabled()
+        assertEquals(before, followerBounds("Ben", "Cleo"))
+        compose.assertOneBrass()
+        compose.assertGrouped()
+    }
+
+    @Test
+    fun `with the speaker named, everyone's done is the next thing`() {
+        live(
+            dealt {
+                endTurn()
+                play(3)
+                follow(CLEO)
+            },
+        )
+        compose.onAllNodesWithText("Cleo").filterToOne(hasClickAction()).performClick()
+        compose.onNodeWithText("New speaker").assertDoesNotExist()
+        compose.onNodeWithText("First: who is the new speaker?").assertDoesNotExist()
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(Brass), useUnmergedTree = true).assertCountEquals(1)
+        compose.assertGrouped()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `eight long names can be told apart among the followers, the passed ones said so`() {
+        val play = crowded { play(5) }
+        live(play)
+        val followers = play.state.followers().map(play.state::nameOf)
+        assertEquals(7, followers.size)
+        followers.forEach(::assertNeverCut)
+        val passed = play.state.followers().count { it in play.state.round.passed }
+        compose.onAllNodesWithText("Passed", useUnmergedTree = true).assertCountEquals(passed)
+        val first = followers.first()
+        val before = followerBounds(first, followers[1])
+        compose.onNodeWithContentDescription("$first: Skip").performClick()
+        assertEquals(before, followerBounds(first, followers[1]))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a name too long to stand beside the answers has them on a line of their own`() {
+        val seats = defaultSeats(3).map { it.copy(name = "Maximiliana Featherstonehaugh of House ${it.id.index + 1}") }
+        val play = Script(createGame(seats, BASE_GAME)).apply {
+            pick(1, 2, 4, 8, 3, 5)
+            startActionPhase()
+            play(1)
+        }
+        live(play)
+        val name = seats[1].name
+        assertNeverCut(name)
+        val written = compose.onNodeWithText(name, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val done = compose.onNodeWithContentDescription("$name: Done")
+        assertTrue(done.getUnclippedBoundsInRoot().top >= written.bottom)
+        val before = done.getUnclippedBoundsInRoot()
+        done.performClick()
+        assertEquals(before, done.getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun `after Imperial the holder is one row from the objectives`() = scoresObjectives()
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `so they are on a tablet`() = scoresObjectives()
+
+    private fun scoresObjectives() {
+        var opened = 0
+        val play = dealt { play(8) }
+        compose.setContent {
+            OrreryTheme { Window { NowScreen(play.state, {}, agenda = {}, onScore = { opened++ }) } }
+        }
+        compose.assertOneBrass()
+        compose.assertGrouped()
+        compose.onNodeWithText("Score objectives").assertIsDisplayed().performClick()
+        assertEquals(1, opened)
+    }
+
     @Test
     fun `Politics asks for the speaker`() {
         show(
@@ -324,10 +443,11 @@ class NowScreenTest {
                 play(3)
             },
         )
-        compose.onNodeWithText("Who is the new speaker?").assertIsDisplayed()
+        compose.onNodeWithText("New speaker").assertIsDisplayed()
         compose.onNodeWithText("First: who is the new speaker?").assertIsDisplayed()
         // Quiet while something else comes first.
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(Brass), useUnmergedTree = true).assertCountEquals(0)
+        compose.assertGrouped()
         // Anna is the speaker, so she is not offered; the tile of the follower shows the same name.
         compose.onAllNodesWithText("Cleo").filterToOne(hasClickAction()).performClick()
         assertEquals(listOf<List<GameEvent>>(listOf(SpeakerSet(CLEO))), acts)

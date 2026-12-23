@@ -51,7 +51,7 @@ When there is one, the home screen shows **Update available**. Tap it, then **Up
 
 Games are saved on the device only. There is no account and no cloud backup, and uninstalling the app deletes them. The network is used only to look for and download updates.
 
-To keep a copy or move games to another device, open **Archive**. Tap **Export** on a game, or **Export all games**, and save the file. On the other device, open **Archive** and tap **Import games**.
+To keep a copy or move games to another device, tap **All in the archive** on the home screen. Choose **Export** in a game's menu, or tap **Export all games**, and save the file. On the other device, tap **All in the archive** and then **Import games**.
 
 ## Build
 

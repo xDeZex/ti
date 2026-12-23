@@ -34,11 +34,11 @@ class FrontierAppTest {
         scrollAndTap("Thunder's Edge")
         scrollAndTap("Galactic events: none")
         scrollAndTap("Total War")
-        scrollAndTap("Done")
+        compose.onNodeWithContentDescription("Back").performClick()
         tap("Start")
         tap("Tools")
         scrollAndTap("Expedition")
-        compose.onNodeWithContentDescription("Claim Resources").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Resources").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Total War").performScrollTo().assertIsDisplayed()
     }
 

@@ -21,6 +21,7 @@ import orrery.catalog.FactionId
 import orrery.catalog.GalacticEventId
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
+import orrery.store.Theme
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.EDGE_GAME
@@ -66,11 +67,20 @@ class FrontierShots {
         shoot("frontier-crowded-phone", Script(createGame(seats, EDGE_GAME)).apply { claim(BEN, "resources") })
     }
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `by day on phone`() = shoot("frontier-day-phone", play, Theme.Day)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `by day on tablet`() = shoot("frontier-day-tablet", play, Theme.Day)
+
     /** With one slice asking who claims it. */
-    private fun shoot(name: String, play: Script) {
+    private fun shoot(name: String, play: Script, theme: Theme? = null) {
         val app = Device().start(play, Screen.Frontier)
+        theme?.let(app::chooseTheme)
         compose.setContent { Shell(app) }
-        compose.onNodeWithContentDescription("Claim Influence").performClick()
+        compose.onNodeWithText("Influence").performClick()
         compose.shoot(name)
     }
 
@@ -85,7 +95,7 @@ class FrontierShots {
         }
         val app = Device().start(play, Screen.Frontier)
         compose.setContent { Shell(app) }
-        compose.onNodeWithContentDescription("Lose point: Styx").performScrollTo()
+        compose.onNodeWithContentDescription("More: Styx").performScrollTo()
         compose.shoot(name)
     }
 

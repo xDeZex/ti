@@ -18,6 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 import orrery.app.DraftedTable
 import orrery.app.PHONE
 import orrery.app.StillTheme
+import orrery.app.openSeat
 import orrery.app.shoot
 import orrery.catalog.FactionId
 import orrery.catalog.RulesetConfig
@@ -58,10 +59,14 @@ class DraftedSetupTest {
         }
     }
 
+    /** An act of the top bar, which a phone holds in a menu. */
+    private fun act(text: String) {
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText(text).performClick()
+    }
+
     private val earlier = Draft(count = 8, seats = defaultSeats(8).map { it.copy(name = "Old ${it.id.index}") })
     private val back = "Back to the form before the draft"
-
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
     private fun form() = checkNotNull(Draft.read(kept, CATALOG))
 
@@ -72,9 +77,13 @@ class DraftedSetupTest {
     @Test
     fun `the form shows the drafted table and nothing is created before Start`() {
         open()
+        compose.openSeat(1, "Ada")
         described("Name of player 1").assertTextContains("Ada")
+        compose.openSeat(4, "Dan")
         described("Name of player 4").assertTextContains("Dan")
+        compose.openSeat(2, "Ben")
         described("Faction of player 2: The Federation of Sol").assertExists()
+        compose.openSeat(3, "Cleo")
         described("Speaker: player 3").assertIsSelected()
         assertEquals(emptyList(), started)
         start()
@@ -92,6 +101,7 @@ class DraftedSetupTest {
     @Test
     fun `what the draft filled in can be changed`() {
         open()
+        compose.openSeat(1, "Ada")
         described("Name of player 1").performTextReplacement("Zed")
         start()
         assertEquals("Zed", created.seats.first().name)
@@ -100,6 +110,7 @@ class DraftedSetupTest {
     @Test
     fun `the finished draft comes before what was entered in setup earlier`() {
         open(saved = Draft().copy(count = 8).write())
+        compose.openSeat(1, "Ada")
         described("Name of player 1").assertTextContains("Ada")
         start()
         assertEquals(table.seats, created.seats)
@@ -110,11 +121,12 @@ class DraftedSetupTest {
         open(saved = earlier.write())
         compose.waitForIdle()
         assertEquals(earlier, form().replaced)
-        tap(back)
+        act(back)
+        compose.openSeat(1, "Old 0")
         described("Name of player 1").assertTextContains("Old 0")
         compose.waitForIdle()
         assertEquals(earlier, form())
-        tap("Undo going back")
+        act("Undo going back")
         described("Name of player 1").assertTextContains("Ada")
         compose.waitForIdle()
         assertEquals(earlier, form().replaced)
@@ -123,17 +135,20 @@ class DraftedSetupTest {
     @Test
     fun `starting over keeps the earlier form`() {
         open(saved = earlier.write())
-        tap("Start over")
+        act("Start over")
+        compose.onNodeWithContentDescription("More").performClick()
         compose.onNodeWithText("Start over").assertDoesNotExist()
         compose.waitForIdle()
         assertEquals(Draft(replaced = earlier), form())
-        tap(back)
+        compose.onNodeWithText(back).performClick()
+        compose.openSeat(1, "Old 0")
         described("Name of player 1").assertTextContains("Old 0")
     }
 
     @Test
     fun `an empty earlier form is not kept`() {
         open(saved = Draft().write())
+        compose.onNodeWithContentDescription("More").performClick()
         compose.onNodeWithText(back).assertDoesNotExist()
     }
 

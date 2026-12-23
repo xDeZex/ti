@@ -50,7 +50,7 @@ class PlayTest {
     fun `a game is played, undone and found again after a restart`() {
         compose.setContent { Shell(app) }
         tap("New game")
-        tap("3 players")
+        compose.onNodeWithContentDescription("3 players").performClick()
         tap("Start")
         for (card in listOf("8 Imperial", "2 Diplomacy", "3 Politics", "4 Construction", "5 Trade", "1 Leadership")) {
             compose.onNodeWithContentDescription(card).performScrollTo().performClick()
@@ -63,6 +63,7 @@ class PlayTest {
         compose.onNodeWithText("Next: Player 1").assertIsDisplayed()
 
         tap("Score")
+        compose.onNodeWithContentDescription("2. Player 2 0").performClick()
         compose.onNodeWithContentDescription("Player 2 plus 1").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Player 2 has 1").assertIsDisplayed()
         tap("Undo: Player 2 +1 VP")
@@ -89,11 +90,11 @@ class PlayTest {
         compose.setContent { Shell(app) }
         while (game.activeSeat() != ANNA) tap("End turn")
         tap("Play Imperial")
-        tap("Open score")
+        tap("Score objectives")
         scoreFirstObjective()
         tap("Now")
         tap("Everyone's done")
-        compose.onNodeWithText("Open score").assertDoesNotExist()
+        compose.onNodeWithText("Score objectives").assertDoesNotExist()
     }
 
     @Test
@@ -127,11 +128,12 @@ class PlayTest {
         compose.onNodeWithText("All done: Round 2").assertIsDisplayed()
         tap("Score")
         compose.onNodeWithContentDescription("1. Anna 0").performClick()
-        compose.onNodeWithText("Custodians", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("Custodians token").performScrollTo().performClick()
         tap("Now")
         tap("All done: Agenda phase")
         repeat(2) {
-            compose.onNodeWithText("Open agenda").performScrollTo().performClick()
+            compose.onNodeWithText("Agenda not listed").performScrollTo().performClick()
+            compose.onNodeWithText("Open agenda").performClick()
             compose.onNodeWithText("Start round 2").assertDoesNotExist()
             repeat(3) { compose.onNodeWithText("Abstain").performClick() }
             compose.onNodeWithText("Speaker: For").performScrollTo().performClick()

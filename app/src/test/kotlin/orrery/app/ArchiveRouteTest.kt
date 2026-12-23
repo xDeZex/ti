@@ -11,9 +11,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.core.app.ActivityOptionsCompat
 import java.io.File
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import okio.Path.Companion.toPath
 import org.junit.Rule
@@ -58,10 +60,10 @@ class ArchiveRouteTest {
     private val picker = Picker()
     private lateinit var archive: Archive
 
-    private fun show(app: AppState) {
+    private fun show(app: AppState, io: CoroutineDispatcher = Dispatchers.Unconfined) {
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
-                ArchiveRoute(app, Dispatchers.Unconfined) { archive = it }
+                ArchiveRoute(app, io) { archive = it }
             }
         }
         compose.waitForIdle()
@@ -83,7 +85,7 @@ class ArchiveRouteTest {
         }
     }
 
-    private val ids get() = archive.games.map { it.id }
+    private val ids get() = archive.games.orEmpty().map { it.id }
 
     @Test
     fun `the chosen games are written to the picked document and read back from it`() {
@@ -227,6 +229,17 @@ class ArchiveRouteTest {
         ask { import() }
         assertEquals(listOf(chosen[0]), ids)
         assertEquals(true, archive.message?.startsWith("1 of 2 games imported, then it failed:"))
+    }
+
+    /** Takes the work and never does it, as files that are still being read. */
+    private object Never : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) = Unit
+    }
+
+    @Test
+    fun `the games are unknown until the files have been read`() {
+        show(appWithGames(1), Never)
+        assertNull(archive.games)
     }
 
     @Test

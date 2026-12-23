@@ -17,13 +17,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.PrimaryButton
+import orrery.app.ui.design.grouped
 import orrery.game.clock.resumeClock
 import orrery.game.log.Command
 
 /** Nobody can miss that the clocks stand still. */
 @Composable
 internal fun PausedView(onAct: (Command) -> Unit) = Column(
-    Modifier.fillMaxSize().padding(16.dp),
+    Modifier.fillMaxSize().grouped().padding(16.dp),
     Arrangement.spacedBy(32.dp, Alignment.CenterVertically),
     Alignment.CenterHorizontally,
 ) {
@@ -40,6 +41,6 @@ internal fun PausedView(onAct: (Command) -> Unit) = Column(
         "Resume",
         { onAct { resumeClock() } },
         Modifier.fillMaxWidth(0.6f).height(96.dp),
-        type.headlineMedium,
+        style = type.headlineMedium,
     )
 }

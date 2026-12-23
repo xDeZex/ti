@@ -56,10 +56,27 @@ class CorrectionsShots {
 
     @Test
     @Config(qualifiers = PHONE)
+    fun `turn and passing on phone`() = shootForm("Turn and passing", "corrections-turns-phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `turn and passing on tablet`() = shootForm("Turn and passing", "corrections-turns-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
     fun `back in after the last pass on phone`() {
         show(game(seats = 6) { everyonePasses() })
+        open("Turn and passing")
         compose.onNodeWithContentDescription("Finn back in").performScrollTo()
         compose.shoot("corrections-back-in-phone")
+    }
+
+    private fun open(form: String) = compose.onNodeWithText(form).performScrollTo().performClick()
+
+    private fun shootForm(form: String, name: String) {
+        show(played())
+        open(form)
+        compose.shoot(name)
     }
 
     private fun shootCards(name: String) {
@@ -70,6 +87,7 @@ class CorrectionsShots {
                 endTurn()
             },
         )
+        open("Strategy cards")
         compose.onNodeWithContentDescription("Card Trade").performScrollTo().performClick()
         compose.onNodeWithText("Put Trade back").performScrollTo()
         compose.shoot(name)
@@ -98,7 +116,11 @@ class CorrectionsShots {
     }
 
     private fun shootTopAndEnd(play: Script, name: String) {
-        shootTop(play, name)
+        show(play)
+        open("Points")
+        compose.shoot(name)
+        compose.onNodeWithContentDescription("Close").performScrollTo().performClick()
+        open("Counters")
         compose.onNodeWithContentDescription("Strategy plus 1").performScrollTo()
         compose.shoot("$name-end")
     }

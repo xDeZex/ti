@@ -15,6 +15,8 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.assertGrouped
+import orrery.app.assertOneBrass
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
 import orrery.game.agenda.Choice
@@ -57,7 +59,14 @@ class LawsScreenTest {
         sees("Ben")
         sees("Passed in round 1")
 
-        compose.onNodeWithContentDescription("Remove Test law").performScrollTo().performClick()
+        compose.assertGrouped()
+        compose.assertOneBrass()
+        // A tap on the name removes nothing.
+        compose.onNodeWithText("Test law").performClick()
+        sees("Test law")
+
+        compose.onNodeWithContentDescription("More: Test law").performScrollTo().performClick()
+        compose.onNodeWithText("Remove").performClick()
         sees("No laws are in play.")
 
         compose.onNodeWithText("Undo:", substring = true).performClick()

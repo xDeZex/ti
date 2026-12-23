@@ -28,6 +28,10 @@ class AboutShots {
 
     @Test
     @Config(qualifiers = PHONE)
+    fun `idle on phone`() = shoot(UpdateState.Idle, "about-idle-phone")
+
+    @Test
+    @Config(qualifiers = PHONE)
     fun `offer on phone`() = shoot(offer, "about-update-available-phone")
 
     @Test

@@ -4,15 +4,15 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.Lifecycle
 import kotlin.test.assertEquals
@@ -83,18 +83,21 @@ class SheetExtrasTest {
     }
 
     @Test
-    fun `a relic is added and removed`() {
+    fun `a relic is added from a sheet that stays open, and removed by its menu`() {
         open()
-        tap("Add relic")
+        press("Add relic to Anna")
         tap("Shard of the Throne")
-        compose.onNodeWithText("Done").assertDoesNotExist()
-        compose.onNodeWithText("Add relic").assertExists()
-        press("Anna has Shard of the Throne")
+        compose.onNode(hasText("Shard of the Throne") and hasAnyAncestor(isDialog())).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close").performClick()
+        press("More: Shard of the Throne")
+        compose.onNodeWithText("Remove").performClick()
 
         compose.onNodeWithContentDescription("Anna has Shard of the Throne").assertDoesNotExist()
     }
 
-    private fun type(note: String) = compose.onNodeWithText("Note").performScrollTo().performTextInput(note)
+    private val field = hasSetTextAction()
+
+    private fun type(note: String) = compose.onNode(field).performScrollTo().performTextInput(note)
 
     private fun note(seat: SeatId) = app.session.state.value!!.game.sheet(seat).note
 
@@ -112,7 +115,9 @@ class SheetExtrasTest {
     }
 
     @Test
-    fun `a typed note is saved on the way back to all players`() = assertLeavingSaves { tap("All players") }
+    fun `a typed note is saved on the way back to all players`() = assertLeavingSaves {
+        compose.onNodeWithContentDescription("Back").performClick()
+    }
 
     @Test
     fun `a typed note is saved on a switch to another tab`() = assertLeavingSaves {
@@ -124,19 +129,18 @@ class SheetExtrasTest {
         assertLeavingSaves { compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED) }
         val acts = acts()
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        tap("All players")
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForIdle()
         assertEquals(acts, acts())
     }
 
     @Test
     @Config(qualifiers = TABLET)
-    fun `a typed note goes to the seat it was typed for when the column shows another`() {
+    fun `a typed note goes to the seat it was typed for when the sheet shows another`() {
         compose.setContent { Shell(app) }
         val before = acts()
-        compose.onAllNodesWithText("Note").onFirst().performScrollTo().performTextInput("owes Ben 2")
-        // The chip is above the pane's edge by now, and only its own row would be scrolled to it.
-        compose.onNodeWithContentDescription("Left: Player 3").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNode(field).performScrollTo().performTextInput("owes Ben 2")
+        compose.onNodeWithText("Player 3").performClick()
         compose.waitForIdle()
         assertEquals("owes Ben 2", note(ANNA))
         assertEquals("", note(SeatId(2)))
@@ -147,7 +151,7 @@ class SheetExtrasTest {
     fun `a note left as it was makes no act`() {
         open()
         val before = acts()
-        tap("All players")
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForIdle()
         assertEquals(before, acts())
     }
@@ -155,7 +159,7 @@ class SheetExtrasTest {
     @Test
     fun `a note is one act, and the field follows undo`() {
         open()
-        compose.onNodeWithText("Note").performScrollTo().performTextInput("owes Ben 2")
+        compose.onNode(field).performScrollTo().performTextInput("owes Ben 2")
         tap("Save note")
         compose.onNodeWithText("owes Ben 2").assertExists()
 

@@ -1,13 +1,7 @@
 package orrery.app.ui.setup
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
@@ -21,12 +15,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.ScrollingPane
-import orrery.app.ui.design.tappable
+import orrery.app.ui.design.SeatState
+import orrery.app.ui.design.Section
+import orrery.app.ui.design.SwitchRow
+import orrery.app.ui.design.TwoPanes
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -42,7 +36,7 @@ import orrery.game.setup.setFaction
 /** Changes to who sits where, and to what is played, while the game is on. */
 @Composable
 fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
-    var coloring by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
+    var open by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var picking by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var listing by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var choosingEvents by rememberSaveable { mutableStateOf(false) }
@@ -58,40 +52,39 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
         action()
     }
 
-    val players: @Composable ColumnScope.() -> Unit = {
-        seats.forEach { seat ->
-            val index = seat.id.index
-            key(index) {
-                SeatRow(
-                    seat = seat,
-                    faction = seat.faction?.let { ruleset.faction(it)?.name },
-                    coloring = coloring == index,
-                    name = { NameField(seat) { name -> onAct { renameSeat(seat.id, name) } } },
-                    onColoring = { then { coloring = index.takeIf { it != coloring } } },
-                    onColor = { color ->
-                        then {
-                            onAct { recolorSeat(seat.id, color) }
-                            coloring = null
+    val players: @Composable () -> Unit = {
+        Section("Players") {
+            seats.forEach { seat ->
+                val index = seat.id.index
+                val faction = seat.faction?.let { ruleset.faction(it)?.name }
+                val out = state.isEliminated(seat.id)
+                key(index) {
+                    SeatEntry(
+                        seat = seat,
+                        state = if (out) SeatState.Out else SeatState.Waiting,
+                        support = faction ?: "no faction",
+                        open = open == index,
+                        onToggle = { then { open = index.takeIf { it != open } } },
+                    ) {
+                        NameAndColor(seat, onColor = { then { onAct { recolorSeat(seat.id, it) } } }) {
+                            NameField(seat) { name -> onAct { renameSeat(seat.id, name) } }
                         }
-                    },
-                    onFaction = { then { picking = index } },
-                    onChecklist = { then { listing = index } },
-                ) {
-                    val out = state.isEliminated(seat.id)
-                    EliminatedChip(seat, out, enabled = !state.isOver()) {
-                        then { onAct { setEliminated(seat.id, !out) } }
+                        FactionRow(index + 1, faction) { then { picking = index } }
+                        Eliminated(out, over = state.isOver()) { then { onAct { setEliminated(seat.id, it) } } }
+                        if (faction != null) ChecklistRow(index + 1) { then { listing = index } }
                     }
                 }
             }
         }
     }
-    val game: @Composable ColumnScope.() -> Unit = {
-        Text("Game", style = MaterialTheme.typography.headlineMedium)
-        GameOptions(
-            ruleset,
-            onChange = { change -> then { onAct { editRuleset(change(setup.ruleset.config)) } } },
-            onEvents = { then { choosingEvents = true } },
-        )
+    val game: @Composable () -> Unit = {
+        Section("Game") {
+            GameOptions(
+                ruleset,
+                onChange = { change -> then { onAct { editRuleset(change(setup.ruleset.config)) } } },
+                onEvents = { then { choosingEvents = true } },
+            )
+        }
     }
 
     val picked = picking?.let(seats::getOrNull)
@@ -101,6 +94,7 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
             chosen = ruleset.config.galacticEvents,
             onChoose = { chosen -> onAct { editRuleset(setup.ruleset.config.copy(galacticEvents = chosen)) } },
             onBack = { choosingEvents = false },
+            inGame = true,
         )
     } else if (picked != null) {
         FactionPicker(
@@ -113,18 +107,15 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
                 picking = null
             },
             onBack = { picking = null },
+            inGame = true,
         )
     } else {
+        BackHandler(enabled = open != null) { then { open = null } }
         pages.SaveableStateProvider("form") {
-            ScrollingPane { expanded ->
-                if (expanded) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-                        Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { players() }
-                        Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) { game() }
-                    }
-                } else {
+            TwoPanes(side = { game() }) {
+                ScrollingPane { expanded ->
                     players()
-                    game()
+                    if (!expanded) game()
                 }
             }
         }
@@ -135,15 +126,15 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
     }
 }
 
-/** Out of the game, and back with a second tap. */
+/** Out of the game, and back with a second tap; once the game is over it only says so. */
 @Composable
-private fun EliminatedChip(seat: Seat, out: Boolean, enabled: Boolean, onClick: () -> Unit) = FilterChip(
-    out,
-    onClick,
-    { Text("Eliminated") },
-    Modifier.tappable().semantics { contentDescription = "${seat.name} eliminated" },
-    enabled,
-)
+private fun Eliminated(out: Boolean, over: Boolean, onChange: (Boolean) -> Unit) {
+    if (over) {
+        ListRow("Eliminated", onClick = null, support = if (out) "Yes" else "No")
+    } else {
+        SwitchRow("Eliminated", out, onChange)
+    }
+}
 
 /** Commits once, when the typing is over: on Done, on leaving the field and on leaving the screen. */
 @Composable
@@ -168,7 +159,6 @@ private fun NameField(seat: Seat, onRename: (String) -> Unit) {
         seat,
         onName = { typed = it },
         modifier = Modifier.onFocusChanged { if (!it.isFocused) commit(draft) },
-        imeAction = ImeAction.Done,
         keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
     )
 }

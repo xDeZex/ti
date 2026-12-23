@@ -34,9 +34,14 @@ class ArchiveShots {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun phone() {
-        shoot("archive-phone")
+    fun phone() = shoot("archive-phone")
+
+    // A test of its own: one that takes two pictures stops at the first that differs from its golden.
+    @Test
+    @Config(qualifiers = PHONE)
+    fun statisticsPhone() {
         // The statistics are below the fold here.
+        show()
         compose.onNodeWithText("Added by hand", substring = true).performScrollTo()
         compose.shoot("archive-statistics-phone")
     }
@@ -73,6 +78,11 @@ class ArchiveShots {
     }
 
     private fun shoot(name: String) {
+        show()
+        compose.shoot(name)
+    }
+
+    private fun show() {
         val device = Device()
         val app = device.start()
         app.save(running)
@@ -86,6 +96,5 @@ class ArchiveShots {
         compose.show(app, picker)
         // For the message line.
         compose.onNodeWithText("Import games").performClick()
-        compose.shoot(name)
     }
 }

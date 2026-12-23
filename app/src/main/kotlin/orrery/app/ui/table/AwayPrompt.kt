@@ -14,7 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
 import orrery.app.SessionState
 import orrery.app.ui.design.PrimaryButton
-import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.SecondaryButton
+import orrery.app.ui.design.grouped
 import orrery.app.wakesOnTouch
 import orrery.game.clock.AWAY_AFTER
 import orrery.game.clock.leaveOutAway
@@ -49,9 +50,9 @@ fun AwayPrompt(session: SessionState, clock: Clock, onAct: (Command) -> Unit) {
     }
     AlertDialog(
         onDismissRequest = countIt,
-        modifier = Modifier.wakesOnTouch(),
+        modifier = Modifier.wakesOnTouch().grouped(),
         title = { Text("Away for ${spell(away)}. Count that time?") },
         confirmButton = { PrimaryButton("Leave it out", leaveItOut) },
-        dismissButton = { QuietButton("Count it", countIt) },
+        dismissButton = { SecondaryButton("Count it", countIt) },
     )
 }

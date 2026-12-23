@@ -48,8 +48,16 @@ class NavTest {
 
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
-    private fun typeName(name: String) =
+    private fun typeName(name: String) {
+        compose.openSeat(1)
         compose.onNodeWithContentDescription("Name of player 1").performScrollTo().performTextReplacement(name)
+    }
+
+    /** An act of setup's top bar, which a phone holds in a menu. */
+    private fun act(text: String) {
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText(text).performClick()
+    }
 
     private fun seesName(name: String) = compose.onNodeWithText(name).assertExists()
 
@@ -58,11 +66,11 @@ class NavTest {
         show()
         tap("New game")
         typeName("Ada")
-        tap("Back")
+        compose.onNodeWithContentDescription("Back").performClick()
         tap("New game")
         seesName("Ada")
 
-        tap("Back")
+        compose.onNodeWithContentDescription("Back").performClick()
         restart()
         tap("New game")
         seesName("Ada")
@@ -89,12 +97,12 @@ class NavTest {
         tap("New game")
         compose.onNodeWithText("Start over").assertDoesNotExist()
         typeName("Ada")
-        tap("Start over")
+        act("Start over")
         compose.onNodeWithText("Ada").assertDoesNotExist()
-        tap("Undo start over")
+        act("Undo start over")
         seesName("Ada")
 
-        tap("Start over")
+        act("Start over")
         restart()
         compose.onNodeWithText("Ada").assertDoesNotExist()
     }
@@ -112,7 +120,7 @@ class NavTest {
         app = device.start()
         show()
         tap("New game")
-        compose.onNodeWithText("6 players").assertIsSelected()
+        compose.onNodeWithContentDescription("6 players").assertIsSelected()
     }
 
     @Test
@@ -207,9 +215,9 @@ class NavTest {
         app = device.start(game(seats = 3), Screen.Players)
         show()
         tap("Anna")
-        compose.onNodeWithText("All players").assertExists()
+        compose.onNodeWithContentDescription("Back").assertExists()
         compose.onNodeWithText("Players").performClick()
-        compose.onNodeWithText("All players").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
     }
 
     @Test
@@ -218,7 +226,7 @@ class NavTest {
         show()
         tap("Cleo")
         compose.runOnIdle { assertEquals(Screen.Players, app.navigator.current) }
-        compose.onNodeWithText("All players").assertExists()
+        compose.onNodeWithContentDescription("Back").assertExists()
         compose.onNodeWithText("Cleo").assertExists()
     }
 
@@ -241,7 +249,7 @@ class NavTest {
         compose.onNodeWithText("New game").assertIsDisplayed()
 
         compose.onNodeWithText("About").performClick()
-        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("New game").assertIsDisplayed()
     }
 }

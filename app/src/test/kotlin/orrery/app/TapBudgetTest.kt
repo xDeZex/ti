@@ -31,6 +31,8 @@ import orrery.game.round.stepsToDo
 import orrery.game.score.points
 import orrery.game.score.secretObjectives
 import orrery.game.score.unrevealed
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
 import orrery.game.sheet.ownedTechs
 import orrery.game.sheet.techName
 import orrery.store.TableLook
@@ -105,7 +107,7 @@ open class TapBudgetTest {
     @Test
     fun `ending a turn is one tap in the standing table view`() {
         show(sixTurns(), Screen.Table)
-        inTaps(1) { tap("Next: Ben") }
+        inTaps(1) { tap("End turn") }
         assertEquals(BEN, game.activeSeat())
     }
 
@@ -113,7 +115,7 @@ open class TapBudgetTest {
     fun `ending a turn is one tap in the flat table view`() {
         show(sixTurns(), Screen.Table)
         compose.runOnIdle { app.chooseTable(TableLook(flat = true)) }
-        inTaps(1) { tap(if (tablet) "Next: Ben" else "Next") }
+        inTaps(1) { tap("End turn") }
         assertEquals(BEN, game.activeSeat())
     }
 
@@ -184,10 +186,11 @@ open class TapBudgetTest {
         assertEquals(shown.last().vp, game.points(game.setup.seats.last().id))
     }
 
+    /** The standings are six full rows, so on a phone only the first card may be whole without scrolling. */
     @Test
     fun `scoring a public objective is one tap on the score screen`() {
         show(statusWithObjectives(), Screen.Score)
-        scoresInOneTap(last = true)
+        scoresInOneTap(last = tablet)
     }
 
     /** The secrets stand above, so a later card may need a scroll first. */
@@ -313,12 +316,9 @@ open class TapBudgetTest {
         for (seat in game.setup.seats) {
             assertEquals(listOf(tech), game.ownedTechs(seat.id).toList())
             compose.runOnIdle { app.navigator.switchTo(Screen.Now) }
-            inTaps(if (tablet && seat.id.index < 2) 1 else 2) {
+            inTaps(2) {
                 tap(compose.onNode(hasText("Players") and isSelectable()))
-                when {
-                    !tablet -> tap(compose.onNode(hasText(seat.name) and hasClickAction()))
-                    seat.id.index >= 2 -> tapDescribed("Left: ${seat.name}")
-                }
+                tap(compose.onNode(hasText(seat.name) and hasClickAction()))
             }
             compose.onNodeWithContentDescription("${seat.name} has $name").assertIsDisplayed()
         }
@@ -335,6 +335,33 @@ open class TapBudgetTest {
         assertEquals(6, game.setup.seats.size)
         assertEquals(10, game.setup.ruleset.config.vpTarget)
         assertEquals(Phase.Strategy, game.round.phase)
+    }
+
+    @Test
+    fun `the first pick of a new game is three taps from Home`() {
+        show(device.start())
+        inTaps(3) {
+            tap("New game")
+            tap("Start")
+            tapDescribed("1 Leadership")
+        }
+        assertEquals(1, game.round.picks.size)
+    }
+
+    @Test
+    fun `the first pick with the same group is four taps from Home`() {
+        val names = listOf("Ada", "Ben", "Cleo", "Dan")
+        val group = defaultSeats(4).zip(names) { seat, name -> seat.copy(name = name) }
+        device.start().startGame(createGame(group, BASE_GAME))
+        show(device.start().apply { navigator.home() })
+        inTaps(4) {
+            tap("New game")
+            tap(names.joinToString())
+            tap("Start")
+            tapDescribed("1 Leadership")
+        }
+        assertEquals(names, game.setup.seats.map { it.name })
+        assertEquals(1, game.round.picks.size)
     }
 }
 

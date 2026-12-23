@@ -27,6 +27,7 @@ import androidx.compose.ui.window.DialogProperties
 /**
  * Lies over the screen on a scrim; the cross, back and a tap beside it close it. A window of its own, because what
  * opens it sits inside a scrolling column, and it takes the insets itself so that the keyboard does not cover it.
+ * It is turned like what opened it, to face the same player.
  */
 @Composable
 fun Sheet(
@@ -42,25 +43,28 @@ fun Sheet(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             // The window fills the screen, so the platform sees no tap outside it.
             Box(Modifier.matchParentSize().pointerInput(onClose) { detectTapGestures { onClose() } })
-            Surface(
-                Modifier.safeDrawingPadding().padding(16.dp).widthIn(max = 640.dp).fillMaxWidth().grouped(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.background,
-            ) {
-                Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        glyph?.invoke()
-                        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        IconAction(OrreryIcons.Close, "Close", onClose)
+            // The insets are the screen's sides, so they stay outside the turn.
+            TurnedAsOpener(Modifier.safeDrawingPadding().padding(16.dp)) {
+                Surface(
+                    Modifier.widthIn(max = 640.dp).fillMaxWidth().grouped(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            glyph?.invoke()
+                            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                            IconAction(OrreryIcons.Close, "Close", onClose)
+                        }
+                        Column(
+                            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                            Arrangement.spacedBy(16.dp),
+                            content = content,
+                        )
                     }
-                    Column(
-                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                        Arrangement.spacedBy(16.dp),
-                        content = content,
-                    )
                 }
             }
         }

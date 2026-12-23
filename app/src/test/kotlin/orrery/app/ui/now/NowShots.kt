@@ -158,6 +158,32 @@ class NowShots {
 
     @Test
     @Config(qualifiers = PHONE)
+    fun imperialPhone() = shoot("secondaries-imperial-phone", imperial)
+
+    private val imperial = game(seats = 3, startIn = Phase.Strategy) {
+        pick(1, 2, 4, 8, 3, 5)
+        startActionPhase()
+        play(8)
+        follow(BEN)
+    }
+
+    /** Names that cannot stand beside the answers. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun longNamesSecondariesPhone() = shoot("secondaries-long-names-phone", longNames)
+
+    private val longNames: Script = run {
+        val seats = defaultSeats(4).map { it.copy(name = "Maximiliana Featherstonehaugh of House ${it.id.index + 1}") }
+        Script(createGame(seats, BASE_GAME)).apply {
+            pick(1, 6, 3, 4, 8, 5, 7, 2)
+            startActionPhase()
+            play(1)
+            follow(BEN)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
     fun statusPhone() = shoot("status-phone", status)
 
     @Test

@@ -124,13 +124,12 @@ open class ScreenRulesTest {
 
     private val device = Device()
 
-    /** [grouped] is false for a panel that still has the body it had before the redesign. */
-    private fun holds(play: Script, screen: Screen.InGame = Screen.Now, grouped: Boolean = true) {
+    private fun holds(play: Script, screen: Screen.InGame = Screen.Now) {
         val app = device.start(play, screen)
         compose.setContent { Shell(app) }
         compose.waitForIdle()
         compose.assertOneBrass()
-        if (grouped) compose.assertGrouped()
+        compose.assertGrouped()
     }
 
     @Test
@@ -173,7 +172,7 @@ open class ScreenRulesTest {
     fun `the steps at the table`() = holds(status(steps = 2))
 
     @Test
-    fun `the agenda phase before a card is found`() = holds(game { agendaPhase() }, grouped = false)
+    fun `the agenda phase before a card is found`() = holds(game { agendaPhase() })
 
     @Test
     fun `a ballot`() = holds(
@@ -181,7 +180,6 @@ open class ScreenRulesTest {
             agendaPhase()
             openAgenda()
         },
-        grouped = false,
     )
 
     @Test

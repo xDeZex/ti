@@ -132,7 +132,7 @@ class StatusPanelTest {
         compose.onNodeWithText("Scoring done").assertInReach()
         compose.onNodeWithContentDescription("Anna: ${play.state.objectiveName(card)}").assertIsDisplayed()
         compose.onNodeWithContentDescription("Anna: secret objective").assertIsDisplayed()
-        compose.onNodeWithText("Open score").assertDoesNotExist()
+        compose.onNodeWithText("Score objectives").assertDoesNotExist()
         compose.assertOneBrass()
         compose.assertGrouped()
     }

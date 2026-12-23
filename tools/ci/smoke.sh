@@ -144,6 +144,8 @@ play() {
     tap "End turn"
     expect "Undo: Player 1 ended turn"
     tap "Score"
+    # The standings row opens Player 2's ledger, which ends with the keys and the total between them.
+    tap "2. Player 2 0"
     scroll_to "Player 2 plus 1"
     tap "Player 2 plus 1"
     expect "Player 2 has 1"
@@ -273,8 +275,11 @@ install_over_previous() {
     # The last row of Tools, which a phone may have below the fold.
     scroll_to "All games"
     tap "All games"
-    expect "Version 0.$code"
-    expect "Player 2 1, Player 1 0, Player 3 0"
+    # The standings of the Continue card, one text a player; the version is at the bottom of Home.
+    expect "Player 2 1"
+    expect "Player 1 0"
+    expect "Player 3 0"
+    scroll_to "Version 0.$code"
     shot "new-v$code"
     expect_alive
     record "v$code starts${previous:+ after installing over $previous}."

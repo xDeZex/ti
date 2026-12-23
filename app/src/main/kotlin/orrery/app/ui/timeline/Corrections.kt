@@ -1,18 +1,16 @@
 package orrery.app.ui.timeline
 
-import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,19 +20,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.Chevron
+import orrery.app.ui.design.ChoiceTile
+import orrery.app.ui.design.IconAction
+import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.OrreryIcons
+import orrery.app.ui.design.Padded
+import orrery.app.ui.design.SeatChips
 import orrery.app.ui.design.SeatGlyph
+import orrery.app.ui.design.Section
 import orrery.app.ui.design.Stepper
-import orrery.app.ui.design.label
-import orrery.app.ui.design.tappable
+import orrery.app.ui.design.grouped
 import orrery.catalog.StrategyCard
 import orrery.game.Seat
+import orrery.game.SeatId
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.log.returnToRound
@@ -52,68 +54,93 @@ import orrery.game.score.adjustPoints
 import orrery.game.score.isOver
 import orrery.game.score.points
 import orrery.game.setup.isPlaying
-import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 import orrery.game.sheet.Counter
 import orrery.game.sheet.adjustCounter
 import orrery.game.sheet.count
 
-/** Puts right what was recorded wrong. Every tap is its own act, so Undo takes it back. */
+private enum class Form(val title: String) {
+    Points("Points"),
+    Speaker("Speaker"),
+    Turns("Turn and passing"),
+    Cards("Strategy cards"),
+    Counters("Counters"),
+}
+
+/**
+ * Puts right what was recorded wrong: a row per kind of thing, each opening its own form. Every tap in a form is its
+ * own act, so Undo takes it back.
+ */
 @Composable
 fun Corrections(state: GameState, onAct: (Command) -> Unit) {
-    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-        Points(state, onAct)
-        Speaker(state, onAct)
-        Turns(state, onAct)
-        Cards(state, onAct)
-        Counters(state, onAct)
+    var form by rememberSaveable { mutableStateOf<Form?>(null) }
+    BackHandler(enabled = form != null) { form = null }
+    Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), Arrangement.spacedBy(24.dp)) {
+        val open = form
+        if (open == null) {
+            Section(null) {
+                Form.entries.forEach { ListRow(it.title, { form = it }, trailing = { Chevron() }) }
+            }
+            return@Column
+        }
+        FormHead(open.title) { form = null }
+        when (open) {
+            Form.Points -> Points(state, onAct)
+            Form.Speaker -> Speaker(state, onAct)
+            Form.Turns -> Turns(state, onAct)
+            Form.Cards -> Cards(state, onAct)
+            Form.Counters -> Counters(state, onAct)
+        }
+    }
+}
+
+/** A cross leads back to the rows, as in a sheet: the arrow is the top bar's, which leaves the whole screen. */
+@Composable
+private fun FormHead(title: String, onClose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().grouped(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        IconAction(OrreryIcons.Close, "Close", onClose)
     }
 }
 
 @Composable
-private fun Points(state: GameState, onAct: (Command) -> Unit) {
-    Heading("Victory points")
+private fun Points(state: GameState, onAct: (Command) -> Unit) = Section(null) {
     state.setup.seats.forEach { seat ->
         val points = state.points(seat.id)
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            SeatGlyph(seat.color)
-            Stepper(
-                "${seat.name} VP",
-                points,
-                { onAct { adjustPoints(seat.id, it - points) } },
-                0..state.setup.ruleset.config.vpTarget,
-                Modifier.weight(1f),
-            )
+        Padded {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                SeatGlyph(seat.color)
+                Stepper(
+                    "${seat.name} VP",
+                    points,
+                    { onAct { adjustPoints(seat.id, it - points) } },
+                    0..state.setup.ruleset.config.vpTarget,
+                    Modifier.weight(1f),
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun Speaker(state: GameState, onAct: (Command) -> Unit) {
-    val speaker = state.speaker()
-    Heading("Speaker: ${state.nameOf(speaker)}")
     if (state.isOver()) {
         Note("The game is over, so the speaker stays.")
         return
     }
     if (state.speakerOwed()) Note("A choice here also counts for the strategy card being played.")
-    Seats(state) { seat ->
-        SeatChoice(
-            seat,
-            state.label(seat),
-            "Speaker ${seat.name}",
-            seat.id == speaker,
-            enabled = state.isPlaying(seat.id),
-        ) {
-            onAct { giveSpeaker(seat.id) }
-        }
-    }
+    Seats(
+        null,
+        state,
+        chosen = setOf(state.speaker()),
+        enabled = { state.isPlaying(it.id) },
+        hint = { state.outOfGame(it) },
+        description = { "Speaker ${it.name}" },
+    ) { onAct { giveSpeaker(it.id) } }
 }
 
 @Composable
 private fun Turns(state: GameState, onAct: (Command) -> Unit) {
-    val active = state.activeSeat()
-    Heading(active?.let { "Turn: ${state.nameOf(it)}" } ?: "Turn and passing")
     if (state.isOver()) {
         Note("The game is over, so nobody has a turn.")
         return
@@ -123,31 +150,22 @@ private fun Turns(state: GameState, onAct: (Command) -> Unit) {
         return
     }
     if (state.round.strategicAction != null) Note("Moving the turn closes the open secondaries.")
-    Seats(state) { seat ->
-        SeatChoice(
-            seat,
-            state.label(seat),
-            "Turn to ${seat.name}",
-            seat.id == active,
-            enabled = state.isPlaying(seat.id) && seat.id !in state.round.passed,
-            mark = MaterialTheme.colorScheme.primary,
-        ) {
-            onAct { setActiveSeat(seat.id) }
-        }
-    }
-    Text("Passed", style = MaterialTheme.typography.titleMedium)
-    Seats(state) { seat ->
-        val passed = seat.id in state.round.passed
-        SeatChoice(
-            seat,
-            if (passed && state.isPlaying(seat.id)) "${seat.name} · passed" else state.label(seat),
-            if (passed) "${seat.name} back in" else "${seat.name} passed",
-            passed,
-            enabled = state.isPlaying(seat.id),
-        ) {
-            onAct { setPassed(seat.id, !passed) }
-        }
-    }
+    Seats(
+        "Turn",
+        state,
+        chosen = setOfNotNull(state.activeSeat()),
+        enabled = { state.isPlaying(it.id) && it.id !in state.round.passed },
+        hint = { state.outOfGame(it) },
+        description = { "Turn to ${it.name}" },
+    ) { onAct { setActiveSeat(it.id) } }
+    Seats(
+        "Passed",
+        state,
+        chosen = state.round.passed,
+        enabled = { state.isPlaying(it.id) },
+        hint = { state.outOfGame(it) ?: "passed".takeIf { _ -> it.id in state.round.passed } },
+        description = { if (it.id in state.round.passed) "${it.name} back in" else "${it.name} passed" },
+    ) { seat -> onAct { setPassed(seat.id, seat.id !in state.round.passed) } }
 }
 
 /** Outside the action phase there is one thing to do here, and only right after the last pass. */
@@ -159,11 +177,9 @@ private fun BackIn(state: GameState, onAct: (Command) -> Unit) {
         return
     }
     Note("Everyone has passed. A seat put back in plays on alone.")
-    Choices {
-        seats.forEach { seat ->
-            SeatChoice(seat, "${seat.name} back in", "${seat.name} back in", false) {
-                onAct { returnToRound(seat.id) }
-            }
+    Section("Back in") {
+        Padded {
+            SeatChips(seats, { onAct { returnToRound(it.id) } }, description = { "${it.name} back in" })
         }
     }
 }
@@ -171,7 +187,6 @@ private fun BackIn(state: GameState, onAct: (Command) -> Unit) {
 /** A wrong pick put right, and cards that change hands in the middle of a round. */
 @Composable
 private fun Cards(state: GameState, onAct: (Command) -> Unit) {
-    Heading("Strategy cards")
     if (state.isOver()) {
         Note("The game is over, so the cards stay.")
         return
@@ -188,15 +203,17 @@ private fun Cards(state: GameState, onAct: (Command) -> Unit) {
 
     fun holder(card: StrategyCard) = state.round.picks[card.id]?.let(state::seat)
 
-    Choices {
-        cards.forEach { card ->
-            val seat = holder(card)
-            SeatChoice(
-                seat,
-                listOfNotNull("${card.initiative} ${card.name}", seat?.name).joinToString(" · "),
-                "Card ${card.name}",
-                card.id.value == chosen,
-            ) { chosen = card.id.value }
+    Section("Card") {
+        Tiles(cards) { card, modifier ->
+            ChoiceTile(
+                card.name,
+                { chosen = card.id.value },
+                modifier,
+                number = card.initiative,
+                seat = holder(card),
+                selected = card.id.value == chosen,
+                description = "Card ${card.name}",
+            )
         }
     }
     val card = cards.find { it.id.value == chosen }
@@ -205,18 +222,14 @@ private fun Cards(state: GameState, onAct: (Command) -> Unit) {
         return
     }
     val held = holder(card)
-    Text("${card.name} to", style = MaterialTheme.typography.titleMedium)
-    Seats(state) { seat ->
-        SeatChoice(
-            seat,
-            state.label(seat),
-            "${card.name} to ${seat.name}",
-            seat.id == held?.id,
-            enabled = state.isPlaying(seat.id),
-        ) {
-            onAct { giveCard(card.id, seat.id) }
-        }
-    }
+    Seats(
+        "${card.name} to",
+        state,
+        chosen = setOfNotNull(held?.id),
+        enabled = { state.isPlaying(it.id) },
+        hint = { state.outOfGame(it) },
+        description = { "${card.name} to ${it.name}" },
+    ) { onAct { giveCard(card.id, it.id) } }
     if (held == null) return
     // An eliminated seat takes no card, so it has nothing to swap either.
     val others = cards.mapNotNull { other ->
@@ -224,95 +237,83 @@ private fun Cards(state: GameState, onAct: (Command) -> Unit) {
             ?.let { other to it }
     }
     if (others.isNotEmpty()) {
-        Text("Swap ${card.name} with", style = MaterialTheme.typography.titleMedium)
-        Choices {
-            others.forEach { (other, seat) ->
-                SeatChoice(seat, "${other.name} · ${seat.name}", "Swap ${card.name} with ${other.name}", false) {
-                    onAct { swapCards(card.id, other.id) }
-                }
+        Section("Swap ${card.name} with") {
+            Tiles(others) { (other, seat), modifier ->
+                ChoiceTile(
+                    other.name,
+                    { onAct { swapCards(card.id, other.id) } },
+                    modifier,
+                    number = other.initiative,
+                    seat = seat,
+                    description = "Swap ${card.name} with ${other.name}",
+                )
             }
         }
     }
-    QuietButton("Put ${card.name} back", { onAct { putCardBack(card.id) } })
+    Section(null) { ListRow("Put ${card.name} back", { onAct { putCardBack(card.id) } }) }
 }
 
 @Composable
 private fun Counters(state: GameState, onAct: (Command) -> Unit) {
     var chosen by rememberSaveable { mutableIntStateOf(0) }
     val owner = state.setup.seats.getOrNull(chosen) ?: state.setup.seats.firstOrNull() ?: return
-    Heading("Counters of ${owner.name}")
-    Seats(state) { seat ->
-        SeatChoice(seat, seat.name, "Counters of ${seat.name}", seat.id == owner.id) { chosen = seat.id.index }
-    }
+    Seats(
+        "Player",
+        state,
+        chosen = setOf(owner.id),
+        description = { "Counters of ${it.name}" },
+    ) { chosen = it.id.index }
 
     @Composable
     fun counter(label: String, counter: Counter) {
         val value = state.count(owner.id, counter)
-        Stepper(
-            label,
-            value,
-            { onAct { adjustCounter(owner.id, counter, it - value) } },
-            0..Int.MAX_VALUE,
-            Modifier.fillMaxWidth(),
-        )
+        Stepper(label, value, { onAct { adjustCounter(owner.id, counter, it - value) } }, 0..Int.MAX_VALUE)
     }
 
-    counter("Trade goods", Counter.TradeGoods)
-    counter("Commodities", Counter.Commodities)
-    counter("Tactic", Counter.Tactic)
-    counter("Fleet", Counter.Fleet)
-    counter("Strategy", Counter.Strategy)
+    Section("Counters") {
+        counter("Trade goods", Counter.TradeGoods)
+        counter("Commodities", Counter.Commodities)
+        counter("Tactic", Counter.Tactic)
+        counter("Fleet", Counter.Fleet)
+        counter("Strategy", Counter.Strategy)
+    }
 }
-
-@Composable
-private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleLarge)
 
 @Composable
 private fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge)
 
-@Composable
-private fun Seats(state: GameState, choice: @Composable (Seat) -> Unit) = Choices {
-    state.setup.seats.forEach { choice(it) }
-}
+private fun GameState.outOfGame(seat: Seat): String? = "eliminated".takeUnless { isPlaying(seat.id) }
 
+/** The players of the game to choose from, in a group of their own. */
 @Composable
-private fun Choices(content: @Composable () -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        content()
+private fun Seats(
+    title: String?,
+    state: GameState,
+    chosen: Set<SeatId>,
+    enabled: (Seat) -> Boolean = { true },
+    hint: (Seat) -> String? = { null },
+    description: (Seat) -> String,
+    onChoose: (Seat) -> Unit,
+) = Section(title) {
+    Padded {
+        SeatChips(
+            state.setup.seats,
+            onChoose,
+            chosen = chosen,
+            enabled = enabled,
+            hint = hint,
+            description = description,
+        )
     }
 }
 
-/** Something to tap: the glyph of [seat], if it is anyone's, and [label]; a heavy frame in [mark] shows the one that is [chosen]. */
+/** Strategy cards, two to a line as on the board of the strategy phase. */
 @Composable
-private fun SeatChoice(
-    seat: Seat?,
-    label: String,
-    description: String,
-    chosen: Boolean,
-    enabled: Boolean = true,
-    mark: Color = MaterialTheme.colorScheme.onSurface,
-    onClick: () -> Unit,
-) {
-    OutlinedButton(
-        onClick,
-        Modifier.tappable().semantics {
-            contentDescription = description
-            selected = chosen
-        },
-        enabled = enabled,
-        border = if (chosen) BorderStroke(4.dp, mark) else ButtonDefaults.outlinedButtonBorder(enabled),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-    ) {
-        if (seat != null) {
-            SeatGlyph(seat.color, Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
+private fun <T> Tiles(items: List<T>, tile: @Composable (T, Modifier) -> Unit) = Padded {
+    items.chunked(2).forEach { line ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+            line.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) }
+            if (line.size == 1) Spacer(Modifier.weight(1f))
         }
-        Text(
-            label,
-            Modifier.widthIn(max = 200.dp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium,
-        )
     }
 }

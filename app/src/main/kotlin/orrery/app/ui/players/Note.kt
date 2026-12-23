@@ -9,9 +9,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
-import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.Padded
+import orrery.app.ui.design.Section
+import orrery.app.ui.design.TextAction
+import orrery.app.ui.design.fieldColors
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -32,6 +36,16 @@ internal fun NoteField(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
         if (draft != saved) onAct { setNote(seat.id, draft) }
     }
     LifecycleStartEffect(seat.id) { onStopOrDispose { save() } }
-    OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), label = { Text("Note") })
-    if (draft != saved) QuietButton("Save note", save)
+    Section("Note") {
+        Padded {
+            OutlinedTextField(
+                draft,
+                { draft = it },
+                Modifier.fillMaxWidth(),
+                label = { Text("Anything to remember") },
+                colors = fieldColors(),
+            )
+            if (draft != saved) TextAction("Save note", save, Modifier.align(Alignment.End))
+        }
+    }
 }

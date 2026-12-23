@@ -4,15 +4,20 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import orrery.app.AppState
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.TABLET
+import orrery.app.assertInReach
 import orrery.catalog.GalacticEventId
 import orrery.game.round.finishStep
 import orrery.game.round.stepsToDo
@@ -34,18 +39,57 @@ class EndGamePromptTest {
 
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
 
-    private fun show(screen: Screen.InGame, play: Script = game(seats = 3) { points(BEN, 10) }) {
+    private fun row(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
+    private fun show(screen: Screen.InGame, play: Script = game(seats = 3) { points(BEN, 10) }): AppState {
         val app = Device().start(play, screen)
         compose.setContent { Shell(app) }
+        return app
     }
 
-    @Test
-    fun `reaching the target asks, and ending names the winner`() {
-        show(Screen.Score)
+    /** Where ending a game leads, from wherever it was ended. */
+    private fun assertOnNow(app: AppState, winner: String = "Ben") {
+        compose.onNodeWithText("$winner has won").assertIsDisplayed()
+        compose.onNodeWithText("Game summary").assertInReach()
+        compose.runOnIdle { assertEquals(Screen.Now, app.navigator.current) }
+    }
+
+    private fun endFrom(screen: Screen.InGame) {
+        val app = show(screen)
         compose.onNodeWithText(question).assertIsDisplayed()
         tap("End game")
         compose.onNodeWithText(question).assertDoesNotExist()
-        compose.onNodeWithText("Ben wins").assertIsDisplayed()
+        assertOnNow(app)
+    }
+
+    @Test
+    fun `reaching the target asks, and ending from Score leads to the winner on Now`() = endFrom(Screen.Score)
+
+    @Test
+    fun `ending from Players leads to Now`() = endFrom(Screen.Players)
+
+    @Test
+    fun `ending from the table view leaves it for Now`() = endFrom(Screen.Table)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `ending on a tablet leads to Now`() = endFrom(Screen.Score)
+
+    @Test
+    fun `after playing on, the row on Score ends the game`() {
+        val app = show(Screen.Score)
+        tap("Keep playing")
+        row("End the game: Ben wins")
+        assertOnNow(app)
+    }
+
+    @Test
+    fun `a reopened game stays where it is`() {
+        val app = show(Screen.Score, game(seats = 3) { endGame(BEN) })
+        row("Reopen game")
+        compose.onNodeWithText("Reopen game").assertDoesNotExist()
+        compose.onNodeWithText("Standings").assertExists()
+        compose.runOnIdle { assertEquals(Screen.Score, app.navigator.current) }
     }
 
     @Test
@@ -75,16 +119,27 @@ class EndGamePromptTest {
         compose.onNodeWithText(question).assertDoesNotExist()
     }
 
+    /** The [level] game once its status phase is over, which is when its end is asked about. */
+    private fun levelAtTheEnd() = level().apply {
+        everyonePasses()
+        state.stepsToDo().forEach { step -> act { finishStep(step) } }
+    }
+
     @Test
     fun `a tie is explained, and the table may name another winner`() {
-        val play = level().apply {
-            everyonePasses()
-            state.stepsToDo().forEach { step -> act { finishStep(step) } }
-        }
-        show(Screen.Score, play)
+        val app = show(Screen.Score, levelAtTheEnd())
         compose.onNodeWithText(question).assertIsDisplayed()
         compose.onNodeWithText("Level on points. Tie break: Ben 2, Anna 0.").assertIsDisplayed()
         tap("Anna wins instead")
-        compose.onNodeWithText("Anna wins").assertIsDisplayed()
+        assertOnNow(app, winner = "Anna")
+    }
+
+    @Test
+    fun `after playing on through a tie, each level seat has its row`() {
+        val app = show(Screen.Score, levelAtTheEnd())
+        tap("Keep playing")
+        compose.onNodeWithText("End the game: Ben wins").assertExists()
+        row("End the game: Anna wins")
+        assertOnNow(app, winner = "Anna")
     }
 }

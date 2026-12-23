@@ -5,14 +5,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,11 +28,16 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.TABLET
+import orrery.app.assertGrouped
+import orrery.app.assertOneBrass
+import orrery.app.assertWhole
 import orrery.catalog.Catalog
 import orrery.catalog.UnitType
 import orrery.combat.Battlefield
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.Side
 import orrery.testkit.game
 
 @OptIn(ExperimentalTestApi::class)
@@ -42,8 +53,8 @@ class CombatScreenTest {
         compose.onNodeWithText("Combat odds").performClick()
         compose.onNodeWithText("Add units to both sides").assertIsDisplayed()
 
-        tap("More: Attacker Fighter")
-        tap("More: Defender Fighter")
+        scrollTo("More: Attacker Fighter")
+        scrollTo("More: Defender Fighter")
         expect("Attacker wins 44 %", "Defender wins 44 %", "Both gone 11 %")
     }
 
@@ -52,8 +63,8 @@ class CombatScreenTest {
         val app = Device().start(game(seats = 3) {}, Screen.Tools)
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Combat odds").performClick()
-        tap("More: Attacker Fighter")
-        tap("More: Defender Fighter")
+        scrollTo("More: Attacker Fighter")
+        scrollTo("More: Defender Fighter")
         expect("Attacker wins 44 %")
 
         compose.onNodeWithText("Tools").performClick()
@@ -84,14 +95,16 @@ class CombatScreenTest {
         val catalog = Catalog.load()
         compose.setContent { CombatScreen(catalog, matchup, onChange = { matchup = it }, onBack = {}) }
 
-        tap("More: Attacker Cruiser")
-        compose.onNodeWithText("Swap sides").performClick()
+        scrollTo("More: Attacker Cruiser")
+        act("Swap sides")
         assertEquals(1, matchup.defender.count(UnitType.Cruiser))
 
         scrollTo("Attacker faction")
         compose.onNodeWithText("Yin", substring = true).performScrollTo().performClick()
         assertEquals("yin", matchup.attacker.faction?.value)
-        scrollTo("Attacker: Cruiser II")
+        compose.onNode(hasText("Cruiser II") and hasAnyAncestor(hasTestTag("Attacker modifiers")))
+            .performScrollTo()
+            .performClick()
         assertEquals(setOf(UnitType.Cruiser), matchup.attacker.upgraded)
         scrollTo("More: Rounds")
         assertEquals(1, matchup.rounds)
@@ -102,6 +115,121 @@ class CombatScreenTest {
         scrollTo("More: Attacker Infantry")
         assertEquals(Battlefield.Ground, matchup.field)
         assertEquals(1, matchup.attacker.count(UnitType.Infantry))
+    }
+
+    @Test
+    fun `clear empties both fleets, keeps the battlefield, and can be undone until the next change`() {
+        val fleets = Matchup(
+            field = Battlefield.Ground,
+            attacker = Party(counts = mapOf(UnitType.Infantry to 2)),
+            defender = Party(counts = mapOf(UnitType.Infantry to 3), bonus = 1),
+        )
+        var matchup by mutableStateOf(fleets)
+        compose.setContent { CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}) }
+
+        act("Clear")
+        assertEquals(Matchup(field = Battlefield.Ground), matchup)
+        act("Undo clear")
+        assertEquals(fleets, matchup)
+
+        act("Clear")
+        scrollTo("More: Attacker Infantry")
+        tap("More")
+        compose.onNodeWithText("Undo clear").assertDoesNotExist()
+        compose.onNodeWithText("Clear").assertIsDisplayed()
+    }
+
+    @Test
+    fun `clear is not offered when there is nothing to clear`() {
+        compose.setContent { CombatScreen(Catalog.load(), Matchup(), onChange = {}, onBack = {}) }
+
+        tap("More")
+        compose.onNodeWithText("Swap sides").assertIsDisplayed()
+        compose.onNodeWithText("Clear").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp-port-420dpi")
+    fun `the sides stand above the units`() {
+        compose.setContent { CombatScreen(Catalog.load(), Matchup(), onChange = {}, onBack = {}) }
+
+        fun top(description: String) = compose.onNodeWithContentDescription(description).getUnclippedBoundsInRoot().top
+        val units = top("More: Attacker Fighter")
+        Side.entries.forEach { assertTrue(top("${it.label} faction") < units, "${it.label} stands below the units") }
+    }
+
+    @Test
+    fun `the result stays in view at the bottom`() {
+        val fleets = Matchup(
+            attacker = Party(counts = mapOf(UnitType.Fighter to 1)),
+            defender = Party(counts = mapOf(UnitType.Fighter to 1)),
+        )
+        compose.setContent { CombatScreen(Catalog.load(), fleets, onChange = {}, onBack = {}) }
+        expect("Attacker wins 44 %")
+
+        compose.onNodeWithText("Not counted", substring = true).performScrollTo()
+        compose.onNodeWithContentDescription("Attacker wins 44 %").assertWhole()
+    }
+
+    @Test
+    fun `from Now in a game, and back lands on Now`() {
+        val app = Device().start(game(seats = 3) {})
+        compose.setContent { Shell(app) }
+
+        tap("More")
+        compose.onNodeWithText("Combat odds").performClick()
+        tap("More: combat")
+        compose.onNodeWithText("Swap sides").assertIsDisplayed()
+        compose.onNodeWithText("Swap sides").performClick()
+        tap("Back")
+
+        compose.runOnIdle { assertEquals(Screen.Now, app.navigator.current) }
+    }
+
+    @Test
+    fun `one brass at most and everything in a group, outside a game on a phone`() = audit()
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `one brass at most and everything in a group, outside a game on a tablet`() = audit()
+
+    @Test
+    fun `one brass at most and everything in a group, in a game on a phone`() = auditInGame("More: combat")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `one brass at most and everything in a group, in a game on a tablet`() = auditInGame(null)
+
+    /** With something to clear, and the menu that a phone holds the acts in opened as well. */
+    private fun audit() {
+        val fleets = Matchup(attacker = Party(counts = mapOf(UnitType.Fighter to 1)))
+        compose.setContent { CombatScreen(Catalog.load(), fleets, onChange = {}, onBack = {}) }
+        check()
+
+        if (compose.onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty()) {
+            tap("More")
+            check()
+        }
+    }
+
+    private fun auditInGame(menu: String?) {
+        compose.setContent { Shell(Device().start(game(seats = 3) {}, Screen.Combat)) }
+        check()
+
+        if (menu != null) {
+            tap(menu)
+            check()
+        }
+    }
+
+    private fun check() {
+        compose.assertOneBrass()
+        compose.assertGrouped()
+    }
+
+    private fun act(name: String) {
+        tap("More")
+        compose.onNodeWithText(name).performClick()
     }
 
     private fun percent(chance: Double) = "${(chance * 100).roundToInt()} %"

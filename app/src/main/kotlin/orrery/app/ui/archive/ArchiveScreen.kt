@@ -1,20 +1,29 @@
 package orrery.app.ui.archive
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
@@ -22,9 +31,18 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import orrery.app.GameEntry
 import orrery.app.LongerCopy
-import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.MenuAct
+import orrery.app.ui.design.OrreryIcons
+import orrery.app.ui.design.Padded
+import orrery.app.ui.design.RowMenu
 import orrery.app.ui.design.ScrollingPane
+import orrery.app.ui.design.Section
+import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
+import orrery.app.ui.design.grouped
+import orrery.app.ui.design.sideMargin
+import orrery.app.ui.design.tappable
 import orrery.catalog.Catalog
 import orrery.game.GameId
 import orrery.game.log.GameState
@@ -32,10 +50,16 @@ import orrery.game.score.standings
 import orrery.game.setup.nameOf
 import orrery.store.ArchiveStatistics
 
-/** [deleted] is the game that can be brought back, if any. [message] says how the last delete, export or import went, when there is something to say. */
+/** A column of text is no wider than this, however wide the window. */
+private val TextWidth = 640.dp
+
+/**
+ * [games] is null until the files have been read. [deleted] is the game that can be brought back, if any. [message]
+ * says how the last delete, export or import went, when there is something to say.
+ */
 @Composable
 fun ArchiveScreen(
-    games: List<GameEntry>,
+    games: List<GameEntry>?,
     statistics: ArchiveStatistics?,
     catalog: Catalog,
     onOpen: (GameId) -> Unit,
@@ -51,64 +75,88 @@ fun ArchiveScreen(
     message: String?,
     onBack: () -> Unit,
 ) = Window {
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+    Column(Modifier.safeDrawingPadding()) {
+        TopBar("Archive", onBack)
         Box(Modifier.weight(1f)) {
             ScrollingPane { expanded ->
-                val heading = @Composable {
-                    QuietButton("Back", onBack)
-                    Text("Archive", style = MaterialTheme.typography.displaySmall)
-                    QuietButton("Import games", onImport)
-                    if (games.any { it.game != null }) QuietButton("Export all games", onExportAll)
-                    message?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                val files = @Composable {
+                    Files(games.orEmpty().any { it.game != null }, onImport, onExportAll, message)
                     longer.forEach { Offer(it, onReplace, onKeep) }
                 }
+                val list = @Composable { games?.let { Games(it, onOpen, onExport, onDelete) } }
                 val totals = @Composable { statistics?.let { StatisticsSection(it, catalog) } }
                 if (expanded) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-                        Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) {
-                            heading()
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        Column(Modifier.weight(1f).widthIn(max = TextWidth), Arrangement.spacedBy(24.dp)) {
+                            files()
                             totals()
                         }
-                        Games(games, onOpen, onExport, onDelete, Modifier.weight(2f))
+                        Box(Modifier.weight(2f)) {
+                            Box(Modifier.widthIn(max = TextWidth)) { list() }
+                        }
                     }
                 } else {
-                    heading()
-                    Games(games, onOpen, onExport, onDelete)
+                    files()
+                    list()
                     totals()
                 }
             }
         }
-        // Below the list, not in it: it is in sight wherever the card that was deleted stood.
-        deleted?.let { entry ->
-            val what = listOfNotNull(entry.title(), entry.game?.standingsLine())
-            QuietButton(
-                "Undo: deleted ${what.joinToString(". ")}",
-                { onRestore(entry.id) },
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
+        // Below the list, not in it: it is in sight wherever the row that was deleted stood.
+        deleted?.let { UndoDelete(it, onRestore) }
     }
 }
 
+@Composable
+private fun Files(exportable: Boolean, onImport: () -> Unit, onExportAll: () -> Unit, message: String?) =
+    Section("Files") {
+        ListRow("Import games", onImport)
+        if (exportable) ListRow("Export all games", onExportAll)
+        if (message != null) Padded { Text(message, style = MaterialTheme.typography.bodyLarge) }
+    }
+
 /** The user decides; both sides are described, as the standings alone may not tell them apart. */
 @Composable
-private fun Offer(copy: LongerCopy, onReplace: (GameId) -> Unit, onKeep: (GameId) -> Unit) {
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-            Text("Longer copy in the file", style = MaterialTheme.typography.titleLarge)
-            val here = copy.here.described()
+private fun Offer(copy: LongerCopy, onReplace: (GameId) -> Unit, onKeep: (GameId) -> Unit) =
+    Section("Longer copy in the file") {
+        val here = copy.here.described()
+        Padded {
             Text("Here: $here", style = MaterialTheme.typography.bodyLarge)
             Text("In the file: ${copy.inFile.described()}", style = MaterialTheme.typography.bodyLarge)
-            QuietButton(
-                "Replace with longer copy",
-                { onReplace(copy.here.id) },
-                Modifier.named("Replace with longer copy $here"),
+        }
+        ListRow(
+            "Replace with longer copy",
+            { onReplace(copy.here.id) },
+            Modifier.named("Replace with longer copy $here"),
+        )
+        ListRow("Keep the game here", { onKeep(copy.here.id) }, Modifier.named("Keep $here"))
+    }
+
+/** The undo of a delete, in the look of the undo bar. */
+@Composable
+private fun UndoDelete(entry: GameEntry, onRestore: (GameId) -> Unit) {
+    val what = listOfNotNull(entry.title(), entry.game?.standingsLine()).joinToString(". ")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .grouped()
+            .padding(horizontal = sideMargin() - 8.dp),
+    ) {
+        TextButton(
+            { onRestore(entry.id) },
+            Modifier.tappable(),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            contentPadding = PaddingValues(horizontal = 8.dp),
+        ) {
+            Icon(OrreryIcons.Undo, contentDescription = null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Undo: deleted $what",
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium,
             )
-            QuietButton("Keep the game here", { onKeep(copy.here.id) }, Modifier.named("Keep $here"))
         }
     }
 }
@@ -122,44 +170,39 @@ private fun Games(
     onOpen: (GameId) -> Unit,
     onExport: (List<GameId>) -> Unit,
     onDelete: (GameId) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier, Arrangement.spacedBy(8.dp)) {
-        if (games.isEmpty()) Text("No saved games.", style = MaterialTheme.typography.bodyLarge)
-        games.forEach { SavedGameCard(it, onOpen, onExport, onDelete) }
-    }
+) = Section("Games") {
+    if (games.isEmpty()) Padded { Text("No saved games.", style = MaterialTheme.typography.bodyLarge) }
+    games.forEach { key(it.id) { SavedGame(it, onOpen, onExport, onDelete) } }
 }
 
+/** A game that cannot be read cannot be opened, but it can still be got rid of. */
 @Composable
-private fun SavedGameCard(
+private fun SavedGame(
     entry: GameEntry,
     onOpen: (GameId) -> Unit,
     onExport: (List<GameId>) -> Unit,
     onDelete: (GameId) -> Unit,
 ) {
-    val game = entry.game
     val title = entry.title()
-    val standings = game?.standingsLine()
+    val standings = entry.game?.standingsLine()
     val played = entry.lastPlayed?.let { "Last played ${time(it)}" }
-    Surface(
-        onClick = { onOpen(entry.id) },
-        Modifier.fillMaxWidth(),
-        enabled = game != null,
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            standings?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-            played?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            // Every card has these buttons, so they are told apart by what the card says.
-            val card = listOfNotNull(title, standings, played).joinToString(". ")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuietButton("Export", { onExport(listOf(entry.id)) }, Modifier.named("Export $card"))
-                QuietButton("Delete", { onDelete(entry.id) }, Modifier.named("Delete $card"))
-            }
-        }
-    }
+    // Every row has the same menu, so they are told apart by what the row says.
+    val row = listOfNotNull(title, standings, played).joinToString(". ")
+    val open = { onOpen(entry.id) }
+    ListRow(
+        title,
+        open.takeIf { entry.game != null },
+        support = listOfNotNull(standings, played).joinToString("\n").ifEmpty { null },
+        trailing = {
+            RowMenu(
+                row,
+                listOf(
+                    MenuAct("Export", OrreryIcons.Export) { onExport(listOf(entry.id)) },
+                    MenuAct("Delete", OrreryIcons.Delete) { onDelete(entry.id) },
+                ),
+            )
+        },
+    )
 }
 
 private fun Modifier.named(name: String) = semantics { contentDescription = name }

@@ -35,12 +35,13 @@ class DraftedOverSetupTest {
     fun `the form entered before a drafted game is there after it and a restart`() {
         compose.setContent { key(app) { Shell(app) } }
         tap("New game")
+        compose.openSeat(1)
         compose.onNodeWithContentDescription("Name of player 1").performScrollTo().performTextReplacement("Zed")
-        tap("Back")
+        compose.onNodeWithContentDescription("Back").performClick()
 
         compose.openDraft()
         compose.finishDraft()
-        tap("Start a game with this draft")
+        compose.onNodeWithText("Start a game with this draft").performClick()
         compose.onNodeWithText("Zed").assertDoesNotExist()
         compose.onNodeWithText("Start").performClick()
         compose.waitForIdle()

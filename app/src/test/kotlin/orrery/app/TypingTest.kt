@@ -52,8 +52,7 @@ class TypingTest {
     fun `undo and the destinations make room for the keyboard and come back after it`() {
         open(Screen.Players)
         tap("Anna")
-        tap("Add planet")
-        type("Planet name", "Meca")
+        type("Anything to remember", "Meca")
         compose.onNodeWithText("Redo").assertDoesNotExist()
         compose.onNodeWithText("Tools").assertDoesNotExist()
         compose.onNodeWithContentDescription("Round 1, Action phase").assertIsDisplayed()
@@ -66,11 +65,11 @@ class TypingTest {
     fun `the matches of a planet are in sight below the field`() {
         open(Screen.Players)
         tap("Anna")
-        tap("Add planet")
-        type("Planet name", "Mecatol")
+        compose.onNodeWithContentDescription("Add planet to Anna").performScrollTo().performClick()
+        type("Planet name", "Mecatol", into = ::sheetView)
         compose.onNodeWithText("Mecatol").assertIsDisplayed()
         compose.onNodeWithContentDescription("Add Mecatol Rex to Anna").assertIsDisplayed()
-        compose.shoot("typing-planet-phone")
+        compose.shoot("typing-planet-phone", compose.onNode(isDialog()))
     }
 
     @Test

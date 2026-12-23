@@ -17,6 +17,7 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.openSeat
 import orrery.catalog.FactionId
 import orrery.game.PlayerColor
 import orrery.game.setup.nameOf
@@ -48,6 +49,7 @@ class SeatsAppTest {
         show()
         tap("Tools")
         tap("Seats")
+        compose.openSeat(1, "Anna")
         described("Setup checklist of player 1").performClick()
         compose.onNodeWithText("Jord").assertExists()
     }
@@ -57,6 +59,7 @@ class SeatsAppTest {
         show()
         tap("Tools")
         tap("Seats")
+        compose.openSeat(2, "Ben")
         described("Name of player 2").performTextReplacement("Zed")
         compose.onNodeWithText("Undo: Anna plays The Federation of Sol").performClick()
         compose.waitForIdle()
@@ -72,6 +75,7 @@ class SeatsAppTest {
         show()
         tap("Tools")
         tap("Seats")
+        compose.openSeat(2, "Bea")
         described("Name of player 2").performTextReplacement("Zed")
         compose.onNodeWithText("Undo: Ben is now Bea").performClick()
         compose.onNodeWithText("Zed").assertDoesNotExist()
@@ -84,7 +88,7 @@ class SeatsAppTest {
         show()
         tap("Tools")
         tap("Seats")
-        described("Colour of player 2: Blue").performClick()
+        compose.openSeat(2, "Ben")
         described("Red").performClick()
         compose.onNodeWithText("Anna and Ben both use red.").assertExists()
         tap("Anyway")
@@ -95,6 +99,7 @@ class SeatsAppTest {
     fun `a taken faction gives advice`() {
         show()
         app.navigator.open(Screen.Seats)
+        compose.openSeat(2, "Ben")
         described("Faction of player 2: none").performClick()
         compose.onNodeWithText("The Federation of Sol").performScrollTo().performClick()
         compose.onNodeWithText("Anna and Ben both play The Federation of Sol.").assertExists()

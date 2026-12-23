@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import orrery.app.ui.design.Padded
+import orrery.app.ui.design.Section
 import orrery.catalog.Catalog
 import orrery.store.ArchiveStatistics
 import orrery.store.PointsKind
@@ -19,19 +21,21 @@ fun StatisticsSection(archive: ArchiveStatistics, catalog: Catalog, modifier: Mo
     val statistics = archive.statistics
     val damaged = archive.damaged.size
     if (statistics.finished + statistics.running + damaged == 0) return
-    Column(modifier, Arrangement.spacedBy(4.dp)) {
-        Text("Statistics", style = MaterialTheme.typography.headlineMedium)
-        Line("${statistics.finished} finished, ${statistics.running} running")
-        if (damaged == 1) Line("1 damaged game is not counted.")
-        if (damaged > 1) Line("$damaged damaged games are not counted.")
-        statistics.averageRounds?.let { Line("Average length: ${"%.1f".format(Locale.ENGLISH, it)} rounds") }
+    Column(modifier, Arrangement.spacedBy(24.dp)) {
+        Group("Statistics") {
+            Line("${statistics.finished} finished, ${statistics.running} running")
+            if (damaged == 1) Line("1 damaged game is not counted.")
+            if (damaged > 1) Line("$damaged damaged games are not counted.")
+            statistics.averageRounds?.let { Line("Average length: ${"%.1f".format(Locale.ENGLISH, it)} rounds") }
+        }
         Tallies("Wins by player", statistics.players) { it }
         Tallies("Wins by faction", statistics.factions) { id ->
             catalog.factions.firstOrNull { it.id == id }?.name ?: id.value
         }
         if (statistics.points.isNotEmpty()) {
-            Title("Points by source")
-            statistics.points.forEach { (kind, points) -> Line("${kind.label(catalog)}: $points") }
+            Group("Points by source") {
+                statistics.points.forEach { (kind, points) -> Line("${kind.label(catalog)}: $points") }
+            }
         }
     }
 }
@@ -39,12 +43,14 @@ fun StatisticsSection(archive: ArchiveStatistics, catalog: Catalog, modifier: Mo
 @Composable
 private fun <K> Tallies(title: String, tallies: List<Tally<K>>, name: (K) -> String) {
     if (tallies.isEmpty()) return
-    Title(title)
-    tallies.forEach { Line("${name(it.key)}: ${count(it.wins, "win")} in ${count(it.games, "game")}") }
+    Group(title) {
+        tallies.forEach { Line("${name(it.key)}: ${count(it.wins, "win")} in ${count(it.games, "game")}") }
+    }
 }
 
+/** A section that only informs. */
 @Composable
-private fun Title(text: String) = Text(text, style = MaterialTheme.typography.titleLarge)
+private fun Group(title: String, lines: @Composable () -> Unit) = Section(title) { Padded { lines() } }
 
 @Composable
 private fun Line(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge)

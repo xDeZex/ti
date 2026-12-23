@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,8 +25,9 @@ import orrery.game.log.Advice
 
 /**
  * Why the table may not want this, with the way to do it all the same: the cardboard is the truth. It lies over the
- * whole screen on a scrim, which a tap closes; [modifier] is for the sheet itself, at the bottom. "Anyway" is not
- * brass, because it is a way past something and never the next act.
+ * whole screen on a scrim, which a tap closes; [modifier] is for the sheet itself, at the bottom, clear of the insets.
+ * In a window of its own it is turned like what opened it. "Anyway" is not brass, because it is a way past something
+ * and never the next act.
  */
 @Composable
 fun AdviceSheet(advice: List<Advice>, onAnyway: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
@@ -37,16 +39,21 @@ fun AdviceSheet(advice: List<Advice>, onAnyway: () -> Unit, onCancel: () -> Unit
                 .background(Color.Black.copy(alpha = 0.6f))
                 .pointerInput(Unit) { detectTapGestures { cancel() } },
         )
-        Surface(
-            Modifier.align(Alignment.BottomCenter).then(modifier).fillMaxWidth().grouped(),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
-                advice.forEach { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
-                Row(Modifier.align(Alignment.End), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    TextAction("Cancel", onCancel)
-                    SecondaryButton("Anyway", onAnyway)
+        // The insets are the screen's sides, so they stay outside the turn.
+        TurnedAsOpener(Modifier.matchParentSize().safeDrawingPadding()) {
+            Box(Modifier.fillMaxSize()) {
+                Surface(
+                    Modifier.align(Alignment.BottomCenter).then(modifier).fillMaxWidth().grouped(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+                        advice.forEach { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
+                        Row(Modifier.align(Alignment.End), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                            TextAction("Cancel", onCancel)
+                            SecondaryButton("Anyway", onAnyway)
+                        }
+                    }
                 }
             }
         }

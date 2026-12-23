@@ -7,9 +7,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -23,12 +25,14 @@ import kotlin.math.atan2
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import orrery.app.AppState
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.PHONE_INSET
@@ -37,7 +41,9 @@ import orrery.app.PHONE_SIDEWAYS_INSET
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
+import orrery.app.assertGrouped
 import orrery.app.assertInReach
+import orrery.app.assertOneBrass
 import orrery.game.clock.timeSinceLastAct
 import orrery.game.event.PassedSet
 import orrery.game.round.Phase
@@ -46,7 +52,11 @@ import orrery.store.TableLook
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
+import orrery.testkit.agendaPhase
 import orrery.testkit.game
+
+/** Many phones in use are this wide, with their bars taken off. */
+private const val NARROW_PHONE = "w360dp-h720dp-port-420dpi"
 
 /** The table view has no frame around it, so it shows the undo bar and the file's problem itself. */
 @RunWith(RobolectricTestRunner::class)
@@ -68,11 +78,12 @@ class TableScreenTest {
     }
 
     @Test
-    fun `next gives the turn on and shows whose it is`() {
+    fun `end turn gives the turn on, and who is next stands under the name`() {
         val app = device.start(game(seats = 3), Screen.Table)
         compose.setContent { Shell(app) }
 
-        compose.onNodeWithText("Next: Ben").performClick()
+        compose.onNodeWithText("Next: Ben").assertHasNoClickAction()
+        compose.onNodeWithText("End turn").performClick()
         compose.onNodeWithText("Next: Cleo").assertIsDisplayed()
         compose.onNodeWithText("Undo: Anna ended turn").assertIsDisplayed()
     }
@@ -85,7 +96,7 @@ class TableScreenTest {
         compose.onNodeWithText("Start action phase").performClick()
         compose.onNodeWithText("Play Leadership").performClick()
         compose.onNodeWithText("Everyone's done").performClick()
-        compose.onNodeWithText("Next: Ben").performClick()
+        compose.onNodeWithText("End turn").performClick()
         app.session.perform { listOf(ANNA, BEN, CLEO).map { PassedSet(it, passed = true) } }
         compose.onNodeWithText("Status phase").performClick()
         compose.onNodeWithText("Undo: Status phase").assertIsDisplayed()
@@ -100,7 +111,7 @@ class TableScreenTest {
 
         val names = listOf("Anna", "Ben", "Cleo", "Dan", "Eve", "Finn", "Greta", "Hugo")
         names.forEach { name ->
-            compose.onNodeWithText("Next").performClick()
+            compose.onNodeWithText("End turn").performClick()
             compose.onNodeWithText("Undo: $name ended turn").assertIsDisplayed()
         }
     }
@@ -108,15 +119,15 @@ class TableScreenTest {
     /** Eight seats take all four edges of a tablet. */
     @Test
     @Config(qualifiers = TABLET)
-    fun `in the flat view the card to play faces the active player, whose turn moves round the table`() {
+    fun `in the flat view the middle faces the active player, whose turn moves round the table`() {
         val app = device.start(eightToPlay(), Screen.Table)
         app.chooseTable(TableLook(flat = true))
         compose.setContent { Shell(app) }
 
         val faced = (1..8).map {
             val player = passButton().quarterTurns()
-            assertEquals(player, playButton().quarterTurns())
-            compose.onNodeWithText("Next:", substring = true).performClick()
+            assertEquals(player, middle().quarterTurns())
+            compose.onNodeWithText("End turn").performClick()
             player
         }
         assertEquals(listOf(2, 2, 2, 3, 0, 0, 0, 1), faced)
@@ -128,13 +139,13 @@ class TableScreenTest {
         val app = device.start(eightToPlay(), Screen.Table)
         app.chooseTable(TableLook(flat = true, turn = 3))
         compose.setContent { Shell(app) }
-        assertEquals(2, playButton().quarterTurns())
+        assertEquals(2, middle().quarterTurns())
 
         compose.onNodeWithContentDescription("Turn the middle").performClick()
-        assertEquals(3, playButton().quarterTurns())
+        assertEquals(3, middle().quarterTurns())
 
-        compose.onNodeWithText("Next: Ben").performClick()
-        assertEquals(2, playButton().quarterTurns())
+        compose.onNodeWithText("End turn").performClick()
+        assertEquals(2, middle().quarterTurns())
     }
 
     private fun eightToPlay() = game(seats = 8, startIn = Phase.Strategy) {
@@ -142,16 +153,9 @@ class TableScreenTest {
         startActionPhase()
     }
 
-    private fun playButton() = compose.onNode(hasText("Play ", substring = true) and hasClickAction())
+    private fun middle() = compose.onNodeWithText("Round 1")
 
     private fun passButton() = compose.onNodeWithText("Pass")
-
-    /** How far the node is turned clockwise on the screen, from where its own left to right points. */
-    private fun SemanticsNodeInteraction.quarterTurns(): Int {
-        val coordinates = fetchSemanticsNode().layoutInfo.coordinates
-        val along = coordinates.localToRoot(Offset(100f, 0f)) - coordinates.localToRoot(Offset.Zero)
-        return (atan2(along.y, along.x) / (PI.toFloat() / 2)).roundToInt().mod(4)
-    }
 
     @Test
     fun `the way the table view lies is still there after a restart`() {
@@ -188,8 +192,114 @@ class TableScreenTest {
         app.chooseTable(TableLook(flat = true))
         compose.setContent { Shell(app) }
         val layout = compose.onNodeWithText("Play Construction", useUnmergedTree = true).textLayout()
-        assertEquals(listOf("Play ", "Construction"), layout.lines())
+        assertEquals("Play Construction", layout.lines().joinToString(""))
+        assertTrue(layout.lines().all { it.trim() in listOf("Play Construction", "Play", "Construction") })
     }
+
+    @Test
+    @Config(qualifiers = PHONE_INSET)
+    fun `with eight seats on a phone the active tile holds all its player can do`() = actsInTheirTile(8)
+
+    @Test
+    @Config(qualifiers = NARROW_PHONE)
+    fun `on a narrow phone the active tile holds it, too`() = actsInTheirTile(8)
+
+    @Test
+    @Config(qualifiers = PHONE_INSET)
+    fun `two cards to play fit the tile as well`() = actsInTheirTile(4)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `with eight seats on a tablet the active tile holds all its player can do`() = actsInTheirTile(8)
+
+    /** Round the whole table, so on every edge. */
+    private fun actsInTheirTile(seats: Int) {
+        val state = game(seats, startIn = Phase.Strategy) {
+            pick(*(1..if (seats <= 4) seats * 2 else seats).toList().toIntArray())
+            startActionPhase()
+        }
+        val app = device.start(state, Screen.Table)
+        app.chooseTable(TableLook(flat = true))
+        compose.setContent { Shell(app) }
+        repeat(seats) {
+            val tile = compose.onNode(isSelected()).fetchSemanticsNode().boundsInRoot
+            val plays = compose.onAllNodes(hasText("Play ", substring = true) and hasClickAction())
+            plays.assertCountEquals(if (seats <= 4) 2 else 1)
+            val acts = List(plays.fetchSemanticsNodes().size) { plays[it] } + passButton() +
+                compose.onNodeWithText("End turn")
+            acts.forEach { act ->
+                act.assertInReach()
+                val inside = act.fetchSemanticsNode().boundsInRoot
+                assertEquals(inside, inside.intersect(tile))
+            }
+            listOf("Leave table view", "Stand", "Shift the seats", "Turn the middle").forEach {
+                compose.onNodeWithContentDescription(it).assertInReach()
+            }
+            compose.onNodeWithText("End turn").performClick()
+        }
+    }
+
+    @Test
+    fun `a second tap within the handover does not end the next player's turn`() {
+        val app = device.start(game(seats = 3), Screen.Table)
+        compose.setContent { Shell(app) }
+        for (look in listOf(TableLook(), TableLook(flat = true))) {
+            compose.runOnIdle { app.chooseTable(look) }
+            compose.waitForIdle()
+            val before = app.session.state.value!!.log.liveActs.size
+            compose.mainClock.autoAdvance = false
+            repeat(2) {
+                compose.onNodeWithText("End turn").performClick()
+                compose.mainClock.advanceTimeByFrame()
+            }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertEquals(1, app.session.state.value!!.log.liveActs.size - before)
+        }
+    }
+
+    @Test
+    fun `after a strategy card there is none to play in the same turn`() {
+        val played = eightToPlay().apply {
+            play(1)
+            everyonesDone()
+        }
+        val app = device.start(played, Screen.Table)
+        compose.setContent { Shell(app) }
+        compose.onAllNodesWithText("Play ", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `outside a turn the stage bar still says round and phase, standing and flat`() {
+        for (phase in Phase.entries) {
+            for (flat in listOf(false, true)) {
+                current = Device().start(inPhase(phase), Screen.Table)
+                current!!.chooseTable(TableLook(flat = flat, turn = if (flat) 1 else 0))
+                if (!shown) compose.setContent { Shell(current!!) }
+                shown = true
+                compose.waitForIdle()
+                if (phase == Phase.Action && flat) {
+                    compose.onNodeWithText("Round 1").assertIsDisplayed()
+                    compose.onNodeWithText("Action 0 min").assertIsDisplayed()
+                } else {
+                    compose.onNodeWithContentDescription("Round 1, ${phase.name} phase").assertIsDisplayed()
+                }
+                compose.assertOneBrass()
+                // The panels of the other phases belong to their own screens.
+                if (phase == Phase.Action) compose.assertGrouped()
+            }
+        }
+    }
+
+    private fun inPhase(phase: Phase) = when (phase) {
+        Phase.Strategy -> game(seats = 3, startIn = Phase.Strategy)
+        Phase.Action -> game(seats = 3)
+        Phase.Status -> game(seats = 3) { everyonePasses() }
+        Phase.Agenda -> game(seats = 3) { agendaPhase() }
+    }
+
+    private var current by mutableStateOf<AppState?>(null)
+    private var shown = false
 
     private fun TextLayoutResult.lines() =
         (0 until lineCount).map { layoutInput.text.text.substring(getLineStart(it), getLineEnd(it)) }
@@ -203,7 +313,7 @@ class TableScreenTest {
             repeat(4) { turn ->
                 compose.waitForIdle()
                 assertEquals(turn, app.table.turn)
-                listOf("Back", "Stand", "Shift the seats", "Turn the middle").forEach {
+                listOf("Leave table view", "Stand", "Shift the seats", "Turn the middle").forEach {
                     compose.onNodeWithContentDescription(it).assertInReach()
                 }
                 compose.onNodeWithText("Undo: Ben passed").assertInReach()
@@ -228,13 +338,22 @@ class TableScreenTest {
         compose.setContent { Shell(app) }
 
         assertFalse(compose.onAllNodesWithText("Cleo").onFirst().textLayout().hasVisualOverflow, "the name is cut")
-        listOf("Back", "Pause", "Day", "Play Politics", "Pass", "Next: Dan", "Undo: Ben passed", "Redo").forEach {
+        listOf(
+            "Leave table view",
+            "Pause",
+            "Day",
+            "Play Politics",
+            "Pass",
+            "End turn",
+            "Undo: Ben passed",
+            "Redo",
+        ).forEach {
             compose.onNodeWithText(it).assertInReach()
         }
         listOf("Flat", "Stand", "Turn", "Shift").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithText("Pause").performClick()
         compose.onNodeWithText("Resume").assertInReach()
-        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithText("Leave table view").performClick()
         assertEquals(Screen.Now, app.navigator.current)
         assertEquals(lying, app.table)
     }
@@ -249,11 +368,11 @@ class TableScreenTest {
         compose.setContent { Shell(app) }
 
         minutes(12)
-        compose.onNodeWithText("Next: Ben").performClick()
+        compose.onNodeWithText("End turn").performClick()
         minutes(65)
         compose.onNodeWithText("Pause").performClick()
         minutes(30)
-        compose.onNodeWithText("Paused").assertIsDisplayed()
+        compose.onAllNodesWithText("Paused").assertCountEquals(2)
         compose.onNodeWithText("Resume").performClick()
         minutes(1)
         compose.onAllNodesWithText("12 min").assertCountEquals(1)
@@ -323,4 +442,11 @@ class TableScreenTest {
 
         compose.onNodeWithText("cannot be changed", substring = true).assertIsDisplayed()
     }
+}
+
+/** How far the node is turned clockwise on the screen, from where its own left to right points. */
+internal fun SemanticsNodeInteraction.quarterTurns(): Int {
+    val coordinates = fetchSemanticsNode().layoutInfo.coordinates
+    val along = coordinates.localToRoot(Offset(100f, 0f)) - coordinates.localToRoot(Offset.Zero)
+    return (atan2(along.y, along.x) / (PI.toFloat() / 2)).roundToInt().mod(4)
 }

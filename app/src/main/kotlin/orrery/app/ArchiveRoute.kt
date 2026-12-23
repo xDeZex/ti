@@ -31,7 +31,8 @@ import orrery.store.PartialImportException
 
 /** The saved games and what can be done with them. [message] says how the last of that went, when there is a say. */
 class Archive(
-    val games: List<GameEntry>,
+    /** Null until the files have been read. */
+    val games: List<GameEntry>?,
     /** Null until the files have been read. */
     val statistics: ArchiveStatistics?,
     val message: String?,
@@ -54,7 +55,7 @@ class LongerCopy(val here: GameEntry, val inFile: GameEntry, val content: ByteSt
 
 /** What one reading of the files gave. */
 private class Saved(
-    val games: List<GameEntry> = emptyList(),
+    val games: List<GameEntry>? = null,
     val deleted: GameEntry? = null,
     val statistics: ArchiveStatistics? = null,
 )
@@ -159,7 +160,7 @@ fun ArchiveRoute(app: AppState, io: CoroutineDispatcher, content: @Composable (A
             },
             export = { ids -> export(ids, done = null) },
             exportAll = {
-                val (readable, damaged) = saved.games.partition { it.game != null }
+                val (readable, damaged) = saved.games.orEmpty().partition { it.game != null }
                 val leftOut = when (damaged.size) {
                     0 -> ""
                     1 -> " 1 unreadable game was left out."

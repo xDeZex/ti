@@ -1,27 +1,14 @@
 package orrery.app.ui.galaxy
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.Section
 import orrery.galaxy.PullList
 
 /** The tiles to take out, box by box. */
 @Composable
 internal fun PullListSection(list: PullList) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            "Tiles to take out: ${list.count}",
-            Modifier.semantics {
-                heading()
-            },
-            style = MaterialTheme.typography.titleLarge,
-        )
+    Section("Tiles to take out: ${list.count}") {
         list.boxes.forEach { box ->
             Ids("${box.box.label} (${box.ids.size})", box.ids)
         }
@@ -30,9 +17,4 @@ internal fun PullListSection(list: PullList) {
 }
 
 @Composable
-private fun Ids(title: String, ids: List<String>) {
-    Column {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        Text(ids.joinToString())
-    }
-}
+private fun Ids(title: String, ids: List<String>) = ListRow(title, onClick = null, support = ids.joinToString())

@@ -16,7 +16,6 @@ import orrery.app.shoot
 import orrery.app.update.UpdateState
 import orrery.app.update.release
 import orrery.testkit.BEN
-import orrery.testkit.FakeClock
 import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
@@ -37,16 +36,22 @@ class HomeShots {
     @Config(qualifiers = PHONE)
     fun phoneAfterCrash() = shoot("home-after-crash-phone", crashedAt = 1_000)
 
-    private fun shoot(name: String, crashedAt: Long = 0) {
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneNothingRunning() = shoot("home-finished-phone", running = false)
+
+    private fun shoot(name: String, crashedAt: Long = 0, running: Boolean = true) {
         val device = Device()
-        device.start(
-            game(seats = 3) {
-                endTurn()
-                points(BEN, 4)
-            },
-        ).navigator.home()
+        if (running) {
+            device.start(
+                game(seats = 3) {
+                    endTurn()
+                    points(BEN, 4)
+                },
+            ).navigator.home()
+        }
         // A later time, or the second game would get the first one's id.
-        (device.start().clock as FakeClock).time += 60_000
+        device.clock.time += 60_000
         device.start(
             game(seats = 3) {
                 points(BEN, 10)

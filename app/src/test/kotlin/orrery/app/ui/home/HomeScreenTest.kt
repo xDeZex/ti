@@ -1,10 +1,13 @@
 package orrery.app.ui.home
 
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertEquals
 import okio.ForwardingFileSystem
 import okio.Path
@@ -18,10 +21,14 @@ import org.robolectric.annotation.Config
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
+import orrery.app.assertGrouped
+import orrery.app.assertInReach
+import orrery.app.assertOneBrass
+import orrery.app.ui.design.Brass
 import orrery.app.update.UpdateState
 import orrery.app.update.release
+import orrery.game.score.adjustPoints
 import orrery.testkit.BEN
-import orrery.testkit.FakeClock
 import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
@@ -35,18 +42,61 @@ class HomeScreenTest {
         val app = Device().start()
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Orrery").assertIsDisplayed()
-        compose.onNodeWithText("Version 0.56").assertIsDisplayed()
+        compose.onNodeWithText("Version 0.56").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Update available", substring = true).assertDoesNotExist()
     }
 
     @Test
-    fun `opens a saved game`() {
+    fun `a running game is opened by Continue`() {
         val device = Device()
         device.start(game(seats = 3) { points(BEN, 4) }).navigator.home()
         val app = device.start()
         compose.setContent { Shell(app) }
-        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").performClick()
+        compose.onNodeWithText("Ben 4").assertIsDisplayed()
+        compose.onNodeWithText("Anna's turn").assertIsDisplayed()
+        compose.onNodeWithText("Continue").performClick()
         compose.onNodeWithText("End turn").assertIsDisplayed()
+    }
+
+    @Test
+    fun `with a running game the only brass is Continue, which opens the one played last`() {
+        val device = Device()
+        val first = device.start(game(seats = 3) { points(BEN, 4) })
+        val id = first.session.state.value!!.id
+        first.navigator.home()
+        // A later time, or the second game would get the first one's id.
+        device.clock.time += 60_000
+        device.start(game(seats = 3) { points(BEN, 2) }).navigator.home()
+        // The older game is played again.
+        device.clock.time += 60_000
+        device.start().run {
+            openGame(id)
+            session.perform { adjustPoints(BEN, 1) }
+            navigator.home()
+        }
+        val app = device.start()
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Continue").assertInReach()
+        compose.onNodeWithText("New game").assertInReach()
+        compose.assertOneBrass()
+        compose.assertGrouped()
+        compose.onNode(SemanticsMatcher.keyIsDefined(Brass)).assertTextEquals("Continue")
+        compose.onNodeWithText("Continue").performClick()
+        compose.runOnIdle { assertEquals(id, app.session.state.value?.id) }
+    }
+
+    @Test
+    fun `without a running game the only brass is New game`() {
+        val device = Device()
+        device.start(game(seats = 3) { endGame(BEN) }).navigator.home()
+        val app = device.start()
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Continue").assertDoesNotExist()
+        compose.onNodeWithText("Ben won, round 1").assertExists()
+        compose.onNodeWithText("New game").assertInReach()
+        compose.assertOneBrass()
+        compose.assertGrouped()
+        compose.onNode(SemanticsMatcher.keyIsDefined(Brass)).assertTextEquals("New game")
     }
 
     @Test
@@ -56,8 +106,8 @@ class HomeScreenTest {
         device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
         val app = device.start()
         compose.setContent { Shell(app) }
-        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").assertIsDisplayed()
-        compose.onNodeWithText("Unreadable game").assertIsNotEnabled().performClick()
+        compose.onNodeWithText("Ben 4").assertIsDisplayed()
+        compose.onNodeWithText("Unreadable game").performScrollTo().assertIsNotEnabled().performClick()
         compose.onNodeWithText("New game").assertIsDisplayed()
     }
 
@@ -68,7 +118,12 @@ class HomeScreenTest {
         val app = device.start(crashedAt = 1_000)
         compose.setContent { Shell(app) }
         compose.onNodeWithText("stopped unexpectedly", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").performClick()
+        compose.assertOneBrass()
+        compose.assertGrouped()
+        compose.onNode(SemanticsMatcher.keyIsDefined(Brass)).assertTextEquals("Continue")
+        compose.onNodeWithText("Continue").assertInReach()
+        compose.onNodeWithText("New game").assertInReach()
+        compose.onNodeWithText("Continue").performClick()
         compose.runOnIdle { app.navigator.home() }
         compose.onNodeWithText("stopped unexpectedly", substring = true).assertDoesNotExist()
     }
@@ -85,36 +140,42 @@ class HomeScreenTest {
         device.start().navigator.home()
         val app = device.start(games = files)
         compose.setContent { Shell(app) }
-        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").assertIsDisplayed()
+        compose.onNodeWithText("Ben 4").assertIsDisplayed()
         fails = true
-        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").performClick()
-        compose.onNodeWithText("Damaged games").assertIsDisplayed()
-        compose.onNodeWithText("Unreadable game").assertIsNotEnabled()
+        compose.onNodeWithText("Continue").performClick()
+        compose.onNodeWithText("Continue").assertDoesNotExist()
+        compose.onNodeWithText("Unreadable game").performScrollTo().assertIsNotEnabled()
     }
 
     @Test
-    fun `running and finished games are listed apart, running first`() {
+    fun `other running games are listed before finished ones, three in all`() {
         val device = Device()
-        device.start(game(seats = 3) { points(BEN, 4) }).navigator.home()
-        (device.start().clock as FakeClock).time += 60_000
-        val finished = game(seats = 3) {
-            points(BEN, 10)
-            endGame(BEN)
+        val scripts = listOf(
+            game(seats = 3) { endGame(BEN) },
+            game(seats = 3) { points(BEN, 1) },
+            game(seats = 3) { points(BEN, 2) },
+            game(seats = 3) { points(BEN, 3) },
+            game(seats = 3) { points(BEN, 4) },
+        )
+        scripts.forEach {
+            device.start(it).navigator.home()
+            device.clock.time += 60_000
         }
-        device.start(finished).navigator.home()
         val app = device.start()
         compose.setContent { Shell(app) }
 
-        val tops = listOf("Running games", "Ben 4, Anna 0, Cleo 0", "Finished games", "Round 1, Ben won")
+        val tops = listOf("Other games", "Ben 3, Anna 0, Cleo 0", "Ben 2, Anna 0, Cleo 0", "Ben 1, Anna 0, Cleo 0")
             .map { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
         assertEquals(tops.sorted(), tops)
+        compose.onNodeWithText("Ben won, round 1").assertDoesNotExist()
+        compose.onNodeWithText("All in the archive").assertExists()
     }
 
     @Test
     fun `the update badge leads to About`() {
         val app = Device().start()
         compose.setContent { Shell(app, UpdateState.Available(release(57))) }
-        compose.onNodeWithText("Update available: 0.57").performClick()
+        compose.onNodeWithText("Update available: 0.57").performScrollTo().performClick()
         compose.onNodeWithText("Update to 0.57").assertIsDisplayed()
     }
 }

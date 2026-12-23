@@ -7,9 +7,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -99,6 +105,15 @@ fun Shell(app: AppState, update: UpdateState = UpdateState.Idle, onCheck: () -> 
     StillTheme(day = auditDay || app.theme == Theme.Day) {
         OrreryApp("Orrery", "0.56", app, update, Dispatchers.Unconfined, onCheck, onUpdate)
     }
+}
+
+/** A seat of setup or of Seats by what its row says; an open seat also holds the name in its field. */
+fun ComposeContentTestRule.seatRow(name: String) = onNode(hasText(name) and hasClickAction() and !hasSetTextAction())
+
+/** Opens the seat [number] by a tap on its row, unless it is the open one. */
+fun ComposeContentTestRule.openSeat(number: Int, name: String = "Player $number") {
+    val field = onAllNodesWithContentDescription("Name of player $number")
+    if (field.fetchSemanticsNodes().isEmpty()) seatRow(name).performScrollTo().performClick()
 }
 
 /** What the system lays over an edge-to-edge window, in pixels; a [keyboard] of 0 is down. */

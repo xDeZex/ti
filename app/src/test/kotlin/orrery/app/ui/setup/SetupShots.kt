@@ -21,6 +21,8 @@ import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.StillTheme
 import orrery.app.TABLET
+import orrery.app.openSeat
+import orrery.app.seatRow
 import orrery.app.shoot
 import orrery.app.typeOnPhone
 import orrery.game.log.setEliminated
@@ -39,11 +41,11 @@ class SetupShots {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun phone() = shoot("setup-phone")
+    fun phone() = shoot("phone")
 
     @Test
     @Config(qualifiers = TABLET)
-    fun tablet() = shoot("setup-tablet")
+    fun tablet() = shoot("tablet")
 
     @Test
     @Config(qualifiers = PHONE)
@@ -71,6 +73,7 @@ class SetupShots {
         val app = Device().start()
         app.navigator.open(Screen.Setup)
         compose.setContent { Shell(app) }
+        compose.openSeat(1)
         compose.onNodeWithContentDescription("Faction of player 1: none").performScrollTo().performClick()
         compose.shoot("setup-faction-picker-$device")
         compose.onNodeWithText("The Federation of Sol").performScrollTo().performClick()
@@ -87,6 +90,7 @@ class SetupShots {
         app.navigator.open(Screen.Setup)
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Prophecy of Kings").performClick()
+        compose.openSeat(1)
         compose.onNodeWithContentDescription("Faction of player 1: none").performScrollTo().performClick()
         compose.onNodeWithText("Search").performTextReplacement("Keleres")
         compose.shoot("setup-keleres-phone")
@@ -98,8 +102,9 @@ class SetupShots {
         val app = Device().start()
         app.navigator.open(Screen.Setup)
         compose.setContent { Shell(app) }
-        compose.onNodeWithText("Pick from 3").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Faction of player 3: none").performScrollTo()
+        compose.onNodeWithText("Draw lots").performScrollTo().performClick()
+        compose.onNodeWithText("Pick from 3").performClick()
+        compose.seatRow("Player 3").performScrollTo()
         compose.shoot("setup-offers-phone")
     }
 
@@ -120,7 +125,7 @@ class SetupShots {
         val app = Device().start()
         app.navigator.open(Screen.Setup)
         compose.setContent { Shell(app) }
-        compose.onNodeWithText("8 players").performClick()
+        compose.onNodeWithContentDescription("8 players").performClick()
         compose.shoot("setup-advice-phone")
     }
 
@@ -133,7 +138,7 @@ class SetupShots {
         app.navigator.home()
         app.navigator.open(Screen.Setup)
         compose.setContent { Shell(app) }
-        compose.onNodeWithText("Same group as last time").assertIsDisplayed()
+        compose.onNodeWithText(defaultSeats(6).joinToString { it.name }).assertIsDisplayed()
         compose.onNodeWithText("Start").assertIsDisplayed()
         compose.shoot("setup-same-group-phone")
     }
@@ -151,9 +156,10 @@ class SetupShots {
         val app = Device().start()
         app.navigator.open(Screen.Setup)
         compose.setContent { Shell(app) }
-        compose.onNodeWithText("7 players").performClick()
-        compose.onNodeWithText("Random factions").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Drag player 7").performScrollTo()
+        compose.onNodeWithContentDescription("7 players").performClick()
+        compose.onNodeWithText("Draw lots").performScrollTo().performClick()
+        compose.onNodeWithText("Random factions").performClick()
+        compose.seatRow("Player 7").performScrollTo()
         compose.shoot("setup-last-player-$device")
     }
 
@@ -167,6 +173,7 @@ class SetupShots {
             view = LocalView.current
             Shell(app)
         }
+        compose.openSeat(5)
         compose.onNodeWithContentDescription("Name of player 5").performScrollTo().performClick()
         compose.runOnIdle { view.typeOnPhone() }
         compose.onNodeWithContentDescription("Name of player 5").assertIsDisplayed()
@@ -188,11 +195,12 @@ class SetupShots {
         compose.shoot(name)
     }
 
-    private fun shoot(name: String) {
+    private fun shoot(device: String) {
         val app = Device().start()
         app.navigator.open(Screen.Setup)
         compose.setContent { Shell(app) }
-        compose.onNodeWithContentDescription("Colour of player 1: Red").performClick()
-        compose.shoot(name)
+        compose.shoot("setup-$device")
+        compose.openSeat(1)
+        compose.shoot("setup-open-seat-$device")
     }
 }

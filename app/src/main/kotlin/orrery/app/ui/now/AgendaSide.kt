@@ -2,6 +2,8 @@ package orrery.app.ui.now
 
 import androidx.compose.runtime.Composable
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.MenuAct
+import orrery.app.ui.design.RowMenu
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatRow
 import orrery.app.ui.design.SeatState
@@ -18,9 +20,12 @@ import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 import orrery.game.setup.seatsPlaying
 
-/** Beside the agenda phase: who votes in which order and what they have cast, and the laws in play. */
+/**
+ * Beside the agenda phase: who votes in which order and what they have cast, and the laws in play. A cast vote is
+ * changed from its menu.
+ */
 @Composable
-internal fun AgendaSide(state: GameState) {
+internal fun AgendaSide(state: GameState, onChangeVote: (SeatId) -> Unit) {
     val order = state.votingOrder()
     val votes = state.agenda.open?.votes.orEmpty()
     val voter = state.voter()
@@ -37,6 +42,11 @@ internal fun AgendaSide(state: GameState) {
                     else -> SeatState.Waiting
                 },
                 support = state.ballot(seat.id, asked = seat.id in order),
+                trailing = if (seat.id in voted) {
+                    { RowMenu(seat.name, listOf(MenuAct("Change vote") { onChangeVote(seat.id) })) }
+                } else {
+                    null
+                },
             )
         }
     }

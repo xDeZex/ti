@@ -53,14 +53,25 @@ class CorrectionsTest {
     private fun press(description: String) =
         compose.onNodeWithContentDescription(description).performScrollTo().performClick()
 
+    private fun open(form: String) = compose.onNodeWithText(form).performScrollTo().performClick()
+
+    private fun close() = press("Close")
+
     @Test
     fun `each correction sends its own events`() {
         show(game(seats = 3))
 
+        open("Points")
         press("Ben VP plus 1")
+        close()
+        open("Speaker")
         press("Speaker Ben")
+        close()
+        open("Turn and passing")
         press("Turn to Ben")
         press("Anna passed")
+        close()
+        open("Counters")
         press("Counters of Ben")
         press("Trade goods plus 1")
 
@@ -87,6 +98,7 @@ class CorrectionsTest {
         val leadership = StrategyCardId("leadership")
         val diplomacy = StrategyCardId("diplomacy")
 
+        open("Strategy cards")
         press("Card Leadership")
         press("Leadership to Ben")
         press("Swap Leadership with Diplomacy")
@@ -106,6 +118,7 @@ class CorrectionsTest {
     fun `outside the action phase turns are explained instead of offered`() {
         show(game(seats = 3, startIn = Phase.Strategy))
 
+        open("Turn and passing")
         compose.onNodeWithText("Turns and passing can be corrected in the action phase only.").assertExists()
         compose.onNodeWithContentDescription("Turn to Ben").assertDoesNotExist()
         compose.onNodeWithContentDescription("Anna passed").assertDoesNotExist()
@@ -115,6 +128,7 @@ class CorrectionsTest {
     fun `after the last pass a seat is put back in with one tap`() {
         show(game(seats = 3) { everyonePasses() })
 
+        open("Turn and passing")
         press("Ben back in")
 
         assertEquals(
@@ -132,6 +146,7 @@ class CorrectionsTest {
             },
         )
 
+        open("Turn and passing")
         compose.onNodeWithContentDescription("Ben back in").assertDoesNotExist()
         compose.onNodeWithText("Turns and passing can be corrected in the action phase only.").assertExists()
     }

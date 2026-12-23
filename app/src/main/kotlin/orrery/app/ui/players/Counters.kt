@@ -1,10 +1,10 @@
 package orrery.app.ui.players
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import orrery.app.ui.design.Padded
+import orrery.app.ui.design.Section
 import orrery.app.ui.design.Stepper
 import orrery.game.Seat
 import orrery.game.log.Command
@@ -22,23 +22,21 @@ internal fun Counters(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
     @Composable
     fun counter(label: String, counter: Counter) {
         val value = state.count(seat.id, counter)
-        Stepper(
-            label,
-            value,
-            { onAct { adjustCounter(seat.id, counter, it - value) } },
-            0..Int.MAX_VALUE,
-            Modifier.fillMaxWidth(),
-        )
+        Stepper(label, value, { onAct { adjustCounter(seat.id, counter, it - value) } }, 0..Int.MAX_VALUE)
     }
 
-    counter("Trade goods", Counter.TradeGoods)
-    counter("Commodities", Counter.Commodities)
-    state.commodityCap(seat.id)?.let { Text("Limit $it", style = MaterialTheme.typography.bodyMedium) }
-    state.commodityAdvice(seat.id)?.let { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
-
-    Text("Command tokens: ${state.commandTokens(seat.id)}", style = MaterialTheme.typography.titleLarge)
-    counter("Tactic", Counter.Tactic)
-    counter("Fleet", Counter.Fleet)
-    counter("Strategy", Counter.Strategy)
-    state.commandTokenAdvice(seat.id)?.let { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
+    Section("Trade goods and tokens") {
+        counter("Trade goods", Counter.TradeGoods)
+        counter("Commodities", Counter.Commodities)
+        val limit = state.commodityCap(seat.id)?.let { "Commodity limit $it" }
+        val over = state.commodityAdvice(seat.id)?.text
+        if (limit != null || over != null) Line(listOfNotNull(limit, over).joinToString("\n"))
+        Padded {
+            Text("Command tokens: ${state.commandTokens(seat.id)}", style = MaterialTheme.typography.titleMedium)
+        }
+        counter("Tactic", Counter.Tactic)
+        counter("Fleet", Counter.Fleet)
+        counter("Strategy", Counter.Strategy)
+        state.commandTokenAdvice(seat.id)?.let { Line(it.text) }
+    }
 }

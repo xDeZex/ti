@@ -2,21 +2,16 @@ package orrery.app.ui.combat
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,11 +19,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import orrery.app.ui.design.tappable
+import orrery.app.ui.design.Chevron
+import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.OrreryIcons
+import orrery.app.ui.design.Padded
+import orrery.app.ui.design.Section
+import orrery.app.ui.design.ToggleChip
+import orrery.app.ui.design.grouped
+import orrery.app.ui.design.touchTarget
 import orrery.catalog.Catalog
 import orrery.catalog.FactionId
 import orrery.catalog.label
@@ -44,46 +46,58 @@ import orrery.combat.notModelled
 import orrery.combat.takesPart
 import orrery.game.log.GameState
 
+/** Who fights on [side]: asked before the units, since the faction decides which there are. */
 @Composable
-internal fun Rounds(matchup: Matchup, targets: Dp, onChange: (Matchup) -> Unit) {
-    val rounds = matchup.rounds
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Stop after round", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        Stepper(
-            name = "Rounds",
-            value = rounds?.toString() ?: "never",
-            targets = targets,
-            canLower = rounds != null,
-            // Below one round there is no limit.
-            onStep = { onChange(matchup.copy(rounds = ((rounds ?: 0) + it).takeIf { next -> next > 0 })) },
-            valueWidth = 72.dp,
-        )
+internal fun SideSection(
+    catalog: Catalog,
+    matchup: Matchup,
+    side: Side,
+    onChange: (Matchup) -> Unit,
+    game: GameState?,
+    modifier: Modifier = Modifier,
+) {
+    val party = matchup.party(side)
+    val change = { it: Party -> onChange(matchup.with(side, it)) }
+    Section(side.label, modifier) {
+        if (game != null) Padded { SeatPicker(game, side, party, change) }
+        FactionRow(catalog, side, party.faction) { change(party.copy(faction = it)) }
     }
 }
 
-/** Faction, upgrades and modifiers of one side. */
+@Composable
+internal fun Rounds(matchup: Matchup, onChange: (Matchup) -> Unit) = Section("Rounds") {
+    val rounds = matchup.rounds
+    Padded {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Stop after round", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Stepper(
+                name = "Rounds",
+                value = rounds?.toString() ?: "never",
+                canLower = rounds != null,
+                // Below one round there is no limit.
+                onStep = { onChange(matchup.copy(rounds = ((rounds ?: 0) + it).takeIf { next -> next > 0 })) },
+                valueWidth = 72.dp,
+            )
+        }
+    }
+}
+
+/** Upgrades and modifiers of one side. */
 @Composable
 internal fun SideOptions(
     catalog: Catalog,
     matchup: Matchup,
     side: Side,
-    targets: Dp,
     onChange: (Matchup) -> Unit,
     modifier: Modifier = Modifier,
-    game: GameState? = null,
 ) {
     val party = matchup.party(side)
     val change = { it: Party -> onChange(matchup.with(side, it)) }
-    Surface(
-        modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-            Text(side.label, style = MaterialTheme.typography.titleLarge)
-            if (game != null) SeatPicker(game, side, party, targets, change)
-            FactionPicker(catalog, side, party.faction, targets) { change(party.copy(faction = it)) }
-            // In a game on a tablet the two do not fit side by side.
+    val title = "${side.label} modifiers"
+    // The chips of both sides read alike; the tag says whose they are.
+    Section(title, modifier.testTag(title)) {
+        Padded {
+            // Beside each other the two sides leave no width for both on one line.
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -93,7 +107,6 @@ internal fun SideOptions(
                 Stepper(
                     name = "${side.label} combat rolls",
                     value = if (party.bonus > 0) "+${party.bonus}" else "${party.bonus}",
-                    targets = targets,
                     onStep = { change(party.copy(bonus = party.bonus + it)) },
                 )
             }
@@ -103,7 +116,7 @@ internal fun SideOptions(
             ) {
                 @Composable
                 fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) =
-                    Choice(label, "${side.label}: $label", on, Modifier.heightIn(min = targets)) { onChange(!on) }
+                    ToggleChip(label, on) { onChange(!on) }
 
                 Toggle("Reroll misses", party.reroll) { change(party.copy(reroll = it)) }
                 UNIT_ROWS.filter { type ->
@@ -120,12 +133,7 @@ internal fun SideOptions(
                     Toggle(name, choice.id in party.modifiers) { on ->
                         change(
                             party.copy(
-                                modifiers = if (on) {
-                                    party.modifiers + choice.id
-                                } else {
-                                    party.modifiers -
-                                        choice.id
-                                },
+                                modifiers = if (on) party.modifiers + choice.id else party.modifiers - choice.id,
                             ),
                         )
                     }
@@ -135,55 +143,18 @@ internal fun SideOptions(
     }
 }
 
-/** A chip that is on or off. On is the text colour, since brass is for the active seat and the primary action. */
 @Composable
-internal fun Choice(
-    label: String,
-    description: String,
-    on: Boolean,
-    modifier: Modifier = Modifier,
-    icon: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    FilterChip(
-        selected = on,
-        onClick = onClick,
-        label = { Text(label) },
-        leadingIcon = icon,
-        modifier = modifier.semantics { contentDescription = description },
-        colors = FilterChipDefaults.filterChipColors(
-            labelColor = colors.onSurface,
-            selectedContainerColor = colors.onSurface,
-            selectedLabelColor = colors.surface,
-        ),
-    )
-}
-
-@Composable
-private fun FactionPicker(
-    catalog: Catalog,
-    side: Side,
-    chosen: FactionId?,
-    height: Dp,
-    onChoose: (FactionId?) -> Unit,
-) {
+private fun FactionRow(catalog: Catalog, side: Side, chosen: FactionId?, onChoose: (FactionId?) -> Unit) {
     val factions = remember(catalog) { catalog.combatFactions() }
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(
+        ListRow(
+            factions[chosen] ?: "Any faction",
             { open = true },
-            Modifier.fillMaxWidth().heightIn(min = height).semantics {
-                contentDescription = "${side.label} faction"
-            },
-        ) {
-            Text(
-                factions[chosen] ?: "Any faction",
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
+            Modifier.semantics { contentDescription = "${side.label} faction" },
+            trailing = { Chevron() },
+        )
+        DropdownMenu(open, onDismissRequest = { open = false }, Modifier.grouped()) {
             (listOf(null to "Any faction") + factions.toList()).forEach { (id, name) ->
                 DropdownMenuItem(
                     text = { Text(name) },
@@ -191,6 +162,7 @@ private fun FactionPicker(
                         open = false
                         onChoose(id)
                     },
+                    Modifier.heightIn(min = touchTarget()),
                 )
             }
         }
@@ -202,17 +174,21 @@ private fun FactionPicker(
 internal fun NotCounted(catalog: Catalog, matchup: Matchup) {
     val left = remember(catalog, matchup) { catalog.notModelled(matchup) }
     var open by remember { mutableStateOf(false) }
-    Column(Modifier.padding(bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
-        Text(
-            "Units sustain first. Then fighters and infantry are lost, then the weakest dice; " +
-                "flagships and war suns last. Nobody retreats.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        TextButton({ open = !open }, Modifier.tappable()) {
-            Text("Not counted: ${left.size} effects", color = MaterialTheme.colorScheme.onSurface)
+    Section("How it is counted") {
+        Padded {
+            Text(
+                "Units sustain first. Then fighters and infantry are lost, then the weakest dice; " +
+                    "flagships and war suns last. Nobody retreats.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
-        if (open) {
-            left.forEach { Text("${it.name}: ${it.summary}", style = MaterialTheme.typography.bodySmall) }
+        ListRow(
+            "Not counted: ${left.size} effects",
+            { open = !open },
+            trailing = { Icon(OrreryIcons.ChevronDown, contentDescription = null, Modifier.size(20.dp)) },
+        )
+        if (open && left.isNotEmpty()) {
+            Padded { left.forEach { Text("${it.name}: ${it.summary}", style = MaterialTheme.typography.bodySmall) } }
         }
     }
 }

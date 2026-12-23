@@ -40,9 +40,13 @@ internal data class Draft(
     val shelved: Map<SeatId, FactionId> = emptyMap(),
     /** The form a finished draft pushed aside, kept until the user wants it back. */
     val replaced: Draft? = null,
+    /** Whether it was last time's group that pushed [replaced] aside, and not a draft. */
+    val afterGroup: Boolean = false,
 ) {
-    /** Whether anything is entered; [replaced] does not count. */
-    val entered: Boolean get() = copy(replaced = null) != Draft()
+    /** Whether anything is entered; what is kept aside does not count. */
+    val entered: Boolean get() = form() != Draft()
+
+    private fun form(): Draft = copy(replaced = null, afterGroup = false)
 
     /** The seats of the players at the table. */
     val table: List<Seat> get() = seats.take(count)
@@ -58,8 +62,15 @@ internal data class Draft(
 
     fun withTable(table: List<Seat>): Draft = copy(seats = table + seats.drop(table.size))
 
-    /** The players of [group] in their places again, without factions; places beyond them get the colours left. */
-    fun seating(group: List<Seat>): Draft = sitting(group.sameGroup(), SeatId(0))
+    /**
+     * The players of [group] in their places again, without factions, under [config] where it is known; places beyond
+     * them get the colours left. This form is kept in [replaced], unless nothing changes.
+     */
+    fun seating(group: List<Seat>, config: RulesetConfig?, catalog: Catalog): Draft {
+        val seated = sitting(group.sameGroup(), SeatId(0))
+        val again = config?.let { seated.playing(it, catalog) } ?: seated
+        return if (again.form() == form()) this else again.copy(replaced = this, afterGroup = true)
+    }
 
     /**
      * What a finished draft gave: its players, factions, speaker and boxes, with this form kept in [replaced]. This
@@ -67,8 +78,8 @@ internal data class Draft(
      */
     fun drafted(from: DraftedTable): Draft {
         val form = Draft().sitting(from.seats, from.speaker).copy(config = from.config)
-        if (copy(replaced = null) == form) return this
-        return form.copy(replaced = if (entered) this else replaced)
+        if (form() == form) return this
+        return form.copy(replaced = if (entered) this else replaced, afterGroup = false)
     }
 
     /** [again] in the first places; places beyond them get the colours left. */

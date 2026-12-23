@@ -12,7 +12,7 @@ What tests and the emulator cannot show. Walk through it once with a phone and a
 
 - [ ] **T** Lay it flat, or have it ready to. **New game**, six players, type a long name, **Start**. See: the keyboard never hides the field you type in.
 - [ ] **T** Pick the strategy cards, **Start action phase**, then **Tools**, **Table view**, **Flat**. See: each seat tile faces its own edge. Text is sharp, not garbled or clipped.
-- [ ] **T** From each side of the table, tap **Next: …** on the active tile. See: the button answers where you see it, and the turn moves on.
+- [ ] **T** From each side of the table, tap **End turn** on the active tile. See: the button answers where you see it, and the turn moves on. **Play …** stands in the active tile while a card is to be played.
 - [ ] **T** Tap **Turn**, then **Shift**. See: the middle turns a quarter; the seats move one place round.
 - [ ] **T** Sit where the furthest player would. See: you can read whose turn it is, the round and every score.
 - [ ] **T** Under your brightest lamp, switch **Day** and **Night**. See: one of them is readable despite the glare.
@@ -33,8 +33,8 @@ What tests and the emulator cannot show. Walk through it once with a phone and a
 ## Between the two
 
 - [ ] **P** **Tools**, **Timeline**, **Summary**, **Share as image**, and send it to yourself. See: the share sheet opens, and the picture arrives complete and readable.
-- [ ] **P** **Tools**, **All games**, **Archive**, **Export all games**. See: the file picker opens and saves `games.orrery`.
-- [ ] **PT** Move the file to the tablet. There: **Archive**, **Import games**, pick it. See: a message that the game was imported, with the same names and scores.
+- [ ] **P** **Tools**, **All games**, **All in the archive**, **Export all games**. See: the file picker opens and saves `games.orrery`.
+- [ ] **PT** Move the file to the tablet. There: **All in the archive**, **Import games**, pick it. See: a message that the game was imported, with the same names and scores.
 
 ## Over a real evening
 

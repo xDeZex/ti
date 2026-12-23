@@ -1,9 +1,11 @@
 package orrery.app.ui.players
 
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -44,13 +46,12 @@ class PlayersShots {
         compose.shoot("players-phone")
         compose.onNodeWithText("Player 2").performClick()
         compose.shoot("players-phone-sheet")
-        compose.onNodeWithText("Add technology").performScrollTo().performClick()
-        compose.onNodeWithText("Neural Motivator", substring = true).performScrollTo()
-        compose.shoot("players-phone-research")
-        compose.onNodeWithText("Done").performScrollTo().performClick()
-        compose.onNodeWithText("Add planet").performScrollTo()
+        compose.onNodeWithContentDescription("Add technology to Player 2").performScrollTo().performClick()
+        compose.shoot("players-phone-research", compose.onNode(isDialog()))
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithContentDescription("Add planet to Player 2").performScrollTo()
         compose.shoot("players-phone-planets")
-        compose.onNode(hasSetTextAction() and hasText("Note", substring = true)).performScrollTo()
+        compose.onNode(hasSetTextAction()).performScrollTo()
         compose.shoot("players-phone-end")
     }
 
@@ -58,10 +59,18 @@ class PlayersShots {
     @Config(qualifiers = TABLET)
     fun tablet() {
         show(listOf("Alexandra", "Ben", "Christopher", "Dana", "Elisabeth", "Frederick", "Gabriella", "Henry"))
+        compose.onNode(hasText("Ben") and hasClickAction()).performClick()
         compose.shoot("players-tablet")
-        compose.onAllNodesWithText("Add technology")[0].performScrollTo().performClick()
-        compose.onNodeWithText("Fleet Logistics").performScrollTo()
-        compose.shoot("players-tablet-research")
+        compose.onNodeWithContentDescription("Add technology to Ben").performClick()
+        compose.shoot("players-tablet-research", compose.onNode(isDialog()))
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `the active seat shown on tablet`() {
+        val app = Device().start(game(seats = 3), Screen.Players)
+        compose.setContent { Shell(app) }
+        compose.shoot("players-tablet-active")
     }
 
     private fun show(names: List<String> = defaultSeats(6).map { it.name }) {

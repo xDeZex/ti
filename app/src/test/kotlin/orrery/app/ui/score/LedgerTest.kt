@@ -3,8 +3,9 @@ package orrery.app.ui.score
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,6 +28,7 @@ import orrery.catalog.VpSourceId
 import orrery.game.GrantId
 import orrery.game.event.GameEvent
 import orrery.game.score.addPoints
+import orrery.game.score.adjustPoints
 import orrery.game.score.endGame
 import orrery.game.score.leader
 import orrery.game.score.losePoint
@@ -37,6 +39,7 @@ import orrery.game.score.toggleScore
 import orrery.game.score.transferPoint
 import orrery.game.score.unreveal
 import orrery.game.score.unrevealed
+import orrery.game.setup.nameOf
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.Script
@@ -60,6 +63,12 @@ class LedgerTest {
     private fun press(description: String) =
         compose.onNodeWithContentDescription(description).performScrollTo().performClick()
 
+    /** An item of the open menu, which is a window of its own and does not scroll. */
+    private fun choose(item: String) = compose.onNodeWithText(item).performClick()
+
+    /** The arrow of the ledger's head, which stays put while the ledger scrolls. */
+    private fun back() = compose.onNodeWithContentDescription("Back").performClick()
+
     private fun sent(vararg expected: List<GameEvent>) = assertEquals(expected.toList(), acts)
 
     private fun benWithSupport() = game(seats = 3) { act { addPoints(BEN, VpSourceId("sftt")) } }
@@ -69,9 +78,14 @@ class LedgerTest {
         val play = benWithSupport()
         show(play)
         press("1. Ben 1")
-        compose.onNodeWithText("Round 1 · Support for the Throne · +1").assertIsDisplayed()
-        press("Lose point: Support for the Throne")
-        press("Move Support for the Throne to Anna")
+        compose.onNodeWithText("1 point").assertIsDisplayed()
+        compose.onNodeWithText("Round 1").assertIsDisplayed()
+        press("More: Support for the Throne")
+        choose("Lose point")
+        press("More: Support for the Throne")
+        compose.onNodeWithText("Move to Cleo").assertExists()
+        compose.onNodeWithText("Move to Ben").assertDoesNotExist()
+        choose("Move to Anna")
         sent(play.state.losePoint(GrantId(1)), play.state.transferPoint(GrantId(1), ANNA))
     }
 
@@ -79,13 +93,15 @@ class LedgerTest {
     fun `back leads from the ledger to the board`() {
         show(benWithSupport())
         press("1. Ben 1")
-        tap("Back")
-        compose.onNodeWithContentDescription("Ben plus 1").assertExists()
+        back()
+        compose.onNodeWithText("Standings").assertExists()
+        compose.onNodeWithText("Points from").assertDoesNotExist()
 
         press("1. Ben 1")
         compose.waitForIdle()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithContentDescription("Ben plus 1").assertExists()
+        compose.onNodeWithText("Standings").assertExists()
+        compose.onNodeWithText("Points from").assertDoesNotExist()
     }
 
     @Test
@@ -93,8 +109,10 @@ class LedgerTest {
         val play = game(seats = 3)
         show(play)
         press("2. Ben 0")
-        compose.onNodeWithText("Ben: secrets held or scored").assertExists()
-        press("Ben: secrets held or scored plus 1")
+        compose.onNodeWithText("0 points").assertExists()
+        compose.onNodeWithText("No points yet").assertExists()
+        compose.onNodeWithText("Held or scored").assertExists()
+        press("Held or scored plus 1")
         tap("Score a secret")
         tap("Adapt New Strategies")
         sent(play.state.setSecretCount(BEN, 2), play.state.toggleScore(BEN, ObjectiveId("ans")))
@@ -105,8 +123,8 @@ class LedgerTest {
         val play = game(seats = 3)
         show(play)
         press("2. Ben 0")
-        tap("Custodians token · +1")
-        press("Mutiny −1")
+        press("Custodians token +1")
+        press("Mutiny minus 1")
         sent(
             play.state.addPoints(BEN, VpSourceId("custodians")),
             play.state.addPoints(BEN, VpSourceId("mutiny"), -1),
@@ -114,18 +132,32 @@ class LedgerTest {
     }
 
     @Test
+    fun `the total is changed by hand at the end of the ledger`() {
+        val play = benWithSupport()
+        show(play)
+        compose.onNodeWithText("Adjust by hand").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Ben plus 1").assertDoesNotExist()
+        press("1. Ben 1")
+        compose.onNodeWithText("Adjust by hand").assertExists()
+        compose.onNodeWithContentDescription("Ben has 1").assertExists()
+        press("Ben plus 1")
+        press("Ben minus 1")
+        sent(play.state.adjustPoints(BEN, 1), play.state.adjustPoints(BEN, -1))
+    }
+
+    @Test
     fun `advice holds an act until it is wanted anyway`() {
         val app = Device().start(game(seats = 3) { act { addPoints(ANNA, VpSourceId("custodians")) } }, Screen.Score)
         compose.setContent { Shell(app) }
         press("2. Ben 0")
-        tap("Custodians token · +1")
+        press("Custodians token +1")
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Anyway").assertDoesNotExist()
-        compose.onNodeWithText("0 VP").assertExists()
+        compose.onNodeWithText("0 points").assertExists()
 
-        tap("Custodians token · +1")
+        press("Custodians token +1")
         compose.onNodeWithText("Anyway").performClick()
-        compose.onNodeWithText("1 VP").assertExists()
+        compose.onNodeWithText("1 point").assertExists()
     }
 
     @Test
@@ -138,9 +170,19 @@ class LedgerTest {
         }
         show(play)
         press("1. Ben 1")
-        compose.onNodeWithContentDescription("Lose point: Corner the Market").assertTextEquals("Lose point")
-        compose.onNodeWithContentDescription("Lose point: Support for the Throne").assertTextEquals("Lose point")
-        compose.onNodeWithContentDescription("Remove penalty: Mutiny").assertTextEquals("Remove penalty")
+        compose.onAllNodesWithText("−1").onFirst().assertExists()
+        press("More: Corner the Market")
+        compose.onNodeWithText("Move to Anna").assertDoesNotExist()
+        choose("Lose point")
+        press("More: Support for the Throne")
+        choose("Lose point")
+        press("More: Mutiny")
+        choose("Remove penalty")
+        sent(
+            play.state.losePoint(GrantId(1)),
+            play.state.losePoint(GrantId(2)),
+            play.state.losePoint(GrantId(3)),
+        )
     }
 
     @Test
@@ -166,15 +208,24 @@ class LedgerTest {
         }
         show(play)
         compose.onNodeWithText("No card left to reveal", substring = true).assertExists()
-        tap("End the game")
+        tap("End the game: ${play.state.nameOf(play.state.leader())} wins")
         sent(play.state.endGame(play.state.leader()))
+    }
+
+    @Test
+    fun `a game with nothing to end has no Game group`() {
+        show(benWithSupport())
+        compose.onNodeWithText("to 10 points").assertExists()
+        compose.onNodeWithText("Game").assertDoesNotExist()
+        compose.onNodeWithText("End the game", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun `a won game says who won and can be reopened`() {
         val play = game(seats = 3) { act { endGame(BEN) } }
         show(play)
-        compose.onNodeWithText("Ben wins").assertIsDisplayed()
+        compose.onNodeWithText("Winner").assertExists()
+        compose.onNodeWithText("Ben has won").assertExists()
         tap("Reopen game")
         sent(play.state.reopenGame())
     }

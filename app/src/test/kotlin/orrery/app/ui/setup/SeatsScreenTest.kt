@@ -3,6 +3,8 @@ package orrery.app.ui.setup
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,6 +21,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.PHONE
+import orrery.app.openSeat
+import orrery.app.seatRow
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.Window
 import orrery.catalog.FactionId
@@ -60,13 +64,15 @@ class SeatsScreenTest {
 
     @Test
     fun `a seat is marked eliminated and taken back with a second tap`() {
-        described("Ben eliminated").performClick()
-        described("Ben eliminated").assertIsSelected().performClick()
+        compose.openSeat(2, "Ben")
+        compose.onNodeWithText("Eliminated").performScrollTo().assertIsOff().performClick()
+        compose.onNodeWithText("Eliminated").performScrollTo().assertIsOn().performClick()
         assertEquals(listOf<GameEvent>(EliminatedSet(BEN, true), EliminatedSet(BEN, false)), sent)
     }
 
     @Test
     fun `a rename is committed once, when the typing is done`() {
+        compose.openSeat(1, "Anna")
         described("Name of player 1").performTextReplacement("Ad")
         described("Name of player 1").performTextReplacement(" Ada ")
         assertEquals(emptyList<GameEvent>(), sent)
@@ -76,8 +82,9 @@ class SeatsScreenTest {
 
     @Test
     fun `a name still being typed is committed by the next tap`() {
+        compose.openSeat(1, "Anna")
         described("Name of player 1").performTextReplacement("Ada")
-        tap("14 points")
+        described("14 points").performClick()
         assertEquals<List<GameEvent>>(
             listOf(SeatEdited(ANNA, "Ada", PlayerColor.Red, null), RulesetEdited(BASE_GAME.copy(vpTarget = 14))),
             sent,
@@ -86,22 +93,24 @@ class SeatsScreenTest {
 
     @Test
     fun `a blank name changes nothing`() {
+        compose.openSeat(2, "Ben")
         described("Name of player 2").performTextReplacement(" ")
         described("Name of player 2").performImeAction()
         assertEquals(emptyList<GameEvent>(), sent)
-        compose.onNodeWithText("Ben").assertExists()
+        compose.seatRow("Ben").assertExists()
     }
 
     @Test
     fun `a colour is taken over at once`() {
-        described("Colour of player 2: Blue").performClick()
+        compose.openSeat(2, "Ben")
         described("Pink").performClick()
         assertEquals(listOf<GameEvent>(SeatEdited(BEN, "Ben", PlayerColor.Pink, null)), sent)
-        described("Colour of player 2: Pink").assertExists()
+        described("Pink").assertIsSelected()
     }
 
     @Test
     fun `a faction is picked and its checklist opened`() {
+        compose.openSeat(1, "Anna")
         described("Faction of player 1: none").performClick()
         compose.onNodeWithText("Search").performTextReplacement("Federation of Sol")
         compose.onNodeWithText("The Federation of Sol").performClick()
@@ -117,8 +126,10 @@ class SeatsScreenTest {
 
     @Test
     fun `a taken faction can be chosen, for the game to advise on`() {
+        compose.openSeat(1, "Anna")
         described("Faction of player 1: none").performClick()
         tap("The Federation of Sol")
+        compose.openSeat(2, "Ben")
         described("Faction of player 2: none").performClick()
         tap("The Federation of Sol")
         assertEquals(SeatEdited(BEN, "Ben", PlayerColor.Blue, FactionId("sol")), sent.last())
@@ -127,7 +138,7 @@ class SeatsScreenTest {
     @Test
     fun `boxes and target are edited`() {
         tap("Prophecy of Kings")
-        tap("14 points")
+        described("14 points").performClick()
         assertEquals(
             listOf<GameEvent>(
                 RulesetEdited(BASE_GAME.copy(pok = true)),

@@ -1,7 +1,11 @@
 package orrery.app.ui.score
 
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,6 +21,8 @@ import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
+import orrery.app.assertGrouped
+import orrery.app.assertOneBrass
 import orrery.app.shoot
 import orrery.catalog.GalacticEventId
 import orrery.catalog.ObjectiveId
@@ -59,7 +65,7 @@ class ScoreShots {
         val seats = defaultSeats(8).map { it.copy(name = "Bartholomew the ${it.id.index + 1}th") }
         val app = Device().start(Script(createGame(seats, BASE_GAME)), Screen.Score)
         compose.setContent { Shell(app) }
-        compose.shoot("score-crowded-phone")
+        picture("score-crowded-phone")
     }
 
     @Test
@@ -69,6 +75,42 @@ class ScoreShots {
     @Test
     @Config(qualifiers = TABLET)
     fun `seat ledger on tablet`() = shootLedger("score-ledger-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `the end of a seat ledger on phone`() = shootLedger("score-ledger-phone-end") {
+        compose.onNodeWithContentDescription("Ben plus 1").performScrollTo()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `the menu of a ledger line on phone`() =
+        shootLedger("score-ledger-menu-phone", window = { compose.onNode(isPopup()) }) {
+            compose.onNodeWithContentDescription("More: Support for the Throne").performScrollTo().performClick()
+        }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `playing on past the target on phone`() {
+        val app = Device().start(game(seats = 6) { points(BEN, 10) }, Screen.Score)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Keep playing").performClick()
+        compose.onNodeWithText("End the game: Ben wins").performScrollTo()
+        picture("score-keep-playing-phone")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `a finished game on phone`() {
+        val play = game(seats = 6) {
+            points(BEN, 10)
+            endGame(BEN)
+        }
+        val app = Device().start(play, Screen.Score)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Reopen game").performScrollTo()
+        picture("score-over-phone")
+    }
 
     @Test
     @Config(qualifiers = PHONE)
@@ -114,7 +156,7 @@ class ScoreShots {
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Reveal an objective").performScrollTo()
-        compose.shoot("score-public-secret-phone")
+        picture("score-public-secret-phone")
     }
 
     @Test
@@ -128,10 +170,22 @@ class ScoreShots {
         }
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
-        compose.shoot("score-hints-phone")
+        picture("score-hints-phone")
     }
 
-    private fun shootLedger(name: String) {
+    /** The picture of [window], and the rules every window of the screen holds. */
+    private fun picture(name: String, window: SemanticsNodeInteraction = compose.onAllNodes(isRoot()).onFirst()) {
+        compose.shoot(name, window)
+        compose.assertOneBrass()
+        compose.assertGrouped()
+    }
+
+    /** Ben's ledger, after [then] has been done in it. */
+    private fun shootLedger(
+        name: String,
+        window: () -> SemanticsNodeInteraction = { compose.onAllNodes(isRoot()).onFirst() },
+        then: () -> Unit = {},
+    ) {
         val play = game(seats = 6) {
             reveal(ObjectiveId("corner"))
             score(BEN, ObjectiveId("corner"))
@@ -141,7 +195,8 @@ class ScoreShots {
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
         compose.onNodeWithContentDescription("1. Ben 3").performClick()
-        compose.shoot(name)
+        then()
+        picture(name, window())
     }
 
     private fun shootSecretSheet(name: String) {
@@ -149,13 +204,13 @@ class ScoreShots {
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
         compose.onNodeWithContentDescription("Anna: secret objective").performScrollTo().performClick()
-        compose.shoot(name, compose.onNode(isDialog()))
+        picture(name, compose.onNode(isDialog()))
     }
 
     private fun shootEndGame(name: String, play: Script = game(seats = 6) { points(BEN, 10) }) {
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
-        compose.shoot(name, compose.onNode(isDialog()))
+        picture(name, compose.onNode(isDialog()))
     }
 
     private fun shoot(name: String) {
@@ -170,7 +225,7 @@ class ScoreShots {
         }
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
-        compose.shoot(name)
+        picture(name)
     }
 
     @Test
@@ -185,6 +240,6 @@ class ScoreShots {
         }
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
-        compose.shoot("score-eliminated-phone")
+        picture("score-eliminated-phone")
     }
 }

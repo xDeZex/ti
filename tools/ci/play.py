@@ -62,6 +62,8 @@ class Node:
         self.clickable = element.get("clickable") == "true"
         self.enabled = element.get("enabled") == "true"
         self.scrollable = element.get("scrollable") == "true"
+        # The boxes of the panes that scroll and hold it, the innermost last.
+        self.panes = []
 
     @property
     def width(self):
@@ -109,9 +111,16 @@ class Player:
             except (ET.ParseError, RuntimeError):
                 time.sleep(0.5)
                 continue
-            self.nodes = [n for n in map(Node, root.iter("node")) if n.width > 0 and n.height > 0]
+            self.nodes = [n for n in self.read(root, []) if n.width > 0 and n.height > 0]
             return self.nodes
         raise RuntimeError("the screen could not be read")
+
+    def read(self, element, panes):
+        for child in element.findall("node"):
+            node = Node(child)
+            node.panes = panes
+            yield node
+            yield from self.read(child, [*panes, node.box] if node.scrollable else panes)
 
     def beside(self, node):
         """NODE stands in a tablet's side pane, the right two fifths of Now, which is there to be looked at."""
@@ -194,10 +203,10 @@ class Player:
         """A row half out of its pane is scrolled into view, as nobody taps the sliver that shows."""
         for _ in range(3):
             _, top, _, bottom = node.box
-            around = self.around(node)
-            if not around:
+            # By the tree, not by the boxes: a small button scrolled past the edge is listed with a box outside its pane.
+            if not node.panes:
                 return node
-            pane = min(around, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+            pane = node.panes[-1]
             above, below = top - pane[1] < 3, pane[3] - bottom < 3
             if above == below:
                 return node
@@ -289,16 +298,18 @@ class Player:
         stem.with_suffix(".png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
         stem.with_suffix(".txt").write_text("\n".join(self.texts()) + "\n")
 
-    def pages(self, name, most=8):
-        """The whole of a screen that scrolls: one picture per page, in the largest pane."""
+    def pages(self, name, most=8, of=None):
+        """The whole of a screen that scrolls: one picture per page, in the largest pane, or in the one that holds OF."""
         self.shot(name)
+        held = self.around(self.on_screen(of)) if of else None
         for page in range(2, most + 1):
-            panes = [n for n in self.nodes if n.scrollable and n.height > 150 * self.density]
+            panes = held if of else [n.box for n in self.nodes if n.scrollable and n.height > 150 * self.density]
             if not panes:
                 return
-            pane = max(panes, key=lambda n: n.width * n.height)
+            # Of the panes that hold OF the innermost, of all panes the largest.
+            pane = (min if of else max)(panes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
             before = self.texts()
-            self.scroll(pane.box)
+            self.scroll(pane)
             self.look()
             if self.texts() == before:
                 return
@@ -336,8 +347,7 @@ class Player:
                 self.press(tab)
                 time.sleep(0.6)
                 return
-            home = self.on_screen("New game") and self.on_screen("Archive")
-            running = self.on_screen(re.compile(r"Round \d+")) if home else None
+            running = self.on_screen("Continue") if self.at_home() else None
             if running:
                 self.press(running)
                 time.sleep(1)
@@ -347,15 +357,22 @@ class Player:
                 self.start()
         raise Missing(f"no way to {destination}; on screen: {' | '.join(self.texts())}")
 
+    def at_home(self):
+        """Home, at its top or scrolled to the archive's row."""
+        return self.on_screen("New game") and (self.on_screen("About") or self.on_screen("All in the archive"))
+
     def tool(self, name):
         self.to("Tools")
         self.tap(name)
 
-    def ledger(self, seat):
+    def board(self):
+        """Score with no ledger open: a tap on the destination where one already is closes it."""
         self.to("Score")
-        back = self.sees("Back")
-        if back:
-            self.press(back)
+        self.to("Score")
+
+    def ledger(self, seat):
+        """From the board, as a second tap on a standings row would close the ledger again."""
+        self.board()
         self.tap(re.compile(rf"\d+\. {seat} \d+"))
 
 
@@ -373,11 +390,13 @@ def set_up(p):
     p.tap(re.compile(r"Galactic events: .*"))
     p.shot("galactic-events-picker")
     p.tap(re.compile(r"Minor Factions|Age of Commerce"))
-    p.tap("Done")
+    p.tap("Back")
 
 
 def name_players(p):
     for number, name in enumerate(PLAYERS, 1):
+        # A seat opens by a tap on its row, and closes the one that was open.
+        p.tap(f"Player {number}")
         p.rename(f"Name of player {number}", name)
         if number == 2:
             p.shot("setup-typing-a-name")
@@ -386,6 +405,7 @@ def name_players(p):
 
 def choose_factions(p):
     for number, faction in enumerate(FACTIONS, 1):
+        p.tap(PLAYERS[number - 1])
         p.tap(re.compile(rf"Faction of player {number}: .*"))
         if number == 1:
             p.pages("faction-picker", most=3)
@@ -397,6 +417,7 @@ def choose_factions(p):
             p.shot("faction-search")
         p.hide_keyboard()
         p.tap(re.compile(re.escape(faction) + ".*"))
+    p.tap(PLAYERS[0])
     p.tap("Setup checklist of player 1")
     p.shot("setup-checklist")
     p.tap("Close")
@@ -435,10 +456,10 @@ def strategy(p, number):
 
 def name_speaker(p, seat):
     for _ in range(4):
-        p.find("Who is the new speaker?")
+        p.find("New speaker")
         # The list may still be moving, and a tap then only stops it.
         time.sleep(1.5)
-        question = p.sees("Who is the new speaker?")
+        question = p.sees("New speaker")
         if not question:
             continue
         # A follower's tile further down says the same name.
@@ -542,7 +563,7 @@ def status(p, number, objective):
     p.tap(re.compile(re.escape(objective) + r" · stage \d"))
     if number == 1:
         p.pages("status-at-the-table", most=3)
-    p.to("Score")
+    p.board()
     if number == 1:
         p.tap("Reveal an objective")
         p.shot("score-reveal")
@@ -555,7 +576,13 @@ def status(p, number, objective):
 
 def secret(p, seat, name):
     p.ledger(seat)
-    p.pages("ledger", most=3) if name == SECRETS[0] else None
+    if name == SECRETS[0]:
+        # A tablet has the ledger in the narrower pane, so the pages are of the pane with this row.
+        p.find("Score a secret")
+        p.pages("ledger", most=3, of="Score a secret")
+        end = f"{seat} plus 1"
+        p.bring_in(end, p.find(end))
+        p.shot("ledger-end")
     p.tap("Score a secret")
     p.tap(name)
     p.to("Score")
@@ -564,7 +591,8 @@ def secret(p, seat, name):
 def points(p, seat, *sources):
     p.ledger(seat)
     for source in sources:
-        p.tap(re.compile(re.escape(source) + r"( · \+1| \+1)"))
+        # A source worth a set number is one row, one that varies has steppers.
+        p.tap(re.compile(re.escape(source) + r" (\+1|plus 1)"))
         p.answer_advice() if p.look() else None
     p.shot("ledger-points")
 
@@ -577,7 +605,7 @@ def leave_status(p):
 
 def agenda(p, number):
     """Two agendas: one voted on by everyone, one elected."""
-    if not p.wait("Agenda 1", 10):
+    if not p.wait("First agenda", 10):
         raise Missing(f"no agenda phase; on screen: {p.texts()}")
     if number == 1:
         p.shot("agenda-empty")
@@ -596,7 +624,7 @@ def agenda(p, number):
     p.pages("agenda-rider", most=3)
     p.tap("Add")
     for turn in range(8):
-        if p.sees(re.compile(r"Record .*|No majority: .*")):
+        if p.sees(re.compile(r"Record .*|(Tie|No votes): .*")):
             break
         if turn == 3:
             p.tap("Abstain")
@@ -608,11 +636,12 @@ def agenda(p, number):
         p.tap("Cast")
     p.pages("agenda-result", most=3)
     p.tap(re.compile(r"Record .*|Speaker: .*"))
-    p.wait("Agenda 2")
+    p.wait("Second agenda")
     p.pages("agenda-second", most=2)
+    p.tap("Agenda not listed")
     p.tap("Open agenda")
     for _ in range(8):
-        if p.sees(re.compile(r"No majority: .*")):
+        if p.sees(re.compile(r"No votes: .*")):
             break
         p.tap("Abstain")
     p.pages("agenda-nobody-voted", most=2)
@@ -623,7 +652,7 @@ def agenda(p, number):
 
 def table_view(p):
     p.tool("Table view")
-    p.wait("Back")
+    p.wait("Leave table view")
     if p.on_screen("Stand"):
         p.tap("Stand")
     p.shot("table-stand")
@@ -638,7 +667,7 @@ def table_view(p):
         p.tap("Turn the middle")
     p.tap("Shift the seats")
     p.shot("table-flat-shifted")
-    ending = p.sees(re.compile(r"Next(: \w+)?|End turn"))
+    ending = p.sees("End turn")
     p.press(ending)
     time.sleep(1)
     p.shot("table-flat-next-turn")
@@ -653,31 +682,28 @@ def table_view(p):
     p.tap("Resume")
     p.tap("Stand")
     p.shot("table-stand-again")
-    p.tap("Back")
+    p.tap("Leave table view")
 
 
 def table_strategy(p):
     """Flat outside a turn: the phase's own panel."""
     p.tool("Table view")
-    p.wait("Back")
+    p.wait("Leave table view")
     p.shot("table-stand-strategy")
     p.tap("Flat")
     p.shot("table-flat-strategy")
     p.tap("Stand")
-    p.tap("Back")
+    p.tap("Leave table view")
     p.to("Now")
 
 
 def sheets(p):
     p.to("Players")
     p.shot("players")
-    wide = p.on_screen(f"Left: {WINNER}")
-    if not wide:
-        p.tap(WINNER)
+    p.tap(WINNER)
     p.pages("sheet-empty")
     p.to("Players")
-    if not wide and not p.sees("All players"):
-        p.tap(WINNER)
+    p.tap(WINNER)
     for _ in range(3):
         p.tap("Trade goods plus 1")
     p.tap("Tactic plus 1")
@@ -687,16 +713,17 @@ def sheets(p):
     p.shot("sheet-planet-search")
     p.hide_keyboard()
     p.tap(re.compile(rf"Add Mecatol Rex to {WINNER}.*"))
-    p.tap("Done adding")
+    p.tap("Close")
     # A planet arrives exhausted.
     p.tap(re.compile(rf"Ready Mecatol Rex for {WINNER}"))
     p.shot("sheet-planet")
-    p.tap("Add technology")
+    p.tap(f"Add technology to {WINNER}")
     p.pages("sheet-technologies", most=3)
     p.tap("Neural Motivator")
-    p.tap(re.compile("Done"))
-    p.tap("Add relic")
+    p.tap("Close")
+    p.tap(f"Add relic to {WINNER}")
     p.tap("Shard of the Throne")
+    p.tap("Close")
     p.pages("sheet-filled")
 
 
@@ -709,6 +736,9 @@ def combat(p):
     p.wait(re.compile("Attacker wins .*"), 15)
     p.pages("combat")
     p.tool("Combat odds")
+    # A phone holds the acts in a menu.
+    if not p.sees("Swap sides"):
+        p.tap("More: combat")
     p.tap("Swap sides")
     p.shot("combat-swapped")
     p.tap("Ground")
@@ -737,7 +767,7 @@ def expedition(p):
     p.tool("Expedition")
     p.pages("expedition")
     p.tool("Expedition")
-    p.tap(re.compile("Claim Influence"))
+    p.tap("Influence")
     p.shot("expedition-who")
     p.tap(f"{WINNER} claims Influence")
     p.wait("Roll")
@@ -786,7 +816,11 @@ def timeline(p, name):
     p.tap("Acts")
     p.pages(f"timeline-{name}", most=2)
     p.tap("Correct")
-    p.pages("timeline-correct", most=5)
+    p.pages("timeline-correct", most=2)
+    for i, form in enumerate(("Points", "Speaker", "Turn and passing", "Strategy cards", "Counters")):
+        p.tap(form)
+        p.pages(f"timeline-correct-{i}", most=3)
+        p.key("KEYCODE_BACK")
     p.tap("Summary")
     p.pages(f"summary-{name}", most=6)
 
@@ -794,8 +828,14 @@ def timeline(p, name):
 def rewind(p):
     p.tool("Timeline")
     p.tap("Acts")
-    entries = [n for n in p.look() if n.description.startswith("Rewind to here")]
-    p.press(entries[1])
+    # A tap on an act offers the way back to it. The acts stand under the headings, read from the left.
+    head = p.wait(re.compile(r"Round \d+"))
+    acts = [
+        n for n in p.nodes
+        if n.text and n.box[0] >= head.box[0] and n.box[1] >= head.box[3] and not re.fullmatch(r"Round \d+", n.text)
+    ]
+    p.press(sorted(acts, key=lambda n: (n.box[1], n.box[0]))[2])
+    p.tap(re.compile(r"Rewind to here.*"))
     p.wait("Rewind")
     p.shot("rewind-asked")
     p.tap("Cancel")
@@ -808,17 +848,18 @@ def laws(p, number):
 
 def win(p):
     """Points until the app asks whether that is the end."""
-    p.to("Score")
+    p.ledger(WINNER)
     for _ in range(10):
         if p.sees("End game"):
             break
         p.tap(f"{WINNER} plus 1")
     p.shot("end-asked")
     p.tap("End game")
-    p.wait(f"Undo: {WINNER} won")
-    p.shot("won-score")
-    p.to("Now")
+    if not p.wait("Game summary"):
+        raise Missing(f"ending the game does not lead to the winner on Now; on screen: {p.texts()}")
     p.shot("won-now")
+    p.board()
+    p.shot("won-score")
     p.tool("Table view")
     p.shot("won-table")
     p.key("KEYCODE_BACK")
@@ -827,7 +868,7 @@ def win(p):
 def archive(p):
     p.tool("All games")
     p.shot("home-finished")
-    p.tap("Archive")
+    p.tap("All in the archive")
     p.pages("archive")
     p.tap(re.compile("Export all games"))
     save = None
@@ -848,17 +889,19 @@ def archive(p):
     if not files:
         raise Missing("no exported file on the device")
     p.say(f"Exported {files[0]}: {adb('shell', 'wc', '-l', files[0]).split()[0]} lines")
-    p.tap(re.compile(r"Delete .*"))
+    p.tap(re.compile(r"More: .*"))
+    p.tap("Delete")
     p.wait(re.compile("Undo: deleted .*"))
     p.shot("archive-deleted")
     p.tap(re.compile("Undo: deleted .*"))
-    p.wait(re.compile(r"Export Finished.*"))
+    p.wait(re.compile(r"More: Finished.*"))
     p.key("KEYCODE_BACK")
 
 
 def home(p):
     for _ in range(6):
-        if p.sees("New game") and p.on_screen("Archive"):
+        p.look()
+        if p.at_home():
             return
         p.key("KEYCODE_BACK")
         if PACKAGE not in {n.package for n in p.look()}:
@@ -868,7 +911,7 @@ def home(p):
 
 def galaxy(p):
     home(p)
-    p.tap("Galaxy")
+    p.tap("Galaxy and draft")
     p.shot("galaxy-empty")
     p.field()
     # In pieces: the keyboard drops the end of a long line.
@@ -892,7 +935,7 @@ def home_tools(p):
     home(p)
     p.tap("New game")
     p.shot("setup-second-game")
-    p.tap("Same group as last time")
+    p.tap(", ".join(PLAYERS))
     p.shot("setup-same-group")
     p.key("KEYCODE_BACK")
     p.tap("About")

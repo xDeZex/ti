@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -69,7 +68,7 @@ fun AdviceGate(
                         if (held != null && held.game === session.state.value?.game) session.perform(held.command)
                     },
                     onCancel = { waiting = null },
-                    Modifier.safeDrawingPadding().padding(16.dp).widthIn(max = 560.dp),
+                    Modifier.padding(16.dp).widthIn(max = 560.dp),
                 )
             }
         }

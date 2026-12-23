@@ -38,12 +38,12 @@ class DraftedTableTest {
     }
 
     @Test
-    fun `players sit by table position with their names, factions and default colours`() {
+    fun `players sit by table position with their names, factions and colours from the draft`() {
         val table = finished(Boxes(pok = true, thundersEdge = true)).table(CATALOG)
 
         assertEquals(listOf("Player 6", "Eve", "Dan", "Cleo", "Ben", "Ada"), table.seats.map { it.name })
         assertEquals((0..5).map(::SeatId), table.seats.map { it.id })
-        assertEquals(defaultSeats(6).map { it.color }, table.seats.map { it.color })
+        assertEquals(defaultSeats(6).map { it.color }.reversed(), table.seats.map { it.color })
         assertEquals(
             listOf("winnu", "hacan", "sol", "crimson", "ghost").map(::FactionId),
             table.seats.take(5).map {

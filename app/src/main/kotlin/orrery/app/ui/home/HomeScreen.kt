@@ -2,25 +2,40 @@ package orrery.app.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.GameEntry
+import orrery.app.ui.design.Chevron
+import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.Padded
 import orrery.app.ui.design.Page
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.Problem
-import orrery.app.ui.design.QuietButton
-import orrery.app.ui.design.tappable
+import orrery.app.ui.design.SeatGlyph
+import orrery.app.ui.design.SecondaryButton
+import orrery.app.ui.design.Section
+import orrery.app.ui.design.TextAction
+import orrery.app.ui.design.grouped
 import orrery.game.GameId
+import orrery.game.Seat
 import orrery.game.log.GameState
+import orrery.game.round.Phase
+import orrery.game.round.activeSeat
+import orrery.game.round.pickingSeat
 import orrery.game.score.standings
 import orrery.game.setup.nameOf
+import orrery.game.setup.seat
+
+/** How many games other than the one to continue are listed here; the archive has them all. */
+private const val OTHERS = 3
 
 /** [newVersion] is the version on offer, if any. [afterCrash] says that this start left a game closed after a crash. */
 @Composable
@@ -38,84 +53,142 @@ fun HomeScreen(
     onAbout: () -> Unit,
     afterCrash: Boolean = false,
 ) {
-    val heading = @Composable {
-        Text(appName, style = MaterialTheme.typography.displayMedium)
-        Text("Version $versionName", style = MaterialTheme.typography.bodyLarge)
-        if (afterCrash) Problem("Orrery stopped unexpectedly, so it started here. Saved games are not lost.")
-        PrimaryButton("New game", onNewGame)
-        if (newVersion != null) QuietButton("Update available: $newVersion", onAbout)
+    val recent = games.sortedByDescending { it.lastPlayed }
+    val current = recent.firstOrNull { it.isRunning }
+    val others = recent.filter { it !== current }.sortedBy { it.rank }.take(OTHERS)
+
+    val header = @Composable {
+        Row(Modifier.fillMaxWidth().grouped(), verticalAlignment = Alignment.CenterVertically) {
+            Text(appName, Modifier.weight(1f), style = MaterialTheme.typography.displayMedium)
+            TextAction("About", onAbout)
+        }
     }
-    val links = @Composable {
-        QuietButton("Archive", onArchive)
-        QuietButton("Galaxy", onGalaxy)
-        QuietButton("Combat odds", onCombat)
-        QuietButton("Reference", onReference)
-        QuietButton("About", onAbout)
+    val start = @Composable {
+        if (afterCrash) Problem("Orrery stopped unexpectedly, so it started here. Saved games are not lost.")
+        if (current != null) Continue(current, onOpen)
+        Section(null) {
+            Padded {
+                if (current == null) {
+                    PrimaryButton("New game", onNewGame, Modifier.fillMaxWidth())
+                } else {
+                    SecondaryButton("New game", onNewGame, Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+    val otherGames = @Composable {
+        Section("Other games") {
+            others.forEach { GameRow(it, onOpen) }
+            Link("All in the archive", onArchive)
+        }
+    }
+    val without = @Composable {
+        Section("Without a game") {
+            Link("Galaxy and draft", onGalaxy)
+            Link("Combat odds", onCombat)
+            Link("Reference", onReference)
+        }
+    }
+    val version = @Composable {
+        Section(null) {
+            ListRow("Version $versionName", onClick = null)
+            if (newVersion != null) Link("Update available: $newVersion", onAbout)
+        }
     }
     Page { expanded ->
+        header()
         if (expanded) {
-            Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-                Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) {
-                    heading()
-                    links()
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Column(Modifier.weight(1f), Arrangement.spacedBy(24.dp)) {
+                    start()
+                    without()
+                    version()
                 }
-                Games(games, onOpen, Modifier.weight(1f))
+                Column(Modifier.weight(1f)) { otherGames() }
             }
         } else {
-            heading()
-            Games(games, onOpen)
-            links()
+            start()
+            otherGames()
+            without()
+            version()
         }
     }
 }
 
-/** Running games first, then the finished ones; what cannot be read to its end comes last. */
 @Composable
-private fun Games(games: List<GameEntry>, onOpen: (GameId) -> Unit, modifier: Modifier = Modifier) {
-    val (damaged, readable) = games.partition { it.damaged }
-    val (finished, running) = readable.partition { it.game?.score?.winner != null }
-    Column(modifier, Arrangement.spacedBy(8.dp)) {
-        Group("Running games", running, onOpen)
-        Group("Finished games", finished, onOpen)
-        Group("Damaged games", damaged, onOpen)
+private fun Link(title: String, onClick: () -> Unit) = ListRow(title, onClick, trailing = { Chevron() })
+
+/** The game played last, as it stands, one tap from going on. */
+@Composable
+private fun Continue(entry: GameEntry, onOpen: (GameId) -> Unit) {
+    val game = entry.game ?: return
+    Section(null) {
+        Padded {
+            val type = MaterialTheme.typography
+            Text("Round ${game.round.number} · ${game.round.phase.name}", style = type.titleLarge)
+            game.turn()?.let { (seat, what) -> Marked(seat, what) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                game.standings().forEach { Marked(it.seat, "${it.seat.name} ${it.points}") }
+            }
+            PrimaryButton("Continue", { onOpen(entry.id) }, Modifier.fillMaxWidth())
+        }
     }
 }
 
+/** A text about [seat], behind its glyph. */
 @Composable
-private fun Group(title: String, games: List<GameEntry>, onOpen: (GameId) -> Unit) {
-    if (games.isEmpty()) return
-    Text(title, style = MaterialTheme.typography.titleMedium)
-    games.forEach { GameCard(it, onOpen) }
-}
+private fun Marked(seat: Seat, text: String) =
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        SeatGlyph(seat.color, Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
 
-@Composable
-private fun GameCard(entry: GameEntry, onOpen: (GameId) -> Unit) {
-    val game = entry.game
-    Surface(
-        onClick = { onOpen(entry.id) },
-        Modifier.fillMaxWidth().tappable(),
-        enabled = game != null,
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
-            Text(entry.title(), style = MaterialTheme.typography.titleLarge)
-            if (game != null) {
-                Text(
-                    game.standings().joinToString(", ") { "${it.seat.name} ${it.points}" },
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+/** Whose move it is, where the game waits for one player. */
+private fun GameState.turn(): Pair<Seat, String>? = when (round.phase) {
+    Phase.Strategy -> pickingSeat()?.let(::seat)?.let { it to "${it.name} picks" }
+
+    Phase.Action -> {
+        val action = round.strategicAction
+        if (action == null) {
+            activeSeat()?.let(::seat)?.let { it to "${it.name}'s turn" }
+        } else {
+            val card = setup.ruleset.strategyCard(action.card)
+            seat(action.seat)?.let { player ->
+                card?.let { player to "${player.name} plays ${it.initiative} ${it.name}" }
             }
         }
     }
+
+    else -> null
 }
+
+@Composable
+private fun GameRow(entry: GameEntry, onOpen: (GameId) -> Unit) {
+    val game = entry.game
+    val winner = game?.score?.winner?.let(game::seat)
+    ListRow(
+        entry.title(),
+        onClick = { onOpen(entry.id) },
+        support = game?.standings()?.joinToString(", ") { "${it.seat.name} ${it.points}" },
+        leading = winner?.let { { SeatGlyph(it.color) } },
+        trailing = if (game == null) null else ({ Chevron() }),
+        enabled = game != null,
+    )
+}
+
+private val GameEntry.isRunning: Boolean get() = !damaged && game != null && game.score.winner == null
+
+/** Running games first, then the finished ones; what cannot be read to its end comes last. */
+private val GameEntry.rank: Int
+    get() = when {
+        damaged -> 2
+        isRunning -> 0
+        else -> 1
+    }
 
 private fun GameEntry.title(): String {
     val game = game ?: return "Unreadable game"
-    return if (damaged) "Partly unreadable, round ${game.round.number}" else game.title()
-}
-
-private fun GameState.title(): String {
-    val winner = score.winner ?: return "Round ${round.number}"
-    return "Round ${round.number}, ${nameOf(winner)} won"
+    if (damaged) return "Partly unreadable, round ${game.round.number}"
+    val winner = game.score.winner ?: return "Round ${game.round.number}"
+    return "${game.nameOf(winner)} won, round ${game.round.number}"
 }

@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Padded
@@ -27,11 +28,8 @@ import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.score.ObjectiveProgress
 import orrery.game.score.VpSource
-import orrery.game.score.deckSpent
-import orrery.game.score.endGame
 import orrery.game.score.hasScored
 import orrery.game.score.isCountedFromSheets
-import orrery.game.score.leader
 import orrery.game.score.ledger
 import orrery.game.score.objectiveProgress
 import orrery.game.score.reveal
@@ -85,10 +83,8 @@ private fun PublicSection(state: GameState, onAct: (Command) -> Unit, order: Lis
                 "Reveal an objective",
                 { revealing = true },
                 leading = { Icon(OrreryIcons.Add, contentDescription = null) },
+                trailing = { Chevron() },
             )
-            if (state.deckSpent() && state.score.winner == null) {
-                ListRow("End the game", { onAct { endGame(leader()) } }, support = "No card left to reveal")
-            }
         }
     }
     if (revealing) {

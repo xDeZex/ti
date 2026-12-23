@@ -1,6 +1,9 @@
 package orrery.app.ui.table
 
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +21,8 @@ import orrery.app.shoot
 import orrery.game.clock.pauseClock
 import orrery.game.log.setEliminated
 import orrery.game.round.Phase
+import orrery.game.round.StatusStep
+import orrery.game.round.finishStep
 import orrery.store.TableLook
 import orrery.store.Theme
 import orrery.testkit.ANNA
@@ -73,6 +78,31 @@ class TableShots {
         look = Flat.copy(turn = 1),
         play = game(seats = 6, startIn = Phase.Strategy) { pick(1, 2) },
     )
+
+    /** The stage bar says the phase while the others answer a card. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun standSecondaries() = shoot("table-stand-secondaries-phone", play = midRound(6).apply { play(3) })
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun flatStatus() = shoot("table-flat-status-phone", look = Flat.copy(turn = 2), play = atReveal())
+
+    /** A sheet faces the same player as the panel it belongs to. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun flatReveal() {
+        val app = Device().start(atReveal(), Screen.Table)
+        app.chooseTable(Flat.copy(turn = 1))
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Reveal objective").performClick()
+        compose.shoot("table-flat-reveal-tablet", compose.onNode(isDialog()))
+    }
+
+    private fun atReveal() = game(seats = 6) {
+        everyonePasses()
+        act { finishStep(StatusStep.ScoreObjectives) }
+    }
 
     /** The worst case for the room: a game that can only be looked at. */
     @Test

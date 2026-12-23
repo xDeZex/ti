@@ -14,6 +14,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.SeatGlyph
+import orrery.app.ui.design.chosenLine
+import orrery.app.ui.design.itemLine
+import orrery.app.ui.design.touchTarget
 import orrery.game.PlayerColor
 
 /** One player colour as its glyph, to be chosen. */
@@ -22,11 +25,12 @@ internal fun ColorButton(color: PlayerColor, description: String, selected: Bool
     val colors = MaterialTheme.colorScheme
     Surface(
         Modifier
-            .size(64.dp)
+            .size(touchTarget())
             .selectable(selected, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         shape = MaterialTheme.shapes.small,
         color = if (selected) colors.surfaceContainerHighest else colors.surfaceContainer,
+        border = if (selected) chosenLine() else itemLine(),
     ) {
         Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             SeatGlyph(color, Modifier.size(32.dp))

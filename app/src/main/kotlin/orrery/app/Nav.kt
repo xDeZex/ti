@@ -46,6 +46,7 @@ import orrery.game.frontier.expedition
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.seatsInOrder
+import orrery.game.score.isOver
 import orrery.game.setup.seat
 
 /** The whole app below the theme, and the only place where features meet. */
@@ -66,6 +67,8 @@ fun OrreryApp(
     // What a finished draft fills into setup; the galaxy is kept meanwhile, so back returns to the draft.
     var drafted by remember { mutableStateOf<DraftedTable?>(null) }
     val galaxy = rememberSaveableStateHolder()
+    // Which of its two views the galaxy opens on.
+    var draftFirst by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = navigator.canGoBack, onBack = navigator::back)
 
     // Android closes the app when it has installed the update, so no game can be opened until then.
@@ -87,6 +90,7 @@ fun OrreryApp(
                 onArchive = { navigator.open(Screen.Archive) },
                 onGalaxy = {
                     galaxy.removeState("galaxy")
+                    draftFirst = false
                     navigator.open(Screen.Galaxy)
                 },
                 onCombat = { navigator.open(Screen.Battle) },
@@ -115,6 +119,12 @@ fun OrreryApp(
             onDraft = app::keepSetupDraft,
             drafted = drafted,
             lastConfig = app.lastConfig,
+            onDraftFirst = {
+                drafted = null
+                galaxy.removeState("galaxy")
+                draftFirst = true
+                navigator.open(Screen.Galaxy)
+            },
         )
 
         Screen.Archive -> ArchiveRoute(app, io) { archive ->
@@ -147,6 +157,7 @@ fun OrreryApp(
                     drafted = it
                     navigator.open(Screen.Setup)
                 },
+                draftFirst = draftFirst,
             )
         }
 
@@ -168,7 +179,8 @@ private fun InGame(
     onMatchup: (Matchup) -> Unit,
 ) {
     val navigator = app.navigator
-    AdviceGate(app.session, screen) { act ->
+    AdviceGate(app.session, screen) { gated ->
+        val act = app.leadingToTheWinner(gated)
         if (!session.readOnly) EndGamePrompt(session.game, act)
         AwayPrompt(session, app.clock, act)
         if (screen == Screen.Table) {
@@ -187,7 +199,7 @@ private fun InGame(
                     NowScreen(
                         state = session.game,
                         onAct = act,
-                        agenda = { AgendaPanel(session.game, act) },
+                        agenda = { AgendaPanel(session.game, act, app.session::perform, it, side = false) },
                         scoring = { Scoring(session.game, act) },
                         reveal = { onPick, onClose -> RevealPicker(session.game, onPick, onClose) },
                         onScore = { navigator.open(Screen.Score) },
@@ -199,6 +211,13 @@ private fun InGame(
             Framed(screen, session, act, app, matchup, onMatchup)
         }
     }
+}
+
+/** What ends the game leads to Now from wherever it was asked for: the winner is there, and the way to the summary. */
+private fun AppState.leadingToTheWinner(act: (Command) -> Unit): (Command) -> Unit = { command ->
+    val before = session.state.value?.game?.isOver()
+    act(command)
+    if (before == false && session.state.value?.game?.isOver() == true) navigator.switchTo(Screen.Now)
 }
 
 /** The scoring of the status step: the board of the score screen, with its players in initiative order. */
@@ -244,7 +263,7 @@ private fun Framed(
                 Screen.Now -> NowScreen(
                     state = game,
                     onAct = act,
-                    agenda = { AgendaPanel(game, act) },
+                    agenda = { AgendaPanel(game, act, app.session::perform, it) },
                     scoring = { Scoring(game, act) },
                     reveal = { onPick, onClose -> RevealPicker(game, onPick, onClose) },
                     onScore = { navigator.switchTo(Screen.Score) },

@@ -1,13 +1,21 @@
 package orrery.app.ui.timeline
 
+import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +26,8 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.assertGrouped
+import orrery.app.assertOneBrass
 import orrery.game.log.Undo
 import orrery.game.log.timeline
 import orrery.game.score.points
@@ -29,7 +39,7 @@ import orrery.testkit.game
 @Config(qualifiers = PHONE)
 class TimelineScreenTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val play = game(seats = 3) {
         points(ANNA, 1)
@@ -47,7 +57,32 @@ class TimelineScreenTest {
 
     private fun sees(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
 
-    private fun rewindTo(text: String) = compose.onNodeWithContentDescription("Rewind to here: $text").performClick()
+    private val forms = listOf("Points", "Speaker", "Turn and passing", "Strategy cards", "Counters")
+
+    private fun openAct(index: Int) = compose.onAllNodesWithTag(ACT)[index].performClick()
+
+    private fun rewindTo(index: Int, text: String) {
+        openAct(index)
+        compose.onNodeWithContentDescription("Rewind to here: $text").performClick()
+    }
+
+    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
+
+    private fun systemBack() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    private fun offersRewind() = compose.onNodeWithContentDescription("Rewind to here", substring = true)
+
+    private fun brightness() = compose.runOnIdle { compose.activity.window.attributes.screenBrightness }
+
+    private fun texts(app: AppState) = timeline(app.state().catalog, app.state().log.liveActs).map { it.text }
+
+    private fun checks() {
+        compose.assertOneBrass()
+        compose.assertGrouped()
+    }
 
     @Test
     fun `acts are listed under their round`() {
@@ -57,16 +92,63 @@ class TimelineScreenTest {
     }
 
     @Test
+    fun `twice as many acts are in sight as with a button on every row`() {
+        show(device.start(game(seats = 6) { repeat(30) { endTurn() } }, Screen.Timeline))
+
+        val whole = compose.onAllNodesWithTag(ACT).fetchSemanticsNodes()
+            .count { it.boundsInRoot.height >= it.size.height - 1 }
+
+        // Eight were in sight.
+        assertTrue(whole >= 16, "$whole acts in sight")
+    }
+
+    @Test
+    fun `a rewind is offered only on the act that is open`() {
+        val app = show()
+        val texts = texts(app)
+        offersRewind().assertDoesNotExist()
+        checks()
+
+        openAct(2)
+        compose.onNodeWithContentDescription("Rewind to here: ${texts[2]}").assertIsDisplayed()
+        sees("Takes back 2 acts")
+        checks()
+
+        openAct(1)
+        compose.onNodeWithContentDescription("Rewind to here: ${texts[1]}").assertIsDisplayed()
+        sees("Takes back 1 act")
+        compose.onNodeWithText("Takes back 2 acts").assertDoesNotExist()
+
+        openAct(1)
+        offersRewind().assertDoesNotExist()
+    }
+
+    @Test
+    fun `back closes the open act before it leaves the screen`() {
+        val app = show()
+        openAct(2)
+        offersRewind().assertIsDisplayed()
+
+        systemBack()
+        offersRewind().assertDoesNotExist()
+        assertEquals(Screen.Timeline, app.navigator.current)
+
+        systemBack()
+        assertEquals(Screen.Now, app.navigator.current)
+    }
+
+    @Test
     fun `a rewind shows what it will undo, and cancel changes nothing`() {
         val app = show()
         val log = app.state().log
-        val texts = timeline(app.state().catalog, log.liveActs).map { it.text }
+        val texts = texts(app)
 
-        rewindTo(texts[2])
+        rewindTo(2, texts[2])
         sees("Undo 2 acts?")
         sees("Round 1: ${texts[0]}")
         sees("Round 1: ${texts[1]}")
-        compose.onNodeWithText("Cancel").performClick()
+        checks()
+        tap("Cancel")
 
         compose.onNodeWithText("Undo 2 acts?").assertDoesNotExist()
         assertEquals(log, app.state().log)
@@ -76,10 +158,10 @@ class TimelineScreenTest {
     fun `a confirmed rewind is one record, and redo restores the game`() {
         val app = show()
         val before = app.state()
-        val texts = timeline(before.catalog, before.log.liveActs).map { it.text }
+        val texts = texts(app)
 
-        rewindTo(texts[2])
-        compose.onNodeWithText("Rewind").performClick()
+        rewindTo(2, texts[2])
+        tap("Rewind")
 
         val after = app.state().log
         assertEquals(before.log.records.size + 1, after.records.size)
@@ -93,15 +175,50 @@ class TimelineScreenTest {
     }
 
     @Test
+    fun `a touch on the rewind question restores the brightness`() {
+        val app = show()
+        rewindTo(2, texts(app)[2])
+        compose.mainClock.advanceTimeBy(121_000)
+        assertNotEquals(BRIGHTNESS_OVERRIDE_NONE, brightness())
+
+        compose.onNodeWithText("Undo 2 acts?").performTouchInput { click() }
+
+        compose.onNode(isDialog()).assertExists()
+        assertEquals(BRIGHTNESS_OVERRIDE_NONE, brightness())
+    }
+
+    @Test
+    fun `corrections open as five rows, and back closes each form`() {
+        val app = show()
+        tap("Correct")
+        forms.forEach(::sees)
+        compose.onNodeWithContentDescription("Anna VP plus 1").assertDoesNotExist()
+        checks()
+
+        for (form in forms) {
+            tap(form)
+            checks()
+            systemBack()
+            forms.forEach(::sees)
+            assertEquals(Screen.Timeline, app.navigator.current)
+
+            tap(form)
+            compose.onNodeWithContentDescription("Close").performClick()
+            forms.forEach(::sees)
+        }
+    }
+
+    @Test
     fun `a correction is made from the timeline and listed with the acts`() {
         val app = show()
 
-        compose.onNodeWithText("Correct").performClick()
+        tap("Correct")
+        tap("Points")
         compose.onNodeWithContentDescription("Anna VP plus 1").performClick()
         compose.waitForIdle()
 
         assertEquals(2, app.state().game.points(ANNA))
-        compose.onNodeWithText("Acts").performClick()
+        tap("Acts")
         // Listed twice: the act of the game so far and the correction.
         compose.onAllNodesWithText("Anna +1 VP").assertCountEquals(2)
     }
@@ -112,7 +229,9 @@ class TimelineScreenTest {
         show()
 
         compose.onNodeWithText("Ben wins").assertExists()
-        compose.onNodeWithText("Acts").performClick()
+        compose.onNodeWithText("Share as image").assertIsDisplayed()
+        checks()
+        tap("Acts")
         compose.onNodeWithText("Ben won").assertExists()
     }
 
@@ -128,6 +247,7 @@ class TimelineScreenTest {
         sees("Anna ended turn")
         compose.onNodeWithText("Correct").assertDoesNotExist()
         compose.onNodeWithText("Summary").assertExists()
-        compose.onNodeWithContentDescription("Rewind to here", substring = true).assertDoesNotExist()
+        openAct(2)
+        offersRewind().assertDoesNotExist()
     }
 }

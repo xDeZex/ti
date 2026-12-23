@@ -1,25 +1,29 @@
 package orrery.app.ui.now
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
-import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.SeatChips
-import orrery.app.ui.design.SeatTile
+import orrery.app.ui.design.SeatRow
+import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
+import orrery.app.ui.design.Segments
+import orrery.app.ui.design.touchTarget
 import orrery.catalog.SecondaryCost
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -68,42 +72,77 @@ internal fun SecondariesPanel(
                 "${player.name} plays ${card.initiative} ${card.name}",
                 support = "Others may: ${card.secondary.joinToString(" ")} ${words(card.secondaryCost)}",
             )
-            if (card.scoresPoints) Section(card.name) { ListRow("Open score", onScore, trailing = { Chevron() }) }
+            if (card.scoresPoints) {
+                Section(card.name) { ListRow("Score objectives", onScore, trailing = { Chevron() }) }
+            }
         }
         if (owed) {
-            Section("Who is the new speaker?") {
+            Section("New speaker") {
                 Padded {
                     val others = state.seatsPlaying().filter { it.id != state.speaker() }
                     SeatChips(others, { seat -> onAct { giveSpeaker(seat.id) } })
                 }
             }
         }
-        Section("Who follows?") { Padded { Followers(state, action, onAct) } }
+        Followers(state, action, onAct)
     }
 }
 
+/**
+ * One row per follower, as high after the answer as before it, so that no row moves under a finger; an answer is
+ * changed by undo. Where a name would be cut beside the answers, they all go on a line of their own.
+ */
 @Composable
-private fun Followers(state: GameState, action: StrategicAction, onAct: (Command) -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val type = MaterialTheme.typography
-        state.followers().mapNotNull(state::seat).forEach { seat ->
-            SeatTile(seat, active = false, passed = seat.id in state.round.passed, Modifier.fillMaxWidth()) {
-                when (action.answers[seat.id]) {
-                    true -> Text("Done", style = type.titleMedium)
-
-                    false -> Text("Skipped", style = type.titleMedium)
-
-                    null -> listOf("Done" to true, "Skip" to false).forEach { (answer, used) ->
-                        QuietButton(
-                            answer,
-                            { onAct { answerSecondary(seat.id, used) } },
-                            Modifier.semantics { contentDescription = "${seat.name}: $answer" },
-                        )
-                    }
+private fun Followers(state: GameState, action: StrategicAction, onAct: (Command) -> Unit) = BoxWithConstraints {
+    val seats = state.followers().mapNotNull(state::seat)
+    val beside = namesFitBesideAnswers(seats.map { it.name }, constraints.maxWidth)
+    Section("Who follows?") {
+        seats.forEach { seat ->
+            val standing = if (seat.id in state.round.passed) SeatState.Passed else SeatState.Waiting
+            val answers: @Composable (Modifier) -> Unit = { modifier ->
+                val answer = action.answers[seat.id]
+                Segments(
+                    listOf(true, false),
+                    selected = answer,
+                    label = ::answerWord,
+                    onSelect = { used -> onAct { answerSecondary(seat.id, used) } },
+                    modifier = modifier,
+                    enabled = answer == null,
+                    description = { "${seat.name}: ${answerWord(it)}" },
+                )
+            }
+            if (beside) {
+                SeatRow(seat, standing, trailing = { answers(Modifier) })
+            } else {
+                Column {
+                    SeatRow(seat, standing)
+                    answers(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 }
             }
         }
     }
+}
+
+private fun answerWord(used: Boolean) = if (used) "Done" else "Skip"
+
+/** Whether every name has its words whole on the two lines a [SeatRow] gives it, with the answers at its end. */
+@Composable
+private fun namesFitBesideAnswers(names: List<String>, width: Int): Boolean {
+    val type = MaterialTheme.typography
+    val measurer = rememberTextMeasurer()
+    val (answers, around) = with(LocalDensity.current) {
+        val word = listOf(true, false).maxOf {
+            measurer.measure(answerWord(it), type.bodyLarge.copy(fontWeight = FontWeight.SemiBold)).size.width
+        }
+        // Two segments of one width; then the row's edges, the glyph and the two gaps.
+        2 * maxOf(word + 24.dp.roundToPx(), touchTarget().roundToPx()) to (32 + 28 + 24).dp.roundToPx()
+    }
+    val room = width - answers - around
+    return room > 0 && names.all { name ->
+        name.split(' ').all { measurer.measure(it, type.titleLarge, softWrap = false).size.width <= room } &&
+            measurer.measure(name, type.titleLarge, constraints = Constraints(maxWidth = room)).lineCount <= 2
+    }
+}
 
 private fun words(cost: SecondaryCost): String {
     val tokens = when (cost.strategyTokens) {

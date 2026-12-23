@@ -16,6 +16,7 @@ import orrery.app.ui.design.Problem
 import orrery.app.ui.design.Rotated
 import orrery.app.ui.design.UndoBar
 import orrery.app.ui.design.Window
+import orrery.app.ui.design.rememberHandover
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
@@ -56,30 +57,33 @@ fun TableScreen(
         Unit
     }
     val undoBar = @Composable { UndoBar(session.undo, session.redo, onUndo, onRedo) }
+    // The next player's button stands where the last one's stood, so a second tap must not act for them.
+    val moving = rememberHandover(game.moment()).moving
+    val onTurn = { command: Command -> if (!moving) onAct(command) }
     // Turning by hand moves the flat view's middle away from the active player only until the turn moves on.
     val turnWhenMoved = remember(game.activeSeat()) { look.turn }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val room = maxWidth >= FlatWidth && maxHeight >= FlatHeight
         val flat = look.flat && room
         val controls = @Composable { way: Boolean, rest: Boolean ->
-            Controls(game, now, onAct, theme, onTheme, look, onLook, onBack, room, way, rest)
+            Controls(game, onAct, theme, onTheme, look, onLook, onBack, room, way, rest)
         }
         val inside = Modifier.fillMaxSize().safeDrawingPadding()
         if (flat && game.isTurn() && !paused) {
             Box(inside) {
-                FlatView(game, now, onAct, look.shift, look.turn - turnWhenMoved, controls, problem, undoBar)
+                FlatView(game, now, onTurn, look.shift, look.turn - turnWhenMoved, controls, problem, undoBar)
             }
         } else {
             Rotated(if (flat) look.turn else 0, inside) {
                 // Turned sideways it has another width.
                 Window {
                     Column {
-                        controls(true, true)
+                        TableBar(game, now, paused) { controls(true, true) }
                         problem()
                         Box(Modifier.weight(1f)) {
                             when {
                                 paused -> PausedView(onAct)
-                                game.isTurn() -> StandView(game, now, onAct)
+                                game.isTurn() -> StandView(game, now, onTurn)
                                 else -> panel()
                             }
                         }
@@ -93,3 +97,6 @@ fun TableScreen(
 
 /** Somebody has the turn, and no strategy card waits for the others to answer it. */
 private fun GameState.isTurn() = activeSeat() != null && round.strategicAction == null
+
+/** Whose turn it is, and what it waits for. */
+private fun GameState.moment(): List<Any?> = listOf(round.phase, activeSeat(), round.strategicAction?.card)

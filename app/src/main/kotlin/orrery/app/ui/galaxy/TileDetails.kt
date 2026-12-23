@@ -12,7 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.IconAction
+import orrery.app.ui.design.OrreryIcons
+import orrery.app.ui.design.grouped
 import orrery.catalog.Planet
 import orrery.catalog.SystemType
 import orrery.galaxy.Tile
@@ -20,14 +22,14 @@ import orrery.galaxy.Tile
 /** What is in one system. */
 @Composable
 internal fun TileDetails(tile: Tile, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth().grouped(), Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Tile ${tile.id}",
                 Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.headlineSmall,
             )
-            QuietButton("Close", onClose)
+            IconAction(OrreryIcons.Close, "Close", onClose)
         }
         Column {
             Text("${typeName(tile.type)} · ${tile.box.label}")

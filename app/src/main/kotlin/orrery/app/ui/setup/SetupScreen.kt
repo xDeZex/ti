@@ -1,35 +1,55 @@
 package orrery.app.ui.setup
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 import orrery.app.DraftedTable
-import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.ActionPane
+import orrery.app.ui.design.Chevron
+import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.MenuAct
+import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.Problem
-import orrery.app.ui.design.QuietButton
-import orrery.app.ui.design.ScrollingPane
+import orrery.app.ui.design.SeatState
+import orrery.app.ui.design.SecondaryButton
+import orrery.app.ui.design.Section
+import orrery.app.ui.design.Segments
+import orrery.app.ui.design.TextAction
+import orrery.app.ui.design.ToggleChip
+import orrery.app.ui.design.TopBar
+import orrery.app.ui.design.TwoPanes
 import orrery.app.ui.design.Window
+import orrery.app.ui.design.grouped
+import orrery.app.ui.design.touchTarget
 import orrery.catalog.Catalog
 import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
@@ -49,7 +69,7 @@ private val OFFERS = listOf(2, 3)
  * holds the seats of the game started last, empty before the first, and [lastConfig] what it was played with, null when
  * that is not known. [saved] is what [onDraft] was given last, so that what was entered is there again; [onDraft] hears
  * null when nothing is entered. [drafted] fills the form in from a finished galaxy draft; the form in [saved] is then
- * kept aside, and is what [onDraft] hears last once the game starts.
+ * kept aside, and is what [onDraft] hears last once the game starts. [onDraftFirst] goes to the draft.
  */
 @Composable
 fun SetupScreen(
@@ -62,6 +82,7 @@ fun SetupScreen(
     onDraft: (String?) -> Unit = {},
     drafted: DraftedTable? = null,
     lastConfig: RulesetConfig? = null,
+    onDraftFirst: () -> Unit = {},
 ) {
     var draft by rememberSaveable(stateSaver = Draft.Saver) {
         val kept = Draft.read(saved, catalog) ?: Draft()
@@ -70,103 +91,154 @@ fun SetupScreen(
     // Kept as it is entered, so that neither leaving nor a killed process loses it.
     LaunchedEffect(draft) { onDraft(draft.takeIf { it != Draft() }?.write()) }
     var startedOver by remember { mutableStateOf<Draft?>(null) }
-    var wentBack by remember { mutableStateOf<Draft?>(null) } // the form left for the one before the draft
-    var coloring by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
+    var wentBack by remember { mutableStateOf<Draft?>(null) } // the form left for the one that was kept aside
+    var open by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var picking by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var listing by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var choosingEvents by rememberSaveable { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
+    // The seat that the keyboard's Next has just opened, for its field to take the focus.
+    var next by remember { mutableStateOf<Int?>(null) }
+    val focus = LocalFocusManager.current
     val ruleset = Ruleset(draft.config, catalog)
     // The form keeps its scroll position while a faction is picked.
     val pages = rememberSaveableStateHolder()
-    val drag = remember { SeatDrag() }
 
     fun move(from: Int, to: Int) {
         draft = draft.moved(from, to)
-        coloring = null
+        open = to
     }
 
     fun play(config: RulesetConfig) {
         draft = draft.playing(config, catalog)
     }
 
-    val options: @Composable ColumnScope.() -> Unit = {
-        QuietButton("Back", onBack)
-        Text("New game", style = MaterialTheme.typography.displaySmall)
+    fun goBack(earlier: Draft) {
+        wentBack = draft
+        draft = earlier
+    }
+
+    val earlier = draft.replaced
+    val acts = buildList {
         val before = startedOver
         if (draft.entered) {
-            QuietButton("Start over", {
-                startedOver = draft
-                draft = Draft(replaced = draft.replaced)
-                coloring = null
-            })
+            add(
+                MenuAct("Start over") {
+                    startedOver = draft
+                    draft = Draft(replaced = draft.replaced, afterGroup = draft.afterGroup)
+                    open = null
+                },
+            )
         } else if (before != null) {
-            QuietButton("Undo start over", { draft = before })
+            add(MenuAct("Undo start over") { draft = before })
         }
-        val earlier = draft.replaced
         val left = wentBack
         if (left != null && draft == left.replaced) {
-            QuietButton("Undo going back", { draft = left })
-        } else if (earlier != null) {
-            QuietButton("Back to the form before the draft", {
-                wentBack = draft
-                draft = earlier
-                coloring = null
-            })
+            add(MenuAct("Undo going back") { draft = left })
+        } else if (earlier != null && !draft.afterGroup) {
+            add(MenuAct("Back to the form before the draft") { goBack(earlier) })
         }
-        if (lastGroup.isNotEmpty()) {
-            QuietButton("Same group as last time", {
-                draft = draft.seating(lastGroup)
-                lastConfig?.let(::play)
-                coloring = null
-            })
-        }
-        Chips {
-            SEAT_COUNTS.forEach { Chip("$it players", it == draft.count) { draft = draft.copy(count = it) } }
-        }
-        GameOptions(ruleset, onChange = { play(it(draft.config)) }, onEvents = { choosingEvents = true })
     }
-    val players: @Composable ColumnScope.() -> Unit = {
-        Text("Clockwise around the table", style = MaterialTheme.typography.bodyLarge)
-        Chips {
-            QuietButton("Random speaker", { draft = draft.copy(speaker = randomSpeaker(draft.count, random)) })
-            QuietButton("Random factions", { draft = draft.randomRest(ruleset, random) })
-            OFFERS.forEach { QuietButton("Pick from $it", { draft = draft.offer(it, ruleset, random) }) }
+
+    val group: @Composable () -> Unit = {
+        if (lastGroup.isNotEmpty()) {
+            Section("Same players as last time") {
+                ListRow(
+                    lastGroup.joinToString { it.name },
+                    { draft = draft.seating(lastGroup, lastConfig, catalog) },
+                    trailing = { Chevron() },
+                )
+                if (earlier != null && draft.afterGroup) ListRow("Undo same players", { goBack(earlier) })
+            }
         }
-        draft.table.forEach { seat ->
-            SeatRow(
-                seat = seat,
-                faction = seat.faction?.let { ruleset.faction(it)?.name },
-                coloring = coloring == seat.id.index,
-                name = {
-                    NameInput(seat.name, seat, onName = { name ->
-                        draft =
-                            draft.copy(seats = draft.seats.map { if (it.id == seat.id) it.copy(name = name) else it })
-                    })
-                },
-                onColoring = { coloring = seat.id.index.takeIf { it != coloring } },
-                onColor = {
-                    draft = draft.copy(seats = draft.seats.recolored(seat.id, it))
-                    coloring = null
-                },
-                onFaction = { picking = seat.id.index },
-                onChecklist = { listing = seat.id.index },
-                modifier = drag.row(seat.id.index),
-            ) {
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    val speaker = seat.id == draft.firstSpeaker
-                    Chip("Speaker", speaker, "Speaker: player ${seat.id.index + 1}") {
-                        draft = draft.copy(speaker = seat.id)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    MoveControls(seat.id.index, draft.count, drag, ::move)
-                }
-                val offered = draft.offered(seat, ruleset)
-                if (offered.isNotEmpty()) {
-                    Chips {
-                        offered.forEach { faction ->
-                            Chip(faction.name, false) { draft = draft.choose(seat.id, faction.id, ruleset) }
+    }
+    val game: @Composable () -> Unit = {
+        Section("Game") {
+            Setting("Players") {
+                Segments(
+                    options = SEAT_COUNTS.toList(),
+                    selected = draft.count,
+                    label = { "$it" },
+                    onSelect = { draft = draft.copy(count = it) },
+                    description = { "$it players" },
+                )
+            }
+            GameOptions(ruleset, onChange = { play(it(draft.config)) }, onEvents = { choosingEvents = true })
+        }
+    }
+    val players: @Composable () -> Unit = {
+        val lots = listOf(
+            MenuAct("Random speaker") { draft = draft.copy(speaker = randomSpeaker(draft.count, random)) },
+            MenuAct("Random factions") { draft = draft.randomRest(ruleset, random) },
+        ) + OFFERS.map { MenuAct("Pick from $it") { draft = draft.offer(it, ruleset, random) } }
+        Section("Players", action = { DrawLots(lots) }) {
+            Padded { Text("Clockwise around the table", style = MaterialTheme.typography.bodyMedium) }
+            draft.table.forEach { seat ->
+                val index = seat.id.index
+                val number = index + 1
+                val faction = seat.faction?.let { ruleset.faction(it)?.name }
+                val speaker = seat.id == draft.firstSpeaker
+                key(index) {
+                    SeatEntry(
+                        seat = seat.copy(name = draft.players[index].name),
+                        state = SeatState.Waiting,
+                        support = listOfNotNull("Speaker".takeIf { speaker }, faction ?: "no faction")
+                            .joinToString(" · "),
+                        open = open == index,
+                        onToggle = {
+                            focus.clearFocus()
+                            open = index.takeIf { it != open }
+                        },
+                        under = {
+                            val offered = draft.offered(seat, ruleset)
+                            if (offered.isNotEmpty()) {
+                                Offers(offered.map { it.name }) {
+                                    draft = draft.choose(seat.id, offered[it].id, ruleset)
+                                }
+                            }
+                        },
+                    ) {
+                        NameAndColor(seat, onColor = {
+                            draft = draft.copy(seats = draft.seats.recolored(seat.id, it))
+                        }) {
+                            val field = remember { FocusRequester() }
+                            LaunchedEffect(next) {
+                                if (next == index) {
+                                    field.requestFocus()
+                                    next = null
+                                }
+                            }
+                            val last = index == draft.count - 1
+                            NameInput(
+                                seat.name,
+                                seat,
+                                onName = { name ->
+                                    draft = draft.copy(
+                                        seats = draft.seats.map { if (it.id == seat.id) it.copy(name = name) else it },
+                                    )
+                                },
+                                modifier = Modifier.focusRequester(field),
+                                imeAction = if (last) ImeAction.Done else ImeAction.Next,
+                                keyboardActions = KeyboardActions(
+                                    onNext = {
+                                        next = index + 1
+                                        open = index + 1
+                                    },
+                                    onDone = { focus.clearFocus() },
+                                ),
+                            )
                         }
+                        FactionRow(number, faction) { picking = index }
+                        ListRow(
+                            "Speaker",
+                            { draft = draft.copy(speaker = seat.id) },
+                            Modifier.semantics { contentDescription = "Speaker: player $number" },
+                            support = if (speaker) "Picks first" else null,
+                            trailing = if (speaker) ({ Tick() }) else null,
+                            selected = speaker,
+                        )
+                        Moves(number, draft.count) { by -> move(index, index + by) }
+                        if (faction != null) ChecklistRow(number) { listing = index }
                     }
                 }
             }
@@ -182,17 +254,38 @@ fun SetupScreen(
             onBack = { choosingEvents = false },
         )
     } else if (seat == null) {
+        BackHandler(enabled = open != null) {
+            focus.clearFocus()
+            open = null
+        }
         pages.SaveableStateProvider("form") {
-            SetupForm(options, players, tableAdvice(draft.players, ruleset), failure) {
-                failure = onStart(draft.create())
-                // Starting clears what setup kept; what the draft pushed aside is for the next time.
-                if (failure == null) draft.replaced?.let { onDraft(it.write()) }
-            }
+            SetupForm(
+                support = "${draft.count} players · ${draft.config.vpTarget} points",
+                acts = acts,
+                advice = tableAdvice(draft.players, ruleset),
+                failure = failure,
+                onBack = onBack,
+                onStart = {
+                    failure = onStart(draft.create())
+                    // Starting clears what setup kept; what was pushed aside is for the next time.
+                    if (failure == null) draft.replaced?.takeIf { it != Draft() }?.let { onDraft(it.write()) }
+                },
+                players = players,
+                before = {
+                    group()
+                    game()
+                },
+                after = {
+                    Section("Rather draft?") {
+                        ListRow("Draft map, factions and seats", onDraftFirst, trailing = { Chevron() })
+                    }
+                },
+            )
         }
     } else {
         val taken = draft.table.filter { it.id != seat.id }.mapNotNull { it.faction }.toSet()
         FactionPicker(
-            player = seat.name.trim().ifEmpty { "Player ${seat.id.index + 1}" },
+            player = draft.players[seat.id.index].name,
             factions = ruleset.factions(taken),
             chosen = seat.faction,
             onChoose = {
@@ -209,40 +302,87 @@ fun SetupScreen(
     listing?.let { draft.seats[it].faction }?.let(ruleset::checklist)?.let { ChecklistDialog(it) { listing = null } }
 }
 
-/** Start, always in reach below what scrolls; above it why there is no game yet and what the table may want to know. */
+/**
+ * The form between its top bar and its dock: [before], the [players] and [after] in one column, or the players beside
+ * the rest on a tablet. Above Start stand why there is no game yet and what the table may want to know.
+ */
 @Composable
-private fun Start(advice: List<Advice>, failure: String?, onStart: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = if (LocalExpanded.current) 32.dp else 16.dp, vertical = 8.dp),
-        Arrangement.spacedBy(8.dp),
-    ) {
-        failure?.let { Problem(it) }
-        advice.forEach { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
-        PrimaryButton("Start", onStart, Modifier.fillMaxWidth())
+private fun SetupForm(
+    support: String,
+    acts: List<MenuAct>,
+    advice: List<Advice>,
+    failure: String?,
+    onBack: () -> Unit,
+    onStart: () -> Unit,
+    before: @Composable () -> Unit,
+    players: @Composable () -> Unit,
+    after: @Composable () -> Unit,
+) = Window {
+    Column(Modifier.safeDrawingPadding()) {
+        TopBar("New game", onBack, support, acts)
+        Box(Modifier.weight(1f)) {
+            TwoPanes(side = players) {
+                ActionPane(
+                    dock = {
+                        if (failure != null || advice.isNotEmpty()) {
+                            Tiles {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    failure?.let { Problem(it) }
+                                    advice.forEach { Text(it.text, style = MaterialTheme.typography.bodyMedium) }
+                                }
+                            }
+                        }
+                        Acts(secondary = null) { PrimaryButton("Start", onStart) }
+                    },
+                ) { expanded ->
+                    before()
+                    if (!expanded) players()
+                    after()
+                }
+            }
+        }
     }
 }
 
+/** The ways to leave a choice to chance. */
 @Composable
-private fun SetupForm(
-    options: @Composable ColumnScope.() -> Unit,
-    players: @Composable ColumnScope.() -> Unit,
-    advice: List<Advice>,
-    failure: String?,
-    onStart: () -> Unit,
-) {
-    Window {
-        Row(Modifier.safeDrawingPadding()) {
-            val expanded = LocalExpanded.current
-            Column(Modifier.weight(1f)) {
-                Box(Modifier.weight(1f)) {
-                    ScrollingPane {
-                        options()
-                        if (!expanded) players()
-                    }
-                }
-                Start(advice, failure, onStart)
-            }
-            if (expanded) Box(Modifier.weight(1f)) { ScrollingPane { players() } }
+private fun DrawLots(acts: List<MenuAct>) = Box {
+    var open by remember { mutableStateOf(false) }
+    TextAction("Draw lots", { open = true })
+    DropdownMenu(open, { open = false }, Modifier.grouped()) {
+        acts.forEach { act ->
+            DropdownMenuItem(
+                text = { Text(act.text, style = MaterialTheme.typography.bodyLarge) },
+                onClick = {
+                    open = false
+                    act.run()
+                },
+                Modifier.heightIn(min = touchTarget()),
+            )
         }
+    }
+}
+
+/** What "Pick from N" dealt to a seat: a tap takes one. */
+@Composable
+private fun Offers(factions: List<String>, onTake: (Int) -> Unit) = Padded {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        factions.forEachIndexed { index, name -> ToggleChip(name, on = false) { onTake(index) } }
+    }
+}
+
+/** One place up or down the table order; [onMove] gets -1 or 1. */
+@Composable
+private fun Moves(number: Int, count: Int, onMove: (Int) -> Unit) = Padded {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(Triple("Move up", "Move player $number up", -1), Triple("Move down", "Move player $number down", 1))
+            .forEach { (text, description, by) ->
+                SecondaryButton(
+                    text,
+                    { onMove(by) },
+                    Modifier.weight(1f).semantics { contentDescription = description },
+                    enabled = number - 1 + by in 0 until count,
+                )
+            }
     }
 }

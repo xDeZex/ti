@@ -1,44 +1,51 @@
 package orrery.app.ui.players
 
+import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.unit.dp
-import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.StillTheme
 import orrery.app.TABLET
+import orrery.app.assertGrouped
+import orrery.app.assertOneBrass
 import orrery.game.log.setEliminated
-import orrery.game.setup.createGame
-import orrery.game.setup.defaultSeats
-import orrery.testkit.ANNA
-import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
-import orrery.testkit.Script
 import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
 class PlayersScreenTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val device = Device()
     private var app by mutableStateOf(device.start(game(seats = 3), Screen.Players))
@@ -59,44 +66,31 @@ class PlayersScreenTest {
         compose.onNodeWithText("Undo: Ben +1 trade goods").performClick()
         compose.onNodeWithText("Redo: Ben +1 trade goods").assertIsDisplayed()
 
-        app = device.start()
-        tap("Ben")
+        app = device.start() // the sheet is still the open one
         compose.onNodeWithText("1").assertIsDisplayed()
     }
 
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = TABLET)
-    fun `every seat's tab is in sight in both columns, with eight at the table`() {
-        val names = listOf("Alexandra", "Ben", "Christopher", "Dana", "Elisabeth", "Frederick", "Gabriella", "Henry")
-        val seats = defaultSeats(names.size).mapIndexed { index, seat -> seat.copy(name = names[index]) }
-        app = device.start(Script(createGame(seats, BASE_GAME, ANNA)), Screen.Players)
-        compose.setContent { Shell(app) }
+    private fun close() = compose.onNodeWithContentDescription("Close").performClick()
 
-        for (side in listOf("Left", "Right")) {
-            names.forEach { compose.onNodeWithContentDescription("$side: $it").assertIsDisplayed() }
+    /** Back as the system's gesture sends it to an open sheet, which is a window of its own. */
+    private fun backFromSheet() {
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
         }
     }
 
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `what a technology lacks stands right under its own button`() {
-        compose.setContent { Shell(app) }
-        tap("Ben")
-        tap("Add technology")
-
-        val button = compose.onNodeWithText("Fleet Logistics").getUnclippedBoundsInRoot()
-        val notes = compose.onAllNodesWithText("Lacks 2 blue")
-        val gaps = notes.fetchSemanticsNodes().indices.map { notes[it].getUnclippedBoundsInRoot().top - button.bottom }
-        assertTrue("$gaps", gaps.any { it >= 0.dp && it < 8.dp })
+    private fun give(technology: String) {
+        press("Add technology to Ben")
+        tap(technology)
+        close()
     }
 
     @Test
     fun `a technology is given, undone and found again after a restart`() {
         compose.setContent { Shell(app) }
         tap("Ben")
-        tap("Add technology")
-        tap("Sarween Tools")
+        give("Sarween Tools")
         see("Ben has Sarween Tools")
 
         compose.onNodeWithText("Undo: Ben gained Sarween Tools").performClick()
@@ -104,8 +98,94 @@ class PlayersScreenTest {
         compose.onNodeWithText("Redo: Ben gained Sarween Tools").performClick()
 
         app = device.start()
-        tap("Ben")
         see("Ben has Sarween Tools")
+    }
+
+    @Test
+    fun `a tap on a technology's name removes nothing, its menu does, and that can be undone`() {
+        compose.setContent { Shell(app) }
+        tap("Ben")
+        give("Sarween Tools")
+
+        compose.onNodeWithText("Sarween Tools").performScrollTo().performTouchInput { click() }
+        see("Ben has Sarween Tools")
+
+        press("More: Sarween Tools")
+        compose.onNodeWithText("Remove").performClick()
+        compose.onNodeWithContentDescription("Ben has Sarween Tools").assertDoesNotExist()
+        compose.onNodeWithText("Undo: Ben lost Sarween Tools").performClick()
+        see("Ben has Sarween Tools")
+    }
+
+    @Test
+    fun `the sheet of technologies stays open for more, says what one lacks and finds by name`() {
+        compose.setContent { Shell(app) }
+        tap("Ben")
+        press("Add technology to Ben")
+        tap("Sarween Tools")
+        compose.onNodeWithText("Technology name").performScrollTo().performTextInput("fleet")
+
+        compose.onNodeWithText("Fleet Logistics").assertTextContains("Lacks 2 blue", substring = true)
+        compose.onNode(hasText("Sarween Tools") and hasAnyAncestor(isDialog())).assertDoesNotExist()
+        compose.assertOneBrass()
+        compose.assertGrouped()
+    }
+
+    @Test
+    fun `back closes the sheet to add from, then the seat's sheet`() {
+        compose.setContent { Shell(app) }
+        tap("Ben")
+        press("Add planet to Ben")
+        backFromSheet()
+        compose.onNodeWithText("Planet name").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").assertExists()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+        compose.onNodeWithText("Cleo").assertExists()
+    }
+
+    @Test
+    fun `everything on the list and on a sheet stands in a group`() {
+        compose.setContent { Shell(app) }
+        compose.assertGrouped()
+        tap("Ben")
+        compose.assertGrouped()
+        compose.assertOneBrass()
+    }
+
+    @Test
+    fun `whose sheet it is stays in sight at its end`() {
+        compose.setContent { Shell(app) }
+        tap("Ben")
+        compose.onNode(hasSetTextAction()).performScrollTo()
+
+        compose.onNode(hasText("Ben") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = TABLET)
+    fun `a tablet lists every seat beside one sheet, and a row changes whose`() {
+        compose.setContent { Shell(app) }
+        compose.onNodeWithContentDescription("Add planet to Anna").assertExists()
+        compose.onNode(hasText("Anna") and hasClickAction()).assertIsSelected()
+
+        compose.onNode(hasText("Ben") and hasClickAction()).performClick()
+
+        compose.onNodeWithContentDescription("Add planet to Ben").assertExists()
+        compose.onNodeWithContentDescription("Add planet to Anna").assertDoesNotExist()
+        compose.onNode(hasText("Ben") and hasClickAction()).assertIsSelected()
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+        compose.assertGrouped()
+    }
+
+    @Test
+    fun `the seat to open on is open, and back leads to the list`() {
+        compose.setContent { StillTheme { PlayersScreen(game(seats = 3).state, {}, initial = BEN) } }
+        compose.onNode(hasText("Ben") and isHeading()).assertExists()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Anna").assertExists()
     }
 
     private fun withoutBen() = device.start(game(seats = 3) { act { setEliminated(BEN, true) } }, Screen.Players)
@@ -114,17 +194,16 @@ class PlayersScreenTest {
     fun `an eliminated seat is marked in the list and its sheet opens`() {
         app = withoutBen()
         compose.setContent { Shell(app) }
-        compose.onNodeWithText("Eliminated").assertExists()
+        compose.onNodeWithText("Eliminated", substring = true).assertExists()
         tap("Ben")
         see("Trade goods plus 1")
     }
 
     @Test
     @Config(qualifiers = TABLET)
-    fun `an eliminated seat is marked in the seat switcher`() {
+    fun `an eliminated seat is marked in the list beside the sheet`() {
         app = withoutBen()
         compose.setContent { Shell(app) }
-        compose.onNodeWithContentDescription("Left: Ben").assertTextContains("Ben · eliminated")
-        compose.onNodeWithContentDescription("Left: Anna").assertTextContains("Anna")
+        compose.onNode(hasText("Ben") and hasClickAction()).assertTextContains("Eliminated", substring = true)
     }
 }

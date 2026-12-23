@@ -60,8 +60,7 @@ class PlanetListTest {
         press("Exhaust Jord for Anna")
         see("Anna has 0 of 4 resources and 0 of 2 influence ready")
 
-        app = device.start()
-        tap("Anna")
+        app = device.start() // the sheet is still the open one
         press("Ready Jord for Anna")
         see("Anna has 4 of 4 resources and 2 of 2 influence ready")
     }
@@ -73,9 +72,11 @@ class PlanetListTest {
         press("Add planet to Ben")
         compose.onNodeWithText("Planet name").performScrollTo().performTextInput("jord")
         press("Add Jord to Ben · held by Anna")
+        compose.onNodeWithContentDescription("Close").performClick()
         see("Ready Jord for Ben") // gained planets arrive exhausted
 
-        press("Remove Jord from Ben")
+        press("More: Jord")
+        compose.onNodeWithText("Remove").performClick()
         compose.onNodeWithContentDescription("Ready Jord for Ben").assertDoesNotExist()
     }
 }

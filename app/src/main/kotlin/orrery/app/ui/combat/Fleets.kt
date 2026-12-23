@@ -2,27 +2,25 @@ package orrery.app.ui.combat
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import orrery.app.ui.design.Key
+import orrery.app.ui.design.Section
+import orrery.app.ui.design.touchTarget
 import orrery.catalog.Catalog
 import orrery.catalog.Dice
 import orrery.catalog.UnitProfile
@@ -36,39 +34,23 @@ import orrery.combat.takesPart
 
 private val CountWidth = 44.dp
 
+/** Narrow, so that the longest unit name keeps its size on a phone. */
+private val UnitGap = 4.dp
+
 /** Every type, from the heaviest ship to the structures. */
 internal val UNIT_ROWS = listOf(
     UnitType.Flagship, UnitType.WarSun, UnitType.Dreadnought, UnitType.Carrier, UnitType.Cruiser, UnitType.Destroyer,
     UnitType.Fighter, UnitType.Mech, UnitType.Infantry, UnitType.Pds, UnitType.SpaceDock,
 )
 
-@Composable
-internal fun Header(matchup: Matchup, targets: Dp, onChange: (Matchup) -> Unit, onBack: (() -> Unit)?) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val tall = Modifier.sizeIn(minWidth = targets, minHeight = targets)
-        if (onBack != null) {
-            TextButton(onBack, tall) { Text("Back", color = MaterialTheme.colorScheme.onSurface) }
-        }
-        Battlefield.entries.forEach { field ->
-            Choice(field.label, field.label, matchup.field == field, tall) { onChange(matchup.copy(field = field)) }
-        }
-        Text("", Modifier.weight(1f))
-        TextButton({ onChange(matchup.swapped()) }, tall) {
-            Text("Swap sides", color = MaterialTheme.colorScheme.onSurface)
-        }
-    }
-}
-
 /** One row per kind of unit, one stepper per side. */
 @Composable
-internal fun Fleets(catalog: Catalog, matchup: Matchup, targets: Dp, onChange: (Matchup) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            Text("", Modifier.weight(1f))
+internal fun Fleets(catalog: Catalog, matchup: Matchup, onChange: (Matchup) -> Unit) = Section("Units") {
+    val targets = touchTarget()
+    // Less in from the edges than a row: the two steppers leave the names little width.
+    Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(UnitGap)) {
+            Spacer(Modifier.weight(1f))
             Side.entries.forEach {
                 Text(
                     it.label,
@@ -87,7 +69,7 @@ internal fun Fleets(catalog: Catalog, matchup: Matchup, targets: Dp, onChange: (
             if (needsFaction || cards.values.any { it != null }) {
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(UnitGap),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -104,7 +86,6 @@ internal fun Fleets(catalog: Catalog, matchup: Matchup, targets: Dp, onChange: (
                             Stepper(
                                 name = "${side.label} ${type.label}",
                                 value = "${party.count(type)}",
-                                targets = targets,
                                 canLower = party.count(type) > 0,
                                 onStep = { onChange(matchup.with(side, party.with(type, party.count(type) + it))) },
                                 note = card.dice(matchup.field),
@@ -143,34 +124,23 @@ private fun UnitProfile.dice(field: Battlefield): String {
 
 private fun dice(count: Int, hitsOn: Int?) = if (count == 1) "$hitsOn+" else "$count×$hitsOn+"
 
-/** [name] tells the two buttons apart for a screen reader. [note] stands small under the value. */
+/** [name] tells the two keys apart for a screen reader. [note] stands small under the value. */
 @Composable
 internal fun Stepper(
     name: String,
     value: String,
-    targets: Dp,
     canLower: Boolean = true,
     onStep: (Int) -> Unit,
     note: String = "",
     valueWidth: Dp = CountWidth,
 ) {
+    val key = Modifier.size(touchTarget())
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Step("−", "Fewer: $name", targets, canLower) { onStep(-1) }
+        Key("−", { onStep(-1) }, key, canLower, "Fewer: $name")
         Column(Modifier.width(valueWidth), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(value, style = MaterialTheme.typography.titleLarge)
             if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall)
         }
-        Step("+", "More: $name", targets) { onStep(1) }
+        Key("+", { onStep(1) }, key, description = "More: $name")
     }
-}
-
-@Composable
-private fun Step(sign: String, description: String, size: Dp, enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick,
-        Modifier.size(size).semantics { contentDescription = description },
-        enabled = enabled,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        contentPadding = PaddingValues(0.dp),
-    ) { Text(sign, style = MaterialTheme.typography.titleLarge) }
 }

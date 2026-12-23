@@ -5,20 +5,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import okio.Path.Companion.toPath
 import org.junit.Rule
 import org.junit.Test
@@ -28,9 +36,18 @@ import org.robolectric.annotation.Config
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
+import orrery.app.TABLET
+import orrery.app.assertGrouped
+import orrery.app.assertInReach
+import orrery.app.assertOneBrass
+import orrery.app.assertWhole
+import orrery.app.ui.design.Brass
 import orrery.app.ui.design.OrreryTheme
 import orrery.game.SeatId
 import orrery.testkit.CATALOG
+
+private const val START_GAME = "Start a game with this draft"
+private const val XXCHA_KELERES = "The Council Keleres, home of The Xxcha Kingdom"
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
@@ -40,21 +57,73 @@ class DraftScreenTest {
 
     private val app = Device().start()
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+    private fun tap(text: String) = compose.onNodeWithText(text).tapped()
 
     private fun shows(text: String) = compose.onNodeWithText(text).assertExists()
 
-    @Test
-    fun `a typed name is the one whose turn it is called`() {
+    private fun gone(text: String) = compose.onNodeWithText(text).assertDoesNotExist()
+
+    private fun pickNumber(number: Int) = shows("Pick $number of 18 · round ${(number - 1) / 6 + 1} of 3")
+
+    private fun systemBack() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    private fun arrowBack() = compose.onNodeWithContentDescription("Back").performClick()
+
+    private fun typeSeed(seed: String) =
+        compose.onNode(hasSetTextAction() and hasText("Seed")).performScrollTo().performTextReplacement(seed)
+
+    private fun open() {
         compose.setContent { Shell(app) }
         compose.openDraft()
-        repeat(6) { player ->
-            compose.onNode(hasSetTextAction() and hasText("Player ${player + 1}"))
-                .performScrollTo()
-                .performTextInput("Name$player")
-        }
+    }
+
+    private fun startWithPicks(count: Int = 5) {
         tap("Start draft")
-        compose.onNode(hasText("Name", substring = true) and hasText("'s turn", substring = true)).assertExists()
+        compose.pickFirst(count)
+        pickNumber(count + 1)
+    }
+
+    private fun audit() {
+        compose.assertGrouped()
+        compose.assertOneBrass()
+    }
+
+    private fun typeNames() = repeat(6) { player ->
+        compose.onNode(hasSetTextAction() and hasText("Player ${player + 1}"))
+            .performScrollTo()
+            .performTextInput("Name$player")
+    }
+
+    /** How many of the typed names head the screen as the picker. */
+    private fun pickers(): Int = (0 until 6).sumOf {
+        compose.onAllNodes(hasText("Name$it picks")).fetchSemanticsNodes().size
+    }
+
+    @Test
+    fun `whose turn it is and which pick stay on top, however far the page is scrolled`() {
+        open()
+        typeNames()
+        tap("Start draft")
+        assertEquals(1, pickers())
+        val name = compose.onNode(
+            SemanticsMatcher("is the picker") { node ->
+                (0 until 6).any { hasText("Name$it picks").matches(node) }
+            },
+        )
+        val number = compose.onNodeWithText("Pick 1 of 18 · round 1 of 3")
+        val firstRow = compose.onAllNodes(hasTestTag("pick"))[0].fetchSemanticsNode().positionInRoot.y
+        listOf(name, number).forEach {
+            it.assertWhole()
+            assertTrue(it.fetchSemanticsNode().boundsInRoot.bottom <= firstRow)
+        }
+
+        compose.onNodeWithText("Change setup").performScrollTo()
+
+        name.assertWhole()
+        number.assertWhole()
     }
 
     @Test
@@ -63,8 +132,7 @@ class DraftScreenTest {
         var app by mutableStateOf(device.start())
         compose.setContent { key(app) { Shell(app) } }
         compose.openDraft()
-        tap("Start draft")
-        tap("Take slice 3")
+        startWithPicks(1)
 
         fun resume() {
             compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Draft") }
@@ -72,9 +140,9 @@ class DraftScreenTest {
             compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Pick 2 of 18 · round 1 of 3") }
         }
         // Back to the map, then home.
-        tap("Back")
-        tap("Back")
-        tap("Galaxy")
+        arrowBack()
+        arrowBack()
+        tap("Galaxy and draft")
         resume()
 
         compose.waitForIdle()
@@ -85,67 +153,200 @@ class DraftScreenTest {
 
     @Test
     fun `a draft that cannot be read gives a new one`() {
-        val device = Device()
-        device.fileSystem.createDirectories("/files".toPath())
-        device.fileSystem.write("/files/settings.json".toPath()) { writeUtf8("{\"galaxyDraft\":\"{nonsense\"}") }
-        compose.setContent { Shell(device.start()) }
+        compose.setContent { Shell(saved("{nonsense").start()) }
         compose.openDraft()
         shows("Start draft")
     }
 
     @Test
+    fun `a draft saved before there were setups over it still reads`() {
+        val old = """{"settings":{"seed":7},""" +
+            """"picks":[{"type":"orrery.galaxy.PositionPick","position":1}],"started":true}"""
+        compose.setContent { Shell(saved(old).start()) }
+        compose.onNodeWithText("Galaxy and draft").tapped()
+        compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Draft") }
+        compose.onNodeWithText("Draft").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Pick 2 of 18 · round 1 of 3") }
+        gone("Undo new draft")
+    }
+
+    private fun saved(draft: String) = Device().also {
+        val escaped = draft.replace("\"", "\\\"")
+        it.fileSystem.createDirectories("/files".toPath())
+        it.fileSystem.write("/files/settings.json".toPath()) { writeUtf8("{\"galaxyDraft\":\"$escaped\"}") }
+    }
+
+    @Test
     fun `a pick is taken, passes the turn on and can be undone`() {
-        compose.setContent { Shell(app) }
-        compose.openDraft()
+        open()
         tap("Start draft")
         compose.onNodeWithText("Undo").assertIsNotEnabled()
 
-        tap("Take slice 1")
+        compose.choose("Slice", "Slice 1")
 
-        shows("Pick 2 of 18 · round 1 of 3")
-        compose.onNodeWithText("Take slice 1", substring = true).assertIsNotEnabled()
-        compose.onNodeWithText("Undo").performClick()
-        shows("Pick 1 of 18 · round 1 of 3")
-        compose.onNodeWithText("Take slice 1").assertIsEnabled()
+        pickNumber(2)
+        val row = compose.onNode(hasTestTag("pick") and hasText("Slice 1"))
+        row.assertHasNoClickAction()
+        compose.onNode(hasTestTag("pick") and hasText("Taken by", substring = true)).assertExists()
+        tap("Undo")
+        pickNumber(1)
+        row.assertIsEnabled()
+    }
+
+    @Test
+    fun `factions are rows, one under the other`() {
+        open()
+        tap("Start draft")
+        compose.onNodeWithText("Faction").performClick()
+
+        val rows = compose.onAllNodes(hasTestTag("pick")).fetchSemanticsNodes()
+
+        assertTrue(rows.size >= 9, "${rows.size} rows")
+        assertEquals(1, rows.map { it.positionInRoot.x }.distinct().size)
+        assertEquals(1, rows.map { it.size.width }.distinct().size)
+        assertEquals(rows.size, rows.map { it.positionInRoot.y }.distinct().size)
     }
 
     @Test
     fun `Keleres is picked with one of the free homes, which undo gives back`() {
-        compose.setContent { Shell(app) }
-        compose.openDraft()
-        repeat(21) { compose.onNodeWithContentDescription("plus 1", substring = true).performScrollTo().performClick() }
+        open()
+        repeat(21) { compose.onNodeWithContentDescription("plus 1", substring = true).tapped() }
         tap("Start draft")
-        val xxcha = "The Council Keleres, home of The Xxcha Kingdom"
+        val xxchaRow = hasTestTag("pick") and hasText("The Xxcha Kingdom")
 
-        tap(xxcha)
+        compose.choose("Faction", XXCHA_KELERES)
 
-        compose.onNodeWithText("The Xxcha Kingdom").assertIsNotEnabled()
-        compose.onNodeWithText("The Council Keleres · ", substring = true).assertIsNotEnabled()
-        compose.onNode(hasText(xxcha) and hasClickAction()).assertDoesNotExist()
-        compose.onNodeWithText("Undo").performClick()
-        compose.onNodeWithText(xxcha).assertIsEnabled()
-        compose.onNodeWithText("The Xxcha Kingdom").assertIsEnabled()
+        compose.onNodeWithText("Faction").performClick()
+        compose.onNode(xxchaRow).assertIsNotEnabled()
+        compose.onAllNodes(hasTestTag("pick") and hasText("The Council Keleres", substring = true) and hasClickAction())
+            .assertCountEquals(0)
+        tap("Undo")
+        compose.onNodeWithText("Faction").performClick()
+        compose.onNode(hasTestTag("pick") and hasText(XXCHA_KELERES)).assertIsEnabled()
+        compose.onNode(xxchaRow).assertIsEnabled()
     }
 
     @Test
-    fun `the pool cannot go below six and bans are counted`() {
-        compose.setContent { Shell(app) }
-        compose.openDraft()
-        repeat(3) { compose.onNodeWithContentDescription("minus 1", substring = true).performScrollTo().performClick() }
+    fun `the pool cannot go below six, bans are counted and back closes them`() {
+        open()
+        repeat(3) { compose.onNodeWithContentDescription("minus 1", substring = true).tapped() }
         shows("Offered of 30")
         shows("6")
         compose.onNodeWithContentDescription("minus 1", substring = true).assertIsNotEnabled()
+        shows("None")
 
-        tap("Ban factions (0 banned)")
+        tap("Banned factions")
         tap("The Winnu")
         shows("Offered of 29")
-        shows("Banned: The Winnu")
+        shows("1 banned")
+        compose.onNodeWithText("The Winnu").assertIsSelected()
+
+        systemBack()
+        gone("The Winnu")
+        shows("Start draft")
+    }
+
+    @Test
+    fun `change setup keeps the picks, also when the screen is made again`() {
+        var saved = ""
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { OrreryTheme { GalaxyScreen(CATALOG, onBack = {}, onDraft = { saved = it }) } }
+        tap("Draft")
+        compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Seed") }
+        startWithPicks()
+        val picks = checkNotNull(DraftState.read(saved)).picks
+
+        tap("Change setup")
+        gone("Start draft")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Back to the draft") }
+        gone("Start draft")
+        tap("Back to the draft")
+
+        pickNumber(6)
+        assertEquals(picks, checkNotNull(DraftState.read(saved)).picks)
+    }
+
+    @Test
+    fun `system back from the setup returns to the draft`() {
+        open()
+        startWithPicks()
+        tap("Change setup")
+
+        systemBack()
+
+        pickNumber(6)
+    }
+
+    @Test
+    fun `changed names alone keep the picks`() {
+        open()
+        startWithPicks()
+        tap("Change setup")
+
+        typeNames()
+        gone("Start draft")
+        tap("Back to the draft")
+
+        pickNumber(6)
+        assertEquals(1, pickers())
+    }
+
+    @Test
+    fun `a changed setting and start draft drops the picks, which undo brings back`() {
+        open()
+        startWithPicks()
+        tap("Change setup")
+        typeSeed("8")
+        shows("Back to the draft")
+
+        tap("Start draft")
+        pickNumber(1)
+        tap("Undo new draft")
+
+        pickNumber(6)
+        gone("Undo new draft")
+        // The old deal is back with its picks.
+        tap("Change setup")
+        compose.onNode(hasSetTextAction() and hasText("7")).assertExists()
+        gone("Start draft")
+    }
+
+    @Test
+    fun `the replaced draft is offered only until the first pick`() {
+        open()
+        startWithPicks()
+        tap("Change setup")
+        typeSeed("8")
+        tap("Start draft")
+        shows("Undo new draft")
+
+        compose.pickFirst(1)
+
+        gone("Undo new draft")
+        tap("Undo")
+        pickNumber(1)
+        gone("Undo new draft")
+        compose.onNodeWithText("Undo").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `back to the draft after a changed setting keeps the old deal`() {
+        open()
+        startWithPicks()
+        tap("Change setup")
+        typeSeed("8")
+
+        tap("Back to the draft")
+
+        pickNumber(6)
+        tap("Change setup")
+        compose.onNode(hasSetTextAction() and hasText("7")).assertExists()
     }
 
     @Test
     fun `after the last pick the board and its map string are shown, and undo reopens the draft`() {
-        compose.setContent { Shell(app) }
-        compose.openDraft()
+        open()
         compose.finishDraft()
 
         shows("Draft complete")
@@ -154,25 +355,36 @@ class DraftScreenTest {
         compose.onNodeWithText("Also put beside the map: tile 82a", substring = true).assertExists()
         compose.onNodeWithText("Tiles to take out:", substring = true).assertExists()
 
-        compose.onNodeWithText("Undo").performClick()
-        shows("Pick 18 of 18 · round 3 of 3")
+        tap("Undo")
+        pickNumber(18)
+    }
+
+    @Test
+    fun `back closes an open tile on the finished draft and stays on it`() {
+        open()
+        compose.finishDraft()
+        compose.onNodeWithContentDescription("Centre: tile 112", substring = true).tapped()
+        compose.onNodeWithContentDescription("Close").assertExists()
+
+        systemBack()
+
+        compose.onAllNodesWithContentDescription("Close").assertCountEquals(0)
+        shows("Draft complete")
     }
 
     @Test
     fun `only a finished draft starts a game, and back from setup returns to it`() {
-        compose.setContent { Shell(app) }
-        compose.openDraft()
-        val start = "Start a game with this draft"
-        compose.onNodeWithText(start).assertDoesNotExist()
+        open()
+        gone(START_GAME)
         compose.finishDraft()
 
-        tap(start)
+        tap(START_GAME)
         shows("New game")
         assertNull(app.session.state.value)
-        tap("Back")
+        systemBack()
         shows("Draft complete")
 
-        tap(start)
+        tap(START_GAME)
         compose.onNodeWithText("Start").performClick()
         compose.waitForIdle()
         val setup = checkNotNull(app.session.state.value).game.setup
@@ -181,16 +393,24 @@ class DraftScreenTest {
     }
 
     @Test
-    fun `the draft survives being restored`() {
-        val restoration = StateRestorationTester(compose)
-        restoration.setContent { OrreryTheme { GalaxyScreen(CATALOG, onBack = {}) } }
-        tap("Draft")
-        compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Start draft") }
-        tap("Start draft")
-        tap("Take slice 3")
+    fun `on a phone the acts are in reach, and every screen holds together`() = reachAndAudit()
 
-        restoration.emulateSavedInstanceStateRestore()
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `on a tablet the acts are in reach, and every screen holds together`() = reachAndAudit()
 
-        compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Pick 2 of 18 · round 1 of 3") }
+    /** Nothing is scrolled before an act is looked for. */
+    private fun reachAndAudit() {
+        open()
+        compose.onNodeWithText("Start draft").assertInReach()
+        audit()
+
+        compose.onNodeWithText("Start draft").performClick()
+        audit()
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(Brass)).assertCountEquals(0)
+
+        compose.pickFirst(18)
+        compose.onNodeWithText(START_GAME).assertInReach()
+        audit()
     }
 }

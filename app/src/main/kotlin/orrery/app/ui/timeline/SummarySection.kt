@@ -7,10 +7,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,25 +26,32 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import orrery.app.SessionState
-import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.SeatGlyph
+import orrery.app.ui.design.TextAction
+import orrery.app.ui.design.grouped
+import orrery.app.ui.design.sideMargin
 import orrery.game.Seat
 import orrery.game.log.GameSummary
 import orrery.game.log.PointsFrom
 import orrery.game.log.gameSummary
 import orrery.game.score.Standing
 import orrery.game.score.standings
-import orrery.game.setup.nameOf
+import orrery.game.setup.seat
+
+/** On what is shared, so that a test can read it from the top. */
+internal const val SUMMARY = "summary"
 
 /**
- * The game in numbers: standings, points by round and by source, and where the time went. It does not scroll itself:
- * it is as high as its content, so the caller puts it in something that scrolls, such as a `ScrollingPane`.
- * [onShare] gets a picture of everything below the button that asks for it.
+ * The game in numbers: the winner, standings, points by round and by source, and where the time went. It fills the
+ * height it gets and scrolls in it, above a bar with the act that shares it. [onShare] gets a picture of everything
+ * above that bar, also of what is scrolled out of sight.
  */
 @Composable
 fun SummarySection(session: SessionState, onShare: (Bitmap) -> Unit, modifier: Modifier = Modifier) {
@@ -49,28 +60,48 @@ fun SummarySection(session: SessionState, onShare: (Bitmap) -> Unit, modifier: M
     val standings = session.game.standings().sortedByDescending { it.seat.id == session.game.score.winner }
     val picture = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
-    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
-        QuietButton("Share as image", { scope.launch { onShare(picture.toImageBitmap().asAndroidBitmap()) } })
+    Column(modifier.fillMaxSize()) {
         Column(
             Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .drawWithContent {
-                    picture.record { this@drawWithContent.drawContent() }
-                    drawLayer(picture)
-                }
-                // Inside what is recorded, or the picture would have no ground.
-                .background(MaterialTheme.colorScheme.background)
-                .padding(8.dp),
-            Arrangement.spacedBy(16.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = sideMargin(), vertical = 8.dp),
         ) {
-            Headline(session)
-            Standings(standings)
-            Title("Points by round")
-            RoundChart(summary.rounds, standings.map { it.seat }, session.ruleset.config.vpTarget)
-            Title("Points by source")
-            Sources(session, standings, summary)
-            Title("Time")
-            Times(standings.map { it.seat }, summary)
+            Column(
+                Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .testTag(SUMMARY)
+                    .drawWithContent {
+                        picture.record { this@drawWithContent.drawContent() }
+                        drawLayer(picture)
+                    }
+                    // Inside what is recorded, or the picture would have no ground.
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(8.dp),
+                Arrangement.spacedBy(16.dp),
+            ) {
+                Headline(session)
+                Standings(standings)
+                Title("Points by round")
+                RoundChart(summary.rounds, standings.map { it.seat }, session.ruleset.config.vpTarget)
+                Title("Points by source")
+                Sources(session, standings, summary)
+                Title("Time")
+                Times(standings.map { it.seat }, summary)
+            }
+        }
+        // The frame's top bar takes no act from a screen, so the share stands in a bar of its own.
+        Row(
+            Modifier.padding(horizontal = sideMargin()).widthIn(max = 640.dp).fillMaxWidth().grouped(),
+            Arrangement.End,
+        ) {
+            TextAction(
+                "Share as image",
+                { scope.launch { onShare(picture.toImageBitmap().asAndroidBitmap()) } },
+                icon = OrreryIcons.Share,
+            )
         }
     }
 }
@@ -80,13 +111,16 @@ private fun Title(text: String) = Text(text, style = MaterialTheme.typography.ti
 
 @Composable
 private fun Headline(session: SessionState) {
-    val winner = session.game.score.winner
-    val text = if (winner != null) {
-        "${session.game.nameOf(winner)} wins"
-    } else {
-        "Round ${session.game.round.number}, still playing"
+    val style = MaterialTheme.typography.headlineLarge
+    val winner = session.game.score.winner?.let(session.game::seat)
+    if (winner == null) {
+        Text("Round ${session.game.round.number}, still playing", style = style)
+        return
     }
-    Text(text, style = MaterialTheme.typography.headlineLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        SeatGlyph(winner.color, Modifier.size(28.dp))
+        Text("${winner.name} wins", style = style)
+    }
 }
 
 @Composable

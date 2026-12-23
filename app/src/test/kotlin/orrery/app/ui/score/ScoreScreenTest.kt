@@ -1,6 +1,7 @@
 package orrery.app.ui.score
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +24,7 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.TABLET
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.Window
 import orrery.catalog.ObjectiveId
@@ -109,12 +112,9 @@ class ScoreScreenTest {
         val app = Device().start(play, Screen.Score)
         compose.setContent { Shell(app) }
         compose.onNodeWithContentDescription("Ben 2", substring = true).assertTextContains("Eliminated")
-        // Ben's standing and row under "Adjust by hand".
-        compose.onAllNodesWithText("Eliminated").assertCountEquals(2)
+        // Ben's standing.
+        compose.onAllNodesWithText("Eliminated").assertCountEquals(1)
         compose.onNodeWithContentDescription("Ben has 2").assertExists()
-        compose.onNodeWithContentDescription("Ben plus 1").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Ben minus 1").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Anna plus 1").assertExists()
         compose.onNodeWithContentDescription("Ben: Erect a Monument")
             .assertTextContains("eliminated", substring = true).assertIsNotEnabled()
         compose.onNodeWithContentDescription("Ben: secret objective").assertIsNotEnabled()
@@ -134,16 +134,52 @@ class ScoreScreenTest {
         compose.onNodeWithContentDescription("Ben 1", substring = true).performClick()
         compose.onNodeWithText("Eliminated").assertExists()
         compose.onNodeWithText("Score a secret").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Ben: secrets held or scored plus 1").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Held or scored plus 1").assertDoesNotExist()
         compose.onNodeWithText("Add points").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Move Support for the Throne to Anna").assertExists()
-        compose.onNodeWithContentDescription("Lose point: Support for the Throne").performScrollTo().performClick()
-        compose.onNodeWithText("0 VP").assertExists()
+        compose.onNodeWithText("Adjust by hand").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Ben plus 1").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Ben minus 1").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More: Support for the Throne").performScrollTo().performClick()
+        compose.onNodeWithText("Move to Anna").assertExists()
+        compose.onNodeWithText("Lose point").performClick()
+        compose.onNodeWithText("0 points").assertExists()
 
-        tap("Back")
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithContentDescription("1. Anna 1").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Move Support for the Throne to Cleo").assertExists()
-        compose.onNodeWithContentDescription("Move Support for the Throne to Ben").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Anna plus 1").assertExists()
+        compose.onNodeWithContentDescription("More: Support for the Throne").performScrollTo().performClick()
+        compose.onNodeWithText("Move to Cleo").assertExists()
+        compose.onNodeWithText("Move to Ben").assertDoesNotExist()
+    }
+
+    private fun left(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.left
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `on a tablet the standings and the objectives stand side by side`() {
+        val app = Device().start(game(seats = 3), Screen.Score)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Standings").assertIsDisplayed()
+        compose.onNodeWithText("Public objectives").assertIsDisplayed()
+        val row = compose.onNodeWithContentDescription("1. Anna 0").assertIsDisplayed()
+        assertTrue(row.fetchSemanticsNode().boundsInRoot.right <= left("Public objectives"))
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `on a tablet a ledger opens under its seat and the objectives stay`() {
+        val app = Device().start(game(seats = 3) { act { addPoints(BEN, VpSourceId("sftt")) } }, Screen.Score)
+        compose.setContent { Shell(app) }
+        val row = compose.onNodeWithContentDescription("1. Ben 1")
+        row.performClick().assertIsSelected()
+        compose.onNodeWithText("Points from").assertIsDisplayed()
+        compose.onNodeWithText("Public objectives").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+        compose.onNodeWithContentDescription("2. Anna 0").assertExists()
+        compose.onNodeWithContentDescription("3. Cleo 0").assertExists()
+
+        row.performScrollTo().performClick()
+        compose.onNodeWithText("Points from").assertDoesNotExist()
     }
 
     /** The chips of the public card, in the order they are read. */

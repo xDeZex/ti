@@ -7,8 +7,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -16,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertEquals
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toPath
 import okio.buffer
 import okio.fakefilesystem.FakeFileSystem
@@ -27,11 +29,15 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import orrery.app.AppState
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Picker
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.TABLET
+import orrery.app.assertGrouped
+import orrery.app.assertOneBrass
 import orrery.game.GrantId
 import orrery.game.event.VpGranted
 import orrery.game.log.Act
@@ -52,10 +58,29 @@ class ArchiveScreenTest {
 
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
-    private fun export(title: String) = compose
-        .onNodeWithContentDescription("Export $title", substring = true)
+    private fun menu(title: String) = compose
+        .onNodeWithContentDescription("More: $title", substring = true)
         .performScrollTo()
         .performClick()
+
+    private fun act(title: String, act: String) {
+        menu(title)
+        compose.onNodeWithText(act).performClick()
+    }
+
+    private fun export(title: String) = act(title, "Export")
+
+    /** The archive, without the way to it over Home. */
+    private fun open(app: AppState) {
+        compose.runOnIdle { app.navigator.open(Screen.Archive) }
+    }
+
+    private fun showArchive(app: AppState) {
+        app.navigator.open(Screen.Archive)
+        compose.show(app, picker)
+    }
+
+    private fun says(text: String) = compose.onNodeWithText(text, substring = true)
 
     private fun files(device: Device) = GameFiles(device.fileSystem, "/files/games".toPath())
 
@@ -66,14 +91,14 @@ class ArchiveScreenTest {
         app.save(running)
         app.save(finished)
         device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
-        compose.show(app, picker)
-        tap("Archive")
+        showArchive(app)
 
-        val unreadable = compose.onNodeWithText("Unreadable game").assertIsNotEnabled()
+        val unreadable = compose.onNodeWithText("Unreadable game").assertHasNoClickAction()
+        compose.onNodeWithContentDescription("More: Unreadable game").assertExists()
         val won = compose.onNodeWithText("Finished in round 1, Ben won")
         val open = compose.onNodeWithText("Round 1")
-        compose.onNodeWithText("Ben 10, Anna 0, Cleo 0").assertExists()
-        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").assertExists()
+        says("Ben 10, Anna 0, Cleo 0").assertExists()
+        says("Ben 4, Anna 0, Cleo 0").assertExists()
         compose.onAllNodesWithText("Last played 15 Jan 2027", substring = true).assertCountEquals(2)
         val tops = listOf(unreadable, won, open).map { it.fetchSemanticsNode().positionInRoot.y }
         assertEquals(tops.sorted(), tops)
@@ -81,8 +106,7 @@ class ArchiveScreenTest {
 
     @Test
     fun `without games it says so`() {
-        compose.show(Device().start(), picker)
-        tap("Archive")
+        showArchive(Device().start())
         compose.onNodeWithText("No saved games.").assertIsDisplayed()
     }
 
@@ -90,34 +114,42 @@ class ArchiveScreenTest {
     fun `a game opens from the list`() {
         val app = Device().start()
         app.save(running)
-        compose.show(app, picker)
-        tap("Archive")
-        tap("Ben 4, Anna 0, Cleo 0")
+        showArchive(app)
+        says("Ben 4, Anna 0, Cleo 0").performScrollTo().performClick()
         compose.onNodeWithText("End turn").assertIsDisplayed()
     }
 
-    private fun delete(title: String) = compose
-        .onNodeWithContentDescription("Delete $title", substring = true)
-        .performScrollTo()
-        .performClick()
+    private fun delete(title: String) = act(title, "Delete")
 
     @Test
     fun `a deleted game is named and comes back, also after leaving the screen`() {
         val app = Device().start()
         app.save(running)
         app.save(finished)
-        compose.show(app, picker)
-        tap("Archive")
+        showArchive(app)
         delete("Round 1")
 
-        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").assertDoesNotExist()
-        compose.onNodeWithText("Ben 10, Anna 0, Cleo 0").assertExists()
-        tap("Back")
-        tap("Archive")
+        compose.onNodeWithText("Round 1").assertDoesNotExist()
+        says("Ben 10, Anna 0, Cleo 0").assertExists()
+        compose.onNodeWithContentDescription("Back").performClick()
+        open(app)
         compose.onNodeWithText("Undo: deleted Round 1. Ben 4, Anna 0, Cleo 0").assertIsDisplayed().performClick()
 
-        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").assertExists()
+        compose.onNodeWithText("Round 1").assertExists()
         compose.onNodeWithText("Undo:", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a delete can still be undone after a restart`() {
+        val device = Device()
+        val before = device.start()
+        before.save(running)
+        runBlocking { before.delete(before.savedGames().single().id, Dispatchers.Unconfined) }
+        showArchive(device.start())
+
+        compose.onNodeWithText("Undo: deleted Round 1. Ben 4, Anna 0, Cleo 0").performClick()
+
+        compose.onNodeWithText("Round 1").assertExists()
     }
 
     @Test
@@ -125,8 +157,7 @@ class ArchiveScreenTest {
         val app = Device().start()
         app.save(running)
         app.save(finished)
-        compose.show(app, picker)
-        tap("Archive")
+        showArchive(app)
         compose.onNodeWithText("1 finished, 1 running").assertExists()
         compose.onNodeWithText("Ben: 1 win in 1 game").assertExists()
 
@@ -143,12 +174,8 @@ class ArchiveScreenTest {
         val device = Device()
         device.start().save(finished)
         device.damageOpenGame()
-        compose.show(device.start().also { it.navigator.home() }, picker)
+        showArchive(device.start())
 
-        compose.onNodeWithText("Damaged games").assertExists()
-        compose.onNodeWithText("Finished games").assertDoesNotExist()
-        compose.onNodeWithText("Partly unreadable, round 1").assertExists()
-        tap("Archive")
         compose.onNodeWithText("Partly unreadable, round 1").assertExists()
         compose.onNodeWithText("1 damaged game is not counted.").assertExists()
         compose.onNodeWithText("won", substring = true).assertDoesNotExist()
@@ -161,8 +188,7 @@ class ArchiveScreenTest {
         app.save(running)
         app.save(finished)
         device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
-        compose.show(app, picker)
-        tap("Archive")
+        showArchive(app)
         val document = folder.newFile("games.orrery")
         picker.pick(document)
         tap("Export all games")
@@ -187,7 +213,7 @@ class ArchiveScreenTest {
                 key(shown) { Shell(shown) }
             }
         }
-        tap("Archive")
+        open(app)
         val document = folder.newFile("games.orrery")
         picker.pick(document)
         export("Round 1")
@@ -198,7 +224,7 @@ class ArchiveScreenTest {
 
         compose.onNodeWithText("1 game imported.").assertIsDisplayed()
         compose.onNodeWithText("0 finished, 1 running").assertExists()
-        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").assertExists()
+        says("Ben 4, Anna 0, Cleo 0").assertExists()
         compose.onNodeWithText("Finished", substring = true).assertDoesNotExist()
         val id = files(fresh).ids().single()
         assertEquals(files(old).load(id).log, files(fresh).load(id).log)
@@ -209,8 +235,7 @@ class ArchiveScreenTest {
         val device = Device()
         val app = device.start()
         app.save(running)
-        compose.show(app, picker)
-        tap("Archive")
+        showArchive(app)
         val document = folder.newFile("games.orrery")
         picker.pick(document)
         export("Round 1")
@@ -226,17 +251,60 @@ class ArchiveScreenTest {
 
         compose.onNodeWithText("Replaced with the longer copy.").assertExists()
         compose.onNodeWithText("Longer copy in the file").assertDoesNotExist()
-        compose.onNodeWithText("Ben 4, Anna 1, Cleo 0").assertExists()
+        says("Ben 4, Anna 1, Cleo 0").assertExists()
     }
 
     @Test
     fun `a game that cannot be exported is reported`() {
         val device = Device()
         device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
-        compose.show(device.start(), picker)
-        tap("Archive")
+        showArchive(device.start())
         picker.pick(folder.newFile("games.orrery"))
         export("Unreadable game")
         compose.onNodeWithText("Not exported", substring = true).assertIsDisplayed()
     }
+
+    @Test
+    fun `says nothing of saved games while the files are being read`() {
+        val catalog = Device().start().catalog
+        compose.setContent {
+            ArchiveScreen(null, null, catalog, {}, {}, null, {}, {}, {}, {}, emptyList(), {}, {}, null, {})
+        }
+        compose.onNodeWithText("Import games").assertExists()
+        compose.onNodeWithText("No saved games.").assertDoesNotExist()
+    }
+
+    /** Every part of the screen at once: an offer, a message, games, statistics, the undo and then an open menu. */
+    private fun audit() {
+        val device = Device()
+        val app = device.start()
+        app.save(finished)
+        app.save(running)
+        app.save(running)
+        runBlocking { app.delete(app.savedGames().first().id, Dispatchers.Unconfined) }
+        val id = app.savedGames().first().id
+        val document = folder.newFile("games.orrery")
+        document.sink().buffer().use { app.export(listOf(id), it) }
+        // The game here misses the last tap of the document.
+        val shorter = document.readLines().dropLast(1).joinToString("") { "$it\n" }
+        device.fileSystem.write("/files/games/${id.value}.jsonl".toPath()) { writeUtf8(shorter) }
+        picker.pick(document)
+        showArchive(app)
+        tap("Import games")
+        compose.onNodeWithText("Longer copy in the file").assertExists()
+        compose.onNodeWithText("Undo: deleted", substring = true).assertIsDisplayed()
+
+        compose.assertOneBrass()
+        compose.assertGrouped()
+        menu("Finished")
+        compose.assertOneBrass()
+        compose.assertGrouped()
+    }
+
+    @Test
+    fun `no brass, and nothing to tap on the bare ground`() = audit()
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `no brass and nothing on the bare ground on a tablet either`() = audit()
 }

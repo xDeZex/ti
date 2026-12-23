@@ -1,12 +1,12 @@
 package orrery.app.ui.reference
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -21,10 +22,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,8 +40,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.IconAction
+import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.OrreryIcons
+import orrery.app.ui.design.SearchField
+import orrery.app.ui.design.ToggleChip
+import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
+import orrery.app.ui.design.grouped
 import orrery.app.ui.design.tappable
 import orrery.catalog.Box
 import orrery.catalog.Catalog
@@ -55,7 +60,7 @@ import orrery.catalog.reference.ReferenceIndex
 import orrery.catalog.reference.referenceEntries
 import orrery.catalog.reference.referenceKeys
 
-private val ExpandedWidth = 840.dp
+private val TwoPaneWidth = 840.dp
 private val ListWidth = 420.dp
 private val TextWidth = 640.dp
 
@@ -96,15 +101,8 @@ fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ru
     }
 
     val list: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier, Arrangement.spacedBy(8.dp)) {
-            if (onBack != null) QuietButton("Back", onBack)
-            OutlinedTextField(
-                query,
-                { query = it },
-                Modifier.fillMaxWidth().tappable(),
-                label = { Text("Search") },
-                singleLine = true,
-            )
+        Column(modifier.grouped(), Arrangement.spacedBy(8.dp)) {
+            SearchField("Search", query) { query = it }
             Filters(kinds, kind, { it.label }) { kind = it }
             Filters(boxes, box, { it.label }) { box = it }
             Results(entries == null, results, open?.key, outside, listState) {
@@ -113,11 +111,18 @@ fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ru
             }
         }
     }
+    val close = {
+        openKind = null
+        openId = null
+    }
 
-    Window {
-        BoxWithConstraints(Modifier.safeDrawingPadding()) {
-            if (maxWidth >= ExpandedWidth) {
-                Row(Modifier.padding(32.dp), Arrangement.spacedBy(32.dp)) {
+    // In a game the frame has the window and the top bar, whose arrow leaves; an entry then has a cross of its own.
+    val inGame = onBack == null
+    val body: @Composable () -> Unit = {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val margin = Modifier.padding(horizontal = if (LocalExpanded.current) 24.dp else 16.dp, vertical = 16.dp)
+            if (maxWidth >= TwoPaneWidth) {
+                Row(margin, Arrangement.spacedBy(24.dp)) {
                     list(Modifier.width(ListWidth).fillMaxHeight())
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         if (open == null) {
@@ -128,17 +133,32 @@ fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ru
                     }
                 }
             } else if (open == null) {
-                list(Modifier.fillMaxSize().padding(16.dp))
+                list(margin.widthIn(max = TextWidth).fillMaxSize())
             } else {
-                val close = {
-                    openKind = null
-                    openId = null
-                }
                 BackHandler(onBack = close)
-                Column(Modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                    QuietButton("Back to results", close)
+                Column(margin.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
+                    if (inGame) {
+                        Row(Modifier.widthIn(max = TextWidth).fillMaxWidth().grouped(), Arrangement.End) {
+                            IconAction(OrreryIcons.Close, "Close", close)
+                        }
+                    }
                     Detail(open, open.key in outside)
                 }
+            }
+        }
+    }
+
+    if (onBack == null) {
+        body()
+    } else {
+        Window {
+            Column(Modifier.safeDrawingPadding()) {
+                BoxWithConstraints {
+                    // One arrow: beside the list it leaves, over an entry that fills the screen it closes that.
+                    val covered = maxWidth < TwoPaneWidth && open != null
+                    TopBar("Reference", if (covered) close else onBack)
+                }
+                body()
             }
         }
     }
@@ -152,12 +172,10 @@ private fun <T : Any> Filters(options: List<T>, chosen: T?, label: (T) -> String
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).horizontalScroll(scroll), Arrangement.spacedBy(8.dp)) {
             options.forEach { option ->
-                FilterChip(
-                    selected = option == chosen,
-                    onClick = { onChoose(option.takeIf { it != chosen }) },
-                    label = { Text(label(option)) },
-                    modifier = Modifier.tappable(),
-                )
+                // A chip shares out the width it is given, and a row that scrolls gives none.
+                Column(Modifier.width(IntrinsicSize.Max)) {
+                    ToggleChip(label(option), option == chosen) { onChoose(option.takeIf { it != chosen }) }
+                }
             }
         }
         MoreFilters(scroll)
@@ -196,20 +214,17 @@ private fun Results(
 
         else -> LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(results, key = { "${it.kind}/${it.id}" }) { entry ->
-                val colors = MaterialTheme.colorScheme
-                Surface(
-                    onClick = { onOpen(entry) },
-                    Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.small,
-                    color = colors.surfaceContainer,
-                    border = if (entry.key == open) BorderStroke(2.dp, colors.outline) else null,
-                ) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Text(entry.title, style = MaterialTheme.typography.titleMedium)
-                        Text(entry.subtitle, style = MaterialTheme.typography.bodyMedium)
-                        if (entry.key in outside) NotInThisGame()
-                    }
-                }
+                ListRow(
+                    entry.title,
+                    { onOpen(entry) },
+                    support = entry.subtitle,
+                    trailing = if (entry.key in outside) {
+                        { NotInThisGame() }
+                    } else {
+                        null
+                    },
+                    selected = entry.key == open,
+                )
             }
         }
     }
@@ -219,7 +234,7 @@ private fun Results(
 private fun Detail(entry: Entry, outside: Boolean) {
     // Keyed, so the next entry starts at its top.
     val scroll = remember(entry.key) { ScrollState(0) }
-    Column(Modifier.verticalScroll(scroll).width(TextWidth), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.verticalScroll(scroll).widthIn(max = TextWidth).fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         Text(entry.title, style = MaterialTheme.typography.headlineLarge)
         Text(entry.subtitle, style = MaterialTheme.typography.titleMedium)
         Text(entry.box.label, style = MaterialTheme.typography.bodyMedium)

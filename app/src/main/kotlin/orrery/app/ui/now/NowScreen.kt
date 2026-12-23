@@ -2,6 +2,9 @@ package orrery.app.ui.now
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.LocalExpanded
@@ -24,7 +27,8 @@ import orrery.game.setup.factionName
 import orrery.game.setup.seat
 
 /**
- * The act of this moment, or the winner once the game is over. [agenda] is the agenda phase's panel, [scoring] what the
+ * The act of this moment, or the winner once the game is over. [agenda] is the agenda phase's panel; it is given the
+ * seat whose ballot lies open in a sheet, which the votes in the side pane set too. [scoring] what the
  * status phase scores with and [reveal] its search for the next card; [onScore] opens the score for a strategy card
  * that brings points. [onPlayer] opens a seat's sheet. [onSummary] leads on from a game that is over; where there is
  * nowhere to go, as in the table view, it is null. An expanded window has a quiet pane beside it unless [side] is false.
@@ -33,7 +37,7 @@ import orrery.game.setup.seat
 fun NowScreen(
     state: GameState,
     onAct: (Command) -> Unit,
-    agenda: @Composable () -> Unit,
+    agenda: @Composable (balloting: MutableState<SeatId?>) -> Unit,
     scoring: @Composable () -> Unit = {},
     reveal: @Composable (onPick: (Objective) -> Unit, onClose: () -> Unit) -> Unit = { _, _ -> },
     onScore: () -> Unit = {},
@@ -43,6 +47,8 @@ fun NowScreen(
 ) {
     val beside = side && LocalExpanded.current
     val busy = rememberHandover(state.moment()).moving
+    // A vote that is cast or changed closes the sheet.
+    val balloting = remember(state.agenda.open) { mutableStateOf<SeatId?>(null) }
     val main = @Composable {
         val winner = state.score.winner?.let(state::seat)
         if (winner != null) {
@@ -52,11 +58,11 @@ fun NowScreen(
                 Phase.Strategy -> StrategyPanel(state, onAct, onPlayer, beside, busy)
                 Phase.Action -> ActionPanel(state, onAct, onScore, onPlayer, beside, busy)
                 Phase.Status -> StatusPanel(state, onAct, scoring, reveal, beside, busy)
-                Phase.Agenda -> agenda()
+                Phase.Agenda -> agenda(balloting)
             }
         }
     }
-    if (side) TwoPanes(side = { SidePane(state, onPlayer) }, main = main) else main()
+    if (side) TwoPanes(side = { SidePane(state, onPlayer) { balloting.value = it } }, main = main) else main()
 }
 
 /**
@@ -73,12 +79,12 @@ private fun GameState.moment(): List<Any?> = listOf(
     stepsToDo().firstOrNull()?.coerceAtMost(StatusStep.DrawActionCards),
 )
 
-/** To look at only; what is tapped next is always in the main pane. */
+/** To look at, and to put a cast vote right; what is tapped next is always in the main pane. */
 @Composable
-private fun SidePane(state: GameState, onPlayer: ((SeatId) -> Unit)?) = when {
+private fun SidePane(state: GameState, onPlayer: ((SeatId) -> Unit)?, onChangeVote: (SeatId) -> Unit) = when {
     state.isOver() -> SeatOrder(state, onPlayer)
     state.round.phase == Phase.Status -> StatusSteps(state)
-    state.round.phase == Phase.Agenda -> AgendaSide(state)
+    state.round.phase == Phase.Agenda -> AgendaSide(state, onChangeVote)
     else -> SeatOrder(state, onPlayer)
 }
 

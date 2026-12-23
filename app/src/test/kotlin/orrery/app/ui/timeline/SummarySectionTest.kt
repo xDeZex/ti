@@ -4,12 +4,16 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -22,7 +26,6 @@ import orrery.app.SessionState
 import orrery.app.StillTheme
 import orrery.app.golden
 import orrery.app.shoot
-import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.Window
 import orrery.testkit.game
 
@@ -39,7 +42,7 @@ class SummarySectionTest {
 
     private fun show(session: SessionState) = compose.setContent {
         view = LocalView.current
-        StillTheme { Window { ScrollingPane { SummarySection(session, onShare = { shared = it }) } } }
+        StillTheme { Window { SummarySection(session, onShare = { shared = it }) } }
     }
 
     /** Robolectric draws no frame on its own, and the picture to share is recorded as it is drawn. */
@@ -64,6 +67,17 @@ class SummarySectionTest {
     }
 
     @Test
+    fun `the winner is the first text of the summary`() {
+        show(summaryGame().session())
+
+        fun texts(node: SemanticsNode): List<String> =
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + node.children.flatMap(::texts)
+        val summary = compose.onNodeWithTag(SUMMARY, useUnmergedTree = true).fetchSemanticsNode()
+
+        assertEquals("Ben wins", texts(summary).first())
+    }
+
+    @Test
     fun `shows the time each seat and phase took`() {
         val play = game(seats = 3) {
             now += 89_000
@@ -80,7 +94,7 @@ class SummarySectionTest {
         show(summaryGame().session())
         drawFrame()
         compose.shoot("summary-share-page")
-        compose.onNodeWithText("Share as image").performScrollTo().performClick()
+        compose.onNodeWithText("Share as image").performClick()
         compose.waitUntil { shared != null }
         assertTrue(shared!!.height > shared!!.width)
         shared!!.captureRoboImage(golden("summary-shared"))

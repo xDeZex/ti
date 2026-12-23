@@ -1,10 +1,13 @@
 package orrery.app.ui.galaxy
 
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,10 +75,32 @@ class GalaxyShots {
     fun phoneDraftSlices() {
         compose.setContent { Shell(app) }
         compose.openDraft()
-        compose.onNodeWithText("Ban factions (0 banned)").performScrollTo().performClick()
+        compose.onNodeWithText("Banned factions").performScrollTo().performClick()
         compose.onNodeWithText("The Winnu").performScrollTo().performClick()
-        compose.onNodeWithText("Start draft").performScrollTo()
+        compose.onNodeWithText("Slice 1").performScrollTo()
         compose.shoot("draft-setup-slices-phone")
+    }
+
+    /** The setup over a started draft with a changed seed: both ways on are in the dock. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneChangeSetup() {
+        compose.setContent { Shell(app) }
+        compose.openDraft()
+        compose.onNodeWithText("Start draft").performClick()
+        compose.pickFirst(5)
+        compose.onNodeWithText("Change setup").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText("Seed")).performScrollTo().performTextReplacement("8")
+        compose.shoot("draft-change-setup-phone")
+    }
+
+    /** Rows somebody has already taken, with who did. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneTaken() {
+        startWithPicks()
+        compose.onNodeWithText("Position").performClick()
+        compose.shoot("draft-taken-phone")
     }
 
     private fun shootDraft(name: String) {
@@ -93,13 +118,18 @@ class GalaxyShots {
     fun tabletMidDraft() = shootMidDraft("draft-picks-tablet")
 
     private fun shootMidDraft(name: String) {
+        startWithPicks()
+        compose.shoot(name)
+    }
+
+    private fun startWithPicks() {
         compose.setContent { Shell(app) }
         compose.openDraft()
-        compose.onNodeWithText("Start draft").performScrollTo().performClick()
-        listOf("1 · Speaker", "3", "Take slice 2", "4").forEach {
-            compose.onNodeWithText(it).performScrollTo().performClick()
-        }
-        compose.shoot(name)
+        compose.onNodeWithText("Start draft").performClick()
+        compose.choose("Position", "1 · Speaker")
+        compose.choose("Position", "3")
+        compose.choose("Slice", "Slice 2")
+        compose.choose("Position", "4")
     }
 
     @Test

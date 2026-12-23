@@ -16,6 +16,7 @@ import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
+import orrery.app.openSeat
 import orrery.app.shoot
 import orrery.catalog.FactionId
 import orrery.game.setup.setFaction
@@ -41,6 +42,8 @@ class SeatsShots {
         val app = Device().start(play, Screen.Seats)
         compose.setContent { Shell(app) }
         compose.shoot("seats-$device")
+        compose.openSeat(1, "Anna")
+        compose.shoot("seats-open-seat-$device")
         compose.onNodeWithContentDescription("Setup checklist of player 1").performScrollTo().performClick()
         compose.shoot("seats-checklist-$device", compose.onNode(isDialog()))
     }

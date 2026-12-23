@@ -1,14 +1,21 @@
 package orrery.app.ui.about
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import orrery.app.ui.design.Page
+import orrery.app.ui.design.ActionPane
+import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
-import orrery.app.ui.design.QuietButton
+import orrery.app.ui.design.Section
+import orrery.app.ui.design.TopBar
+import orrery.app.ui.design.Window
 import orrery.app.update.UpdateState
 
 private const val LEGAL_NOTICE =
@@ -23,60 +30,90 @@ fun AboutScreen(
     onCheck: () -> Unit,
     onUpdate: () -> Unit,
     onBack: () -> Unit,
-) {
-    Page {
-        QuietButton("Back", onBack)
-        Text(appName, style = MaterialTheme.typography.displayMedium)
-        Text("unofficial table companion", style = MaterialTheme.typography.titleMedium)
-        Text("Version $versionName", style = MaterialTheme.typography.bodyLarge)
-        Paragraph(LEGAL_NOTICE)
-        Update(update, onCheck, onUpdate)
+) = Window {
+    Column(Modifier.safeDrawingPadding()) {
+        TopBar("About", onBack)
+        val act = nextAct(update, onCheck, onUpdate)
+        Box(Modifier.weight(1f)) {
+            ActionPane(
+                dock = if (act != null) ({ Acts(null) { PrimaryButton(act.first, act.second) } }) else null,
+            ) {
+                val column = Modifier.widthIn(max = 640.dp)
+                Section(appName, column) {
+                    Padded {
+                        Text("unofficial table companion", style = MaterialTheme.typography.titleMedium)
+                        Paragraph("Version $versionName")
+                        Paragraph(LEGAL_NOTICE)
+                    }
+                }
+                Section("Updates", column) { Update(update, onCheck) }
+            }
+        }
     }
 }
 
-/** The smoke script in CI finds these texts word for word. */
-@Composable
-private fun Update(state: UpdateState, onCheck: () -> Unit, onUpdate: () -> Unit) {
+/** What the brass button does now; null while there is nothing to do. The smoke script in CI taps these labels. */
+private fun nextAct(state: UpdateState, onCheck: () -> Unit, onUpdate: () -> Unit): Pair<String, () -> Unit>? =
     when (state) {
-        UpdateState.Idle -> QuietButton("Check for updates", onCheck)
+        is UpdateState.Available -> "Update to ${state.release.versionName}" to onUpdate
 
-        UpdateState.Checking -> Paragraph("Checking")
+        is UpdateState.ReadyToInstall -> "Install ${state.release.versionName}" to onUpdate
+
+        is UpdateState.Failed -> "Try again" to if (state.release == null) onCheck else onUpdate
+
+        UpdateState.Idle,
+        UpdateState.Checking,
+        UpdateState.UpToDate,
+        is UpdateState.Downloading,
+        is UpdateState.Installing,
+        -> null
+    }
+
+/** How the update stands. The smoke script in CI finds these texts word for word. */
+@Composable
+private fun Update(state: UpdateState, onCheck: () -> Unit) {
+    when (state) {
+        UpdateState.Idle -> CheckRow(onCheck)
+
+        UpdateState.Checking -> Padded { Paragraph("Checking") }
 
         UpdateState.UpToDate -> {
-            Paragraph("Up to date")
-            QuietButton("Check for updates", onCheck)
+            Padded { Paragraph("Up to date") }
+            CheckRow(onCheck)
         }
 
         is UpdateState.Available -> {
-            PrimaryButton("Update to ${state.release.versionName}", onUpdate)
-            QuietButton("Check for updates", onCheck)
-            if (state.release.notes.isNotBlank()) Paragraph(state.release.notes)
+            if (state.release.notes.isNotBlank()) Padded { Paragraph(state.release.notes) }
+            CheckRow(onCheck)
         }
 
-        is UpdateState.Downloading -> Paragraph("Downloading ${state.percent} %")
+        is UpdateState.Downloading -> Padded { Paragraph("Downloading ${state.percent} %") }
 
         is UpdateState.ReadyToInstall -> {
-            Paragraph("Ready to install")
-            PrimaryButton("Install ${state.release.versionName}", onUpdate)
-            QuietButton("Check for updates", onCheck)
-            Paragraph("The app closes to install it.")
+            Padded {
+                Paragraph("Ready to install")
+                Paragraph("The app closes to install it.")
+            }
+            CheckRow(onCheck)
         }
 
-        is UpdateState.Installing -> {
+        is UpdateState.Installing -> Padded {
             Paragraph("Installing")
             Paragraph("The app closes when this is done. Open it again to use the new version.")
         }
 
         is UpdateState.Failed -> {
-            Paragraph(state.reason)
-            PrimaryButton("Try again", if (state.release == null) onCheck else onUpdate)
+            Padded { Paragraph(state.reason) }
             // The release on offer may be the broken one, and a newer one out.
-            if (state.release != null) QuietButton("Check for updates", onCheck)
+            if (state.release != null) CheckRow(onCheck)
         }
     }
 }
 
 @Composable
+private fun CheckRow(onCheck: () -> Unit) = ListRow("Check for updates", onCheck)
+
+@Composable
 private fun Paragraph(text: String) {
-    Text(text, Modifier.widthIn(max = 640.dp), style = MaterialTheme.typography.bodyLarge)
+    Text(text, style = MaterialTheme.typography.bodyLarge)
 }
