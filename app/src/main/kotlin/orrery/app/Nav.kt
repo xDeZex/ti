@@ -73,6 +73,12 @@ fun OrreryApp(
     var draftFirst by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = navigator.canGoBack, onBack = navigator::back)
 
+    fun openGalaxy(onDraft: Boolean) {
+        galaxy.removeState("galaxy")
+        draftFirst = onDraft
+        navigator.open(Screen.Galaxy)
+    }
+
     // Android closes the app when it has installed the update, so no game can be opened until then.
     when (val screen = if (update is UpdateState.Installing) Screen.About else navigator.current) {
         Screen.Home -> {
@@ -90,11 +96,7 @@ fun OrreryApp(
                 },
                 onOpen = app::openGame,
                 onArchive = { navigator.open(Screen.Archive) },
-                onGalaxy = {
-                    galaxy.removeState("galaxy")
-                    draftFirst = false
-                    navigator.open(Screen.Galaxy)
-                },
+                onGalaxy = { openGalaxy(onDraft = false) },
                 onCombat = { navigator.open(Screen.Battle) },
                 onReference = { navigator.open(Screen.Library) },
                 onAbout = { navigator.open(Screen.About) },
@@ -123,9 +125,7 @@ fun OrreryApp(
             lastConfig = app.lastConfig,
             onDraftFirst = {
                 drafted = null
-                galaxy.removeState("galaxy")
-                draftFirst = true
-                navigator.open(Screen.Galaxy)
+                openGalaxy(onDraft = true)
             },
         )
 
@@ -182,12 +182,10 @@ private fun InGame(
                 onLook = app::chooseTable,
                 onBack = navigator::back,
                 panel = {
-                    NowScreen(
-                        state = session.game,
+                    Now(
+                        game = session.game,
                         onAct = act,
-                        agenda = { AgendaPanel(session.game, act, app.session::perform, it, side = false) },
-                        scoring = { Scoring(session.game, act) },
-                        reveal = { onPick, onClose -> RevealPicker(session.game, onPick, onClose) },
+                        onAnyway = app.session::perform,
                         onScore = { navigator.open(Screen.Score) },
                         side = false,
                     )
@@ -206,10 +204,28 @@ private fun AppState.leadingToTheWinner(act: (Command) -> Unit): (Command) -> Un
     if (before == false && session.state.value?.game?.isOver() == true) navigator.switchTo(Screen.Now)
 }
 
-/** The scoring of the status step: the board of the score screen, with its players in initiative order. */
+/** Now with what the other features put into it. [onAnyway] acts past any advice; for the rest see [NowScreen]. */
 @Composable
-private fun Scoring(game: GameState, act: (Command) -> Unit) =
-    ObjectiveBoard(game, act, order = game.seatsInOrder(), scoringOnly = true)
+private fun Now(
+    game: GameState,
+    onAct: (Command) -> Unit,
+    onAnyway: (Command) -> Unit,
+    onScore: () -> Unit,
+    onPlayer: ((SeatId) -> Unit)? = null,
+    onSummary: (() -> Unit)? = null,
+    side: Boolean = true,
+) = NowScreen(
+    state = game,
+    onAct = onAct,
+    agenda = { AgendaPanel(game, onAct, onAnyway, it, side) },
+    // The board of the score screen, with its players in initiative order.
+    scoring = { ObjectiveBoard(game, onAct, order = game.seatsInOrder(), scoringOnly = true) },
+    reveal = { onPick, onClose -> RevealPicker(game, onPick, onClose) },
+    onScore = onScore,
+    onPlayer = onPlayer,
+    onSummary = onSummary,
+    side = side,
+)
 
 /** Every screen of a game but the table view. */
 @Composable
@@ -246,12 +262,10 @@ private fun Framed(
     ) {
         key(tops) {
             when (screen) {
-                Screen.Now -> NowScreen(
-                    state = game,
+                Screen.Now -> Now(
+                    game = game,
                     onAct = act,
-                    agenda = { AgendaPanel(game, act, app.session::perform, it) },
-                    scoring = { Scoring(game, act) },
-                    reveal = { onPick, onClose -> RevealPicker(game, onPick, onClose) },
+                    onAnyway = app.session::perform,
                     onScore = { navigator.switchTo(Screen.Score) },
                     onPlayer = {
                         asked = it
