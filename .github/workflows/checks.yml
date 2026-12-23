@@ -17,7 +17,7 @@ jobs:
         with:
           job: tests
       # A picture that differs from its golden fails its test, and is then written over the golden for the upload below.
-      - name: Tests, screenshots
+      - name: Tests, screenshots # goldens.sh asks for this step by its name
         id: tests
         run: >-
           ./gradlew test testDebugUnitTest --continue

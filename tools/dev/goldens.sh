@@ -15,6 +15,14 @@ run=$(gh run list --workflow ci.yml --branch "$branch" --limit 1 --json database
 [ -n "$run" ] || { echo "goldens: no CI run for $branch" >&2; exit 1; }
 read -r id status sha <<<"$run"
 [ "$status" = completed ] || { echo "goldens: run $id is still $status" >&2; exit 1; }
+# Red is fine, since a changed picture fails its test. But a run cancelled halfway uploads its pictures too, mixed with old
+# ones, and so does one that never came to the tests.
+tests=$(gh run view "$id" --json jobs \
+    --jq '[.jobs[].steps[]? | select(.name == "Tests, screenshots") | .conclusion] | first // ""')
+[[ $tests == success || $tests == failure ]] || {
+    echo "goldens: the tests of run $id did not run to their end (${tests:-not found}); run it again" >&2
+    exit 1
+}
 [ "$sha" = "$(git rev-parse HEAD)" ] || echo "goldens: note: the pictures are of $sha, not of this commit" >&2
 
 tmp=$(mktemp -d)
