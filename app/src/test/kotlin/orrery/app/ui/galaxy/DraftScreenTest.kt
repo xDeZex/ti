@@ -1,6 +1,10 @@
 package orrery.app.ui.galaxy
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -13,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import okio.Path.Companion.toPath
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,6 +52,42 @@ class DraftScreenTest {
         }
         tap("Start draft")
         compose.onNode(hasText("Name", substring = true) and hasText("'s turn", substring = true)).assertExists()
+    }
+
+    @Test
+    fun `the draft is there after leaving the screen and after a restart`() {
+        val device = Device()
+        var app by mutableStateOf(device.start())
+        compose.setContent { key(app) { Shell(app) } }
+        compose.openDraft()
+        tap("Start draft")
+        tap("Take slice 3")
+
+        fun resume() {
+            compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Draft") }
+            compose.onNodeWithText("Draft").performClick()
+            compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Pick 2 of 18 · round 1 of 3") }
+        }
+        // Back to the map, then home.
+        tap("Back")
+        tap("Back")
+        tap("Galaxy")
+        resume()
+
+        compose.waitForIdle()
+        app = device.start()
+        compose.waitForIdle()
+        resume()
+    }
+
+    @Test
+    fun `a draft that cannot be read gives a new one`() {
+        val device = Device()
+        device.fileSystem.createDirectories("/files".toPath())
+        device.fileSystem.write("/files/settings.json".toPath()) { writeUtf8("{\"galaxyDraft\":\"{nonsense\"}") }
+        compose.setContent { Shell(device.start()) }
+        compose.openDraft()
+        shows("Start draft")
     }
 
     @Test

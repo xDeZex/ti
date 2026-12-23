@@ -67,6 +67,10 @@ class AppState(
     var setupDraft: String? = null
         private set
 
+    /** The galaxy draft, as the galaxy screen wrote it down; null before the first. */
+    var galaxyDraft: String? = null
+        private set
+
     init {
         val last = settings.read()
         theme = last.theme
@@ -81,6 +85,7 @@ class AppState(
         val resumed = !afterCrash && last.lastGame?.let(::open) == true
         val screens = last.lastScreens?.takeUnless { afterCrash }?.let(Navigator::read) ?: listOf(Screen.Home)
         setupDraft = last.setupDraft
+        galaxyDraft = last.galaxyDraft
         navigator = Navigator(
             start = if (resumed) screens else screens.filter { it !is Screen.InGame },
             onChange = ::remember,
@@ -100,6 +105,11 @@ class AppState(
     fun keepSetupDraft(draft: String?) {
         setupDraft = draft
         settings.update { it.copy(setupDraft = draft) }
+    }
+
+    fun keepGalaxyDraft(draft: String) {
+        galaxyDraft = draft
+        settings.update { it.copy(galaxyDraft = draft) }
     }
 
     /** Null when the game has started, else what went wrong, in words; then nothing has changed. */

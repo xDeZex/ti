@@ -48,15 +48,16 @@ import orrery.galaxy.pullList
 /** Far more than a map string needs; much longer text would not fit in the saved state. */
 private const val MAP_STRING_LIMIT = 2000
 
+/** [saved] is what [onDraft] was given last, so that the draft is there again. */
 @Composable
-fun GalaxyScreen(catalog: Catalog, onBack: () -> Unit) {
+fun GalaxyScreen(catalog: Catalog, onBack: () -> Unit, saved: String? = null, onDraft: (String) -> Unit = {}) {
     val atlas = remember(catalog) { Atlas(catalog) }
     var drafting by rememberSaveable { mutableStateOf(false) }
     // Keeps each of the two while the other is in front of it.
     val kept = rememberSaveableStateHolder()
     if (drafting) {
         BackHandler { drafting = false }
-        kept.SaveableStateProvider("draft") { DraftScreen(atlas, onBack = { drafting = false }) }
+        kept.SaveableStateProvider("draft") { DraftScreen(atlas, saved, onDraft, onBack = { drafting = false }) }
     } else {
         kept.SaveableStateProvider("map") { MapScreen(atlas, onBack, onDraft = { drafting = true }) }
     }

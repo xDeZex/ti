@@ -113,7 +113,12 @@ fun OrreryApp(
             )
         }
 
-        Screen.Galaxy -> GalaxyScreen(app.catalog, onBack = navigator::back)
+        Screen.Galaxy -> GalaxyScreen(
+            catalog = app.catalog,
+            onBack = navigator::back,
+            saved = app.galaxyDraft,
+            onDraft = app::keepGalaxyDraft,
+        )
 
         Screen.Battle -> CombatScreen(app.catalog, matchup, { matchup = it }, onBack = navigator::back)
 

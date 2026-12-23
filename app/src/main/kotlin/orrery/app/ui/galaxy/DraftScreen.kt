@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -46,21 +47,37 @@ internal data class DraftState(
     val settings: DraftSettings,
     val picks: List<Pick> = emptyList(),
     val started: Boolean = false,
-)
+) {
+    fun write(): String = json.encodeToString(this)
 
-private val DraftStateSaver = Saver<DraftState, String>(
-    save = { Json.encodeToString(it) },
-    restore = { Json.decodeFromString(it) },
-)
+    companion object {
+        val Saver = Saver<DraftState, String>({ it.write() }, { json.decodeFromString(it) })
+
+        // What a newer app wrote is read as far as it goes.
+        private val json = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        }
+
+        /** What [write] wrote; null when there is nothing or it cannot be read. A pick that no longer fits is not made. */
+        fun read(text: String?): DraftState? = try {
+            text?.let { json.decodeFromString<DraftState>(it) }
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+}
 
 internal fun newSeed(): Long = Random.nextLong(1, 1_000_000)
 
 /** A draft for six players on one device. */
 @Composable
-internal fun DraftScreen(atlas: Atlas, onBack: () -> Unit) {
-    var state by rememberSaveable(stateSaver = DraftStateSaver) {
-        mutableStateOf(DraftState(DraftSettings(newSeed())))
+internal fun DraftScreen(atlas: Atlas, saved: String?, onDraft: (String) -> Unit, onBack: () -> Unit) {
+    var state by rememberSaveable(stateSaver = DraftState.Saver) {
+        mutableStateOf(DraftState.read(saved) ?: DraftState(DraftSettings(newSeed())))
     }
+    // Kept as it goes, so that neither leaving nor a killed process loses it.
+    LaunchedEffect(state) { onDraft(state.write()) }
     val dealt = remember(state.settings) { atlas.draft(state.settings) }
     val draft = remember(dealt, state.picks) { state.picks.fold(dealt) { draft, pick -> draft?.pick(pick) } }
 
