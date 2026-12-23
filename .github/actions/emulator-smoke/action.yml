@@ -34,7 +34,6 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.token }}
         SMOKE_OUT: ${{ runner.temp }}/smoke
-        PLAY_OUT: ${{ runner.temp }}/smoke
       with:
         api-level: 36
         target: ${{ inputs.image }}

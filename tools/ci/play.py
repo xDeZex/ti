@@ -4,7 +4,7 @@
 play.py APK
 
 Every step stands alone: one that fails is reported with a picture and the next goes on from a known screen, so one run
-shows all that is wrong. Needs adb with one device. $PLAY_OUT (default build/play) gets NN-name.png with the texts on
+shows all that is wrong. Needs adb with one device. $SMOKE_OUT (default build/play) gets NN-name.png with the texts on
 screen beside it in NN-name.txt, report.md and logcat.txt. Exit 1 when a step failed or the app
 crashed.
 """
@@ -20,7 +20,7 @@ from pathlib import Path
 
 PACKAGE = "io.github.xdezex.orrery"
 ACTIVITY = f"{PACKAGE}/orrery.app.MainActivity"
-OUT = Path(os.environ.get("PLAY_OUT", "build/play"))
+OUT = Path(os.environ.get("SMOKE_OUT", "build/play"))
 
 PLAYERS = ["Alexandra", "Ben", "Christopher", "Dana", "Elisabeth", "Finn"]
 FACTIONS = [
@@ -60,7 +60,6 @@ class Node:
         self.kind = element.get("class") or ""
         self.box = tuple(map(int, re.findall(r"-?\d+", element.get("bounds") or "[0,0][0,0]")))
         self.clickable = element.get("clickable") == "true"
-        self.enabled = element.get("enabled") == "true"
         self.scrollable = element.get("scrollable") == "true"
         # The boxes of the panes that scroll and hold it, the innermost last.
         self.panes = []

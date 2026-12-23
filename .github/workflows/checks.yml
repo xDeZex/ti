@@ -20,7 +20,7 @@ jobs:
       - name: Tests, screenshots # goldens.sh asks for this step by its name
         id: tests
         run: >-
-          ./gradlew test testDebugUnitTest --continue
+          ./gradlew test --continue
           -Proborazzi.test.verify=true -Proborazzi.test.record=true
       - name: Goldens without a test
         if: always() && steps.tests.outcome != 'skipped'
