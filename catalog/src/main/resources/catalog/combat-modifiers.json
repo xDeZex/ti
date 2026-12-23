@@ -1,0 +1,4004 @@
+{
+ "_meta": {
+  "sources": [
+   "AsyncTI4 data (abilities, technologies, leaders, action_cards, promissory_notes, relics, agendas, breakthroughs, galactic_events, genericcards, combat_modifiers), official sources only: https://github.com/AsyncTI4/TI4_map_generator_bot",
+   "FFG Living Rules Reference 2.0 (errata and FAQ): https://images-cdn.fantasyflightgames.com/filer_public/51/55/51552c7f-c05c-445b-84bf-4b073456d008/ti10_pok_living_rules_reference_20_web.pdf",
+   "FFG Thunder's Edge rulebook: https://images-cdn.fantasyflightgames.com/filer_public/ca/e7/cae7706f-cdb5-4ee1-a20c-7f76a13d135c/te_rulebook_web.pdf",
+   "Community FAQ (unofficial, PoK era): https://docs.google.com/document/d/1_93kw7KkzvAXoQAxRioxo7iAt-Ar6BMIxdNf4Lv25rI",
+   "Behaviour cross-check: https://github.com/pgsandstrom/ti4calc"
+  ],
+  "confidence": "medium-high: effects are summarised from AsyncTI4 card data, not checked card by card against FFG PDFs; timing windows are our own classification",
+  "notes": [
+   "summaries are paraphrases.",
+   "inCombatCalculator false = affects setup, movement or effects outside a combat; keep for reference.",
+   "Unit ability rolls (afb, spaceCannon, bombardment) are never affected by combat-roll effects.",
+   "Ids mostly follow AsyncTI4; grouped copies (mb, sh, mjets, dh, s_retreat, piratecontract) and a few synthetic ids (winnu_commit_note, naaz_mech_flip, inf2, minister_of_war_etc, iihq, planesplitter, parasite) are ours.",
+   "owner is who holds the effect; transferable items (promissory notes, commanders via Alliance / Mahact Imperia, Nekro copies, relics) can be used by others, so the app must not hard-bind them to a faction.",
+   "Twilight's Fall and homebrew excluded."
+  ]
+ },
+ "items": [
+  {
+   "id": "fragile",
+   "name": "Fragile",
+   "kind": "faction_ability",
+   "owner": "jolnar",
+   "expansion": "base",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": -1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self"
+    }
+   ],
+   "cost": null,
+   "summary": "-1 to all own combat rolls (not unit ability rolls).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "unrelenting",
+   "name": "Unrelenting",
+   "kind": "faction_ability",
+   "owner": "sardakk",
+   "expansion": "base",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self"
+    }
+   ],
+   "cost": null,
+   "summary": "+1 to all own combat rolls.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "ambush",
+   "name": "Ambush",
+   "kind": "faction_ability",
+   "owner": "mentak",
+   "expansion": "base",
+   "scope": "space",
+   "window": "startOfSpaceCombat",
+   "effects": [
+    {
+     "op": "rollForHits",
+     "units": [
+      "cruiser",
+      "destroyer"
+     ],
+     "maxUnits": 2,
+     "hitsOn": "unitCombatValue",
+     "dice": 1,
+     "assignedBy": "opponent"
+    }
+   ],
+   "cost": null,
+   "summary": "Up to 2 cruisers/destroyers each roll one die against their combat value; each hit is assigned by the opponent to one of their ships.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "devotion",
+   "name": "Devotion",
+   "kind": "faction_ability",
+   "owner": "yin",
+   "expansion": "base",
+   "scope": "space",
+   "window": "endOfSpaceRound",
+   "effects": [
+    {
+     "op": "sacrificeForHit",
+     "units": [
+      "cruiser",
+      "destroyer"
+     ],
+     "hits": 1,
+     "assignedBy": "owner"
+    }
+   ],
+   "cost": null,
+   "summary": "After each space combat round, may destroy an own cruiser or destroyer to produce a hit that the Yin player assigns (LRR errata text).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "indoctrination",
+   "name": "Indoctrination",
+   "kind": "faction_ability",
+   "owner": "yin",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "startOfGroundCombat",
+   "effects": [
+    {
+     "op": "replaceUnit",
+     "target": "opponent",
+     "unit": "infantry",
+     "with_": "own infantry (mech with Moyin's Ashes)"
+    }
+   ],
+   "cost": "2 influence",
+   "summary": "Pay 2 influence to swap one participating enemy infantry for an own one.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "harrow",
+   "name": "Harrow",
+   "kind": "faction_ability",
+   "owner": "l1z1x",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "endOfGroundRound",
+   "effects": [
+    {
+     "op": "bombard",
+     "target": "opponentGroundForces",
+     "rolls": [
+      "bombardment"
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "End of every ground combat round, own ships in the system may bombard the enemy ground forces again. Attacker only; blocked by Planetary Shield.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "munitions",
+   "name": "Munitions Reserves",
+   "kind": "faction_ability",
+   "owner": "letnev",
+   "expansion": "base",
+   "scope": "space",
+   "window": "startOfSpaceRound",
+   "effects": [
+    {
+     "op": "reroll",
+     "rolls": [
+      "combat"
+     ],
+     "scope": "anyOwnDice"
+    }
+   ],
+   "cost": "2 trade goods",
+   "summary": "Pay 2 trade goods to be able to reroll any own dice this space combat round.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "armada",
+   "name": "Armada",
+   "kind": "faction_ability",
+   "owner": "letnev",
+   "expansion": "base",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "fleetLimit",
+     "value": 2
+    }
+   ],
+   "cost": null,
+   "summary": "Fleet limit is fleet pool + 2.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "technological_singularity",
+   "name": "Technological Singularity",
+   "kind": "faction_ability",
+   "owner": "nekro",
+   "expansion": "base",
+   "scope": "both",
+   "window": "afterUnitDestroyed",
+   "effects": [
+    {
+     "op": "gainTechnology"
+    }
+   ],
+   "cost": null,
+   "summary": "Once per combat, after destroying an enemy unit, may gain one of that player's technologies (can change stats mid-combat).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "raid_formation",
+   "name": "Raid Formation",
+   "kind": "faction_ability",
+   "owner": "argent",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "antiFighterBarrage",
+   "effects": [
+    {
+     "op": "damageShips",
+     "target": "opponent",
+     "value": "afbHitsBeyondFighters",
+     "units": "sustainCapable"
+    }
+   ],
+   "cost": null,
+   "summary": "AFB hits in excess of enemy fighters each damage one enemy Sustain Damage ship (not a use of Sustain: no Direct Hit window). Applied after rolls, before cancel/assign.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "devour",
+   "name": "Devour",
+   "kind": "faction_ability",
+   "owner": "cabal",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "afterUnitDestroyed",
+   "effects": [
+    {
+     "op": "capture",
+     "target": "opponent"
+    }
+   ],
+   "cost": null,
+   "summary": "Enemy non-structure units destroyed in combat are captured (limits their reinforcements).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "edict",
+   "name": "Edict",
+   "kind": "faction_ability",
+   "owner": "mahact",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "endOfCombat",
+   "effects": [
+    {
+     "op": "fleetLimit",
+     "value": "perForeignToken"
+    }
+   ],
+   "cost": null,
+   "summary": "Winning a combat puts the loser's command token into the fleet pool, raising the fleet limit.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "coalescence",
+   "name": "Coalescence",
+   "kind": "faction_ability",
+   "owner": "titans",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "activation",
+   "effects": [
+    {
+     "op": "forceCombat"
+    }
+   ],
+   "cost": null,
+   "summary": "Units placed by flagship deploy or Awaken among enemy units force the combat steps.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "galvanize",
+   "name": "Galvanize",
+   "kind": "faction_ability",
+   "owner": "bastion",
+   "expansion": "te",
+   "scope": "both",
+   "window": "any",
+   "effects": [
+    {
+     "op": "extraDice",
+     "value": 1,
+     "rolls": [
+      "combat",
+      "afb",
+      "spaceCannon",
+      "bombardment"
+     ],
+     "target": "self",
+     "units": "galvanized"
+    }
+   ],
+   "cost": null,
+   "summary": "A galvanized unit rolls one extra die on combat rolls and unit ability rolls.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "phoenixstandard",
+   "name": "Phoenix Standard",
+   "kind": "faction_ability",
+   "owner": "bastion",
+   "expansion": "te",
+   "scope": "both",
+   "window": "endOfCombat",
+   "effects": [
+    {
+     "op": "galvanize",
+     "value": 1
+    }
+   ],
+   "cost": null,
+   "summary": "May galvanize one participant after a combat.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "researchteam",
+   "name": "Research Team",
+   "kind": "faction_ability",
+   "owner": "deepwrought",
+   "expansion": "te",
+   "scope": "ground",
+   "window": "commitGroundForces",
+   "effects": [
+    {
+     "op": "coexist"
+    }
+   ],
+   "cost": null,
+   "summary": "May choose to coexist instead of fighting when ground forces are committed.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "assail",
+   "name": "Assail (plot card)",
+   "kind": "faction_ability",
+   "owner": "firmament",
+   "expansion": "te",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 1,
+     "rolls": [
+      "combat",
+      "afb",
+      "spaceCannon",
+      "bombardment"
+     ],
+     "target": "self",
+     "condition": "opponent is puppeted"
+    }
+   ],
+   "cost": null,
+   "summary": "Puppeted opponent: every combat and unit-ability die gets +1 (a Firmament/Obsidian plot).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "seethe",
+   "name": "Seethe (plot card)",
+   "kind": "faction_ability",
+   "owner": "firmament",
+   "expansion": "te",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "destroyUnit",
+     "target": "opponent"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroys units outside combat (on reveal and each status phase).",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "sundered",
+   "name": "Sundered",
+   "kind": "faction_ability",
+   "owner": "crimson",
+   "expansion": "te",
+   "scope": "both",
+   "window": "movement",
+   "effects": [
+    {
+     "op": "destroyUnit",
+     "target": "opponentUnitsEnteringOwnHome"
+    }
+   ],
+   "cost": null,
+   "summary": "Enemy units that enter the Rebellion home system are destroyed; movement via non-epsilon wormholes is barred for the Rebellion.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "foresight",
+   "name": "Foresight",
+   "kind": "faction_ability",
+   "owner": "naalu",
+   "expansion": "base",
+   "scope": "space",
+   "window": "activation",
+   "effects": [
+    {
+     "op": "removeUnits",
+     "target": "self"
+    }
+   ],
+   "cost": null,
+   "summary": "May move ships out of an activated system before combat (1 strategy token).",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "survivalinstinct",
+   "name": "Survival Instinct",
+   "kind": "faction_ability",
+   "owner": "ralnel",
+   "expansion": "te",
+   "scope": "space",
+   "window": "activation",
+   "effects": [
+    {
+     "op": "addUnits",
+     "value": "upTo2Ships"
+    }
+   ],
+   "cost": null,
+   "summary": "May move up to 2 ships into an activated system from adjacent ones.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "gashlai_physiology",
+   "name": "Gashlai Physiology",
+   "kind": "faction_ability",
+   "owner": "muaat",
+   "expansion": "base",
+   "scope": "space",
+   "window": "movement",
+   "effects": [
+    {
+     "op": "movement"
+    }
+   ],
+   "cost": null,
+   "summary": "Ships may move through supernovas.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "amd",
+   "name": "Antimass Deflectors",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": -1,
+     "rolls": [
+      "spaceCannon"
+     ],
+     "target": "opponent"
+    }
+   ],
+   "cost": null,
+   "summary": "Enemy Space Cannon rolls against own units get -1 (offence and defence).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "gls",
+   "name": "Graviton Laser System",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "space",
+   "window": "beforeSpaceCannon",
+   "effects": [
+    {
+     "op": "restrictAssignment",
+     "target": "opponent",
+     "to": "nonFighterShips"
+    }
+   ],
+   "cost": "exhaust",
+   "summary": "Exhaust: hits of this Space Cannon use must go to non-fighter ships if able.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "ps",
+   "name": "Plasma Scoring",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "unitAbilityRoll",
+   "effects": [
+    {
+     "op": "extraDice",
+     "value": 1,
+     "rolls": [
+      "spaceCannon",
+      "bombardment"
+     ],
+     "target": "self",
+     "units": "oneChosenUnit"
+    }
+   ],
+   "cost": null,
+   "summary": "One unit rolls one extra die per Bombardment or Space Cannon roll (once per roll, chosen before rolling; with several invaded planets, one per planet's Space Cannon roll).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "da",
+   "name": "Duranium Armor",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "endOfRoundAfterAssign",
+   "effects": [
+    {
+     "op": "repair",
+     "value": 1,
+     "condition": "unit did not use Sustain this round"
+    }
+   ],
+   "cost": null,
+   "summary": "Each round after assigning hits, repair one damaged participating unit that did not sustain this round.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "asc",
+   "name": "Assault Cannon",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "space",
+   "window": "startOfSpaceCombat",
+   "effects": [
+    {
+     "op": "destroyUnit",
+     "target": "opponent",
+     "units": "nonFighterShip",
+     "chosenBy": "opponent",
+     "condition": "own nonFighterShips>=3"
+    }
+   ],
+   "cost": null,
+   "summary": "With 3+ non-fighter ships, the opponent destroys one of their non-fighter ships (destroy, so Sustain cannot stop it).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "md",
+   "name": "Magen Defense Grid ΩΩ",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "codex4",
+   "scope": "ground",
+   "window": "startOfGroundCombat",
+   "effects": [
+    {
+     "op": "produceHits",
+     "value": 1,
+     "assignedBy": "owner",
+     "condition": "planet has own structure"
+    }
+   ],
+   "cost": null,
+   "summary": "On a planet with own structures: one hit assigned by the owner at combat start. Also adds infantry by structures on any activation.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "md_c1",
+   "name": "Magen Defense Grid Ω",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "codex1",
+   "scope": "ground",
+   "window": "startOfGroundCombat",
+   "effects": [
+    {
+     "op": "produceHits",
+     "value": 1,
+     "condition": "planet has own structure"
+    }
+   ],
+   "cost": null,
+   "summary": "Older version without the infantry placement.",
+   "current": false,
+   "inCombatCalculator": true,
+   "supersededBy": "md"
+  },
+  {
+   "id": "md_base",
+   "name": "Magen Defense Grid (original)",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "startOfGroundRound",
+   "effects": [
+    {
+     "op": "preventRolls",
+     "target": "opponent",
+     "rolls": [
+      "combat"
+     ]
+    }
+   ],
+   "cost": "exhaust",
+   "summary": "Exhaust with Planetary Shield present: opponent makes no combat rolls that round.",
+   "current": false,
+   "inCombatCalculator": true,
+   "supersededBy": "md"
+  },
+  {
+   "id": "x89c4",
+   "name": "X-89 Bacterial Weapon ΩΩ",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "codex4",
+   "scope": "ground",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "multiplyHits",
+     "value": 2,
+     "rolls": [
+      "bombardment",
+      "combat"
+     ],
+     "scope": "ground"
+    }
+   ],
+   "cost": null,
+   "summary": "Own hits from Bombardment and ground combat rolls are doubled; bombarded planets are exhausted.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "x89",
+   "name": "X-89 Bacterial Weapon Ω",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "codex1",
+   "scope": "ground",
+   "window": "bombardment",
+   "effects": [
+    {
+     "op": "destroyUnit",
+     "target": "opponent",
+     "units": "allInfantry",
+     "condition": ">=1 infantry destroyed by this bombardment"
+    }
+   ],
+   "cost": null,
+   "summary": "Older version.",
+   "current": false,
+   "inCombatCalculator": true,
+   "supersededBy": "x89c4"
+  },
+  {
+   "id": "x89_base",
+   "name": "X-89 Bacterial Weapon (original)",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "action",
+   "effects": [
+    {
+     "op": "destroyUnit",
+     "units": "infantry"
+    }
+   ],
+   "cost": null,
+   "summary": "Older action-based version.",
+   "current": false,
+   "inCombatCalculator": false,
+   "supersededBy": "x89c4"
+  },
+  {
+   "id": "det",
+   "name": "Dark Energy Tap",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "retreat",
+   "effects": [
+    {
+     "op": "retreatRule",
+     "value": "emptyAdjacentAllowed"
+    }
+   ],
+   "cost": null,
+   "summary": "May retreat to adjacent systems with no enemy ships even without own units or planets there.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "sc",
+   "name": "Supercharge",
+   "kind": "technology",
+   "owner": "naaz",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "startOfRound",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self"
+    }
+   ],
+   "cost": "exhaust",
+   "summary": "Exhaust: +1 to own combat rolls this round.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "vpw",
+   "name": "Valkyrie Particle Weave",
+   "kind": "technology",
+   "owner": "sardakk",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "afterRoll",
+   "effects": [
+    {
+     "op": "extraHits",
+     "value": 1,
+     "condition": "opponent produced >=1 hit this ground round",
+     "rolls": [
+      "combat"
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "Ground combat: if the opponent produced any hit, produce one more (still applies if those hits are cancelled).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "nes",
+   "name": "Non-Euclidean Shielding",
+   "kind": "technology",
+   "owner": "letnev",
+   "expansion": "base",
+   "scope": "both",
+   "window": "beforeAssignHits",
+   "effects": [
+    {
+     "op": "sustainCancels",
+     "value": 2
+    }
+   ],
+   "cost": null,
+   "summary": "Each Sustain Damage use cancels up to 2 hits.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "l4",
+   "name": "L4 Disruptors",
+   "kind": "technology",
+   "owner": "letnev",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "spaceCannonDefense",
+   "effects": [
+    {
+     "op": "preventUse",
+     "ability": "spaceCannon",
+     "target": "opponent",
+     "condition": "invasion"
+    }
+   ],
+   "cost": null,
+   "summary": "No Space Cannon against own units during invasions.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "ic",
+   "name": "Impulse Core",
+   "kind": "technology",
+   "owner": "yin",
+   "expansion": "base",
+   "scope": "space",
+   "window": "startOfSpaceCombat",
+   "effects": [
+    {
+     "op": "sacrificeForHit",
+     "units": [
+      "cruiser",
+      "destroyer"
+     ],
+     "hits": 1,
+     "assignedBy": "opponent",
+     "restrict": "nonFighterShips"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroy an own cruiser/destroyer at combat start for a hit the opponent must put on a non-fighter if able.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "ds",
+   "name": "Dimensional Splicer",
+   "kind": "technology",
+   "owner": "ghost",
+   "expansion": "base",
+   "scope": "space",
+   "window": "startOfSpaceCombat",
+   "effects": [
+    {
+     "op": "produceHits",
+     "value": 1,
+     "assignedBy": "owner",
+     "condition": "system has wormhole and own ship"
+    }
+   ],
+   "cost": null,
+   "summary": "In a wormhole system: one hit assigned by the Creuss player.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "inf2",
+   "name": "Infantry II / Spec Ops II / Letani II / Legionnaire II revival",
+   "kind": "technology",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "afterUnitDestroyed",
+   "effects": [
+    {
+     "op": "returnLater"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroyed infantry may return to the home system later; no effect inside the current combat.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "so",
+   "name": "Salvage Operations",
+   "kind": "technology",
+   "owner": "mentak",
+   "expansion": "base",
+   "scope": "space",
+   "window": "endOfCombat",
+   "effects": [
+    {
+     "op": "produce"
+    }
+   ],
+   "cost": null,
+   "summary": "Trade good after space combat; winner may produce a destroyed ship type.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "proxima",
+   "name": "Proxima Targeting VI",
+   "kind": "technology",
+   "owner": "bastion",
+   "expansion": "te",
+   "scope": "ground",
+   "window": "bombardment,startOfGroundRound",
+   "effects": [
+    {
+     "op": "cancelHits",
+     "value": "galvanizedGroundForcesPresent",
+     "rolls": [
+      "bombardment"
+     ]
+    },
+    {
+     "op": "rollForHits",
+     "hitsOn": 8,
+     "dice": 3,
+     "target": "opponentGroundForces",
+     "mirrorOnSelf": true
+    }
+   ],
+   "cost": null,
+   "summary": "Cancels one bombardment hit per galvanized ground force; each ground round may fire a 3-die bombardment at 8+ on the enemy, then must roll the same against own forces.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "nanomachines",
+   "name": "Nanomachines",
+   "kind": "technology",
+   "owner": "ralnel",
+   "expansion": "te",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "repair",
+     "value": "all"
+    }
+   ],
+   "cost": null,
+   "summary": "Component action: repair all, or place a PDS.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "planesplitter",
+   "name": "Planesplitter",
+   "kind": "technology",
+   "owner": "firmament",
+   "expansion": "te",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "movement"
+    }
+   ],
+   "cost": null,
+   "summary": "Fracture access; no combat modifier found.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "parasite",
+   "name": "Neural Parasite",
+   "kind": "technology",
+   "owner": "obsidian",
+   "expansion": "te",
+   "scope": "ground",
+   "window": "startOfTurn",
+   "effects": [
+    {
+     "op": "destroyUnit",
+     "units": "infantry"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroys one enemy infantry at the start of own turn.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "iihq",
+   "name": "I.I.H.Q. / Custodia Vigilia",
+   "kind": "technology",
+   "owner": "keleres",
+   "expansion": "codex3",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "grantAbility",
+     "ability": "spaceCannon",
+     "hitsOn": 5,
+     "dice": 1,
+     "source": "Custodia Vigilia planet"
+    }
+   ],
+   "cost": null,
+   "summary": "The Vigilia planet gains Space Cannon 5 when the Keleres control it (per AsyncTI4/ti4calc; card text not checked against FFG).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "mb",
+   "name": "Morale Boost (x4)",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "startOfRound",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self"
+    }
+   ],
+   "cost": null,
+   "summary": "+1 to own combat rolls this round.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "f_prototype",
+   "name": "Fighter Prototype",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "space",
+   "window": "startOfSpaceRound1",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 2,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "units": [
+      "fighter"
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "+2 to own fighters' combat rolls in the first space round.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "fire_team",
+   "name": "Fire Team",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "afterRoll",
+   "effects": [
+    {
+     "op": "reroll",
+     "rolls": [
+      "combat"
+     ],
+     "scope": "anyOwnDice"
+    }
+   ],
+   "cost": null,
+   "summary": "Reroll any own ground combat dice.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "sh",
+   "name": "Shields Holding (x4)",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "space",
+   "window": "beforeAssignHits",
+   "effects": [
+    {
+     "op": "cancelHits",
+     "value": 2
+    }
+   ],
+   "cost": null,
+   "summary": "Cancel up to 2 hits against own ships in space combat (includes Ambush/Splicer/Devotion hits).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "mjets",
+   "name": "Maneuvering Jets (x4)",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "beforeAssignHits",
+   "effects": [
+    {
+     "op": "cancelHits",
+     "value": 1,
+     "rolls": [
+      "spaceCannon"
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "Cancel 1 Space Cannon hit.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "emergency",
+   "name": "Emergency Repairs",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "startOrEndOfRound",
+   "effects": [
+    {
+     "op": "repair",
+     "value": "all"
+    }
+   ],
+   "cost": null,
+   "summary": "Repair all own units in the active system.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "dh",
+   "name": "Direct Hit (x4)",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "space",
+   "window": "afterOpponentSustain",
+   "effects": [
+    {
+     "op": "destroyUnit",
+     "target": "opponent",
+     "units": "shipThatJustSustained"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroy a ship that used Sustain Damage against your hit. Not mechs/ground; immune: Dreadnought II, Super Dreadnought II, Exotrireme II.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "courageous",
+   "name": "Courageous to the End",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "space",
+   "window": "afterShipDestroyed",
+   "effects": [
+    {
+     "op": "rollForHits",
+     "dice": 2,
+     "hitsOn": "destroyedShipCombatValue",
+     "effect": "opponent destroys that many ships"
+    }
+   ],
+   "cost": null,
+   "summary": "Roll 2 dice at the lost ship's value; opponent destroys one ship per success (not a hit: no Sustain).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "reflective",
+   "name": "Reflective Shielding",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "codex1",
+   "scope": "space",
+   "window": "onOwnSustain",
+   "effects": [
+    {
+     "op": "produceHits",
+     "value": 2,
+     "target": "opponentShips"
+    }
+   ],
+   "cost": null,
+   "summary": "When an own ship sustains in combat: 2 hits on the enemy.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "waylay",
+   "name": "Waylay",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "antiFighterBarrage",
+   "effects": [
+    {
+     "op": "restrictAssignment",
+     "to": "anyShip"
+    }
+   ],
+   "cost": null,
+   "summary": "AFB hits may be assigned to any ship (so Sustain Damage becomes usable against them).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "scramble",
+   "name": "Scramble Frequency",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "codex1",
+   "scope": "both",
+   "window": "afterUnitAbilityRoll",
+   "effects": [
+    {
+     "op": "forceReroll",
+     "target": "opponent",
+     "rolls": [
+      "afb",
+      "spaceCannon",
+      "bombardment"
+     ],
+     "scope": "all"
+    }
+   ],
+   "cost": null,
+   "summary": "Opponent rerolls all dice of one Bombardment, Space Cannon or AFB roll.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "bunker",
+   "name": "Bunker",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "startOfInvasion",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": -4,
+     "rolls": [
+      "bombardment"
+     ],
+     "target": "opponent"
+    }
+   ],
+   "cost": null,
+   "summary": "-4 to bombardment rolls against own planets this invasion.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "blitz",
+   "name": "Blitz",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "codex1",
+   "scope": "ground",
+   "window": "startOfInvasion",
+   "effects": [
+    {
+     "op": "grantAbility",
+     "ability": "bombardment",
+     "hitsOn": 6,
+     "dice": 1,
+     "units": "own non-fighter ships without Bombardment"
+    }
+   ],
+   "cost": null,
+   "summary": "Own non-fighter ships without Bombardment get Bombardment 6 for this invasion.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "disable",
+   "name": "Disable",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "startOfInvasion",
+   "effects": [
+    {
+     "op": "removeAbility",
+     "ability": [
+      "planetaryShield",
+      "spaceCannon"
+     ],
+     "target": "opponent",
+     "units": [
+      "pds"
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "Enemy PDS lose Planetary Shield and Space Cannon for this invasion.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "experimental",
+   "name": "Experimental Battlestation",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "space",
+   "window": "spaceCannonOffense",
+   "effects": [
+    {
+     "op": "grantAbility",
+     "ability": "spaceCannon",
+     "hitsOn": 5,
+     "dice": 3,
+     "source": "own space dock in or adjacent"
+    }
+   ],
+   "cost": null,
+   "summary": "One space dock fires Space Cannon 5 (x3) at the active player's arriving ships.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "solar_flare",
+   "name": "Solar Flare",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "codex1",
+   "scope": "space",
+   "window": "activation",
+   "effects": [
+    {
+     "op": "preventUse",
+     "ability": "spaceCannon",
+     "target": "opponent",
+     "condition": "movement step"
+    }
+   ],
+   "cost": null,
+   "summary": "No Space Cannon against own ships during this movement.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "intercept",
+   "name": "Intercept",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "space",
+   "window": "afterRetreatDeclared",
+   "effects": [
+    {
+     "op": "preventRetreat",
+     "target": "opponent"
+    }
+   ],
+   "cost": null,
+   "summary": "Opponent cannot retreat this round.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "rout",
+   "name": "Rout",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "announceRetreats",
+   "effects": [
+    {
+     "op": "forceRetreat",
+     "target": "opponent",
+     "condition": "played by defender"
+    }
+   ],
+   "cost": null,
+   "summary": "Defender only: attacker must announce a retreat if able.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "s_retreat",
+   "name": "Skilled Retreat (x4)",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "space",
+   "window": "startOfRound",
+   "effects": [
+    {
+     "op": "endCombat",
+     "result": "draw"
+    }
+   ],
+   "cost": null,
+   "summary": "Move own ships to an adjacent system without enemy ships; combat is a draw. Not a retreat (Intercept cannot stop it).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "parley",
+   "name": "Parley",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "commitGroundForces",
+   "effects": [
+    {
+     "op": "removeUnits",
+     "target": "opponent",
+     "units": "committed"
+    }
+   ],
+   "cost": null,
+   "summary": "Committed ground forces go back to space.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "ghost_squad",
+   "name": "Ghost Squad",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "codex1",
+   "scope": "ground",
+   "window": "commitGroundForces",
+   "effects": [
+    {
+     "op": "moveGroundForces"
+    }
+   ],
+   "cost": null,
+   "summary": "Defender shifts ground forces between own planets in the system.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "crashlanding",
+   "name": "Crash Landing",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "te",
+   "scope": "space",
+   "window": "afterLastShipDestroyed",
+   "effects": [
+    {
+     "op": "moveGroundForces",
+     "value": 1
+    }
+   ],
+   "cost": null,
+   "summary": "Saves one ground force from a lost fleet onto a planet (not Mecatol Rex).",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "reveal_prototype",
+   "name": "Reveal Prototype",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "startOfCombat",
+   "effects": [
+    {
+     "op": "researchUnitUpgrade"
+    }
+   ],
+   "cost": "4 resources",
+   "summary": "Research a unit upgrade of a participating type (stats change).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "upgrade",
+   "name": "Upgrade",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "activation",
+   "effects": [
+    {
+     "op": "replaceUnit",
+     "unit": "cruiser",
+     "with_": "dreadnought"
+    }
+   ],
+   "cost": null,
+   "summary": "Swap a cruiser in the activated system for a dreadnought.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "cripple",
+   "name": "Cripple Defenses",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat",
+     "what": "destroy PDS"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroys all PDS on a planet.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "lucky",
+   "name": "Lucky Shot",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat",
+     "what": "destroy ship"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroys one dreadnought/cruiser/destroyer near a controlled planet.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "plague",
+   "name": "Plague",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat",
+     "what": "destroy infantry"
+    }
+   ],
+   "cost": null,
+   "summary": "Each infantry on a planet dies on 6+.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "unstable",
+   "name": "Unstable Planet",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat",
+     "what": "destroy infantry"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroys up to 3 infantry on a hazardous planet.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "tactical",
+   "name": "Tactical Bombardment",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat",
+     "what": "exhaust planets"
+    }
+   ],
+   "cost": null,
+   "summary": "Exhausts planets where own bombard units are.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "ghost_ship",
+   "name": "Ghost Ship",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat",
+     "what": "add destroyer"
+    }
+   ],
+   "cost": null,
+   "summary": "Adds a destroyer in a wormhole system.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "f_conscription",
+   "name": "Fighter Conscription",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "codex1",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat",
+     "what": "add fighters"
+    }
+   ],
+   "cost": null,
+   "summary": "Adds fighters by docks/carriers.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "piratecontract",
+   "name": "Pirate Contract / Pirate Fleet",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "te",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat",
+     "what": "add neutral ships"
+    }
+   ],
+   "cost": null,
+   "summary": "Places neutral ships.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "ambuscade",
+   "name": "Strike Wing Ambuscade",
+   "kind": "promissory_note",
+   "owner": "argent",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "unitAbilityRoll",
+   "effects": [
+    {
+     "op": "extraDice",
+     "value": 1,
+     "rolls": [
+      "afb",
+      "spaceCannon",
+      "bombardment"
+     ],
+     "target": "self",
+     "units": "oneChosenUnit"
+    }
+   ],
+   "cost": null,
+   "summary": "One unit rolls one extra die on one unit ability roll; then returns.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "war_funding",
+   "name": "War Funding Ω",
+   "kind": "promissory_note",
+   "owner": "letnev",
+   "expansion": "codex1",
+   "scope": "space",
+   "window": "afterSpaceRoll",
+   "effects": [
+    {
+     "op": "forceReroll",
+     "target": "opponent",
+     "rolls": [
+      "combat"
+     ],
+     "scope": "all"
+    },
+    {
+     "op": "reroll",
+     "rolls": [
+      "combat"
+     ],
+     "scope": "anyOwnDice"
+    }
+   ],
+   "cost": null,
+   "summary": "May make the opponent reroll all dice, then reroll any own dice. Combat rolls only. (Version label per FAQ; original allowed less.)",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "tekklar",
+   "name": "Tekklar Legion",
+   "kind": "promissory_note",
+   "owner": "sardakk",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "startOfGroundCombat",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "note": "whole invasion combat"
+    },
+    {
+     "op": "rollModifier",
+     "value": -1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "opponent",
+     "condition": "opponent is Sardakk"
+    }
+   ],
+   "cost": null,
+   "summary": "+1 to own ground combat rolls; if the enemy is Sardakk, -1 to theirs.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "cavalry",
+   "name": "The Cavalry",
+   "kind": "promissory_note",
+   "owner": "nomad",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "startOfSpaceCombat",
+   "effects": [
+    {
+     "op": "grantStats",
+     "units": "oneNonFighterShip",
+     "from_": "nomadFlagship",
+     "stats": [
+      "sustainDamage",
+      "combat",
+      "antiFighterBarrage"
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "One own non-fighter ship gains Sustain Damage plus the Nomad flagship's combat and AFB values (Memoria I: 7x2 and 8x3; Memoria II: 5x2 and 5x3) for this combat.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "greyfire",
+   "name": "Greyfire Mutagen",
+   "kind": "promissory_note",
+   "owner": "yin",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "startOfGroundCombat",
+   "effects": [
+    {
+     "op": "replaceUnit",
+     "target": "opponent",
+     "unit": "infantry",
+     "condition": "opponent has >=2 ground forces"
+    }
+   ],
+   "cost": null,
+   "summary": "Swap one enemy infantry for an own one.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "raisethestandard",
+   "name": "Raise the Standard",
+   "kind": "promissory_note",
+   "owner": "bastion",
+   "expansion": "te",
+   "scope": "both",
+   "window": "endOfCombat",
+   "effects": [
+    {
+     "op": "galvanize",
+     "value": 1
+    }
+   ],
+   "cost": null,
+   "summary": "Galvanize a participant after combat.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "crucible",
+   "name": "Crucible",
+   "kind": "promissory_note",
+   "owner": "cabal",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "activation",
+   "effects": [
+    {
+     "op": "movement"
+    }
+   ],
+   "cost": null,
+   "summary": "No gravity rift removal rolls during this movement.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "ragh",
+   "name": "Ragh's Call",
+   "kind": "promissory_note",
+   "owner": "saar",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "commitGroundForces",
+   "effects": [
+    {
+     "op": "moveGroundForces"
+    }
+   ],
+   "cost": null,
+   "summary": "Removes all Saar ground forces from the invaded planet.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "antivirus",
+   "name": "Antivirus",
+   "kind": "promissory_note",
+   "owner": "nekro",
+   "expansion": "base",
+   "scope": "both",
+   "window": "startOfCombat",
+   "effects": [
+    {
+     "op": "preventUse",
+     "ability": "technological_singularity",
+     "target": "opponent"
+    }
+   ],
+   "cost": null,
+   "summary": "Blocks Nekro tech theft against the holder.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "letnevagent",
+   "name": "Viscount Unlenn (agent)",
+   "kind": "leader",
+   "owner": "letnev",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "startOfSpaceRound",
+   "effects": [
+    {
+     "op": "extraDice",
+     "value": 1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "units": "oneChosenShip"
+    }
+   ],
+   "cost": "exhaust",
+   "summary": "One chosen ship (any player) rolls an extra combat die this round; not AFB.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "solagent",
+   "name": "Evelyn DeLouis (agent)",
+   "kind": "leader",
+   "owner": "sol",
+   "expansion": "pok",
+   "scope": "ground",
+   "window": "startOfGroundRound",
+   "effects": [
+    {
+     "op": "extraDice",
+     "value": 1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "units": "oneChosenGroundForce"
+    }
+   ],
+   "cost": "exhaust",
+   "summary": "One ground force rolls an extra combat die this round.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "titansagent",
+   "name": "Tellurian (agent)",
+   "kind": "leader",
+   "owner": "titans",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "beforeAssignHits",
+   "effects": [
+    {
+     "op": "cancelHits",
+     "value": 1
+    }
+   ],
+   "cost": "exhaust",
+   "summary": "Cancel one hit (timing per community FAQ: same as Sustain/Shields Holding).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "nomadagentthundarian",
+   "name": "The Thundarian (agent)",
+   "kind": "leader",
+   "owner": "nomad",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "afterRoll",
+   "effects": [
+    {
+     "op": "rerollRound"
+    }
+   ],
+   "cost": "exhaust",
+   "summary": "No hits are assigned; the whole roll step of the round is done again.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "yinagent",
+   "name": "Brother Milor (agent)",
+   "kind": "leader",
+   "owner": "yin",
+   "expansion": "codex3",
+   "scope": "both",
+   "window": "afterUnitDestroyed",
+   "effects": [
+    {
+     "op": "addUnits",
+     "value": 2,
+     "ship": "fighter",
+     "ground": "infantry"
+    }
+   ],
+   "cost": "exhaust",
+   "summary": "After a unit dies in combat its owner gets 2 fighters (ship) or 2 infantry (ground force).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "bastionagent",
+   "name": "Dame Briar (agent)",
+   "kind": "leader",
+   "owner": "bastion",
+   "expansion": "te",
+   "scope": "both",
+   "window": "afterUnitDestroyed",
+   "effects": [
+    {
+     "op": "galvanize",
+     "value": 1
+    }
+   ],
+   "cost": "exhaust",
+   "summary": "Galvanize another unit of the loser of a unit.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "obsidianagent",
+   "name": "Vos Hollow (agent)",
+   "kind": "leader",
+   "owner": "obsidian",
+   "expansion": "te",
+   "scope": "space",
+   "window": "afterShipDestroyed",
+   "effects": [
+    {
+     "op": "destroyUnit",
+     "target": "opponent",
+     "units": "shipOfSameType"
+    }
+   ],
+   "cost": "exhaust",
+   "summary": "When a ship dies in combat, its owner's opponent destroys a ship of the same type.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "firmamentagent",
+   "name": "Myru Vos (agent)",
+   "kind": "leader",
+   "owner": "firmament",
+   "expansion": "te",
+   "scope": "space",
+   "window": "movement",
+   "effects": [
+    {
+     "op": "preventUse",
+     "ability": "spaceCannon",
+     "target": "opponent",
+     "condition": "vs the moving ships"
+    }
+   ],
+   "cost": "exhaust",
+   "summary": "Moving ships cannot be targeted by Space Cannon.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "argentcommander",
+   "name": "Trrakan Aun Zulok (commander)",
+   "kind": "leader",
+   "owner": "argent",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "unitAbilityRoll",
+   "effects": [
+    {
+     "op": "extraDice",
+     "value": 1,
+     "rolls": [
+      "afb",
+      "spaceCannon",
+      "bombardment"
+     ],
+     "target": "self",
+     "units": "oneChosenUnit"
+    }
+   ],
+   "cost": null,
+   "summary": "One unit rolls one extra die on each own unit ability roll.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "jolnarcommander",
+   "name": "Agnlan Oln (commander)",
+   "kind": "leader",
+   "owner": "jolnar",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "unitAbilityRoll",
+   "effects": [
+    {
+     "op": "reroll",
+     "rolls": [
+      "afb",
+      "spaceCannon",
+      "bombardment"
+     ],
+     "scope": "anyOwnDice"
+    }
+   ],
+   "cost": null,
+   "summary": "May reroll any unit ability dice.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "winnucommander",
+   "name": "Rickar Rickani (commander)",
+   "kind": "leader",
+   "owner": "winnu",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 2,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "condition": "Mecatol Rex system, own home, or legendary planet system"
+    }
+   ],
+   "cost": null,
+   "summary": "+2 to combat rolls in those systems (does not stack with itself).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "l1z1xcommander",
+   "name": "2RAM (commander)",
+   "kind": "leader",
+   "owner": "l1z1x",
+   "expansion": "pok",
+   "scope": "ground",
+   "window": "bombardment",
+   "effects": [
+    {
+     "op": "ignoreAbility",
+     "ability": "planetaryShield"
+    }
+   ],
+   "cost": null,
+   "summary": "Planetary Shield does not stop own Bombardment.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "letnevcommander",
+   "name": "Rear Admiral Farran (commander)",
+   "kind": "leader",
+   "owner": "letnev",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "onOwnSustain",
+   "effects": [
+    {
+     "op": "gainTradeGood"
+    }
+   ],
+   "cost": null,
+   "summary": "Trade good per Sustain use (can feed Munitions).",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "sardakkcommander",
+   "name": "G'hom Sek'kus (commander)",
+   "kind": "leader",
+   "owner": "sardakk",
+   "expansion": "pok",
+   "scope": "ground",
+   "window": "commitGroundForces",
+   "effects": [
+    {
+     "op": "addUnits",
+     "ship": null,
+     "ground": "from adjacent planets"
+    }
+   ],
+   "cost": null,
+   "summary": "May commit ground forces from the system and adjacent planets (attacker only).",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "solcommander",
+   "name": "Claire Gibson (commander)",
+   "kind": "leader",
+   "owner": "sol",
+   "expansion": "pok",
+   "scope": "ground",
+   "window": "startOfGroundCombat",
+   "effects": [
+    {
+     "op": "addUnits",
+     "value": 1,
+     "ground": "infantry",
+     "condition": "defending own planet"
+    }
+   ],
+   "cost": null,
+   "summary": "+1 infantry when a ground combat starts on own planet.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "obsidiancommander",
+   "name": "Aroz Hollow (commander)",
+   "kind": "leader",
+   "owner": "obsidian",
+   "expansion": "te",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "condition": "in The Fracture"
+    }
+   ],
+   "cost": null,
+   "summary": "+1 to combat rolls inside The Fracture.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "ralnelcommander",
+   "name": "Watchful Ojz (commander)",
+   "kind": "leader",
+   "owner": "ralnel",
+   "expansion": "te",
+   "scope": "space",
+   "window": "announceRetreats",
+   "effects": [
+    {
+     "op": "immediateRetreat",
+     "value": 2
+    }
+   ],
+   "cost": null,
+   "summary": "On declaring a retreat, up to 2 ships leave immediately.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "bastionhero",
+   "name": "Lyra Keen (hero)",
+   "kind": "leader",
+   "owner": "bastion",
+   "expansion": "te",
+   "scope": "both",
+   "window": "afterUnitDestroyed",
+   "effects": [
+    {
+     "op": "rollForDestroy",
+     "dice": 1,
+     "perEnemyUnit": true,
+     "hitsOn": "destroyedGalvanizedUnitCombatValue"
+    }
+   ],
+   "cost": "purge",
+   "summary": "When a galvanized unit dies, one die per enemy unit in the system; each success destroys that unit.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "mentakhero",
+   "name": "Ipswitch (hero)",
+   "kind": "leader",
+   "owner": "mentak",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "startOfSpaceCombat",
+   "effects": [
+    {
+     "op": "addUnits",
+     "value": "copy of each enemy ship destroyed"
+    }
+   ],
+   "cost": "purge",
+   "summary": "Every enemy ship destroyed in this combat is added to the Mentak fleet.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "keleresherokuuasi",
+   "name": "Kuuasi Aun Jalatai (hero)",
+   "kind": "leader",
+   "owner": "keleres",
+   "expansion": "codex3",
+   "scope": "space",
+   "window": "startOfSpaceRound",
+   "effects": [
+    {
+     "op": "addUnits",
+     "value": "flagship + up to 2 cruisers/destroyers",
+     "condition": "system with own planet"
+    }
+   ],
+   "cost": "purge",
+   "summary": "Reinforcement fleet arrives mid-combat.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "crimsonhero",
+   "name": "Homesick Phantom (hero)",
+   "kind": "leader",
+   "owner": "crimson",
+   "expansion": "te",
+   "scope": "space",
+   "window": "startOfSpaceCombat",
+   "effects": [
+    {
+     "op": "addUnits",
+     "value": "stored ships"
+    }
+   ],
+   "cost": "purge",
+   "summary": "Places previously stored ships into the combat.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "mahacthero",
+   "name": "Airo Shir Aur (hero)",
+   "kind": "leader",
+   "owner": "mahact",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "action",
+   "effects": [
+    {
+     "op": "forceCombat"
+    },
+    {
+     "op": "preventRetreat",
+     "target": "both"
+    }
+   ],
+   "cost": "purge",
+   "summary": "Forces a space combat with no retreats or ability movement.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "sardakkhero",
+   "name": "Sh'val (hero)",
+   "kind": "leader",
+   "owner": "sardakk",
+   "expansion": "pok",
+   "scope": "ground",
+   "window": "afterMovement",
+   "effects": [
+    {
+     "op": "skipTo",
+     "step": "commitGroundForces"
+    }
+   ],
+   "cost": "purge",
+   "summary": "Skip space cannon/space combat/bombardment and invade directly; ships are removed afterwards.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "yinhero",
+   "name": "Dannel of the Tenth (hero)",
+   "kind": "leader",
+   "owner": "yin",
+   "expansion": "codex3",
+   "scope": "ground",
+   "window": "action",
+   "effects": [
+    {
+     "op": "addUnits",
+     "value": 3,
+     "ground": "infantry"
+    },
+    {
+     "op": "preventUse",
+     "ability": "spaceCannon",
+     "target": "opponent"
+    }
+   ],
+   "cost": "purge",
+   "summary": "Invade non-home planets with 3 infantry; no Space Cannon against them.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "titanshero",
+   "name": "Ul the Progenitor (hero)",
+   "kind": "leader",
+   "owner": "titans",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "grantAbility",
+     "ability": "spaceCannon",
+     "hitsOn": 5,
+     "dice": 3,
+     "source": "Elysium"
+    }
+   ],
+   "cost": null,
+   "summary": "Elysium gains Space Cannon 5 (x3) after the hero is used.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "cabalhero",
+   "name": "It Feeds on Carrion (hero)",
+   "kind": "leader",
+   "owner": "cabal",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat"
+    }
+   ],
+   "cost": null,
+   "summary": "Captures ships near dimensional tears on 1-3.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "muaathero",
+   "name": "Adjudicator Ba'al (hero)",
+   "kind": "leader",
+   "owner": "muaat",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat"
+    }
+   ],
+   "cost": null,
+   "summary": "Turns a system into a supernova, destroying others' units.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "saarhero",
+   "name": "Gurno Aggero (hero)",
+   "kind": "leader",
+   "owner": "saar",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroys enemy infantry and fighters next to a dock.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "nekrohero",
+   "name": "UNIT.DSGN.FLAYESH (hero)",
+   "kind": "leader",
+   "owner": "nekro",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroys other units on a tech planet.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "orlandohero",
+   "name": "F.S.S. Orlando (hero)",
+   "kind": "leader",
+   "owner": "bastion",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat"
+    }
+   ],
+   "cost": null,
+   "summary": "Promo-style card listed by AsyncTI4; destroys units by die roll in Ordinian. Official status unverified.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "letnevbt",
+   "name": "Gravleash Maneuvers",
+   "kind": "breakthrough",
+   "owner": "letnev",
+   "expansion": "te",
+   "scope": "space",
+   "window": "beforeSpaceRoll",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": "distinctOwnShipTypesInCombat",
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "units": "oneChosenShip"
+    }
+   ],
+   "cost": null,
+   "summary": "Pick one ship; its bonus equals how many different ship types you field in this fight.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "winnubt",
+   "name": "Imperator",
+   "kind": "breakthrough",
+   "owner": "winnu",
+   "expansion": "te",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": "supportForTheThroneCardsInOpponentPlayArea",
+     "rolls": [
+      "combat"
+     ],
+     "target": "self"
+    }
+   ],
+   "cost": null,
+   "summary": "+1 to combat rolls per Support for the Throne the opponent holds.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "naazbt",
+   "name": "Absolute Synergy",
+   "kind": "breakthrough",
+   "owner": "naaz",
+   "expansion": "te",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "replaceUnit",
+     "unit": "4 mechs",
+     "with_": "naaz_voltron"
+    }
+   ],
+   "cost": null,
+   "summary": "4 mechs in a system become Eidolon Maximum.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "mentakbt",
+   "name": "The Table's Grace (Corsair)",
+   "kind": "breakthrough",
+   "owner": "mentak",
+   "expansion": "te",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "replaceUnit",
+     "unit": "cruiser2",
+     "with_": "mentak_cruiser3"
+    }
+   ],
+   "cost": null,
+   "summary": "Cruiser II becomes Corsair.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "nekrobt",
+   "name": "Valefar Assimilator Z",
+   "kind": "breakthrough",
+   "owner": "nekro",
+   "expansion": "te",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "grantAbility",
+     "ability": "otherFlagshipText"
+    }
+   ],
+   "cost": null,
+   "summary": "Nekro flagship gains another flagship's text abilities.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "titansbt",
+   "name": "Slumberstate Computing",
+   "kind": "breakthrough",
+   "owner": "titans",
+   "expansion": "te",
+   "scope": "ground",
+   "window": "commitGroundForces",
+   "effects": [
+    {
+     "op": "coexist"
+    }
+   ],
+   "cost": null,
+   "summary": "Coalescence ground fights may become coexistence.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "sardakkbt",
+   "name": "N'orr Supremacy",
+   "kind": "breakthrough",
+   "owner": "sardakk",
+   "expansion": "te",
+   "scope": "both",
+   "window": "endOfCombat",
+   "effects": [
+    {
+     "op": "gain"
+    }
+   ],
+   "cost": null,
+   "summary": "Reward for winning.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "saarbt",
+   "name": "Deorbit Barrage",
+   "kind": "breakthrough",
+   "owner": "saar",
+   "expansion": "te",
+   "scope": "ground",
+   "window": "action",
+   "effects": [
+    {
+     "op": "rollForHits",
+     "hitsOn": 4,
+     "target": "groundForce"
+    }
+   ],
+   "cost": null,
+   "summary": "Component action bombardment from asteroid fields.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "muaatbt",
+   "name": "Stellar Genesis",
+   "kind": "breakthrough",
+   "owner": "muaat",
+   "expansion": "te",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "movement"
+    }
+   ],
+   "cost": null,
+   "summary": "Avernus planet; no combat modifier.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "thalnos",
+   "name": "The Crown of Thalnos (relic)",
+   "kind": "relic",
+   "owner": "any",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "afterRoll",
+   "effects": [
+    {
+     "op": "reroll",
+     "rolls": [
+      "combat"
+     ],
+     "scope": "anyOwnDice",
+     "modifier": 1,
+     "penalty": "destroy each unit that rerolled and produced no hit"
+    }
+   ],
+   "cost": null,
+   "summary": "Once per round reroll any own combat dice at +1; a rerolling unit with no hit is destroyed. Combat rolls only.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "heartofixth",
+   "name": "Heart of Ixth",
+   "kind": "relic",
+   "owner": "any",
+   "expansion": "te",
+   "scope": "both",
+   "window": "afterAnyDie",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": "+1 or -1",
+     "rolls": [
+      "combat",
+      "afb",
+      "spaceCannon",
+      "bombardment"
+     ],
+     "target": "any",
+     "singleDie": true
+    }
+   ],
+   "cost": "exhaust",
+   "summary": "Exhaust to shift any one die by 1.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "lightrailordnance",
+   "name": "Lightrail Ordnance",
+   "kind": "relic",
+   "owner": "any",
+   "expansion": "te",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "grantAbility",
+     "ability": "spaceCannon",
+     "hitsOn": 5,
+     "dice": 2,
+     "source": "own space docks",
+     "deepRange": true
+    }
+   ],
+   "cost": null,
+   "summary": "Space docks get Space Cannon 5 (x2), reaching adjacent systems.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "metalivoidarmaments",
+   "name": "Metali Void Armaments",
+   "kind": "relic",
+   "owner": "any",
+   "expansion": "te",
+   "scope": "space",
+   "window": "antiFighterBarrage",
+   "effects": [
+    {
+     "op": "grantAbility",
+     "ability": "antiFighterBarrage",
+     "hitsOn": 6,
+     "dice": 3,
+     "source": "player"
+    }
+   ],
+   "cost": null,
+   "summary": "Extra AFB 6 (x3) not tied to a unit.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "metalivoidshielding",
+   "name": "Metali Void Shielding",
+   "kind": "relic",
+   "owner": "any",
+   "expansion": "te",
+   "scope": "space",
+   "window": "beforeAssignHits",
+   "effects": [
+    {
+     "op": "grantAbility",
+     "ability": "sustainDamage",
+     "units": "one nonFighter ship per hit event"
+    }
+   ],
+   "cost": null,
+   "summary": "Each time non-fighter ships take hits, one of them may sustain.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "circletofthevoid",
+   "name": "Circlet of the Void",
+   "kind": "relic",
+   "owner": "any",
+   "expansion": "codex4",
+   "scope": "space",
+   "window": "movement",
+   "effects": [
+    {
+     "op": "ignoreAnomalyMovement"
+    }
+   ],
+   "cost": null,
+   "summary": "No gravity rift rolls.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "stellarconverter",
+   "name": "Stellar Converter",
+   "kind": "relic",
+   "owner": "any",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "action",
+   "effects": [
+    {
+     "op": "outsideCombat"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroys a planet.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "prophecy",
+   "name": "Prophecy of Ixth",
+   "kind": "agenda",
+   "owner": "elected",
+   "expansion": "base",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "units": [
+      "fighter"
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "Owner's fighters +1 to combat rolls (lost after production without 2+ fighters).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "conventions",
+   "name": "Conventions of War",
+   "kind": "agenda",
+   "owner": "law",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "bombardment",
+   "effects": [
+    {
+     "op": "preventUse",
+     "ability": "bombardment",
+     "condition": "cultural planet"
+    }
+   ],
+   "cost": null,
+   "summary": "No bombardment on cultural planets.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "schematics",
+   "name": "Publicize Weapon Schematics",
+   "kind": "agenda",
+   "owner": "law",
+   "expansion": "base",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "removeAbility",
+     "ability": [
+      "sustainDamage"
+     ],
+     "units": [
+      "war_sun"
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "War suns lose Sustain Damage.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "regulations",
+   "name": "Fleet Regulations",
+   "kind": "agenda",
+   "owner": "law",
+   "expansion": "base",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "fleetLimitCap",
+     "value": 4
+    }
+   ],
+   "cost": null,
+   "summary": "Fleet pool capped at 4.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "articles_war",
+   "name": "Articles of War",
+   "kind": "agenda",
+   "owner": "law",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "removeAbility",
+     "ability": "allPrintedExceptSustain",
+     "units": [
+      "mech"
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "Mechs lose printed abilities other than Sustain Damage.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "demilitarized_zone",
+   "name": "Demilitarized Zone",
+   "kind": "agenda",
+   "owner": "law",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "preventUse",
+     "what": "units on planet"
+    }
+   ],
+   "cost": null,
+   "summary": "No units on the elected planet.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "shard_of_the_throne",
+   "name": "Shard of the Throne",
+   "kind": "agenda",
+   "owner": "law",
+   "expansion": "base",
+   "scope": "both",
+   "window": "endOfCombat",
+   "effects": [
+    {
+     "op": "transferCard"
+    }
+   ],
+   "cost": null,
+   "summary": "Changes hands when its owner loses a combat.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "minister_of_war_etc",
+   "name": "Unit-destroying directives (Arms Reduction, Colonial Redistribution, Compensated Disarmament, Ixthian Artifact, Swords to Plowshares, Core Mining, Anti-Intellectual Revolution, Wormhole Research, Travel Ban against)",
+   "kind": "agenda",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "agenda",
+   "effects": [
+    {
+     "op": "outsideCombat"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroy units outside combat only.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "nebula",
+   "name": "Nebula",
+   "kind": "anomaly",
+   "owner": "defender",
+   "expansion": "base",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "units": "ships"
+    }
+   ],
+   "cost": null,
+   "summary": "Space combat in a nebula: defender's ships get +1. Also movement limits.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "asteroid_field",
+   "name": "Asteroid Field",
+   "kind": "anomaly",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "space",
+   "window": "movement",
+   "effects": [
+    {
+     "op": "movement"
+    }
+   ],
+   "cost": null,
+   "summary": "Ships cannot enter without Antimass Deflectors; no combat modifier.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "supernova",
+   "name": "Supernova",
+   "kind": "anomaly",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "space",
+   "window": "movement",
+   "effects": [
+    {
+     "op": "movement"
+    }
+   ],
+   "cost": null,
+   "summary": "Ships cannot enter (except Muaat); no combat modifier.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "gravity_rift",
+   "name": "Gravity Rift",
+   "kind": "anomaly",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "space",
+   "window": "movement",
+   "effects": [
+    {
+     "op": "removeOnRoll",
+     "values": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "op": "moveModifier",
+     "value": 1
+    }
+   ],
+   "cost": null,
+   "summary": "Ships leaving/passing are removed on 1-3 (before combat; +1 move).",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "entropic_scar",
+   "name": "Entropic Scar",
+   "kind": "anomaly",
+   "owner": "any",
+   "expansion": "te",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "preventUse",
+     "ability": [
+      "sustainDamage",
+      "production",
+      "planetaryShield",
+      "spaceCannon",
+      "bombardment",
+      "deploy",
+      "antiFighterBarrage"
+     ],
+     "target": "both"
+    }
+   ],
+   "cost": null,
+   "summary": "No unit abilities by or against units inside; text abilities still work.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "warsun",
+   "name": "War Sun shield removal",
+   "kind": "unit_ability",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "removeAbility",
+     "ability": "planetaryShield",
+     "target": "opponent"
+    }
+   ],
+   "cost": null,
+   "summary": "Also Prototype War Suns.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "letnev_flagship",
+   "name": "Arc Secundus",
+   "kind": "unit_ability",
+   "owner": "letnev",
+   "expansion": "base",
+   "scope": "both",
+   "window": "startOfSpaceRound",
+   "effects": [
+    {
+     "op": "repair",
+     "units": "self"
+    },
+    {
+     "op": "removeAbility",
+     "ability": "planetaryShield",
+     "target": "opponent"
+    }
+   ],
+   "cost": null,
+   "summary": "Repairs each space round; strips Planetary Shield.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "jolnar_flagship",
+   "name": "J.N.S. Hylarim",
+   "kind": "unit_ability",
+   "owner": "jolnar",
+   "expansion": "base",
+   "scope": "space",
+   "window": "afterRoll",
+   "effects": [
+    {
+     "op": "extraHits",
+     "value": 2,
+     "perNaturalDieAtLeast": 9,
+     "units": "self"
+    }
+   ],
+   "cost": null,
+   "summary": "Natural 9/10 add 2 hits.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "jolnar_mech",
+   "name": "Shield Paling",
+   "kind": "unit_ability",
+   "owner": "jolnar",
+   "expansion": "pok",
+   "scope": "ground",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "ignoreAbility",
+     "ability": "fragile",
+     "units": "own infantry on planet"
+    }
+   ],
+   "cost": null,
+   "summary": "Infantry with it ignore Fragile.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "l1z1x_flagship",
+   "name": "[0.0.1]",
+   "kind": "unit_ability",
+   "owner": "l1z1x",
+   "expansion": "base",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "restrictAssignment",
+     "target": "opponent",
+     "to": "nonFighterShips",
+     "units": [
+      "self",
+      "dreadnought"
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "Flagship and dreadnought hits go to non-fighters if able.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "l1z1x_mech",
+   "name": "Annihilator",
+   "kind": "unit_ability",
+   "owner": "l1z1x",
+   "expansion": "pok",
+   "scope": "ground",
+   "window": "bombardment",
+   "effects": [
+    {
+     "op": "bombard",
+     "condition": "not in ground combat"
+    }
+   ],
+   "cost": null,
+   "summary": "Mech bombards like a ship.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "sardakk_flagship",
+   "name": "C'morran N'orr",
+   "kind": "unit_ability",
+   "owner": "sardakk",
+   "expansion": "base",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "units": "ownOtherShips"
+    }
+   ],
+   "cost": null,
+   "summary": "+1 to other own ships.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "sardakk_mech",
+   "name": "Valkyrie Exoskeleton",
+   "kind": "unit_ability",
+   "owner": "sardakk",
+   "expansion": "pok",
+   "scope": "ground",
+   "window": "afterSustain",
+   "effects": [
+    {
+     "op": "produceHits",
+     "value": 1,
+     "target": "opponentGroundForces"
+    }
+   ],
+   "cost": null,
+   "summary": "Extra hit when it sustains in ground combat.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "sardakk_dreadnought2",
+   "name": "Exotrireme II",
+   "kind": "unit_ability",
+   "owner": "sardakk",
+   "expansion": "base",
+   "scope": "space",
+   "window": "endOfSpaceRound",
+   "effects": [
+    {
+     "op": "sacrificeForDestroy",
+     "value": 2,
+     "units": "ships"
+    }
+   ],
+   "cost": null,
+   "summary": "Destroy itself to destroy up to 2 ships.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "winnu_flagship",
+   "name": "Salai Sai Corian",
+   "kind": "unit_ability",
+   "owner": "winnu",
+   "expansion": "base",
+   "scope": "space",
+   "window": "diceRoll",
+   "effects": [
+    {
+     "op": "diceCount",
+     "value": "opponentNonFighterShips",
+     "units": "self"
+    }
+   ],
+   "cost": null,
+   "summary": "Dice count equals enemy non-fighter ships.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "winnu_commit_note",
+   "name": "Matriarch fighter landing",
+   "kind": "unit_ability",
+   "owner": "naalu",
+   "expansion": "base",
+   "scope": "ground",
+   "window": "commitGroundForces",
+   "effects": [
+    {
+     "op": "fightersAsGroundForces"
+    }
+   ],
+   "cost": null,
+   "summary": "Naalu flagship lets fighters join ground combat.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "hacan_flagship",
+   "name": "Wrath of Kenara",
+   "kind": "unit_ability",
+   "owner": "hacan",
+   "expansion": "base",
+   "scope": "space",
+   "window": "afterRoll",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 1,
+     "rolls": [
+      "combat"
+     ],
+     "singleDie": true,
+     "repeatable": true
+    }
+   ],
+   "cost": null,
+   "summary": "1 trade good per +1 on a die.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "mahact_flagship",
+   "name": "Arvicon Rex",
+   "kind": "unit_ability",
+   "owner": "mahact",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 2,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "units": "self",
+     "condition": "opponent token not in fleet pool"
+    }
+   ],
+   "cost": null,
+   "summary": "+2 to itself.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "nekro_mech",
+   "name": "Mordred",
+   "kind": "unit_ability",
+   "owner": "nekro",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 2,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "units": "self",
+     "condition": "opponent has X/Y token"
+    }
+   ],
+   "cost": null,
+   "summary": "+2 to itself.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "nekro_flagship",
+   "name": "The Alastor",
+   "kind": "unit_ability",
+   "owner": "nekro",
+   "expansion": "base",
+   "scope": "space",
+   "window": "startOfSpaceCombat",
+   "effects": [
+    {
+     "op": "groundForcesAsShips"
+    }
+   ],
+   "cost": null,
+   "summary": "Ground forces join the space combat.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "naalu_mech_omega",
+   "name": "Iconoclast Ω (superseded)",
+   "kind": "unit_ability",
+   "owner": "naalu",
+   "expansion": "codex3",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "preventUse",
+     "ability": "antiFighterBarrage",
+     "target": "opponent"
+    }
+   ],
+   "cost": null,
+   "summary": "Old version.",
+   "current": false,
+   "inCombatCalculator": false,
+   "supersededBy": "naalu_mech_te"
+  },
+  {
+   "id": "naaz_flagship",
+   "name": "Visz El Vir",
+   "kind": "unit_ability",
+   "owner": "naaz",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "extraDice",
+     "value": 1,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "units": "own mechs in system"
+    }
+   ],
+   "cost": null,
+   "summary": "Mechs roll an extra die (also space-side mechs).",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "naaz_mech_flip",
+   "name": "Eidolon flip",
+   "kind": "unit_ability",
+   "owner": "naaz",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "startOfSpaceCombat",
+   "effects": [
+    {
+     "op": "replaceUnit",
+     "unit": "naaz_mech",
+     "with_": "naaz_mech_space"
+    }
+   ],
+   "cost": null,
+   "summary": "Mechs in space become ships for the battle.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "naaz_voltron",
+   "name": "Eidolon Maximum",
+   "kind": "unit_ability",
+   "owner": "naaz",
+   "expansion": "te",
+   "scope": "both",
+   "window": "startOfRound",
+   "effects": [
+    {
+     "op": "repair",
+     "units": "self"
+    },
+    {
+     "op": "restrictAssignment",
+     "what": "immune to unit ability hits"
+    }
+   ],
+   "cost": null,
+   "summary": "Repairs each round; no unit ability hits.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "nomad_mech",
+   "name": "Quantum Manipulator",
+   "kind": "unit_ability",
+   "owner": "nomad",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "beforeAssignHits",
+   "effects": [
+    {
+     "op": "cancelHits",
+     "value": 1,
+     "via": "sustain",
+     "protects": "ships"
+    }
+   ],
+   "cost": null,
+   "summary": "Mech in space may sustain to cancel a ship hit.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "mentak_flagship",
+   "name": "Fourth Moon",
+   "kind": "unit_ability",
+   "owner": "mentak",
+   "expansion": "base",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "preventUse",
+     "ability": "sustainDamage",
+     "target": "opponent",
+     "units": "ships"
+    }
+   ],
+   "cost": null,
+   "summary": "Enemy ships cannot sustain.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "mentak_mech",
+   "name": "Moll Terminus",
+   "kind": "unit_ability",
+   "owner": "mentak",
+   "expansion": "pok",
+   "scope": "ground",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "preventUse",
+     "ability": "sustainDamage",
+     "target": "opponent",
+     "units": "ground forces on planet"
+    }
+   ],
+   "cost": null,
+   "summary": "Enemy ground forces cannot sustain.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "yin_flagship",
+   "name": "Van Hauge",
+   "kind": "unit_ability",
+   "owner": "yin",
+   "expansion": "base",
+   "scope": "space",
+   "window": "onDestroyed",
+   "effects": [
+    {
+     "op": "destroyUnit",
+     "target": "both",
+     "units": "allShips"
+    }
+   ],
+   "cost": null,
+   "summary": "Takes every ship with it.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "argent_flagship",
+   "name": "Quetzecoatl",
+   "kind": "unit_ability",
+   "owner": "argent",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "preventUse",
+     "ability": "spaceCannon",
+     "target": "opponent",
+     "condition": "vs own ships in system"
+    }
+   ],
+   "cost": null,
+   "summary": "No Space Cannon against Argent ships here.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "argent_destroyer2",
+   "name": "Strike Wing Alpha II",
+   "kind": "unit_ability",
+   "owner": "argent",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "antiFighterBarrage",
+   "effects": [
+    {
+     "op": "destroyUnit",
+     "target": "opponent",
+     "units": "infantry in space area",
+     "perDieResult": [
+      9,
+      10
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "9/10 on AFB dice also kill infantry in space.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "titans_pds",
+   "name": "Hel-Titan",
+   "kind": "unit_ability",
+   "owner": "titans",
+   "expansion": "pok",
+   "scope": "ground",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "groundForce"
+    }
+   ],
+   "cost": null,
+   "summary": "PDS that fights and sustains in ground combat.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "empyrean_flagship",
+   "name": "Dynamo",
+   "kind": "unit_ability",
+   "owner": "empyrean",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "afterSustain",
+   "effects": [
+    {
+     "op": "repair",
+     "value": 1
+    }
+   ],
+   "cost": null,
+   "summary": "2 influence repairs a unit that just sustained, either player, also adjacent systems.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "cabal_flagship",
+   "name": "The Terror Between",
+   "kind": "unit_ability",
+   "owner": "cabal",
+   "expansion": "pok",
+   "scope": "space",
+   "window": "afterUnitDestroyed",
+   "effects": [
+    {
+     "op": "capture",
+     "units": "nonStructure"
+    }
+   ],
+   "cost": null,
+   "summary": "Captures everything destroyed in its system.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "bastion_flagship",
+   "name": "The Egeiro",
+   "kind": "unit_ability",
+   "owner": "bastion",
+   "expansion": "te",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": "nonHomeSystemsWithOwnPlanet",
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "units": "self"
+    }
+   ],
+   "cost": null,
+   "summary": "+1 per qualifying system.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "crimson_flagship",
+   "name": "Quietus",
+   "kind": "unit_ability",
+   "owner": "crimson",
+   "expansion": "te",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "removeAbility",
+     "ability": "allUnitAbilities",
+     "target": "opponent",
+     "condition": "active breach"
+    }
+   ],
+   "cost": null,
+   "summary": "Enemy units lose unit abilities.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "firmament_flagship",
+   "name": "Heaven's Eye",
+   "kind": "unit_ability",
+   "owner": "firmament",
+   "expansion": "te",
+   "scope": "space",
+   "window": "endOfRound",
+   "effects": [
+    {
+     "op": "repair",
+     "units": "self",
+     "condition": "opponent holds a plot token"
+    }
+   ],
+   "cost": null,
+   "summary": "Conditional self repair.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "ralnel_flagship",
+   "name": "Last Dispatch",
+   "kind": "unit_ability",
+   "owner": "ralnel",
+   "expansion": "te",
+   "scope": "space",
+   "window": "retreat",
+   "effects": [
+    {
+     "op": "destroyUnit",
+     "target": "opponent",
+     "units": "one ship without Sustain"
+    }
+   ],
+   "cost": null,
+   "summary": "On retreat, destroy one such ship.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "ralnel_mech",
+   "name": "Alarum",
+   "kind": "unit_ability",
+   "owner": "ralnel",
+   "expansion": "te",
+   "scope": "ground",
+   "window": "endOfGroundRound",
+   "effects": [
+    {
+     "op": "addUnits",
+     "value": 2,
+     "ground": "from adjacent planets"
+    }
+   ],
+   "cost": null,
+   "summary": "Reinforces the fight.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "ralnel_destroyer",
+   "name": "Linkship",
+   "kind": "unit_ability",
+   "owner": "ralnel",
+   "expansion": "te",
+   "scope": "space",
+   "window": "spaceCannonOffense",
+   "effects": [
+    {
+     "op": "grantAbility",
+     "ability": "spaceCannon",
+     "source": "carried structure"
+    }
+   ],
+   "cost": null,
+   "summary": "Carried structures fire through Linkships.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "letnev_mech",
+   "name": "Dunlain Reaper deploy",
+   "kind": "unit_ability",
+   "owner": "letnev",
+   "expansion": "pok",
+   "scope": "ground",
+   "window": "startOfGroundRound",
+   "effects": [
+    {
+     "op": "replaceUnit",
+     "unit": "infantry",
+     "with_": "letnev_mech"
+    }
+   ],
+   "cost": null,
+   "summary": "2 resources upgrades an infantry mid-combat.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "crimson_mech",
+   "name": "Revenant deploy",
+   "kind": "unit_ability",
+   "owner": "crimson",
+   "expansion": "te",
+   "scope": "ground",
+   "window": "commitGroundForces",
+   "effects": [
+    {
+     "op": "addUnits",
+     "value": 1,
+     "ground": "mech"
+    }
+   ],
+   "cost": null,
+   "summary": "Deploys into an active-breach system.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "keleres_mech",
+   "name": "Omniopiares",
+   "kind": "unit_ability",
+   "owner": "keleres",
+   "expansion": "codex3",
+   "scope": "ground",
+   "window": "commitGroundForces",
+   "effects": [
+    {
+     "op": "costToCommit",
+     "value": 1,
+     "unit": "influence"
+    }
+   ],
+   "cost": null,
+   "summary": "Influence toll to invade.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "empyrean_mech",
+   "name": "Watcher",
+   "kind": "unit_ability",
+   "owner": "empyrean",
+   "expansion": "pok",
+   "scope": "both",
+   "window": "any",
+   "effects": [
+    {
+     "op": "cancelActionCard"
+    }
+   ],
+   "cost": null,
+   "summary": "Can cancel an action card.",
+   "current": true,
+   "inCombatCalculator": false
+  },
+  {
+   "id": "cosmic_phenomenae",
+   "name": "Cosmic Phenomenae",
+   "kind": "galactic_event",
+   "owner": "all",
+   "expansion": "te",
+   "scope": "space",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "rollModifier",
+     "value": 3,
+     "rolls": [
+      "combat"
+     ],
+     "target": "self",
+     "units": "defender ships in nebula",
+     "replaces": "nebula"
+    },
+    {
+     "op": "restrictParticipation",
+     "units": "fighters without move in asteroid field"
+    }
+   ],
+   "cost": null,
+   "summary": "Nebula bonus becomes +3; unupgraded fighters sit out asteroid field combat.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "wild_wild_galaxy",
+   "name": "Wild, Wild Galaxy",
+   "kind": "galactic_event",
+   "owner": "all",
+   "expansion": "te",
+   "scope": "both",
+   "window": "passive",
+   "effects": [
+    {
+     "op": "replaceEffect",
+     "ids": [
+      "mb",
+      "mjets",
+      "dh",
+      "sh",
+      "s_retreat"
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "Stronger cards: Morale Boost becomes +2, Maneuvering Jets stops every Space Cannon hit, Direct Hit reaches mechs, Shields Holding works on planets, Skilled Retreat leaves no token.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "cowabunga",
+   "name": "Conventions of War Abandoned",
+   "kind": "galactic_event",
+   "owner": "all",
+   "expansion": "te",
+   "scope": "ground",
+   "window": "bombardment",
+   "effects": [
+    {
+     "op": "multiplyHits",
+     "value": 3,
+     "rolls": [
+      "bombardment"
+     ]
+    }
+   ],
+   "cost": null,
+   "summary": "Each bombardment hit destroys 3 units.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "sabotage",
+   "name": "Sabotage (x4) / Instinct Training",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "base",
+   "scope": "both",
+   "window": "any",
+   "effects": [
+    {
+     "op": "cancelActionCard"
+    }
+   ],
+   "cost": null,
+   "summary": "Cancels an action card (Xxcha Instinct Training likewise; Last Bastion commander makes its cards immune).",
+   "current": true,
+   "inCombatCalculator": false
+  }
+ ]
+}

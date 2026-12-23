@@ -1,0 +1,286 @@
+{
+ "_meta": {
+  "sources": {
+   "lrr": "https://images-cdn.fantasyflightgames.com/filer_public/51/55/51552c7f-c05c-445b-84bf-4b073456d008/ti10_pok_living_rules_reference_20_web.pdf",
+   "te_rulebook": "https://images-cdn.fantasyflightgames.com/filer_public/ca/e7/cae7706f-cdb5-4ee1-a20c-7f76a13d135c/te_rulebook_web.pdf",
+   "wiki": "https://twilight-imperium.fandom.com/wiki/Analysis_of_Point_Sources",
+   "asyncti4": "https://github.com/AsyncTI4/TI4_map_generator_bot (ids, names, points, phase; official sources only)",
+   "tirules2": [
+    "https://tirules2.com/R_victory_points",
+    "https://tirules2.com/R_imperial",
+    "https://tirules2.com/C_agendas"
+   ]
+  },
+  "confidence": "per item",
+  "notes": [
+   "vp 0 = changes what can be scored, not points.",
+   "See ../scoring.md for limits and setup.",
+   "Galactic event items apply only when that optional event is in play."
+  ]
+ },
+ "items": [
+  {
+   "id": "public_objective",
+   "name": "Public objective",
+   "category": "objective",
+   "vp": "1 (stage I) / 2 (stage II)",
+   "expansion": "base",
+   "when": "Status phase scoring step, or the Imperial primary",
+   "losable": false,
+   "confidence": "high",
+   "limit": "Max 1 per status phase; Imperial is extra; each card once; needs every home system planet"
+  },
+  {
+   "id": "secret_objective",
+   "name": "Secret objective",
+   "category": "objective",
+   "vp": 1,
+   "expansion": "base",
+   "when": "Status, action or agenda phase as printed",
+   "losable": false,
+   "confidence": "high",
+   "limit": "Max 1 per status phase, 1 per combat; no home system requirement"
+  },
+  {
+   "id": "custodians",
+   "name": "Custodians token",
+   "category": "mecatol",
+   "vp": 1,
+   "expansion": "base",
+   "when": "Pay 6 influence during an invasion of Mecatol Rex and land at least 1 ground force",
+   "losable": false,
+   "confidence": "high",
+   "limit": "Once per game"
+  },
+  {
+   "id": "imperial",
+   "name": "Imperial primary (Mecatol Rex point)",
+   "category": "strategy_card",
+   "vp": 1,
+   "expansion": "base",
+   "when": "Resolving the Imperial primary while controlling Mecatol Rex; otherwise draw a secret instead",
+   "losable": false,
+   "confidence": "high",
+   "limit": "Once per use of the card"
+  },
+  {
+   "id": "sftt",
+   "name": "Support for the Throne",
+   "category": "promissory_note",
+   "vp": 1,
+   "expansion": "base",
+   "when": "Receiving another player's note",
+   "losable": true,
+   "confidence": "high",
+   "limit": "One note per color, so at most (players - 1) held",
+   "note": "Lost and returned when you activate a system holding its owner's units, or the owner is eliminated"
+  },
+  {
+   "id": "imp_rider",
+   "name": "Imperial Rider",
+   "category": "action_card",
+   "vp": 1,
+   "expansion": "base",
+   "when": "Agenda phase, correct prediction of the outcome",
+   "losable": false,
+   "confidence": "high"
+  },
+  {
+   "id": "mutiny",
+   "name": "Mutiny",
+   "category": "agenda_directive",
+   "vp": "+1 or -1",
+   "expansion": "base",
+   "when": "Each player who voted For: +1 if For wins, -1 if Against wins",
+   "losable": false,
+   "confidence": "high"
+  },
+  {
+   "id": "seed_empire",
+   "name": "Seed of an Empire",
+   "category": "agenda_directive",
+   "vp": 1,
+   "expansion": "base",
+   "when": "For: all players tied for most VP gain 1; Against: all tied for fewest gain 1",
+   "losable": false,
+   "confidence": "high"
+  },
+  {
+   "id": "censure",
+   "name": "Political Censure",
+   "category": "agenda_law",
+   "vp": 1,
+   "expansion": "pok",
+   "when": "Elected player takes the card",
+   "losable": true,
+   "confidence": "medium",
+   "note": "Lost if the owner loses the card (e.g. re-elected elsewhere); discarding the law itself takes no point (LRR 98.6)"
+  },
+  {
+   "id": "holy_planet_of_ixth",
+   "name": "Holy Planet of Ixth",
+   "category": "agenda_law",
+   "vp": 1,
+   "expansion": "base",
+   "when": "Controller of the elected cultural planet; moves with control",
+   "losable": true,
+   "confidence": "high",
+   "note": "Removed when playing with Prophecy of Kings; discarding the law takes no point"
+  },
+  {
+   "id": "shard_of_the_throne_law",
+   "name": "Shard of the Throne (agenda)",
+   "category": "agenda_law",
+   "vp": 1,
+   "expansion": "base",
+   "when": "Elected, then passes to whoever wins a combat against the holder",
+   "losable": true,
+   "confidence": "high",
+   "note": "Removed with Prophecy of Kings; discarding the law takes no point"
+  },
+  {
+   "id": "crown_of_emphidia_law",
+   "name": "Crown of Emphidia (agenda)",
+   "category": "agenda_law",
+   "vp": 1,
+   "expansion": "base",
+   "when": "Elected, then passes to whoever takes a planet in the holder's home system",
+   "losable": true,
+   "confidence": "high",
+   "note": "Removed with Prophecy of Kings; discarding the law takes no point"
+  },
+  {
+   "id": "shard",
+   "name": "Shard of the Throne (relic)",
+   "category": "relic",
+   "vp": 1,
+   "expansion": "pok",
+   "when": "Gaining the relic",
+   "losable": true,
+   "confidence": "high",
+   "note": "Moves to a player who takes one of your legendary planets or home system planets; the point goes with it"
+  },
+  {
+   "id": "emphidia",
+   "name": "Crown of Emphidia (relic)",
+   "category": "relic",
+   "vp": 1,
+   "expansion": "pok",
+   "when": "End of a status phase while controlling the Tomb of Emphidia planet attachment; purge the relic",
+   "losable": false,
+   "confidence": "high",
+   "limit": "Once"
+  },
+  {
+   "id": "bookoflatvinia",
+   "name": "Book of Latvinia",
+   "category": "relic",
+   "vp": 1,
+   "expansion": "codex4",
+   "when": "Action: purge it while your planets cover all 4 technology specialty types; otherwise you get the speaker token",
+   "losable": false,
+   "confidence": "high",
+   "limit": "Once"
+  },
+  {
+   "id": "thesilverflame",
+   "name": "The Silver Flame",
+   "category": "relic",
+   "vp": 1,
+   "expansion": "thunders_edge",
+   "when": "Action: roll one die and purge; a 10 scores",
+   "losable": false,
+   "confidence": "high",
+   "limit": "Once",
+   "note": "On any other result your home system is purged and you can no longer score public objectives (Saar ruling differs, community). Heart of Ixth can shift the die by 1."
+  },
+  {
+   "id": "styx",
+   "name": "Styx: A Song Like Marrow",
+   "category": "legendary_planet",
+   "vp": 1,
+   "expansion": "thunders_edge",
+   "when": "Gaining the Styx ability card (control of Styx in The Fracture)",
+   "losable": true,
+   "confidence": "high",
+   "note": "Lost with the card; coexisting does not grant it"
+  },
+  {
+   "id": "classified",
+   "name": "Classified Document Leaks",
+   "category": "agenda_law",
+   "vp": 0,
+   "expansion": "base",
+   "when": "A scored secret becomes public, letting others score it",
+   "losable": false,
+   "confidence": "high",
+   "note": "The original scorer keeps the point, cannot score it again, and it no longer counts against their 3-secret limit"
+  },
+  {
+   "id": "incentive",
+   "name": "Incentive Program",
+   "category": "agenda_directive",
+   "vp": 0,
+   "expansion": "base",
+   "when": "Reveals one extra stage I (For) or stage II (Against) public objective from the unused cards",
+   "losable": false,
+   "confidence": "high"
+  },
+  {
+   "id": "neuraloop",
+   "name": "Neuraloop",
+   "category": "relic",
+   "vp": 0,
+   "expansion": "codex4",
+   "when": "When a public is revealed, purge a relic to swap it for a random objective from any objective deck",
+   "losable": false,
+   "confidence": "high",
+   "note": "A secret drawn this way is public"
+  },
+  {
+   "id": "ge_total_war",
+   "name": "Total War",
+   "category": "galactic_event",
+   "vp": 1,
+   "expansion": "thunders_edge",
+   "when": "Action: discard 10 commodities gathered on your home planets",
+   "losable": false,
+   "confidence": "high",
+   "limit": "Repeatable per the card"
+  },
+  {
+   "id": "ge_monuments",
+   "name": "Monuments to the Ages",
+   "category": "galactic_event",
+   "vp": "1 per 3 commodities on each monument you control",
+   "expansion": "thunders_edge",
+   "when": "Monuments gain 1 commodity each status phase",
+   "losable": true,
+   "confidence": "medium",
+   "limit": "At most 3 monuments",
+   "note": "Value follows control and the monument can be destroyed; treating it as removable is our reading"
+  },
+  {
+   "id": "ge_zealous_orthodoxy",
+   "name": "Zealous Orthodoxy",
+   "category": "galactic_event",
+   "vp": 1,
+   "expansion": "thunders_edge",
+   "when": "First player to reach 2 scored secrets",
+   "losable": false,
+   "confidence": "high",
+   "limit": "Once per game"
+  },
+  {
+   "id": "ge_civilized_society",
+   "name": "Civilized Society",
+   "category": "galactic_event",
+   "vp": 0,
+   "expansion": "thunders_edge",
+   "when": "All publics face up from setup; no public limit per status phase; game ends at end of the status phase in which the target is reached",
+   "losable": false,
+   "confidence": "high",
+   "note": "Tie: highest planet influence plus unspent trade goods"
+  }
+ ]
+}

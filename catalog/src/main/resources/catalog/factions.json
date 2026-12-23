@@ -1,0 +1,3374 @@
+{
+ "_meta": {
+  "sources": [
+   "https://github.com/AsyncTI4/TI4_map_generator_bot (src/main/resources/data: factions, abilities, leaders, promissory_notes, breakthroughs, units, technologies, planets) - ids, names, numbers",
+   "https://images-cdn.fantasyflightgames.com/filer_public/ca/e7/cae7706f-cdb5-4ee1-a20c-7f76a13d135c/te_rulebook_web.pdf - six new factions incl. Keleres, codex integration, breakthroughs",
+   "https://github.com/scottmk/ti4-reference (docs/factions, snippets) - cross-check of starting units, commodities, starting technology, Naalu/Xxcha/Yin revisions, Keleres techs",
+   "https://rulespal.com/twilight-codex-volume-iii-vigil/rulebook - Keleres setup, codex III omega components",
+   "https://ticorpus.com/factions/the-deepwrought-scholarate/ - Deepwrought setup"
+  ],
+  "confidence": {
+   "high": "Starting units and commodities (two independent community sources agree for every faction, Obsidian sharing Firmament's sheet); starting technology (checked against scottmk; Deepwrought also ticorpus).",
+   "medium": "Ability, leader, promissory note and breakthrough summaries: own-words paraphrases of AsyncTI4 data, mostly not re-checked against printed cards.",
+   "low": "complexity: AsyncTI4 field of unknown provenance, not shown to be official."
+  },
+  "notes": [
+   "All summaries are paraphrases for reference, not rules text; edge cases are omitted.",
+   "Twilight's Fall (in Thunder's Edge) is a separate variant mode with 8 Mahact King sheets (AsyncTI4 factions/twilights_fall.json); they are not factions here.",
+   "Excluded: homebrew, Lazax/neutral pieces, and Codex IV scenario-only variants.",
+   "Keleres appears as 3 setup variants of one faction. They use the real Mentak/Xxcha/Argent home tile and planet ids (matching planets.json), not AsyncTI4's duplicate Keleres ids.",
+   "Keleres uses the Thunder's Edge version: I.I.H.Q. Modernization is its breakthrough and Executive Order replaces it as a technology.",
+   "Fields beyond the brief: selectable, flipsTo/flipsFrom, variantOf, excludesFaction, mapTileId, startsWithBreakthrough, leaders.additionalAgents, additionalPromissoryNotes."
+  ],
+  "gaps": [
+   "Firmament/Obsidian plot cards and Deepwrought ocean cards are not itemised.",
+   "No official FFG faction sheets were read; the Fandom wiki refused fetches (HTTP 402)."
+  ],
+  "generated": "2026-12-23",
+  "idMapping": "units.json and technologies.json use factionId 'keleres' for all three Keleres items (see ruleFactionId); 'neutral' in units.json is not a faction."
+ },
+ "items": [
+  {
+   "id": "arborec",
+   "name": "The Arborec",
+   "shortName": "Arborec",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "High",
+   "commodities": 3,
+   "homeSystemTileId": "05",
+   "homePlanets": [
+    "nestphar"
+   ],
+   "startingTech": [
+    "md"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 1,
+     "cruiser": 1,
+     "fighter": 2,
+     "infantry": 4,
+     "pds": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "bio",
+    "lw2"
+   ],
+   "factionUnits": [
+    "arborec_flagship",
+    "arborec_infantry",
+    "arborec_infantry2",
+    "arborec_mech"
+   ],
+   "abilities": [
+    {
+     "id": "mitosis",
+     "name": "Mitosis",
+     "summary": "Space docks can't build infantry; instead one free infantry appears on a controlled planet each status phase."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "arborecagent",
+     "name": "Letani Ospha",
+     "summary": "Swaps a non-fighter ship for one costing up to 2 more.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "arboreccommander",
+     "name": "Dirzuga Rophal",
+     "summary": "When others activate a system with their production, may build 1 unit there.",
+     "unlock": "Control 12 ground forces on planets."
+    },
+    "hero": {
+     "id": "arborechero",
+     "name": "Letani Miasmiala",
+     "summary": "One-off free-location production: build in any systems holding their ground forces.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "stymie",
+    "name": "Stymie",
+    "summary": "Reaction to being moved on: lock one of the mover's command tokens into a non-home system."
+   },
+   "breakthrough": {
+    "id": "arborecbt",
+    "name": "Psychospore",
+    "summary": "Exhaust to lift your command token from a system with your infantry and add an infantry.",
+    "synergy": [
+     "green",
+     "red"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "production"
+     ],
+     "text": "Docks can't make infantry."
+    },
+    {
+     "affects": [
+      "status"
+     ],
+     "text": "Remind: place 1 infantry each status phase."
+    }
+   ]
+  },
+  {
+   "id": "ghost",
+   "name": "The Ghosts of Creuss",
+   "shortName": "Creuss",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Moderate",
+   "commodities": 4,
+   "homeSystemTileId": "51",
+   "mapTileId": "17",
+   "homePlanets": [
+    "creuss"
+   ],
+   "startingTech": [
+    "gd"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 1,
+     "destroyer": 2,
+     "fighter": 2,
+     "infantry": 4,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses. Uses the off-map home system (tile 51), not the gate."
+   },
+   "factionTechs": [
+    "ds",
+    "wg"
+   ],
+   "factionUnits": [
+    "ghost_flagship",
+    "ghost_mech"
+   ],
+   "abilities": [
+    {
+     "id": "quantum_entanglement",
+     "name": "Quantum Entanglement",
+     "summary": "For this player, alpha and beta wormhole systems all count as neighbouring each other, and nothing can switch this off."
+    },
+    {
+     "id": "slipstream",
+     "name": "Slipstream",
+     "summary": "Ships starting a move at home or on an alpha/beta wormhole move one further."
+    },
+    {
+     "id": "creuss_gate",
+     "name": "Creuss Gate",
+     "summary": "The gate tile takes the home position on the map (it is not a home system); the real home system sits off-map by the player."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "ghostagent",
+     "name": "Emissary Taivra",
+     "summary": "Links the activated wormhole system to every wormhole system for that action.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "ghostcommander",
+     "name": "Sai Seravus",
+     "summary": "Ships with capacity passing through wormholes pick up a free fighter.",
+     "unlock": "Units in 3 systems with alpha or beta wormholes."
+    },
+    "hero": {
+     "id": "ghosthero",
+     "name": "Riftwalker Meian",
+     "summary": "Swaps two systems that have wormholes or their units (some special systems excluded).",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "iff",
+    "name": "Creuss Iff",
+    "summary": "Place or shift a Creuss wormhole token."
+   },
+   "breakthrough": {
+    "id": "ghostbt",
+    "name": "Particle Synthesis",
+    "summary": "Wormholes with their ships act as production and discount builds.",
+    "synergy": [
+     "blue",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "map",
+      "setup"
+     ],
+     "text": "Gate tile 17 on map, home tile 51 off-map."
+    }
+   ]
+  },
+  {
+   "id": "hacan",
+   "name": "The Emirates of Hacan",
+   "shortName": "Emirates of Hacan",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 6,
+   "homeSystemTileId": "16",
+   "homePlanets": [
+    "arretze",
+    "hercant",
+    "kamdorn"
+   ],
+   "startingTech": [
+    "st",
+    "amd"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 2,
+     "cruiser": 1,
+     "fighter": 2,
+     "infantry": 4,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "qdn",
+    "pm"
+   ],
+   "factionUnits": [
+    "hacan_flagship",
+    "hacan_mech"
+   ],
+   "abilities": [
+    {
+     "id": "master_of_trade",
+     "name": "Masters of Trade",
+     "summary": "Uses the Trade secondary without paying a command token."
+    },
+    {
+     "id": "guild_ships",
+     "name": "Guild Ships",
+     "summary": "May trade with any player, neighbour or not."
+    },
+    {
+     "id": "arbiters",
+     "name": "Arbiters",
+     "summary": "Action cards may be part of this player's deals."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "hacanagent",
+     "name": "Carth of Golden Sands",
+     "summary": "Gain 2 commodities, or refill another player's.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "hacancommander",
+     "name": "Gila the Silvertongue",
+     "summary": "Buy votes: 2 per trade good.",
+     "unlock": "Hold 10 trade goods."
+    },
+    "hero": {
+     "id": "hacanhero",
+     "name": "Harrugh Gefhara",
+     "summary": "One production where everything is free.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "convoys",
+    "name": "Trade Convoys",
+    "summary": "Stays in play: trade with non-neighbours until you activate Hacan units."
+   },
+   "breakthrough": {
+    "id": "hacanbt",
+    "name": "Auto-Factories",
+    "summary": "Building 3+ non-fighter ships adds a fleet token.",
+    "synergy": [
+     "yellow",
+     "red"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "strategyCard",
+      "commandTokens"
+     ],
+     "text": "Free Trade secondary."
+    },
+    {
+     "affects": [
+      "strategyCard"
+     ],
+     "text": "Quantum Datahub Node can swap strategy cards after the strategy phase."
+    },
+    {
+     "affects": [
+      "agenda"
+     ],
+     "text": "Commander buys votes with trade goods."
+    },
+    {
+     "affects": [
+      "transactions"
+     ],
+     "text": "Can trade with anyone, including action cards."
+    }
+   ]
+  },
+  {
+   "id": "jolnar",
+   "name": "The Universities of Jol-Nar",
+   "shortName": "Jol-Nar",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 4,
+   "homeSystemTileId": "12",
+   "homePlanets": [
+    "jol",
+    "nar"
+   ],
+   "startingTech": [
+    "amd",
+    "st",
+    "nm",
+    "ps"
+   ],
+   "startingUnits": {
+    "counts": {
+     "dreadnought": 1,
+     "carrier": 2,
+     "fighter": 1,
+     "infantry": 2,
+     "spacedock": 1,
+     "pds": 2
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "ers",
+    "scc"
+   ],
+   "factionUnits": [
+    "jolnar_flagship",
+    "jolnar_mech"
+   ],
+   "abilities": [
+    {
+     "id": "fragile",
+     "name": "Fragile",
+     "summary": "All combat rolls are at -1."
+    },
+    {
+     "id": "brilliant",
+     "name": "Brilliant",
+     "summary": "When paying for the Technology secondary, may take the primary instead."
+    },
+    {
+     "id": "analytical",
+     "name": "Analytical",
+     "summary": "May skip one prerequisite when researching anything other than a unit upgrade."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "jolnaragent",
+     "name": "Doctor Sucaban",
+     "summary": "A researching player may remove infantry to save 1 resource each.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "jolnarcommander",
+     "name": "Agnlan Oln",
+     "summary": "May reroll unit ability dice.",
+     "unlock": "Own 8 technologies."
+    },
+    "hero": {
+     "id": "jolnarhero",
+     "name": "Rin, the Master's Legacy",
+     "summary": "Trade each non-upgrade technology for another of the same colour.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "ra",
+    "name": "Research Agreement",
+    "summary": "Copy the next non-faction technology Jol-Nar researches."
+   },
+   "breakthrough": {
+    "id": "jolnarbt",
+    "name": "Specialized Compounds",
+    "summary": "Can pay for Technology-card research by exhausting a specialty planet (same colour only).",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "combat"
+     ],
+     "text": "-1 to combat rolls."
+    },
+    {
+     "affects": [
+      "strategyCard"
+     ],
+     "text": "Can use Technology primary when following."
+    }
+   ]
+  },
+  {
+   "id": "l1z1x",
+   "name": "The L1Z1X Mindnet",
+   "shortName": "L1Z1X",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 2,
+   "homeSystemTileId": "06",
+   "homePlanets": [
+    "0.0.0"
+   ],
+   "startingTech": [
+    "ps",
+    "nm"
+   ],
+   "startingUnits": {
+    "counts": {
+     "dreadnought": 1,
+     "carrier": 1,
+     "fighter": 3,
+     "infantry": 5,
+     "spacedock": 1,
+     "pds": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "is",
+    "sdn2"
+   ],
+   "factionUnits": [
+    "l1z1x_dreadnought",
+    "l1z1x_dreadnought2",
+    "l1z1x_flagship",
+    "l1z1x_mech"
+   ],
+   "abilities": [
+    {
+     "id": "assimilate",
+     "name": "Assimilate",
+     "summary": "Taking a planet converts the PDS and space docks on it into this player's own."
+    },
+    {
+     "id": "harrow",
+     "name": "Harrow",
+     "summary": "Ships can bombard the enemy again after every ground combat round."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "l1z1xagent",
+     "name": "I48S",
+     "summary": "The active player may turn one infantry into a mech.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "l1z1xcommander",
+     "name": "2RAM",
+     "summary": "Planetary shields don't stop their bombardment.",
+     "unlock": "4 dreadnoughts on the board."
+    },
+    "hero": {
+     "id": "l1z1xhero",
+     "name": "The Helmsman",
+     "summary": "Gathers flagship and dreadnoughts into one system free of enemy ships.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "ce",
+    "name": "Cybernetic Enhancements",
+    "summary": "One extra command token in a status phase."
+   },
+   "breakthrough": {
+    "id": "l1z1xbt",
+    "name": "Fealty Uplink",
+    "summary": "Taking a planet adds infantry equal to its influence.",
+    "synergy": [
+     "green",
+     "red"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "combat"
+     ],
+     "text": "Repeat bombardment during ground combat."
+    },
+    {
+     "affects": [
+      "commandTokens"
+     ],
+     "text": "Promissory note adds a status-phase token."
+    }
+   ]
+  },
+  {
+   "id": "letnev",
+   "name": "The Barony of Letnev",
+   "shortName": "Barony of Letnev",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 2,
+   "homeSystemTileId": "10",
+   "homePlanets": [
+    "arcprime",
+    "wrenterra"
+   ],
+   "startingTech": [
+    "amd",
+    "ps"
+   ],
+   "startingUnits": {
+    "counts": {
+     "dreadnought": 1,
+     "carrier": 1,
+     "destroyer": 1,
+     "fighter": 1,
+     "infantry": 3,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "l4",
+    "nes"
+   ],
+   "factionUnits": [
+    "letnev_flagship",
+    "letnev_mech"
+   ],
+   "abilities": [
+    {
+     "id": "munitions",
+     "name": "Munitions Reserves",
+     "summary": "Can pay 2 trade goods in a space combat round to reroll dice."
+    },
+    {
+     "id": "armada",
+     "name": "Armada",
+     "summary": "Non-fighter ship limit per system is fleet pool plus 2."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "letnevagent",
+     "name": "Viscount Unlenn",
+     "summary": "One ship gets an extra combat die for a round.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "letnevcommander",
+     "name": "Rear Admiral Farran",
+     "summary": "Gains a trade good when sustaining damage.",
+     "unlock": "5 non-fighter ships in one system."
+    },
+    "hero": {
+     "id": "letnevhero",
+     "name": "Darktalon Treilla",
+     "summary": "Removes the non-fighter ship limit for one round.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "war_funding",
+    "name": "War Funding",
+    "summary": "In a space combat round, force the opponent's rerolls and reroll your own as wished."
+   },
+   "breakthrough": {
+    "id": "letnevbt",
+    "name": "Gravleash Maneuvers",
+    "summary": "Bonus to one ship's rolls per ship type in combat; fleets move at the fastest ship's speed.",
+    "synergy": [
+     "blue",
+     "red"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "fleetLimit"
+     ],
+     "text": "Fleet limit is fleet pool + 2."
+    },
+    {
+     "affects": [
+      "combat"
+     ],
+     "text": "Paid rerolls."
+    }
+   ]
+  },
+  {
+   "id": "mentak",
+   "name": "The Mentak Coalition",
+   "shortName": "Mentak Coalition",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "High",
+   "commodities": 2,
+   "homeSystemTileId": "02",
+   "homePlanets": [
+    "mollprimus"
+   ],
+   "startingTech": [
+    "ps",
+    "st"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 1,
+     "cruiser": 2,
+     "fighter": 3,
+     "infantry": 4,
+     "pds": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "mc",
+    "so"
+   ],
+   "factionUnits": [
+    "mentak_flagship",
+    "mentak_mech",
+    "mentak_cruiser3"
+   ],
+   "abilities": [
+    {
+     "id": "ambush",
+     "name": "Ambush",
+     "summary": "Up to two cruisers or destroyers get a free shot as space combat starts."
+    },
+    {
+     "id": "pillage",
+     "name": "Pillage",
+     "summary": "Can skim a trade good or commodity from a neighbour with 3+ trade goods after they gain goods or trade."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "mentakagent",
+     "name": "Suffi An",
+     "summary": "After Pillage is used, both sides involved draw an action card.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "mentakcommander",
+     "name": "S'ula Mentarion",
+     "summary": "Winning a space combat extracts a promissory note from the loser.",
+     "unlock": "4 cruisers on the board."
+    },
+    "hero": {
+     "id": "mentakhero",
+     "name": "Ipswitch, Loose Cannon",
+     "summary": "In one space combat, gain copies of the enemy ships destroyed.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "pop",
+    "name": "Promise of Protection",
+    "summary": "Stays in play: immunity from Pillage until you activate Mentak units."
+   },
+   "breakthrough": {
+    "id": "mentakbt",
+    "name": "The Table's Grace",
+    "summary": "With Cruiser II, upgrades it to the Corsair card.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "combat"
+     ],
+     "text": "Pre-combat ambush roll."
+    },
+    {
+     "affects": [
+      "transactions"
+     ],
+     "text": "Pillage interrupts trade-good gains and deals."
+    }
+   ]
+  },
+  {
+   "id": "muaat",
+   "name": "The Embers of Muaat",
+   "shortName": "Embers of Muaat",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "High",
+   "commodities": 4,
+   "homeSystemTileId": "04",
+   "homePlanets": [
+    "muaat"
+   ],
+   "startingTech": [
+    "ps"
+   ],
+   "startingUnits": {
+    "counts": {
+     "warsun": 1,
+     "fighter": 2,
+     "infantry": 4,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "pws2",
+    "mr"
+   ],
+   "factionUnits": [
+    "muaat_flagship",
+    "muaat_warsun",
+    "muaat_warsun2",
+    "muaat_mech"
+   ],
+   "abilities": [
+    {
+     "id": "star_forge",
+     "name": "Star Forge",
+     "summary": "Action: spend a strategy token to create 2 fighters or a destroyer at one of their war suns."
+    },
+    {
+     "id": "gashlai_physiology",
+     "name": "Gashlai Physiology",
+     "summary": "Ships may pass through supernovas."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "muaatagent",
+     "name": "Umbat",
+     "summary": "A player builds up to 2 cheap units (cost 4 or less) at their war sun or flagship.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "muaatcommander",
+     "name": "Magmus",
+     "summary": "Gains a trade good whenever spending a strategy token.",
+     "unlock": "Build a war sun."
+    },
+    "hero": {
+     "id": "muaathero",
+     "name": "Adjudicator Ba'al",
+     "summary": "Turns a non-home, non-Mecatol system a war sun enters into a supernova, wiping out others there.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "fires",
+    "name": "Fires of the Gashlai",
+    "summary": "Muaat gives up a fleet token; holder gains the war sun upgrade."
+   },
+   "breakthrough": {
+    "id": "muaatbt",
+    "name": "Stellar Genesis",
+    "summary": "Places the Avernus planet token, which war suns can drag around.",
+    "synergy": [
+     "yellow",
+     "red"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "commandTokens"
+     ],
+     "text": "Star Forge spends strategy tokens."
+    },
+    {
+     "affects": [
+      "map"
+     ],
+     "text": "Hero and breakthrough change the map."
+    }
+   ]
+  },
+  {
+   "id": "naalu",
+   "name": "The Naalu Collective",
+   "shortName": "Naalu Collective",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Moderate",
+   "commodities": 3,
+   "homeSystemTileId": "09",
+   "homePlanets": [
+    "maaluuk",
+    "druaa"
+   ],
+   "startingTech": [
+    "st",
+    "nm"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 1,
+     "cruiser": 1,
+     "destroyer": 1,
+     "fighter": 3,
+     "infantry": 4,
+     "pds": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "ng",
+    "hcf2"
+   ],
+   "factionUnits": [
+    "naalu_fighter",
+    "naalu_fighter2",
+    "naalu_flagship",
+    "naalu_mech_te"
+   ],
+   "abilities": [
+    {
+     "id": "telepathic",
+     "name": "Telepathic",
+     "summary": "Takes the zero token after the strategy phase and so acts first in initiative order."
+    },
+    {
+     "id": "foresight",
+     "name": "Foresight",
+     "summary": "When enemies move in, may spend a strategy token to slip their ships to an adjacent system free of enemy ships."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "naaluagent-te",
+     "name": "Z'eu",
+     "summary": "Takes back a command token just after it is placed on the board.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "naalucommander",
+     "name": "M'aban",
+     "summary": "Sees neighbours' promissory hands and both ends of the agenda deck.",
+     "unlock": "Ground forces on or next to Mecatol Rex."
+    },
+    "hero": {
+     "id": "naaluhero",
+     "name": "The Oracle",
+     "summary": "End of status phase: every other player hands over a promissory note.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "gift",
+    "name": "Gift of Prescience",
+    "summary": "Holder takes the zero initiative token for the round; Naalu's own ability is off."
+   },
+   "breakthrough": {
+    "id": "naalubt",
+    "name": "Mindsieve",
+    "summary": "May give a promissory note instead of a token to follow a strategy card.",
+    "synergy": [
+     "green",
+     "red"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "initiative",
+      "strategyCard"
+     ],
+     "text": "Acts first (zero token) unless the promissory note was given away and used."
+    },
+    {
+     "affects": [
+      "agenda"
+     ],
+     "text": "Commander peeks at the agenda deck."
+    }
+   ]
+  },
+  {
+   "id": "nekro",
+   "name": "The Nekro Virus",
+   "shortName": "Nekro Virus",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "High",
+   "commodities": 3,
+   "homeSystemTileId": "08",
+   "homePlanets": [
+    "mordaiii"
+   ],
+   "startingTech": [
+    "dxa",
+    "vax",
+    "vay"
+   ],
+   "startingUnits": {
+    "counts": {
+     "dreadnought": 1,
+     "carrier": 1,
+     "cruiser": 1,
+     "fighter": 2,
+     "infantry": 2,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "vax",
+    "vay"
+   ],
+   "factionUnits": [
+    "nekro_flagship",
+    "nekro_mech"
+   ],
+   "abilities": [
+    {
+     "id": "galactic_threat",
+     "name": "Galactic Threat",
+     "summary": "Never votes. Once per agenda phase may predict an outcome and, if right, copy a technology from a player who voted that way."
+    },
+    {
+     "id": "technological_singularity",
+     "name": "Technological Singularity",
+     "summary": "Once per combat, destroying an enemy unit lets them copy one of that opponent's technologies."
+    },
+    {
+     "id": "propagation",
+     "name": "Propagation",
+     "summary": "Cannot research; any research becomes 3 command tokens."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "nekroagent",
+     "name": "Nekro Malleon",
+     "summary": "A player may trade an action card or command token for 2 trade goods.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "nekrocommander",
+     "name": "Nekro Acidos",
+     "summary": "Draws an action card on gaining technology.",
+     "unlock": "Own 3 technologies (assimilators count only when their token is in use)."
+    },
+    "hero": {
+     "id": "nekrohero",
+     "name": "UNIT.DSGN.FLAYESH",
+     "summary": "Clears a technology-specialty planet, converts its value to trade goods and gains a matching technology.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "antivirus",
+    "name": "Antivirus",
+    "summary": "Stays in play: Nekro can't copy your technology until you activate its units."
+   },
+   "breakthrough": {
+    "id": "nekrobt",
+    "name": "Valefar Assimilator Z",
+    "summary": "A third assimilator that copies another faction's flagship text.",
+    "synergy": []
+   },
+   "notes": [
+    {
+     "affects": [
+      "agenda"
+     ],
+     "text": "Skip in voting; may predict instead."
+    },
+    {
+     "affects": [
+      "technology",
+      "commandTokens"
+     ],
+     "text": "Never researches; gets 3 command tokens instead."
+    }
+   ]
+  },
+  {
+   "id": "saar",
+   "name": "The Clan of Saar",
+   "shortName": "Clan of Saar",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Moderate",
+   "commodities": 3,
+   "homeSystemTileId": "11",
+   "homePlanets": [
+    "ragh",
+    "lisisii"
+   ],
+   "startingTech": [
+    "amd"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 2,
+     "cruiser": 1,
+     "fighter": 2,
+     "infantry": 4,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses. The space dock goes in space, not on a planet."
+   },
+   "factionTechs": [
+    "ffac2",
+    "cm"
+   ],
+   "factionUnits": [
+    "saar_flagship",
+    "saar_mech",
+    "saar_spacedock",
+    "saar_spacedock2"
+   ],
+   "abilities": [
+    {
+     "id": "scavenge",
+     "name": "Scavenge",
+     "summary": "Gains a trade good on each planet taken."
+    },
+    {
+     "id": "nomadic",
+     "name": "Nomadic",
+     "summary": "May score objectives without holding their home planets."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "saaragent",
+     "name": "Captain Mendosa",
+     "summary": "Raises one ship's move to match the fastest ship on the board.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "saarcommander",
+     "name": "Rowl Sarrig",
+     "summary": "Built fighters and infantry may appear at any unblockaded space dock.",
+     "unlock": "3 space docks on the board."
+    },
+    "hero": {
+     "id": "saarhero",
+     "name": "Gurno Aggero",
+     "summary": "Destroys all enemy fighters and infantry in a system next to one of their docks.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "ragh",
+    "name": "Ragh's Call",
+    "summary": "On landing troops, Saar ground forces there are moved to another Saar planet."
+   },
+   "breakthrough": {
+    "id": "saarbt",
+    "name": "Deorbit Barrage",
+    "summary": "Exhaust and spend resources to shell ground forces near an asteroid field.",
+    "synergy": [
+     "blue",
+     "red"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "victoryPoints"
+     ],
+     "text": "Scores without home planets."
+    },
+    {
+     "affects": [
+      "production"
+     ],
+     "text": "Space dock is a mobile unit in space."
+    }
+   ]
+  },
+  {
+   "id": "sardakk",
+   "name": "Sardakk Norr",
+   "shortName": "Sardakk",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Moderate",
+   "commodities": 3,
+   "homeSystemTileId": "13",
+   "homePlanets": [
+    "quinarra",
+    "trenlak"
+   ],
+   "startingTech": [],
+   "startingUnits": {
+    "counts": {
+     "carrier": 2,
+     "cruiser": 1,
+     "infantry": 5,
+     "spacedock": 1,
+     "pds": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "exo2",
+    "vpw"
+   ],
+   "factionUnits": [
+    "sardakk_dreadnought",
+    "sardakk_dreadnought2",
+    "sardakk_flagship",
+    "sardakk_mech"
+   ],
+   "abilities": [
+    {
+     "id": "unrelenting",
+     "name": "Unrelenting",
+     "summary": "All combat rolls are at +1."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "sardakkagent",
+     "name": "T'ro",
+     "summary": "Gives the active player 2 infantry after a tactical action.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "sardakkcommander",
+     "name": "G'hom Sek'kus",
+     "summary": "Invasions can draw ground forces from the active and adjacent unlocked systems.",
+     "unlock": "Control 5 planets outside home systems."
+    },
+    "hero": {
+     "id": "sardakkhero",
+     "name": "Sh'val, Harbinger",
+     "summary": "Skips straight to invasion after moving; the fleet is then removed.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "tekklar",
+    "name": "Tekklar Legion",
+    "summary": "Combat bonus for one ground combat (and a penalty to Sardakk if they are the enemy)."
+   },
+   "breakthrough": {
+    "id": "sardakkbt",
+    "name": "N'orr Supremacy",
+    "summary": "Winning a combat gives a command token or a unit upgrade.",
+    "synergy": [
+     "blue",
+     "red"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "combat"
+     ],
+     "text": "+1 to combat rolls."
+    }
+   ]
+  },
+  {
+   "id": "sol",
+   "name": "The Federation of Sol",
+   "shortName": "Federation of Sol",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 4,
+   "homeSystemTileId": "01",
+   "homePlanets": [
+    "jord"
+   ],
+   "startingTech": [
+    "amd",
+    "nm"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 2,
+     "destroyer": 1,
+     "fighter": 3,
+     "infantry": 5,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "so2",
+    "ac2"
+   ],
+   "factionUnits": [
+    "sol_carrier",
+    "sol_carrier2",
+    "sol_flagship",
+    "sol_infantry",
+    "sol_infantry2",
+    "sol_mech"
+   ],
+   "abilities": [
+    {
+     "id": "orbital_drop",
+     "name": "Orbital Drop",
+     "summary": "Action: spend a strategy token to drop 2 infantry on a controlled planet."
+    },
+    {
+     "id": "versatile",
+     "name": "Versatile",
+     "summary": "Gains one extra command token each status phase."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "solagent",
+     "name": "Evelyn DeLouis",
+     "summary": "One ground force gets an extra combat die for a round.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "solcommander",
+     "name": "Claire Gibson",
+     "summary": "Free infantry when a ground combat starts on their planet.",
+     "unlock": "Control planets worth 12 resources in total."
+    },
+    "hero": {
+     "id": "solhero",
+     "name": "Jace X, 4th Air Legion",
+     "summary": "Recalls all their command tokens from the board.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "ms",
+    "name": "Military Support",
+    "summary": "Holder gets 2 infantry; Sol loses a strategy token if they have one."
+   },
+   "breakthrough": {
+    "id": "solbt",
+    "name": "Bellum Gloriosum",
+    "summary": "Capacity ships bring free cargo when built.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "commandTokens"
+     ],
+     "text": "Gains 3 tokens, not 2, each status phase."
+    }
+   ]
+  },
+  {
+   "id": "winnu",
+   "name": "The Winnu",
+   "shortName": "Winnu",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Moderate",
+   "commodities": 3,
+   "homeSystemTileId": "07",
+   "homePlanets": [
+    "winnu"
+   ],
+   "startingTech": [],
+   "startingTechChoice": {
+    "count": 1,
+    "options": [
+     "amd",
+     "det",
+     "nm",
+     "pa",
+     "st",
+     "sdn",
+     "ps",
+     "aida"
+    ],
+    "rule": "Pick any 1 technology that has no prerequisites."
+   },
+   "startingUnits": {
+    "counts": {
+     "carrier": 1,
+     "cruiser": 1,
+     "fighter": 2,
+     "infantry": 2,
+     "pds": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "lgf",
+    "htp"
+   ],
+   "factionUnits": [
+    "winnu_flagship",
+    "winnu_mech"
+   ],
+   "abilities": [
+    {
+     "id": "blood_ties",
+     "name": "Blood Ties",
+     "summary": "Removes the Mecatol custodians token without paying influence."
+    },
+    {
+     "id": "reclamation",
+     "name": "Reclamation",
+     "summary": "Taking Mecatol Rex in a tactical action may add a free PDS and space dock there."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "winnuagent",
+     "name": "Berekar Berekon",
+     "summary": "Cuts a production's total cost by 2.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "winnucommander",
+     "name": "Rickar Rickani",
+     "summary": "+2 combat at Mecatol, home and legendary-planet systems.",
+     "unlock": "Control Mecatol Rex or fight in its system."
+    },
+    "hero": {
+     "id": "winnuhero",
+     "name": "Mathis Mathinus",
+     "summary": "Performs any strategy card primary and picks who may follow.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "acq",
+    "name": "Acquiescence",
+    "summary": "Follow a Winnu strategy card without paying a command token."
+   },
+   "breakthrough": {
+    "id": "winnubt",
+    "name": "Imperator",
+    "summary": "Combat bonus per Support for the Throne held by the opponent; speed bonus toward legendary planets.",
+    "synergy": [
+     "blue",
+     "red"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "strategyCard"
+     ],
+     "text": "Hero performs any strategy card primary."
+    },
+    {
+     "affects": [
+      "mecatol"
+     ],
+     "text": "Free custodians removal, which leads to early agenda phase."
+    }
+   ]
+  },
+  {
+   "id": "xxcha",
+   "name": "The Xxcha Kingdom",
+   "shortName": "Xxcha Kingdom",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 4,
+   "homeSystemTileId": "14",
+   "homePlanets": [
+    "archonren",
+    "archontau"
+   ],
+   "startingTech": [
+    "gls"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 1,
+     "cruiser": 2,
+     "fighter": 3,
+     "infantry": 4,
+     "pds": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "it",
+    "nf"
+   ],
+   "factionUnits": [
+    "xxcha_flagship",
+    "xxcha_mech"
+   ],
+   "abilities": [
+    {
+     "id": "peace_accords",
+     "name": "Peace Accords",
+     "summary": "After using Diplomacy, may claim an empty adjacent planet (never Mecatol Rex)."
+    },
+    {
+     "id": "quash",
+     "name": "Quash",
+     "summary": "May spend a strategy token to discard a revealed agenda and bring up the next one."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "xxchaagent",
+     "name": "Ggrocuto Rinn",
+     "summary": "Readies any planet, possibly removing an infantry there.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "xxchacommander",
+     "name": "Elder Qanoj",
+     "summary": "+1 vote per exhausted planet; can't be barred from voting.",
+     "unlock": "Control planets worth 12 influence in total."
+    },
+    "hero": {
+     "id": "xxchahero-te",
+     "name": "Xxekir Grom",
+     "summary": "Places up to 4 PDS or mechs on their planets and readies those planets.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "favor",
+    "name": "Political Favor",
+    "summary": "Discard a revealed agenda for the next one, at the cost of a Xxcha strategy token."
+   },
+   "breakthrough": {
+    "id": "xxchabt",
+    "name": "Archon's Gift",
+    "summary": "Influence and resources become interchangeable.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "agenda"
+     ],
+     "text": "Can replace agendas; commander boosts votes."
+    },
+    {
+     "affects": [
+      "strategyCard"
+     ],
+     "text": "Diplomacy use can claim a planet."
+    }
+   ]
+  },
+  {
+   "id": "yin",
+   "name": "The Yin Brotherhood",
+   "shortName": "Yin Brotherhood",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 2,
+   "homeSystemTileId": "03",
+   "homePlanets": [
+    "darien"
+   ],
+   "startingTech": [
+    "st"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 2,
+     "destroyer": 1,
+     "fighter": 4,
+     "infantry": 4,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "yso",
+    "ic"
+   ],
+   "factionUnits": [
+    "yin_flagship",
+    "yin_mech"
+   ],
+   "abilities": [
+    {
+     "id": "indoctrination",
+     "name": "Indoctrination",
+     "summary": "At the start of ground combat, may pay 2 influence to convert one enemy infantry."
+    },
+    {
+     "id": "devotion",
+     "name": "Devotion",
+     "summary": "After a space combat round, may sacrifice a cruiser or destroyer to deal a hit."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "yinagent",
+     "name": "Brother Milor",
+     "summary": "When a unit dies in combat, its owner gets 2 fighters or 2 infantry there.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "yincommander",
+     "name": "Brother Omar",
+     "summary": "Counts as a green prerequisite; can give up an infantry to ignore prerequisites on others' tech.",
+     "unlock": "Use one of their faction abilities."
+    },
+    "hero": {
+     "id": "yinhero",
+     "name": "Dannel of the Tenth",
+     "summary": "Sends up to 3 infantry to invade non-home planets anywhere.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "greyfire",
+    "name": "Greyfire Mutagen",
+    "summary": "Swaps an opposing infantry to your side as ground fighting begins."
+   },
+   "breakthrough": {
+    "id": "yinbt",
+    "name": "Yin Ascendant",
+    "summary": "Gains random unused factions' alliance abilities, on receipt and per public objective.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "combat"
+     ],
+     "text": "Flagship and Devotion destroy ships in combat."
+    }
+   ]
+  },
+  {
+   "id": "yssaril",
+   "name": "The Yssaril Tribes",
+   "shortName": "Yssaril Tribes",
+   "expansion": "base",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 3,
+   "homeSystemTileId": "15",
+   "homePlanets": [
+    "retillion",
+    "shalloq"
+   ],
+   "startingTech": [
+    "nm"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 2,
+     "cruiser": 1,
+     "fighter": 2,
+     "infantry": 5,
+     "pds": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "tp",
+    "mi"
+   ],
+   "factionUnits": [
+    "yssaril_flagship",
+    "yssaril_mech"
+   ],
+   "abilities": [
+    {
+     "id": "stall_tactics",
+     "name": "Stall Tactics",
+     "summary": "Action: discard one action card (a way to use a turn without passing)."
+    },
+    {
+     "id": "scheming",
+     "name": "Scheming",
+     "summary": "Each action card draw gets one extra card, then one is discarded."
+    },
+    {
+     "id": "crafty",
+     "name": "Crafty",
+     "summary": "No action card hand limit, and nothing can impose one."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "yssarilagent",
+     "name": "Ssruu",
+     "summary": "Copies the ability of any other player's agent, even an exhausted one.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "yssarilcommander",
+     "name": "So Ata",
+     "summary": "May inspect the hand (actions, promissory notes or secrets) of a player who activates their units' system.",
+     "unlock": "Hold 7 action cards."
+    },
+    "hero": {
+     "id": "yssarilhero",
+     "name": "Kyver, Blade and Key",
+     "summary": "From each other player, steals a shown action card or forces 3 random discards.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "spynet",
+    "name": "Spy Net",
+    "summary": "Look at Yssaril's action cards and take one."
+   },
+   "breakthrough": {
+    "id": "yssarilbt",
+    "name": "Deepgloom Executable",
+    "summary": "May lend Stall Tactics or Scheming to others, with a deal attached.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "actionCards"
+     ],
+     "text": "No hand limit; extra draws."
+    },
+    {
+     "affects": [
+      "turnOrder"
+     ],
+     "text": "Stall Tactics gives extra turns without passing."
+    }
+   ]
+  },
+  {
+   "id": "argent",
+   "name": "The Argent Flight",
+   "shortName": "Argent Flight",
+   "expansion": "pok",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 3,
+   "homeSystemTileId": "58",
+   "homePlanets": [
+    "valk",
+    "ylir",
+    "avar"
+   ],
+   "startingTech": [],
+   "startingTechChoice": {
+    "count": 2,
+    "options": [
+     "nm",
+     "st",
+     "ps"
+    ],
+    "rule": "Pick 2 of Neural Motivator, Sarween Tools and Plasma Scoring."
+   },
+   "startingUnits": {
+    "counts": {
+     "carrier": 1,
+     "destroyer": 2,
+     "fighter": 2,
+     "infantry": 5,
+     "pds": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "ah",
+    "swa2"
+   ],
+   "factionUnits": [
+    "argent_destroyer",
+    "argent_destroyer2",
+    "argent_flagship",
+    "argent_mech"
+   ],
+   "abilities": [
+    {
+     "id": "zeal",
+     "name": "Zeal",
+     "summary": "Always votes first; any vote they cast gets a bonus equal to the player count."
+    },
+    {
+     "id": "raid_formation",
+     "name": "Raid Formation",
+     "summary": "Surplus anti-fighter hits damage enemy ships that can sustain damage."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "argentagent",
+     "name": "Trilossa Aun Mirik",
+     "summary": "Produced ground forces may spread to adjacent controlled planets.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "argentcommander",
+     "name": "Trrakan Aun Zulok",
+     "summary": "Extra die on a unit ability roll.",
+     "unlock": "Field 6 units that can bombard, fire space cannon or use anti-fighter barrage."
+    },
+    "hero": {
+     "id": "argenthero",
+     "name": "Mirik Aun Sissiri",
+     "summary": "Mass move of ships into systems holding their command tokens and no enemy ships.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "ambuscade",
+    "name": "Strike Wing Ambuscade",
+    "summary": "One extra die on a unit ability roll."
+   },
+   "breakthrough": {
+    "id": "argentbt",
+    "name": "Wing Transfer",
+    "summary": "Chain-activate own adjacent systems and reshuffle ships between them.",
+    "synergy": [
+     "blue",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "agenda"
+     ],
+     "text": "Always votes first, overriding normal speaker-based order; extra votes equal to player count."
+    }
+   ]
+  },
+  {
+   "id": "cabal",
+   "name": "The Vuil'raith Cabal",
+   "shortName": "Vuil'raith",
+   "expansion": "pok",
+   "selectable": true,
+   "complexity": "High",
+   "commodities": 2,
+   "homeSystemTileId": "54",
+   "homePlanets": [
+    "acheron"
+   ],
+   "startingTech": [
+    "sar"
+   ],
+   "startingUnits": {
+    "counts": {
+     "dreadnought": 1,
+     "carrier": 1,
+     "cruiser": 1,
+     "fighter": 3,
+     "infantry": 3,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "dt2",
+    "vtx"
+   ],
+   "factionUnits": [
+    "cabal_flagship",
+    "cabal_mech",
+    "cabal_spacedock",
+    "cabal_spacedock2"
+   ],
+   "abilities": [
+    {
+     "id": "devour",
+     "name": "Devour",
+     "summary": "Enemy non-structure units destroyed in combat with them are captured."
+    },
+    {
+     "id": "amalgamation",
+     "name": "Amalgamation",
+     "summary": "Returning a captured unit lets them build one of that type for free."
+    },
+    {
+     "id": "riftmeld",
+     "name": "Riftmeld",
+     "summary": "Returning a captured unit waives all prerequisites for that unit's upgrade."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "cabalagent",
+     "name": "The Stillness of Stars",
+     "summary": "Turns a player's refreshed commodities into trade goods and captures a unit of that value from them.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "cabalcommander",
+     "name": "That Which Molds Flesh",
+     "summary": "Two fighters or infantry per build don't count against the production limit.",
+     "unlock": "Units in 3 gravity rifts."
+    },
+    "hero": {
+     "id": "cabalhero",
+     "name": "It Feeds on Carrion",
+     "summary": "Rolls to capture other players' non-fighter ships near dimensional tears.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "crucible",
+    "name": "Crucible",
+    "summary": "Gravity rifts help instead of endangering for one activation."
+   },
+   "breakthrough": {
+    "id": "cabalbt",
+    "name": "Al'raith Ix Ianovar",
+    "summary": "Opens The Fracture, moves ingress tokens to rifts, and speeds ships starting there.",
+    "synergy": [
+     "green",
+     "red"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "production"
+     ],
+     "text": "Captured units must be tracked; they make builds free."
+    },
+    {
+     "affects": [
+      "map"
+     ],
+     "text": "Space dock creates a gravity rift."
+    }
+   ]
+  },
+  {
+   "id": "empyrean",
+   "name": "The Empyrean",
+   "shortName": "Empyrean",
+   "expansion": "pok",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 4,
+   "homeSystemTileId": "56",
+   "homePlanets": [
+    "thedark"
+   ],
+   "startingTech": [
+    "det"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 2,
+     "destroyer": 1,
+     "fighter": 2,
+     "infantry": 4,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "vw",
+    "as"
+   ],
+   "factionUnits": [
+    "empyrean_flagship",
+    "empyrean_mech"
+   ],
+   "abilities": [
+    {
+     "id": "voidborn",
+     "name": "Voidborn",
+     "summary": "Nebulae don't hinder their ship movement."
+    },
+    {
+     "id": "aetherpassage",
+     "name": "Aetherpassage",
+     "summary": "May let another player move through systems holding Empyrean ships."
+    },
+    {
+     "id": "dark_whispers",
+     "name": "Dark Whispers",
+     "summary": "Has a second faction promissory note from setup."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "empyreanagent",
+     "name": "Acamar",
+     "summary": "Player moving into a planetless system gains a command token.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "empyreancommander",
+     "name": "Xuange",
+     "summary": "May take back their token when others move into that system.",
+     "unlock": "Be neighbours with every other player."
+    },
+    "hero": {
+     "id": "empyreanhero",
+     "name": "Conservator Procyon",
+     "summary": "Seeds all empty systems with frontier tokens and explores those with their ships.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "dark_pact",
+    "name": "Dark Pact",
+    "summary": "Stays in play: giving Empyrean your full commodity value pays both a trade good."
+   },
+   "additionalPromissoryNotes": [
+    {
+     "id": "blood_pact",
+     "name": "Blood Pact",
+     "summary": "Stays in play: 4 bonus votes when voting the same way as Empyrean."
+    }
+   ],
+   "breakthrough": {
+    "id": "empyreanbt",
+    "name": "Void Tether",
+    "summary": "Void tethers cut adjacency across a border for other players.",
+    "synergy": [
+     "blue",
+     "green"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "commandTokens"
+     ],
+     "text": "Agent and commander add or recover tokens."
+    },
+    {
+     "affects": [
+      "agenda"
+     ],
+     "text": "Blood Pact adds 4 votes."
+    }
+   ]
+  },
+  {
+   "id": "mahact",
+   "name": "The Mahact Gene-Sorcerers",
+   "shortName": "Mahact Gene-Sorcerers",
+   "expansion": "pok",
+   "selectable": true,
+   "complexity": "High",
+   "commodities": 3,
+   "homeSystemTileId": "52",
+   "homePlanets": [
+    "ixth"
+   ],
+   "startingTech": [
+    "pi",
+    "bs"
+   ],
+   "startingUnits": {
+    "counts": {
+     "dreadnought": 1,
+     "carrier": 1,
+     "cruiser": 1,
+     "fighter": 2,
+     "infantry": 3,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "cl2",
+    "gr"
+   ],
+   "factionUnits": [
+    "mahact_flagship",
+    "mahact_infantry",
+    "mahact_infantry2",
+    "mahact_mech"
+   ],
+   "abilities": [
+    {
+     "id": "edict",
+     "name": "Edict",
+     "summary": "Winning a combat puts one of the loser's command tokens into this player's fleet pool (one per opponent); such tokens raise fleet limit but can't be moved elsewhere."
+    },
+    {
+     "id": "imperia",
+     "name": "Imperia",
+     "summary": "Can use the unlocked commander of anyone whose token sits in their fleet pool."
+    },
+    {
+     "id": "hubris",
+     "name": "Hubris",
+     "summary": "Discards their own Alliance note at setup and can't receive others'."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "mahactagent",
+     "name": "Jae Mir Kan",
+     "summary": "Spends the active player's token from the board instead of their own on a secondary.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "mahactcommander",
+     "name": "Il Na Viroset",
+     "summary": "May re-activate their own locked system, then the turn ends.",
+     "unlock": "2 other factions' tokens in fleet pool."
+    },
+    "hero": {
+     "id": "mahacthero",
+     "name": "Airo Shir Aur",
+     "summary": "Forces one fleet into an adjacent enemy system for a no-retreat battle.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "scepter",
+    "name": "Scepter of Dominion",
+    "summary": "Mahact forces players whose tokens they hold to place tokens into a chosen system."
+   },
+   "breakthrough": {
+    "id": "mahactbt",
+    "name": "Vaults of the Heir",
+    "summary": "Purge a technology to gain a relic.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "commandTokens",
+      "fleetLimit"
+     ],
+     "text": "Track which opponents' tokens sit in the fleet pool."
+    },
+    {
+     "affects": [
+      "setup"
+     ],
+     "text": "Alliance note removed."
+    }
+   ]
+  },
+  {
+   "id": "nomad",
+   "name": "The Nomad",
+   "shortName": "Nomad",
+   "expansion": "pok",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 4,
+   "homeSystemTileId": "53",
+   "homePlanets": [
+    "arcturus"
+   ],
+   "startingTech": [
+    "sr"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 1,
+     "destroyer": 1,
+     "fighter": 3,
+     "flagship": 1,
+     "infantry": 4,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "m2",
+    "tcs"
+   ],
+   "factionUnits": [
+    "nomad_flagship",
+    "nomad_flagship2",
+    "nomad_mech"
+   ],
+   "abilities": [
+    {
+     "id": "the_company",
+     "name": "The Company",
+     "summary": "Has three agents instead of one."
+    },
+    {
+     "id": "future_sight",
+     "name": "Future Sight",
+     "summary": "Gains a trade good when an agenda outcome they voted for or predicted wins."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "nomadagentmercer",
+     "name": "Field Marshal Mercer",
+     "summary": "Active player may relocate up to 2 ground forces at turn end.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "nomadcommander",
+     "name": "Navarch Feng",
+     "summary": "Builds their flagship for free.",
+     "unlock": "Have 1 scored secret objective."
+    },
+    "hero": {
+     "id": "nomadhero",
+     "name": "Ahk-Syl Siven",
+     "summary": "For one round the flagship can leave locked systems.",
+     "unlock": "Have 3 scored objectives."
+    },
+    "additionalAgents": [
+     {
+      "id": "nomadagentthundarian",
+      "name": "The Thundarian",
+      "summary": "Rewinds a combat dice step before hits land.",
+      "unlock": "Available from the start."
+     },
+     {
+      "id": "nomadagentartuno",
+      "name": "Artuno the Betrayer",
+      "summary": "Banks a matching amount when trade goods are gained; collects it on readying.",
+      "unlock": "Available from the start."
+     }
+    ]
+   },
+   "promissoryNote": {
+    "id": "cavalry",
+    "name": "The Cavalry",
+    "summary": "One ship fights like the Nomad flagship for a combat."
+   },
+   "breakthrough": {
+    "id": "nomadbt",
+    "name": "Thunder's Paradox",
+    "summary": "Exhaust one of your agents to ready another.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "leaders"
+     ],
+     "text": "Three agents to track."
+    },
+    {
+     "affects": [
+      "agenda"
+     ],
+     "text": "Trade good when their vote or prediction wins."
+    }
+   ]
+  },
+  {
+   "id": "naaz",
+   "name": "The Naaz-Rokha Alliance",
+   "shortName": "Naaz-Rokha",
+   "expansion": "pok",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 3,
+   "homeSystemTileId": "57",
+   "homePlanets": [
+    "naazir",
+    "rokha"
+   ],
+   "startingTech": [
+    "pa",
+    "aida"
+   ],
+   "startingUnits": {
+    "counts": {
+     "carrier": 2,
+     "destroyer": 1,
+     "fighter": 2,
+     "infantry": 3,
+     "mech": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "pfa",
+    "sc"
+   ],
+   "factionUnits": [
+    "naaz_flagship",
+    "naaz_mech",
+    "naaz_mech_space",
+    "naaz_voltron"
+   ],
+   "abilities": [
+    {
+     "id": "distant_suns",
+     "name": "Distant Suns",
+     "summary": "Exploring a planet with their mech: draw an extra card and pick one."
+    },
+    {
+     "id": "fabrication",
+     "name": "Fabrication",
+     "summary": "Action: turn 2 matching relic fragments into a relic, or 1 fragment into a command token."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "naazagent",
+     "name": "Garv and Gunn",
+     "summary": "Lets a player explore one of their planets at turn end.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "naazcommander",
+     "name": "Dart and Tai",
+     "summary": "May explore planets taken from other players.",
+     "unlock": "Mechs in 3 systems."
+    },
+    "hero": {
+     "id": "naazhero",
+     "name": "Hesh and Prit",
+     "summary": "Gain a relic and use up to two strategy secondaries, paying from reinforcements.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "bmf",
+    "name": "Black Market Forgery",
+    "summary": "Turn 2 matching relic fragments into a relic."
+   },
+   "breakthrough": {
+    "id": "naazbt",
+    "name": "Absolute Synergy",
+    "summary": "Combines 4 mechs into one giant mech.",
+    "synergy": [
+     "blue",
+     "green"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "combat"
+     ],
+     "text": "Mechs have ground and space sides."
+    }
+   ]
+  },
+  {
+   "id": "titans",
+   "name": "The Titans of Ul",
+   "shortName": "Ul",
+   "expansion": "pok",
+   "selectable": true,
+   "complexity": "Moderate",
+   "commodities": 2,
+   "homeSystemTileId": "55",
+   "homePlanets": [
+    "elysium"
+   ],
+   "startingTech": [
+    "amd",
+    "sdn"
+   ],
+   "startingUnits": {
+    "counts": {
+     "dreadnought": 1,
+     "cruiser": 2,
+     "fighter": 2,
+     "infantry": 3,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "ht2",
+    "se2"
+   ],
+   "factionUnits": [
+    "titans_cruiser",
+    "titans_cruiser2",
+    "titans_flagship",
+    "titans_mech",
+    "titans_pds",
+    "titans_pds2"
+   ],
+   "abilities": [
+    {
+     "id": "terragenesis",
+     "name": "Terragenesis",
+     "summary": "After exploring, may place or relocate a sleeper token there."
+    },
+    {
+     "id": "awaken",
+     "name": "Awaken",
+     "summary": "Activating a system with sleepers may turn each into a PDS."
+    },
+    {
+     "id": "coalescence",
+     "name": "Coalescence",
+     "summary": "When the flagship or awakening puts their units alongside enemies, a fight is forced."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "titansagent",
+     "name": "Tellurian",
+     "summary": "Cancels one hit.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "titanscommander",
+     "name": "Tungstantus",
+     "summary": "Gains a trade good when producing.",
+     "unlock": "5 structures on the board."
+    },
+    "hero": {
+     "id": "titanshero",
+     "name": "Ul the Progenitor",
+     "summary": "Upgrades the home planet: +3/+3 and its own space cannon.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "terraform",
+    "name": "Terraform",
+    "summary": "Attached to a planet: +1/+1 and all three traits."
+   },
+   "breakthrough": {
+    "id": "titansbt",
+    "name": "Slumberstate Computing",
+    "summary": "May coexist instead of fight; coexisting earns extra action cards for both.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "map"
+     ],
+     "text": "Track sleeper tokens."
+    },
+    {
+     "affects": [
+      "combat"
+     ],
+     "text": "PDS units also fight as ground forces."
+    }
+   ]
+  },
+  {
+   "id": "keleresm",
+   "name": "The Council Keleres - Mentak",
+   "shortName": "Keleres",
+   "expansion": "codex3",
+   "selectable": true,
+   "complexity": "Moderate",
+   "commodities": 2,
+   "homeSystemTileId": "02",
+   "variantOf": "keleres",
+   "excludesFaction": "mentak",
+   "homePlanets": [
+    "mollprimus"
+   ],
+   "startingTech": [],
+   "startingTechChoice": {
+    "count": 2,
+    "options": null,
+    "rule": "Pick 2 non-faction technologies that other players own."
+   },
+   "startingUnits": {
+    "counts": {
+     "infantry": 2,
+     "carrier": 2,
+     "fighter": 2,
+     "cruiser": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "executiveorder",
+    "asn"
+   ],
+   "factionUnits": [
+    "keleres_flagship",
+    "keleres_mech"
+   ],
+   "abilities": [
+    {
+     "id": "the_tribuni",
+     "name": "The Tribunii",
+     "summary": "At setup pick one Keleres hero tied to a faction not in the game and take that faction's home system and command/control tokens."
+    },
+    {
+     "id": "council_patronage",
+     "name": "Council Patronage",
+     "summary": "Each strategy phase refills commodities and adds a trade good."
+    },
+    {
+     "id": "laws_order",
+     "name": "Law's Order",
+     "summary": "At the start of any turn, may pay a trade good or commodity to switch all laws off for that turn."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "keleresagent",
+     "name": "Xander Alexin Victori III",
+     "summary": "Lets a player use commodities as trade goods.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "kelerescommander",
+     "name": "Suffi An",
+     "summary": "Takes an extra action after a component action.",
+     "unlock": "Spend a trade good after playing an action card with a component action."
+    },
+    "hero": {
+     "id": "keleresheroharka",
+     "name": "Harka Leeds",
+     "summary": "Digs the action deck for 3 component-action cards.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "riderm",
+    "name": "Keleres Rider",
+    "summary": "Predict an agenda outcome without voting; correct gives an action card and 2 trade goods."
+   },
+   "breakthrough": {
+    "id": "keleresbt",
+    "name": "I.I.H.Q. Modernization",
+    "summary": "Gain the Custodia Vigilia planet and count as neighbour of everyone around Mecatol Rex.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "setup"
+     ],
+     "text": "Choose a variant whose source faction (Mentak, Xxcha or Argent) is not in play; only one Keleres per game. Starting technology depends on what others own, so pick it after everyone else."
+    },
+    {
+     "affects": [
+      "agenda"
+     ],
+     "text": "Law's Order can suspend laws for a turn; Executive Order forces an extra agenda vote with them acting as speaker, during the action phase."
+    },
+    {
+     "affects": [
+      "commodities"
+     ],
+     "text": "Refills each strategy phase."
+    }
+   ],
+   "ruleFactionId": "keleres"
+  },
+  {
+   "id": "keleresx",
+   "name": "The Council Keleres - Xxcha",
+   "shortName": "Keleres",
+   "expansion": "codex3",
+   "selectable": true,
+   "complexity": "Moderate",
+   "commodities": 2,
+   "homeSystemTileId": "14",
+   "variantOf": "keleres",
+   "excludesFaction": "xxcha",
+   "homePlanets": [
+    "archonren",
+    "archontau"
+   ],
+   "startingTech": [],
+   "startingTechChoice": {
+    "count": 2,
+    "options": null,
+    "rule": "Pick 2 non-faction technologies that other players own."
+   },
+   "startingUnits": {
+    "counts": {
+     "infantry": 2,
+     "carrier": 2,
+     "fighter": 2,
+     "cruiser": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "executiveorder",
+    "asn"
+   ],
+   "factionUnits": [
+    "keleres_flagship",
+    "keleres_mech"
+   ],
+   "abilities": [
+    {
+     "id": "the_tribuni",
+     "name": "The Tribunii",
+     "summary": "At setup pick one Keleres hero tied to a faction not in the game and take that faction's home system and command/control tokens."
+    },
+    {
+     "id": "council_patronage",
+     "name": "Council Patronage",
+     "summary": "Each strategy phase refills commodities and adds a trade good."
+    },
+    {
+     "id": "laws_order",
+     "name": "Law's Order",
+     "summary": "At the start of any turn, may pay a trade good or commodity to switch all laws off for that turn."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "keleresagent",
+     "name": "Xander Alexin Victori III",
+     "summary": "Lets a player use commodities as trade goods.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "kelerescommander",
+     "name": "Suffi An",
+     "summary": "Takes an extra action after a component action.",
+     "unlock": "Spend a trade good after playing an action card with a component action."
+    },
+    "hero": {
+     "id": "keleresheroodlynn",
+     "name": "Odlynn Myrr",
+     "summary": "Up to 6 bonus votes and a prediction; rewards for each dissenter or abstainer.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "riderx",
+    "name": "Keleres Rider",
+    "summary": "Predict an agenda outcome without voting; correct gives an action card and 2 trade goods."
+   },
+   "breakthrough": {
+    "id": "keleresbt",
+    "name": "I.I.H.Q. Modernization",
+    "summary": "Gain the Custodia Vigilia planet and count as neighbour of everyone around Mecatol Rex.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "setup"
+     ],
+     "text": "Choose a variant whose source faction (Mentak, Xxcha or Argent) is not in play; only one Keleres per game. Starting technology depends on what others own, so pick it after everyone else."
+    },
+    {
+     "affects": [
+      "agenda"
+     ],
+     "text": "Law's Order can suspend laws for a turn; Executive Order forces an extra agenda vote with them acting as speaker, during the action phase."
+    },
+    {
+     "affects": [
+      "commodities"
+     ],
+     "text": "Refills each strategy phase."
+    }
+   ],
+   "ruleFactionId": "keleres"
+  },
+  {
+   "id": "keleresa",
+   "name": "The Council Keleres - Argent",
+   "shortName": "Keleres",
+   "expansion": "codex3",
+   "selectable": true,
+   "complexity": "Moderate",
+   "commodities": 2,
+   "homeSystemTileId": "58",
+   "variantOf": "keleres",
+   "excludesFaction": "argent",
+   "homePlanets": [
+    "valk",
+    "ylir",
+    "avar"
+   ],
+   "startingTech": [],
+   "startingTechChoice": {
+    "count": 2,
+    "options": null,
+    "rule": "Pick 2 non-faction technologies that other players own."
+   },
+   "startingUnits": {
+    "counts": {
+     "infantry": 2,
+     "carrier": 2,
+     "fighter": 2,
+     "cruiser": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "executiveorder",
+    "asn"
+   ],
+   "factionUnits": [
+    "keleres_flagship",
+    "keleres_mech"
+   ],
+   "abilities": [
+    {
+     "id": "the_tribuni",
+     "name": "The Tribunii",
+     "summary": "At setup pick one Keleres hero tied to a faction not in the game and take that faction's home system and command/control tokens."
+    },
+    {
+     "id": "council_patronage",
+     "name": "Council Patronage",
+     "summary": "Each strategy phase refills commodities and adds a trade good."
+    },
+    {
+     "id": "laws_order",
+     "name": "Law's Order",
+     "summary": "At the start of any turn, may pay a trade good or commodity to switch all laws off for that turn."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "keleresagent",
+     "name": "Xander Alexin Victori III",
+     "summary": "Lets a player use commodities as trade goods.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "kelerescommander",
+     "name": "Suffi An",
+     "summary": "Takes an extra action after a component action.",
+     "unlock": "Spend a trade good after playing an action card with a component action."
+    },
+    "hero": {
+     "id": "keleresherokuuasi",
+     "name": "Kuuasi Aun Jalatai",
+     "summary": "Reinforces a space combat at a controlled planet with flagship and up to 2 cruisers/destroyers.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "ridera",
+    "name": "Keleres Rider",
+    "summary": "Predict an agenda outcome without voting; correct gives an action card and 2 trade goods."
+   },
+   "breakthrough": {
+    "id": "keleresbt",
+    "name": "I.I.H.Q. Modernization",
+    "summary": "Gain the Custodia Vigilia planet and count as neighbour of everyone around Mecatol Rex.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "setup"
+     ],
+     "text": "Choose a variant whose source faction (Mentak, Xxcha or Argent) is not in play; only one Keleres per game. Starting technology depends on what others own, so pick it after everyone else."
+    },
+    {
+     "affects": [
+      "agenda"
+     ],
+     "text": "Law's Order can suspend laws for a turn; Executive Order forces an extra agenda vote with them acting as speaker, during the action phase."
+    },
+    {
+     "affects": [
+      "commodities"
+     ],
+     "text": "Refills each strategy phase."
+    }
+   ],
+   "ruleFactionId": "keleres"
+  },
+  {
+   "id": "bastion",
+   "name": "Last Bastion",
+   "shortName": "Last Bastion",
+   "expansion": "thunders_edge",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 1,
+   "homeSystemTileId": "92",
+   "homePlanets": [
+    "ordinian",
+    "revelation"
+   ],
+   "startingTech": [],
+   "startingTechChoice": {
+    "count": 1,
+    "options": [
+     "amd",
+     "det",
+     "st",
+     "sdn"
+    ],
+    "rule": "Pick 1 blue or yellow technology that has no prerequisites."
+   },
+   "startingUnits": {
+    "counts": {
+     "infantry": 3,
+     "spacedock": 1,
+     "fighter": 2,
+     "carrier": 1,
+     "dreadnought": 1,
+     "cruiser": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "proxima",
+    "helios2"
+   ],
+   "factionUnits": [
+    "bastion_flagship",
+    "bastion_mech",
+    "bastion_spacedock",
+    "bastion_spacedock2"
+   ],
+   "abilities": [
+    {
+     "id": "liberate",
+     "name": "Liberate",
+     "summary": "A newly taken planet is readied if infantry there match its resources; otherwise it gets one more infantry."
+    },
+    {
+     "id": "galvanize",
+     "name": "Galvanize",
+     "summary": "Galvanize tokens give a unit one extra die on combat and ability rolls."
+    },
+    {
+     "id": "phoenixstandard",
+     "name": "Phoenix Standard",
+     "summary": "After a combat, may galvanize one surviving participant."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "bastionagent",
+     "name": "Dame Briar",
+     "summary": "Galvanizes another unit where one was just destroyed.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "bastioncommander",
+     "name": "Nip and Tuck",
+     "summary": "Their action cards can't be Sabotaged and Nekro can't assimilate their parts.",
+     "unlock": "3 galvanized units on the board."
+    },
+    "hero": {
+     "id": "bastionhero",
+     "name": "Lyra Keen",
+     "summary": "A dying galvanized unit may take other players' units in its system with it, by dice.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "raisethestandard",
+    "name": "Raise the Standard",
+    "summary": "Galvanize a unit after a combat."
+   },
+   "breakthrough": {
+    "id": "bastionbt",
+    "name": "The Icon",
+    "summary": "Newly built ships can deploy to a locked system with their ground forces.",
+    "synergy": [
+     "yellow",
+     "red"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "combat"
+     ],
+     "text": "Track galvanized units."
+    },
+    {
+     "affects": [
+      "production"
+     ],
+     "text": "Unique space dock ties production to planet value."
+    }
+   ]
+  },
+  {
+   "id": "deepwrought",
+   "name": "The Deepwrought Scholarate",
+   "shortName": "Deepwrought Scholarate",
+   "expansion": "thunders_edge",
+   "selectable": true,
+   "complexity": "Moderate",
+   "commodities": 3,
+   "homeSystemTileId": "95",
+   "homePlanets": [
+    "ikatena"
+   ],
+   "startingTech": [],
+   "startingTechChoice": {
+    "count": 2,
+    "options": null,
+    "rule": "Research 2 technologies during setup, one after the other, meeting prerequisites as usual."
+   },
+   "startingUnits": {
+    "counts": {
+     "infantry": 3,
+     "spacedock": 1,
+     "fighter": 4,
+     "carrier": 1,
+     "dreadnought": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "hydrothermal",
+    "radical"
+   ],
+   "factionUnits": [
+    "deepwrought_flagship",
+    "deepwrought_mech"
+   ],
+   "abilities": [
+    {
+     "id": "researchteam",
+     "name": "Research Team",
+     "summary": "When troops land, may choose to share the planet peacefully (coexist) instead of fighting."
+    },
+    {
+     "id": "oceanbound",
+     "name": "Oceanbound",
+     "summary": "Gains a ready ocean card when coexistence starts, keeping no more oceans than planets they coexist on."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "deepwroughtagent",
+     "name": "Doctor Carrina",
+     "summary": "Lets another researcher skip a prerequisite, possibly seeding a coexisting infantry with them.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "deepwroughtcommander",
+     "name": "Aello",
+     "summary": "Discounts others' research by 1 in exchange for commodity income.",
+     "unlock": "Have an ocean card in play."
+    },
+    "hero": {
+     "id": "deepwroughthero",
+     "name": "Ta Zern",
+     "summary": "Removes a non-upgrade technology from the whole table; those who lose it research a replacement.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "shareknowledge",
+    "name": "Share Knowledge",
+    "summary": "Borrow one of Deepwrought's generic non-upgrade technologies until round end."
+   },
+   "breakthrough": {
+    "id": "deepwroughtbt",
+    "name": "Visionaria Select",
+    "summary": "Others may pay to research; Deepwrought copies what they take.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "combat"
+     ],
+     "text": "Coexistence: two players' ground forces on one planet."
+    },
+    {
+     "affects": [
+      "technology"
+     ],
+     "text": "Track ocean cards."
+    }
+   ]
+  },
+  {
+   "id": "firmament",
+   "name": "The Firmament",
+   "shortName": "Firmament",
+   "expansion": "thunders_edge",
+   "selectable": true,
+   "complexity": "High",
+   "commodities": 3,
+   "homeSystemTileId": "96a",
+   "flipsTo": "obsidian",
+   "homePlanets": [
+    "cronos",
+    "tallin"
+   ],
+   "startingTech": [],
+   "startingTechChoice": {
+    "count": 1,
+    "options": [
+     "nm",
+     "pa",
+     "st",
+     "sdn"
+    ],
+    "rule": "Pick 1 green or yellow technology that has no prerequisites."
+   },
+   "startingUnits": {
+    "counts": {
+     "infantry": 3,
+     "carrier": 1,
+     "fighter": 3,
+     "cruiser": 1,
+     "destroyer": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "planesplitter-firm",
+    "parasite-firm"
+   ],
+   "factionUnits": [
+    "firmament_flagship",
+    "firmament_mech"
+   ],
+   "abilities": [
+    {
+     "id": "plotsplots",
+     "name": "Plots Within Plots",
+     "summary": "May also score secrets that others already scored, outside the normal limits; this gives a facedown plot card on that player instead of a victory point."
+    },
+    {
+     "id": "puppetsoftheblade",
+     "name": "Puppets of the Blade",
+     "summary": "With at least one plot in play, gains an action that turns the faction into the Obsidian."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "firmamentagent",
+     "name": "Myru Vos",
+     "summary": "Shields a moving fleet from space cannon; empty transports may pass enemy ships.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "firmamentcommander",
+     "name": "Captain Aroz",
+     "summary": "Planets under their ships count as controlled for secret objectives.",
+     "unlock": "Have a plot card in play."
+    },
+    "hero": {
+     "id": "firmamenthero",
+     "name": "Sharsiss",
+     "summary": "Adds a plot card and may add another player's token to one.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "blackops",
+    "name": "Black Ops",
+    "summary": "On receipt Firmament may plot against you; you get 2 command tokens and 2 trade goods."
+   },
+   "breakthrough": {
+    "id": "firmamentbt",
+    "name": "The Sowing",
+    "summary": "Banks up to 3 trade goods on the card, on receipt and each status phase.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "victoryPoints"
+     ],
+     "text": "Scoring another player's secret gives a plot card, not a point."
+    },
+    {
+     "affects": [
+      "factionFlip"
+     ],
+     "text": "Can turn into the Obsidian mid-game; the app must swap sheet, leaders, planets, promissory note, techs, mech, flagship and breakthrough on the same player."
+    }
+   ]
+  },
+  {
+   "id": "obsidian",
+   "name": "The Obsidian",
+   "shortName": "Obsidian",
+   "expansion": "thunders_edge",
+   "selectable": false,
+   "complexity": "High",
+   "commodities": 3,
+   "homeSystemTileId": "96b",
+   "flipsFrom": "firmament",
+   "homePlanets": [
+    "cronoshollow",
+    "tallinhollow"
+   ],
+   "startingTech": [],
+   "startingUnits": {
+    "counts": {},
+    "placement": "None: the faction is only entered mid-game from the Firmament."
+   },
+   "factionTechs": [
+    "planesplitter-obs",
+    "parasite-obs"
+   ],
+   "factionUnits": [
+    "obsidian_flagship",
+    "obsidian_mech"
+   ],
+   "abilities": [
+    {
+     "id": "nocturne",
+     "name": "Nocturne",
+     "summary": "Cannot be picked at setup; only reached from the Firmament."
+    },
+    {
+     "id": "bladesorchestra",
+     "name": "The Blade's Orchestra",
+     "summary": "On transformation, flips home system, double-sided components and plots in play, and readies the new home planets if controlled."
+    },
+    {
+     "id": "marionettes",
+     "name": "Marionettes",
+     "summary": "Players whose tokens sit on a plot card are that plot's puppets."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "obsidianagent",
+     "name": "Vos Hollow",
+     "summary": "When a ship dies in combat, the opponent loses one of the same type.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "obsidiancommander",
+     "name": "Aroz Hollow",
+     "summary": "+1 combat in The Fracture.",
+     "unlock": "Units in The Fracture."
+    },
+    "hero": {
+     "id": "obsidianhero",
+     "name": "Sharsiss Hollow",
+     "summary": "Readies all their planets.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "malevolency",
+    "name": "Malevolency",
+    "summary": "Passed to neighbours for influence; non-Obsidian holder loses a fleet token each status phase."
+   },
+   "breakthrough": {
+    "id": "obsidianbt",
+    "name": "The Reaping",
+    "summary": "Collects trade goods from beating puppets, then doubles them at status phase.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "factionFlip"
+     ],
+     "text": "Not selectable at setup."
+    },
+    {
+     "affects": [
+      "victoryPoints"
+     ],
+     "text": "Keeps playing the Firmament's plot cards on their flipped side."
+    }
+   ]
+  },
+  {
+   "id": "crimson",
+   "name": "The Crimson Rebellion",
+   "shortName": "Rebellion",
+   "expansion": "thunders_edge",
+   "selectable": true,
+   "complexity": "High",
+   "commodities": 2,
+   "homeSystemTileId": "118",
+   "mapTileId": "94",
+   "homePlanets": [
+    "ahkcreuxx"
+   ],
+   "startingTech": [],
+   "startingTechChoice": {
+    "count": 1,
+    "options": [
+     "det",
+     "amd",
+     "ps",
+     "aida"
+    ],
+    "rule": "Pick 1 blue or red technology that has no prerequisites."
+   },
+   "startsWithBreakthrough": true,
+   "startingUnits": {
+    "counts": {
+     "infantry": 4,
+     "spacedock": 1,
+     "fighter": 3,
+     "pds": 1,
+     "carrier": 1,
+     "destroyer": 2
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses. Uses the off-map home system (tile 118), not The Sorrow."
+   },
+   "factionTechs": [
+    "subatomic",
+    "exile2"
+   ],
+   "factionUnits": [
+    "crimson_destroyer",
+    "crimson_destroyer2",
+    "crimson_flagship",
+    "crimson_mech"
+   ],
+   "abilities": [
+    {
+     "id": "sundered",
+     "name": "Sundered",
+     "summary": "Only epsilon wormholes work for them; other players' units entering or placed in their home are destroyed."
+    },
+    {
+     "id": "incursion",
+     "name": "Incursion",
+     "summary": "May flip a breach when activating its system; active breaches are adjacent to each other. Players with ships there can remove them in the status phase."
+    },
+    {
+     "id": "sorrow",
+     "name": "The Sorrow",
+     "summary": "The Sorrow tile (with an inactive breach) takes the home position and is not a home system; the true home sits off-map."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "crimsonagent",
+     "name": "Ahk Ravin",
+     "summary": "A player swaps the positions of 2 of their ships, cargo included.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "crimsoncommander",
+     "name": "Ahk Siever",
+     "summary": "Commodity income after any combat.",
+     "unlock": "Place a breach in a system with another player's unit."
+    },
+    "hero": {
+     "id": "crimsonhero",
+     "name": "Homesick Phantom",
+     "summary": "Stashes built ships on the card and later drops them all into a space combat.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "sever",
+    "name": "Sever",
+    "summary": "Disables a system's wormholes for movement until round end."
+   },
+   "breakthrough": {
+    "id": "crimsonbt",
+    "name": "Resonance Generator",
+    "summary": "Faster ships from home or breaches; exhaust to flip or place a breach.",
+    "synergy": [
+     "blue",
+     "red"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "map",
+      "setup"
+     ],
+     "text": "Sorrow tile 94 on map, home tile 118 off-map; track breaches."
+    },
+    {
+     "affects": [
+      "setup"
+     ],
+     "text": "Starts with its breakthrough."
+    }
+   ]
+  },
+  {
+   "id": "ralnel",
+   "name": "The Ral Nel Consortium",
+   "shortName": "Ral Nel",
+   "expansion": "thunders_edge",
+   "selectable": true,
+   "complexity": "Low",
+   "commodities": 4,
+   "homeSystemTileId": "93",
+   "homePlanets": [
+    "mez",
+    "rep"
+   ],
+   "startingTech": [],
+   "startingTechChoice": {
+    "count": 1,
+    "options": [
+     "nm",
+     "pa",
+     "ps",
+     "aida"
+    ],
+    "rule": "Pick 1 red or green technology that has no prerequisites."
+   },
+   "startingUnits": {
+    "counts": {
+     "infantry": 4,
+     "carrier": 1,
+     "fighter": 2,
+     "dreadnought": 1,
+     "pds": 2,
+     "destroyer": 1,
+     "spacedock": 1
+    },
+    "placement": "Ships in the home system's space; ground forces and structures on home planets as the player chooses."
+   },
+   "factionTechs": [
+    "nanomachines",
+    "linkship2"
+   ],
+   "factionUnits": [
+    "ralnel_destroyer",
+    "ralnel_destroyer2",
+    "ralnel_flagship",
+    "ralnel_mech"
+   ],
+   "abilities": [
+    {
+     "id": "survivalinstinct",
+     "name": "Survival Instinct",
+     "summary": "When a system with their ships is activated, may rush up to 2 ships in from adjacent unlocked systems."
+    },
+    {
+     "id": "miniaturization",
+     "name": "Miniaturization",
+     "summary": "Any ship can carry their structures for free; carried structures are inert until set down at the end of a tactical action."
+    }
+   ],
+   "leaders": {
+    "agent": {
+     "id": "ralnelagent",
+     "name": "Kan Kip Rel",
+     "summary": "Draws 2 action cards and gives one away.",
+     "unlock": "Available from the start."
+    },
+    "commander": {
+     "id": "ralnelcommander",
+     "name": "Watchful Ojz",
+     "summary": "Retreats up to 2 ships immediately when declaring a retreat.",
+     "unlock": "Be the last to pass in an action phase."
+    },
+    "hero": {
+     "id": "ralnelhero",
+     "name": "Director Nel",
+     "summary": "After everyone passed, may un-pass, gaining 2 command tokens and an action card.",
+     "unlock": "Have 3 scored objectives."
+    }
+   },
+   "promissoryNote": {
+    "id": "nanolink",
+    "name": "Nano-Link Permit",
+    "summary": "Pull adjacent structures into the system just activated."
+   },
+   "breakthrough": {
+    "id": "ralnelbt",
+    "name": "Data Skimmer",
+    "summary": "Catches others' discarded action cards; keeps one on passing.",
+    "synergy": [
+     "green",
+     "yellow"
+    ]
+   },
+   "notes": [
+    {
+     "affects": [
+      "turnOrder",
+      "commandTokens"
+     ],
+     "text": "Hero lets them re-enter the round after passing."
+    },
+    {
+     "affects": [
+      "actionCards"
+     ],
+     "text": "Breakthrough collects discards."
+    }
+   ]
+  }
+ ]
+}

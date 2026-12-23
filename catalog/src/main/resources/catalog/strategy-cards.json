@@ -1,0 +1,255 @@
+{
+  "_meta": {
+    "description": "TI4 strategy cards, paraphrased. current=true is the set for a game that includes Thunder's Edge. Colors are community-data hex approximations, not official values.",
+    "checked": "2026-12-23",
+    "wording": "Own words; not card or rulebook text.",
+    "sources": [
+      "Living Rules Reference 2.0 (2020-09-22), unofficial mirror: https://github.com/M3dnar/ti4-faction-reference/blob/main/public/living-rules-reference.pdf",
+      "Thunder's Edge rulebook: https://cdn.svc.asmodee.net/production-fantasyflightgames/uploads/2026/08/te_rulebook_web.pdf",
+      "AsyncTI4 community data (strategy_cards/pok.json, te.json, obsolete.json): https://github.com/AsyncTI4/TI4_map_generator_bot",
+      "https://tirules2.com/R_warfare",
+      "https://tirules2.com/R_construction"
+    ],
+    "confidence": {
+      "base_and_codex1": "high (LRR 2.0 text matches community data)",
+      "thunders_edge": "medium: the rulebook confirms Construction and Warfare are replaced; the new effects come from community data and tirules2, not from a scan of the card",
+      "colors": "low",
+      "superseded": "medium-high"
+    },
+    "gaps": [
+      "New Construction and Warfare texts not checked against the physical cards.",
+      "Twilight's Fall has its own 8 strategy cards; not included."
+    ]
+  },
+  "items": [
+    {
+      "id": "leadership",
+      "name": "Leadership",
+      "initiative": 1,
+      "color": "#ec1c24",
+      "set": "base",
+      "current": true,
+      "primary": [
+        "Gain 3 command tokens.",
+        "Then you may buy more: 1 token per 3 influence spent."
+      ],
+      "secondary": [
+        "Buy command tokens at 1 per 3 influence spent. No strategy token needed."
+      ],
+      "secondaryCost": {
+        "strategyTokens": 0,
+        "other": "influence, 3 per token bought"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "diplomacy",
+      "name": "Diplomacy",
+      "initiative": 2,
+      "color": "#f69421",
+      "set": "codex1",
+      "current": true,
+      "primary": [
+        "Pick a system, not Mecatol Rex's, that holds a planet you control. Every other player puts a command token from reinforcements into it (none if they already have one there).",
+        "Ready up to 2 of your exhausted planets."
+      ],
+      "secondary": [
+        "Ready up to 2 of your exhausted planets."
+      ],
+      "secondaryCost": {
+        "strategyTokens": 1,
+        "other": null
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "politics",
+      "name": "Politics",
+      "initiative": 3,
+      "color": "#fff200",
+      "set": "base",
+      "current": true,
+      "primary": [
+        "Give the speaker token to any player who is not the current speaker (you may pick yourself if you are not speaker).",
+        "Draw 2 action cards.",
+        "Peek privately at 2 upcoming agendas; for each, choose whether it goes back on top or underneath, ordering them freely."
+      ],
+      "secondary": [
+        "Draw 2 action cards."
+      ],
+      "secondaryCost": {
+        "strategyTokens": 1,
+        "other": null
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "construction-te",
+      "name": "Construction",
+      "initiative": 4,
+      "color": "#39b54a",
+      "set": "thunders-edge",
+      "current": true,
+      "primary": [
+        "Choose: build one structure on a controlled planet, or produce with one of your space docks.",
+        "Then place 1 structure on a planet you control."
+      ],
+      "secondary": [
+        "Place 1 structure on a planet you control. The token is spent, not put into a system."
+      ],
+      "secondaryCost": {
+        "strategyTokens": 1,
+        "other": null
+      },
+      "confidence": "medium",
+      "replaces": "construction-original"
+    },
+    {
+      "id": "trade",
+      "name": "Trade",
+      "initiative": 5,
+      "color": "#00a99d",
+      "set": "base",
+      "current": true,
+      "primary": [
+        "Gain 3 trade goods.",
+        "Refill your commodities to your faction's maximum.",
+        "Pick any number of other players; each resolves this card's secondary without paying a token."
+      ],
+      "secondary": [
+        "Refill your commodities to your faction's maximum."
+      ],
+      "secondaryCost": {
+        "strategyTokens": 1,
+        "other": "free for players picked by the card holder"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "warfare-te",
+      "name": "Warfare",
+      "initiative": 6,
+      "color": "#008ed4",
+      "set": "thunders-edge",
+      "current": true,
+      "primary": [
+        "Take a free tactical action anywhere: no token is spent or placed, your existing tokens do not block it, and the system counts as activated.",
+        "You may redistribute your command tokens both before and after that action."
+      ],
+      "secondary": [
+        "Use the PRODUCTION of your units in your home system. The token is not placed there."
+      ],
+      "secondaryCost": {
+        "strategyTokens": 1,
+        "other": null
+      },
+      "confidence": "medium",
+      "replaces": "warfare-original"
+    },
+    {
+      "id": "technology",
+      "name": "Technology",
+      "initiative": 7,
+      "color": "#15489f",
+      "set": "base",
+      "current": true,
+      "primary": [
+        "Research 1 technology.",
+        "You may research 1 more by spending 6 resources."
+      ],
+      "secondary": [
+        "Spend 4 resources to research 1 technology."
+      ],
+      "secondaryCost": {
+        "strategyTokens": 1,
+        "other": "4 resources"
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "imperial",
+      "name": "Imperial",
+      "initiative": 8,
+      "color": "#752b90",
+      "set": "base",
+      "current": true,
+      "primary": [
+        "You may score 1 public objective whose condition you meet now.",
+        "If you control Mecatol Rex gain 1 victory point; otherwise you may draw 1 secret objective."
+      ],
+      "secondary": [
+        "Draw 1 secret objective."
+      ],
+      "secondaryCost": {
+        "strategyTokens": 1,
+        "other": null
+      },
+      "confidence": "high"
+    },
+    {
+      "id": "diplomacy-base",
+      "name": "Diplomacy",
+      "initiative": 2,
+      "color": "#f69421",
+      "set": "base",
+      "current": false,
+      "primary": [
+        "Pick a system, not Mecatol Rex's, that holds a planet you control. Every other player puts a command token from reinforcements into it.",
+        "Ready all your exhausted planets in that system."
+      ],
+      "secondary": [
+        "Ready up to 2 of your exhausted planets."
+      ],
+      "secondaryCost": {
+        "strategyTokens": 1,
+        "other": null
+      },
+      "confidence": "medium",
+      "supersededBy": "diplomacy"
+    },
+    {
+      "id": "construction-original",
+      "name": "Construction",
+      "initiative": 4,
+      "color": "#39b54a",
+      "set": "base",
+      "current": false,
+      "primary": [
+        "Build one PDS or space dock on a controlled planet.",
+        "After that, add one PDS on a controlled world."
+      ],
+      "secondary": [
+        "Spend the strategy token into a chosen system (if yours is already there it returns to supply); build one PDS or space dock on a controlled planet in it."
+      ],
+      "secondaryCost": {
+        "strategyTokens": 1,
+        "other": null
+      },
+      "confidence": "high",
+      "supersededBy": "construction-te",
+      "alsoUsedBy": "Prophecy of Kings games without Thunder's Edge"
+    },
+    {
+      "id": "warfare-original",
+      "name": "Warfare",
+      "initiative": 6,
+      "color": "#008ed4",
+      "set": "base",
+      "current": false,
+      "primary": [
+        "Take 1 of your command tokens off the board into a pool of your choice.",
+        "Redistribute your command tokens among tactic, fleet and strategy pools."
+      ],
+      "secondary": [
+        "Use the PRODUCTION of one of your space docks in your home system. The token is not placed there."
+      ],
+      "secondaryCost": {
+        "strategyTokens": 1,
+        "other": null
+      },
+      "confidence": "high",
+      "supersededBy": "warfare-te",
+      "alsoUsedBy": "Prophecy of Kings games without Thunder's Edge"
+    }
+  ]
+}

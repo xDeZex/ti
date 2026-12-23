@@ -1,0 +1,1300 @@
+{
+ "_meta": {
+  "sources": {
+   "asyncti4": "https://github.com/AsyncTI4/TI4_map_generator_bot (ids, names, points, phase; official sources only)",
+   "wiki_objectives": "https://twilight-imperium.fandom.com/wiki/Objectives",
+   "lrr_pok_2.0": "https://images-cdn.fantasyflightgames.com/filer_public/51/55/51552c7f-c05c-445b-84bf-4b073456d008/ti10_pok_living_rules_reference_20_web.pdf",
+   "te_rulebook": "https://images-cdn.fantasyflightgames.com/filer_public/ca/e7/cae7706f-cdb5-4ee1-a20c-7f76a13d135c/te_rulebook_web.pdf",
+   "tirules2_objectives": "https://tirules2.com/C_objectives"
+  },
+  "confidence": {
+   "ids_names_vp_phase_stage_set": "high: data repo and wiki name the same 80 cards",
+   "conditions": "high for the rule; wording is our own",
+   "te_adds_no_objective_cards": "medium-high: none in the data repo, none seen in the TE rulebook text; its card list was not read line by line",
+   "check": "our own encoding, untested"
+  },
+  "counts": {
+   "public_stage1": 20,
+   "public_stage2": 20,
+   "secret": 40,
+   "total": 80
+  },
+  "check_kinds": {
+   "planets_controlled": "count planets you control; filter: non_home | other_home | tech_specialty | attachment | legendary",
+   "planets_with_trait": "count controlled planets of trait",
+   "planets_same_trait": "count controlled planets sharing any one trait",
+   "planet_value_sum": "sum of value (resources|influence) over controlled planets >= count; nothing spent",
+   "planets_with_structures": "distinct planets holding your structures, filtered",
+   "planets_with_unit": "distinct planets holding at least one of unit",
+   "planets_near_distinct_other_homes": "controlled planets in/adjacent to home systems of different other players",
+   "more_planets_than_neighbors": "number of neighbors you have strictly more planets than >= count",
+   "unit_upgrade_techs": "owned unit upgrade technologies >= count",
+   "techs_by_color": "at least `colors` colors each with >= per_color technologies",
+   "faction_techs": "owned faction technologies >= count",
+   "spend": "pay count of resource at scoring time: resources | influence | trade_goods | command_tokens | action_cards | relic_fragments",
+   "spend_all": "pay all of resources, influence and trade_goods amounts at once",
+   "structures": "your structures on the board >= count",
+   "units_on_board": "your units of any listed type on the board >= count",
+   "units_in_location": "units of listed types in any listed location >= count",
+   "systems_occupied": "systems matching any tag in `where` that contain your units (units: any|ships) >= count; tags: any, no_planets, legendary, mecatol, anomaly, adjacent_anomaly, adjacent_mecatol, adjacent_other_home, edge_non_own_home, wormhole_nexus",
+   "non_fighter_ships_in_system": "max non-fighter ships in one system >= count",
+   "ships_in_wormholes": "ships in systems covering every listed wormhole type",
+   "ships_with_enemy_space_dock": "systems holding your ship and another player's space dock",
+   "mecatol_with_ships": "control Mecatol Rex and have >= count ships in its system",
+   "ground_forces_on_planet": "ground forces on one planet >= count, planet lacking your `without` unit",
+   "production_in_system": "total PRODUCTION of your units in one system >= count",
+   "shared_system_planet": "systems with a planet you control and one another player controls",
+   "foreign_promissory_in_play": "other players' promissory notes in your play area >= count",
+   "neighbors": "neighbors with count players ('all' = every other player)",
+   "laws_in_play": "laws in play >= count",
+   "event_*": "moment-based, the app cannot derive it from board state; the player confirms it"
+  },
+  "notes": [
+   "status-phase 'spend' cards: pay during the status phase's scoring step; earlier spending does not count. Trade goods may stand in for resources or influence.",
+   "revised=codex3 marks the Omega wording (also shipped in Thunder's Edge), which replaces the base/PoK print.",
+   "Faction technology via Valefar Assimilator: the card text excludes the Assimilator technologies; a community ruling (tirules2) says a copied faction technology does count. Treat as disputed.",
+   "Coexisting (TE) counts as controlling the planet for objective conditions only.",
+   "TE breakthrough synergy lets two technology colors substitute for each other in technology objectives (each tech counts once).",
+   "Edge of board: wormhole nexus, Creuss home system and all Fracture systems count.",
+   "Intimidate Council: if Mecatol Rex has an ingress, the Fracture egress systems are adjacent to it (AsyncTI4 rules note).",
+   "Twilight's Fall mode removes baf, dp, dtd, sb (wiki, not checked against its rulebook) and lets tech-specialty planets be exhausted as technologies.",
+   "Firmament commander lets planets in systems with your ships count as controlled for secret objectives only."
+  ]
+ },
+ "items": [
+  {
+   "id": "corner",
+   "name": "Corner the Market",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Hold 4 planets that share one trait.",
+   "check": {
+    "kind": "planets_same_trait",
+    "count": 4
+   }
+  },
+  {
+   "id": "develop",
+   "name": "Develop Weaponry",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have 2 unit upgrade technologies.",
+   "check": {
+    "kind": "unit_upgrade_techs",
+    "count": 2
+   }
+  },
+  {
+   "id": "diversify",
+   "name": "Diversify Research",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have at least 2 technologies in each of 2 different colors.",
+   "check": {
+    "kind": "techs_by_color",
+    "per_color": 2,
+    "colors": 2
+   }
+  },
+  {
+   "id": "monument",
+   "name": "Erect a Monument",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Pay 8 resources.",
+   "check": {
+    "kind": "spend",
+    "resource": "resources",
+    "count": 8
+   }
+  },
+  {
+   "id": "expand_borders",
+   "name": "Expand Borders",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Hold 6 planets that lie outside your home system.",
+   "check": {
+    "kind": "planets_controlled",
+    "count": 6,
+    "filter": "non_home"
+   }
+  },
+  {
+   "id": "research_outposts",
+   "name": "Found Research Outposts",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Hold 3 planets with a technology specialty.",
+   "check": {
+    "kind": "planets_controlled",
+    "count": 3,
+    "filter": "tech_specialty"
+   }
+  },
+  {
+   "id": "intimidate",
+   "name": "Intimidate Council",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have ships in 2 different systems next to the Mecatol Rex system.",
+   "check": {
+    "kind": "systems_occupied",
+    "count": 2,
+    "where": [
+     "adjacent_mecatol"
+    ],
+    "units": "ships"
+   }
+  },
+  {
+   "id": "lead",
+   "name": "Lead from the Front",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Pay 3 command tokens, taken from tactic and/or strategy pools.",
+   "check": {
+    "kind": "spend",
+    "resource": "command_tokens",
+    "count": 3
+   }
+  },
+  {
+   "id": "trade_routes",
+   "name": "Negotiate Trade Routes",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Pay 5 trade goods.",
+   "check": {
+    "kind": "spend",
+    "resource": "trade_goods",
+    "count": 5
+   }
+  },
+  {
+   "id": "sway_council",
+   "name": "Sway the Council",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Pay 8 influence.",
+   "check": {
+    "kind": "spend",
+    "resource": "influence",
+    "count": 8
+   }
+  },
+  {
+   "id": "amass_wealth",
+   "name": "Amass Wealth",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Pay 3 influence, 3 resources and 3 trade goods.",
+   "check": {
+    "kind": "spend_all",
+    "resources": 3,
+    "influence": 3,
+    "trade_goods": 3
+   }
+  },
+  {
+   "id": "build_defenses",
+   "name": "Build Defenses",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Have at least 4 structures on the board.",
+   "check": {
+    "kind": "structures",
+    "count": 4
+   }
+  },
+  {
+   "id": "lost_outposts",
+   "name": "Discover Lost Outposts",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Hold 2 planets that carry attachments.",
+   "check": {
+    "kind": "planets_controlled",
+    "count": 2,
+    "filter": "attachment"
+   }
+  },
+  {
+   "id": "engineer_marvel",
+   "name": "Engineer a Marvel",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Field a flagship or war sun of yours on the map.",
+   "check": {
+    "kind": "units_on_board",
+    "units": [
+     "flagship",
+     "war_sun"
+    ],
+    "count": 1
+   }
+  },
+  {
+   "id": "deep_space",
+   "name": "Explore Deep Space",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Have units in 3 systems that have no planets.",
+   "check": {
+    "kind": "systems_occupied",
+    "count": 3,
+    "where": [
+     "no_planets"
+    ],
+    "units": "any"
+   }
+  },
+  {
+   "id": "infrastructure",
+   "name": "Improve Infrastructure",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Have structures on 3 different planets outside your home system.",
+   "check": {
+    "kind": "planets_with_structures",
+    "count": 3,
+    "filter": "non_home"
+   }
+  },
+  {
+   "id": "make_history",
+   "name": "Make History",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Have units in 2 systems that each hold Mecatol Rex, a legendary planet or an anomaly.",
+   "check": {
+    "kind": "systems_occupied",
+    "count": 2,
+    "where": [
+     "legendary",
+     "mecatol",
+     "anomaly"
+    ],
+    "units": "any"
+   }
+  },
+  {
+   "id": "outer_rim",
+   "name": "Populate the Outer Rim",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Have units in 3 systems on the board edge, not counting your home system.",
+   "check": {
+    "kind": "systems_occupied",
+    "count": 3,
+    "where": [
+     "edge_non_own_home"
+    ],
+    "units": "any"
+   }
+  },
+  {
+   "id": "push_boundaries",
+   "name": "Push Boundaries",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Hold strictly more planets than each of at least 2 of your neighbors.",
+   "check": {
+    "kind": "more_planets_than_neighbors",
+    "count": 2
+   }
+  },
+  {
+   "id": "raise_fleet",
+   "name": "Raise a Fleet",
+   "type": "public",
+   "stage": 1,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Have at least 5 ships other than fighters in one system.",
+   "check": {
+    "kind": "non_fighter_ships_in_system",
+    "count": 5
+   }
+  },
+  {
+   "id": "centralize_trade",
+   "name": "Centralize Galactic Trade",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "base",
+   "condition": "Pay 10 trade goods.",
+   "check": {
+    "kind": "spend",
+    "resource": "trade_goods",
+    "count": 10
+   }
+  },
+  {
+   "id": "conquer",
+   "name": "Conquer the Weak",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "base",
+   "condition": "Hold a planet in another player's home system.",
+   "check": {
+    "kind": "planets_controlled",
+    "count": 1,
+    "filter": "other_home"
+   }
+  },
+  {
+   "id": "brain_trust",
+   "name": "Form Galactic Brain Trust",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "base",
+   "condition": "Hold 5 planets with a technology specialty.",
+   "check": {
+    "kind": "planets_controlled",
+    "count": 5,
+    "filter": "tech_specialty"
+   }
+  },
+  {
+   "id": "golden_age",
+   "name": "Found a Golden Age",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "base",
+   "condition": "Pay 16 resources.",
+   "check": {
+    "kind": "spend",
+    "resource": "resources",
+    "count": 16
+   }
+  },
+  {
+   "id": "galvanize",
+   "name": "Galvanize the People",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "base",
+   "condition": "Pay 6 command tokens, taken from tactic and/or strategy pools.",
+   "check": {
+    "kind": "spend",
+    "resource": "command_tokens",
+    "count": 6
+   }
+  },
+  {
+   "id": "manipulate_law",
+   "name": "Manipulate Galactic Law",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "base",
+   "condition": "Pay 16 influence.",
+   "check": {
+    "kind": "spend",
+    "resource": "influence",
+    "count": 16
+   }
+  },
+  {
+   "id": "master_science",
+   "name": "Master the Sciences",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "base",
+   "condition": "Have at least 2 technologies in each of the 4 colors.",
+   "check": {
+    "kind": "techs_by_color",
+    "per_color": 2,
+    "colors": 4
+   }
+  },
+  {
+   "id": "revolutionize",
+   "name": "Revolutionize Warfare",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "base",
+   "condition": "Have 3 unit upgrade technologies.",
+   "check": {
+    "kind": "unit_upgrade_techs",
+    "count": 3
+   }
+  },
+  {
+   "id": "subdue",
+   "name": "Subdue the Galaxy",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "base",
+   "condition": "Hold 11 planets that lie outside your home system.",
+   "check": {
+    "kind": "planets_controlled",
+    "count": 11,
+    "filter": "non_home"
+   }
+  },
+  {
+   "id": "unify_colonies",
+   "name": "Unify the Colonies",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "base",
+   "condition": "Hold 6 planets that share one trait.",
+   "check": {
+    "kind": "planets_same_trait",
+    "count": 6
+   }
+  },
+  {
+   "id": "supremacy",
+   "name": "Achieve Supremacy",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "pok",
+   "condition": "Have your flagship or a war sun in the Mecatol Rex system or in another player's home system.",
+   "check": {
+    "kind": "units_in_location",
+    "units": [
+     "flagship",
+     "war_sun"
+    ],
+    "where": [
+     "mecatol",
+     "other_home"
+    ],
+    "count": 1
+   }
+  },
+  {
+   "id": "become_legend",
+   "name": "Become a Legend",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "pok",
+   "condition": "Have units in 4 systems that each hold Mecatol Rex, a legendary planet or an anomaly.",
+   "check": {
+    "kind": "systems_occupied",
+    "count": 4,
+    "where": [
+     "legendary",
+     "mecatol",
+     "anomaly"
+    ],
+    "units": "any"
+   }
+  },
+  {
+   "id": "command_armada",
+   "name": "Command an Armada",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "pok",
+   "condition": "Have at least 8 ships other than fighters in one system.",
+   "check": {
+    "kind": "non_fighter_ships_in_system",
+    "count": 8
+   }
+  },
+  {
+   "id": "massive_cities",
+   "name": "Construct Massive Cities",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "pok",
+   "condition": "Have at least 7 structures on the board.",
+   "check": {
+    "kind": "structures",
+    "count": 7
+   }
+  },
+  {
+   "id": "control_borderlands",
+   "name": "Control the Borderlands",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "pok",
+   "condition": "Have units in 5 systems on the board edge, not counting your home system.",
+   "check": {
+    "kind": "systems_occupied",
+    "count": 5,
+    "where": [
+     "edge_non_own_home"
+    ],
+    "units": "any"
+   }
+  },
+  {
+   "id": "vast_reserves",
+   "name": "Hold Vast Reserves",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "pok",
+   "condition": "Pay 6 influence, 6 resources and 6 trade goods.",
+   "check": {
+    "kind": "spend_all",
+    "resources": 6,
+    "influence": 6,
+    "trade_goods": 6
+   }
+  },
+  {
+   "id": "vast_territories",
+   "name": "Patrol Vast Territories",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "pok",
+   "condition": "Have units in 5 systems that have no planets.",
+   "check": {
+    "kind": "systems_occupied",
+    "count": 5,
+    "where": [
+     "no_planets"
+    ],
+    "units": "any"
+   }
+  },
+  {
+   "id": "protect_border",
+   "name": "Protect the Border",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "pok",
+   "condition": "Have structures on 5 different planets outside your home system.",
+   "check": {
+    "kind": "planets_with_structures",
+    "count": 5,
+    "filter": "non_home"
+   }
+  },
+  {
+   "id": "ancient_monuments",
+   "name": "Reclaim Ancient Monuments",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "pok",
+   "condition": "Hold 3 planets that carry attachments.",
+   "check": {
+    "kind": "planets_controlled",
+    "count": 3,
+    "filter": "attachment"
+   }
+  },
+  {
+   "id": "distant_lands",
+   "name": "Rule Distant Lands",
+   "type": "public",
+   "stage": 2,
+   "phase": "status",
+   "vp": 2,
+   "expansion": "pok",
+   "condition": "Hold 2 planets, each in or next to a different other player's home system.",
+   "check": {
+    "kind": "planets_near_distinct_other_homes",
+    "count": 2
+   }
+  },
+  {
+   "id": "ans",
+   "name": "Adapt New Strategies",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have 2 faction technologies. Copies made by the Nekro assimilator tokens do not count (see notes).",
+   "check": {
+    "kind": "faction_techs",
+    "count": 2
+   }
+  },
+  {
+   "id": "btgk",
+   "name": "Become the Gatekeeper",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have ships both in a system with an alpha wormhole and in a system with a beta wormhole.",
+   "check": {
+    "kind": "ships_in_wormholes",
+    "wormholes": [
+     "alpha",
+     "beta"
+    ]
+   }
+  },
+  {
+   "id": "ctr",
+   "name": "Control the Region",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have ships in 6 systems.",
+   "check": {
+    "kind": "systems_occupied",
+    "count": 6,
+    "where": [
+     "any"
+    ],
+    "units": "ships"
+   }
+  },
+  {
+   "id": "csl",
+   "name": "Cut Supply Lines",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have a ship in a system that contains another player's space dock.",
+   "check": {
+    "kind": "ships_with_enemy_space_dock",
+    "count": 1
+   }
+  },
+  {
+   "id": "dtgs",
+   "name": "Destroy Their Greatest Ship",
+   "type": "secret",
+   "stage": null,
+   "phase": "action",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Destroy a war sun or flagship belonging to another player.",
+   "check": {
+    "kind": "event_destroy_unit",
+    "units": [
+     "flagship",
+     "war_sun"
+    ]
+   }
+  },
+  {
+   "id": "eap",
+   "name": "Establish a Perimeter",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have 4 PDS on the board.",
+   "check": {
+    "kind": "units_on_board",
+    "units": [
+     "pds"
+    ],
+    "count": 4
+   }
+  },
+  {
+   "id": "faa",
+   "name": "Forge an Alliance",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Hold 4 cultural planets.",
+   "check": {
+    "kind": "planets_with_trait",
+    "trait": "cultural",
+    "count": 4
+   }
+  },
+  {
+   "id": "fsn",
+   "name": "Form a Spy Network",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Pay by discarding 5 action cards.",
+   "check": {
+    "kind": "spend",
+    "resource": "action_cards",
+    "count": 5
+   }
+  },
+  {
+   "id": "fwm",
+   "name": "Fuel the War Machine",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have 3 space docks on the board.",
+   "check": {
+    "kind": "units_on_board",
+    "units": [
+     "space_dock"
+    ],
+    "count": 3
+   }
+  },
+  {
+   "id": "gamf",
+   "name": "Gather a Mighty Fleet",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have 5 dreadnoughts on the board.",
+   "check": {
+    "kind": "units_on_board",
+    "units": [
+     "dreadnought"
+    ],
+    "count": 5
+   }
+  },
+  {
+   "id": "lsc",
+   "name": "Learn the Secrets of the Cosmos",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have ships in 3 systems, each of them next to an anomaly.",
+   "check": {
+    "kind": "systems_occupied",
+    "count": 3,
+    "where": [
+     "adjacent_anomaly"
+    ],
+    "units": "ships"
+   }
+  },
+  {
+   "id": "mew",
+   "name": "Make an Example of Their World",
+   "type": "secret",
+   "stage": null,
+   "phase": "action",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Wipe out a player's last ground force on a planet in the bombardment step.",
+   "check": {
+    "kind": "event_destroy_last",
+    "target": "ground_forces",
+    "step": "bombardment"
+   },
+   "revised": "codex3"
+  },
+  {
+   "id": "mlp",
+   "name": "Master the Laws of Physics",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have 4 technologies of one color.",
+   "check": {
+    "kind": "techs_by_color",
+    "per_color": 4,
+    "colors": 1
+   }
+  },
+  {
+   "id": "mrm",
+   "name": "Mine Rare Metals",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Hold 4 hazardous planets.",
+   "check": {
+    "kind": "planets_with_trait",
+    "trait": "hazardous",
+    "count": 4
+   }
+  },
+  {
+   "id": "mp",
+   "name": "Monopolize Production",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Hold 4 industrial planets.",
+   "check": {
+    "kind": "planets_with_trait",
+    "trait": "industrial",
+    "count": 4
+   }
+  },
+  {
+   "id": "ose",
+   "name": "Occupy the Seat of the Empire",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Hold Mecatol Rex with at least 3 ships in its system.",
+   "check": {
+    "kind": "mecatol_with_ships",
+    "count": 3
+   }
+  },
+  {
+   "id": "sar",
+   "name": "Spark a Rebellion",
+   "type": "secret",
+   "stage": null,
+   "phase": "action",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Win a combat against a player who holds the most victory points (ties for most count; you cannot score it while you alone lead).",
+   "check": {
+    "kind": "event_win_combat",
+    "requires": "opponent_has_most_vp"
+   }
+  },
+  {
+   "id": "te",
+   "name": "Threaten Enemies",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Have a ship in a system next to another player's home system.",
+   "check": {
+    "kind": "systems_occupied",
+    "count": 1,
+    "where": [
+     "adjacent_other_home"
+    ],
+    "units": "ships"
+   }
+  },
+  {
+   "id": "ttfd",
+   "name": "Turn Their Fleets to Dust",
+   "type": "secret",
+   "stage": null,
+   "phase": "action",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Destroy a player's last non-fighter ship in the active system in the space cannon offense step.",
+   "check": {
+    "kind": "event_destroy_last",
+    "target": "non_fighter_ships",
+    "step": "space_cannon_offense"
+   },
+   "revised": "codex3"
+  },
+  {
+   "id": "uf",
+   "name": "Unveil Flagship",
+   "type": "secret",
+   "stage": null,
+   "phase": "action",
+   "vp": 1,
+   "expansion": "base",
+   "condition": "Win a space combat where your flagship is present; no score if the flagship dies in that combat.",
+   "check": {
+    "kind": "event_win_combat",
+    "requires": "own_flagship_survives",
+    "combat": "space"
+   }
+  },
+  {
+   "id": "bam",
+   "name": "Become a Martyr",
+   "type": "secret",
+   "stage": null,
+   "phase": "action",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Lose a planet that is in any home system.",
+   "check": {
+    "kind": "event_lose_planet",
+    "where": "home_system"
+   }
+  },
+  {
+   "id": "baf",
+   "name": "Betray a Friend",
+   "type": "secret",
+   "stage": null,
+   "phase": "action",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Beat in combat an opponent whose promissory note you already had faceup as the tactical action started.",
+   "check": {
+    "kind": "event_win_combat",
+    "requires": "held_opponent_promissory"
+   }
+  },
+  {
+   "id": "btv",
+   "name": "Brave the Void",
+   "type": "secret",
+   "stage": null,
+   "phase": "action",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Win a combat inside an anomaly.",
+   "check": {
+    "kind": "event_win_combat",
+    "requires": "in_anomaly"
+   }
+  },
+  {
+   "id": "dts",
+   "name": "Darken the Skies",
+   "type": "secret",
+   "stage": null,
+   "phase": "action",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Win a combat in another player's home system.",
+   "check": {
+    "kind": "event_win_combat",
+    "requires": "in_other_home"
+   }
+  },
+  {
+   "id": "dfat",
+   "name": "Defy Space and Time",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Have units in the wormhole nexus.",
+   "check": {
+    "kind": "systems_occupied",
+    "count": 1,
+    "where": [
+     "wormhole_nexus"
+    ],
+    "units": "any"
+   }
+  },
+  {
+   "id": "dyp",
+   "name": "Demonstrate Your Power",
+   "type": "secret",
+   "stage": null,
+   "phase": "action",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Have at least 3 non-fighter ships in the active system when a space combat ends.",
+   "check": {
+    "kind": "event_space_combat_end",
+    "non_fighter_ships": 3
+   }
+  },
+  {
+   "id": "dhw",
+   "name": "Destroy Heretical Works",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Purge 2 of your relic fragments, any types.",
+   "check": {
+    "kind": "spend",
+    "resource": "relic_fragments",
+    "count": 2
+   }
+  },
+  {
+   "id": "dp",
+   "name": "Dictate Policy",
+   "type": "secret",
+   "stage": null,
+   "phase": "agenda",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "At least 3 laws are in play.",
+   "check": {
+    "kind": "laws_in_play",
+    "count": 3
+   }
+  },
+  {
+   "id": "dtd",
+   "name": "Drive the Debate",
+   "type": "secret",
+   "stage": null,
+   "phase": "agenda",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "An agenda elects you, or a planet you control.",
+   "check": {
+    "kind": "event_elected"
+   }
+  },
+  {
+   "id": "eh",
+   "name": "Establish Hegemony",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Hold planets whose influence adds up to 12 or more (nothing is spent).",
+   "check": {
+    "kind": "planet_value_sum",
+    "value": "influence",
+    "count": 12
+   }
+  },
+  {
+   "id": "fwp",
+   "name": "Fight with Precision",
+   "type": "secret",
+   "stage": null,
+   "phase": "action",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Destroy a player's last fighter in the active system in the anti-fighter barrage step.",
+   "check": {
+    "kind": "event_destroy_last",
+    "target": "fighters",
+    "step": "anti_fighter_barrage"
+   },
+   "revised": "codex3"
+  },
+  {
+   "id": "fc",
+   "name": "Foster Cohesion",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Be neighbors with every other player.",
+   "check": {
+    "kind": "neighbors",
+    "count": "all"
+   }
+  },
+  {
+   "id": "hrm",
+   "name": "Hoard Raw Materials",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Hold planets whose resources add up to 12 or more (nothing is spent).",
+   "check": {
+    "kind": "planet_value_sum",
+    "value": "resources",
+    "count": 12
+   }
+  },
+  {
+   "id": "mtm",
+   "name": "Mechanize the Military",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Have a mech on each of 4 planets.",
+   "check": {
+    "kind": "planets_with_unit",
+    "unit": "mech",
+    "count": 4
+   }
+  },
+  {
+   "id": "otf",
+   "name": "Occupy the Fringe",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Have 9 or more ground forces on one planet where you have no space dock.",
+   "check": {
+    "kind": "ground_forces_on_planet",
+    "count": 9,
+    "without": "space_dock"
+   }
+  },
+  {
+   "id": "pem",
+   "name": "Produce en Masse",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Have units in one system whose PRODUCTION values total at least 8.",
+   "check": {
+    "kind": "production_in_system",
+    "count": 8
+   }
+  },
+  {
+   "id": "pe",
+   "name": "Prove Endurance",
+   "type": "secret",
+   "stage": null,
+   "phase": "action",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Be the last player to pass in a game round.",
+   "check": {
+    "kind": "event_last_to_pass"
+   }
+  },
+  {
+   "id": "sai",
+   "name": "Seize an Icon",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Hold a legendary planet.",
+   "check": {
+    "kind": "planets_controlled",
+    "count": 1,
+    "filter": "legendary"
+   }
+  },
+  {
+   "id": "syc",
+   "name": "Stake Your Claim",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Hold a planet in a system where another player holds a planet.",
+   "check": {
+    "kind": "shared_system_planet",
+    "count": 1
+   }
+  },
+  {
+   "id": "sb",
+   "name": "Strengthen Bonds",
+   "type": "secret",
+   "stage": null,
+   "phase": "status",
+   "vp": 1,
+   "expansion": "pok",
+   "condition": "Hold a rival's promissory note faceup in front of you.",
+   "check": {
+    "kind": "foreign_promissory_in_play",
+    "count": 1
+   }
+  }
+ ]
+}
