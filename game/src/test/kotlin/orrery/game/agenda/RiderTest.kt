@@ -115,6 +115,37 @@ class RiderTest {
     }
 
     @Test
+    fun `a rider keeps its player from voting, a prediction only when it says so`() {
+        val play = game(seats = 3) {
+            openAgenda()
+            rider(BEN, Choice.For, imperial = true)
+            rider(CLEO, Choice.For, bars = true)
+            rider(ANNA, Choice.For)
+        }
+        assertEquals(listOf(ANNA), play.state.votingOrder())
+        assertEquals(ANNA, play.state.voter())
+        assertEquals(listOf(BEN, CLEO), play.state.nonVoters())
+        for (seat in listOf(BEN, CLEO)) {
+            val events = play.state.castVote(Choice.For, 2, seat)
+            val advice = advise(play.state, play.state.setup.ruleset, events)
+            assertEquals(listOf("agenda.rider"), advice.map { it.code })
+        }
+        play.vote(Choice.For, 2, BEN)
+        assertEquals(2, play.state.tally()[Choice.For])
+        assertEquals(listOf(CLEO), play.state.nonVoters())
+        play.resolve(Choice.For)
+        play.openAgenda()
+        assertEquals(listOf(BEN, CLEO, ANNA), play.state.votingOrder())
+    }
+
+    @Test
+    fun `an Imperial Rider of an older log keeps from voting too`() {
+        val play = game(seats = 3) { openAgenda() }
+        play.act { listOf(RiderPlayed(BEN, Choice.For, "Imperial Rider", VpSourceId("imp_rider"))) }
+        assertEquals(CLEO, play.state.voter())
+    }
+
+    @Test
     fun `a faction that does not vote can be made to vote anyway`() {
         val players = defaultSeats(3).map { if (it.id == BEN) it.copy(faction = FactionId("nekro")) else it }
         val play = Script(createGame(players, BASE_GAME))

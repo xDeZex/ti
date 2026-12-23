@@ -3,6 +3,7 @@ package orrery.game.agenda
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import orrery.catalog.AgendaId
 import orrery.catalog.AgendaOutcome
@@ -20,6 +21,7 @@ import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.Script
+import orrery.testkit.agendaPhase
 import orrery.testkit.game
 import orrery.testkit.openAgenda
 import orrery.testkit.openCard
@@ -62,7 +64,7 @@ class LawTest {
         assertEquals(listOf("Fleet Limits"), play.state.suggestions("fleet"))
         val events = play.state.resolveAgenda(Choice.Named("fleet limits"))
         assertEquals(
-            "Judicial Abolishment: fleet limits elected, Law repealed: Fleet Limits",
+            "Judicial Abolishment: Fleet Limits elected, Law repealed: Fleet Limits",
             summary(play.state, Act(play.now, events)),
         )
         play.resolve(Choice.Named("fleet limits"))
@@ -104,6 +106,112 @@ class LawTest {
             resolve(Choice.Player(ANNA))
         }
         assertEquals(listOf(1, 0, 0), play.scores())
+    }
+
+    @Test
+    fun `the second vote after Miscount replaces the law, and it stands once if it passes`() {
+        for (outcome in listOf(Choice.For, Choice.Against)) {
+            val play = game(seats = 3) {
+                openCard("regulations")
+                resolve(Choice.For)
+                openCard("miscount")
+                resolve(Choice.Named("fleet regulations"))
+            }
+            assertEquals("Fleet Regulations", play.state.secondVote()?.name)
+            play.act { openSecondVote() }
+            assertEquals(AgendaId("regulations"), play.state.agenda.open?.card)
+            play.resolve(outcome)
+            val expected = if (outcome == Choice.For) listOf(LawId(2)) else emptyList()
+            assertEquals(expected, play.state.laws().map { it.id })
+            assertNull(play.state.secondVote())
+        }
+    }
+
+    @Test
+    fun `Political Censure's point moves with the card on a second vote, also one typed in`() {
+        val play = game(seats = 3) {
+            openCard("censure")
+            resolve(Choice.Player(BEN))
+            openCard("miscount")
+            resolve(Choice.Named("Political Censure"))
+            openAgenda("political censure", outcome = AgendaOutcome.ElectPlayer)
+            resolve(Choice.Player(CLEO))
+        }
+        assertEquals(listOf(0, 0, 1), play.scores())
+        assertEquals(listOf<Choice>(Choice.Player(CLEO)), play.state.laws().map { it.elected })
+    }
+
+    @Test
+    fun `Political Censure's point leaves with the card, repealed or removed by hand`() {
+        val play = game(seats = 3) {
+            points(BEN, 9)
+            openCard("censure")
+            resolve(Choice.Player(BEN))
+        }
+        play.removeLaw(LawId(1))
+        assertEquals(listOf(0, 9, 0), play.scores())
+        play.undo()
+        assertEquals(listOf(0, 10, 0), play.scores())
+        play.openCard("abolishment")
+        play.resolve(Choice.Named("Political Censure"))
+        assertEquals(listOf(0, 9, 0), play.scores())
+    }
+
+    @Test
+    fun `New Constitution For discards every law, and Against none`() {
+        val play = game(seats = 3) {
+            openCard("regulations")
+            resolve(Choice.For)
+            openCard("censure")
+            resolve(Choice.Player(BEN))
+            openCard("shard_of_the_throne")
+            resolve(Choice.Player(CLEO))
+            openCard("constitution")
+            resolve(Choice.Against)
+        }
+        assertEquals(3, play.state.laws().size)
+        play.openCard("constitution")
+        play.resolve(Choice.For)
+        assertEquals(emptyList(), play.state.laws())
+        // Censure's point goes with its card, the other one stays.
+        assertEquals(listOf(0, 0, 1), play.scores())
+    }
+
+    @Test
+    fun `the second vote after Miscount is not one of the round's two agendas`() {
+        val play = game(seats = 3) {
+            agendaPhase()
+            openCard("regulations")
+            resolve(Choice.For)
+            nextRound()
+            agendaPhase()
+            openCard("miscount")
+            resolve(Choice.Named("Fleet Regulations"))
+            act { openSecondVote() }
+            resolve(Choice.For)
+        }
+        assertEquals(1, play.state.agendasDone())
+        play.openAgenda()
+        play.resolve(Choice.For)
+        assertEquals(listOf(1, 1, 2), play.state.agendaNumbers())
+    }
+
+    @Test
+    fun `a second vote that was never recorded is forgotten with its round`() {
+        val play = game(seats = 3) {
+            agendaPhase()
+            openCard("regulations")
+            resolve(Choice.For)
+            openCard("miscount")
+            resolve(Choice.Named("Fleet Regulations"))
+            nextRound()
+            agendaPhase()
+        }
+        assertNull(play.state.secondVote())
+        play.openAgenda("Fleet Regulations")
+        play.resolve(Choice.Against)
+        assertEquals(listOf(LawId(1)), play.state.laws().map { it.id })
+        assertEquals(1, play.state.agendasDone())
     }
 
     @Test

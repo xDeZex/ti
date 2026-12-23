@@ -17,7 +17,9 @@ import orrery.game.log.Act
 import orrery.game.log.GameLog
 import orrery.game.log.Undo
 import orrery.game.log.plus
+import orrery.game.log.setEliminated
 import orrery.testkit.BEN
+import orrery.testkit.CLEO
 import orrery.testkit.FlakyFileSystem
 import orrery.testkit.game
 import orrery.testkit.randomGame
@@ -58,6 +60,18 @@ class GameFilesTest {
         files.create(id, log.records.first() as Act)
         log.records.drop(1).forEach { files.append(id, it) }
         assertEquals(SavedGame(id, log, torn = false, unreadableLine = null), files.load(id))
+    }
+
+    @Test
+    fun `an elimination on disk`() {
+        play.act { setEliminated(CLEO, true) }
+        save()
+        val line = fileSystem.read(path) { readUtf8() }.lines().dropLast(1).last()
+        assertEquals(
+            """{"t":"act","at":1005000,"events":[{"t":"eliminatedSet","seat":2,"eliminated":true}]}""",
+            line,
+        )
+        assertEquals(SavedGame(id, play.log, torn = false, unreadableLine = null), files.load(id))
     }
 
     @Test

@@ -9,7 +9,7 @@ import orrery.game.round.Phase
 import orrery.game.round.activeSeat
 import orrery.game.round.reduce
 import orrery.game.score.isOver
-import orrery.game.setup.seat
+import orrery.game.setup.isPlaying
 
 // Corrections of whose turn it is. Like every command they give nothing where they would change nothing.
 
@@ -25,17 +25,20 @@ fun GameState.setActiveSeat(seat: SeatId): List<GameEvent> =
     }
 
 /**
- * [seat] has passed, or is back in the round; in the action phase. Where that moves the turn on from a seat that has
- * played its strategy card, the next turn starts afresh, as after [setActiveSeat].
+ * [seat] has passed, or is back in the round; in the action phase. A seat put back in leaves the turn where it is.
+ * Where passing moves the turn on from a seat that has played its strategy card, the next turn starts afresh, as after
+ * [setActiveSeat].
  */
 fun GameState.setPassed(seat: SeatId, passed: Boolean): List<GameEvent> {
     if (!turnsCorrectable(seat) || (seat in round.passed) == passed) return emptyList()
     val set = PassedSet(seat, passed)
+    val active = activeSeat()
     val next = copy(round = reduce(this, set, at = 0)).activeSeat()
-    return if (round.playedThisTurn && next != null && next != activeSeat()) {
-        listOf(set, ActiveSeatSet(next))
-    } else {
-        listOf(set)
+    return when {
+        active == null || next == null || next == active -> listOf(set)
+        !passed -> listOf(set, TurnKept(active))
+        round.playedThisTurn -> listOf(set, ActiveSeatSet(next))
+        else -> listOf(set)
     }
 }
 
@@ -45,4 +48,4 @@ internal fun GameState.keepingTurn(events: List<GameEvent>): List<GameEvent> {
     return if (after(events).activeSeat() == active) events else events + TurnKept(active)
 }
 
-private fun GameState.turnsCorrectable(seat: SeatId) = !isOver() && round.phase == Phase.Action && seat(seat) != null
+private fun GameState.turnsCorrectable(seat: SeatId) = !isOver() && round.phase == Phase.Action && isPlaying(seat)

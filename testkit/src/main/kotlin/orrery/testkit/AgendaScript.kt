@@ -30,8 +30,8 @@ fun Script.openCard(id: String) = act { openAgenda(CATALOG.agendas.single { it.i
 fun Script.vote(choice: Choice, votes: Int, seat: SeatId? = null) =
     act { (seat ?: voter())?.let { castVote(choice, votes, it) }.orEmpty() }
 
-fun Script.rider(seat: SeatId, prediction: Choice, imperial: Boolean = false) =
-    act { playRider(seat, prediction, imperial) }
+fun Script.rider(seat: SeatId, prediction: Choice, imperial: Boolean = false, bars: Boolean = false) =
+    act { playRider(seat, prediction, imperial, bars = bars) }
 
 fun Script.abstain(seat: SeatId? = null) = act { (seat ?: voter())?.let { abstain(it) }.orEmpty() }
 

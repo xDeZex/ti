@@ -18,13 +18,16 @@ import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.log.GameState
 import orrery.game.round.cardsOf
-import orrery.game.round.initiativeOrder
+import orrery.game.round.seatsInOrder
 import orrery.game.round.zeroToken
-import orrery.game.setup.seat
+import orrery.game.setup.isEliminated
 
-/** Every seat in turn order with what decides it: its strategy cards, and which of them are used. */
+/**
+ * Every seat in turn order with what decides it: its strategy cards, and which of them are used. The eliminated ones
+ * come last.
+ */
 @Composable
-internal fun SeatOrder(state: GameState) = state.initiativeOrder().mapNotNull(state::seat).forEach { seat ->
+internal fun SeatOrder(state: GameState) = state.seatsInOrder().forEach { seat ->
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         SeatGlyph(seat.color, Modifier.size(28.dp))
         Column {
@@ -36,6 +39,7 @@ internal fun SeatOrder(state: GameState) = state.initiativeOrder().mapNotNull(st
 }
 
 private fun holdings(state: GameState, seat: SeatId): String = buildList {
+    if (state.isEliminated(seat)) return "eliminated"
     if (seat == state.zeroToken()) add("0 token")
     state.cardsOf(seat).forEach { card ->
         add("${card.initiative} ${card.name}" + if (card.id in state.round.played) " (used)" else "")

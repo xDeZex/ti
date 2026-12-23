@@ -3,6 +3,7 @@ package orrery.app.ui.setup
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -22,6 +23,7 @@ import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.Window
 import orrery.catalog.FactionId
 import orrery.game.PlayerColor
+import orrery.game.event.EliminatedSet
 import orrery.game.event.GameEvent
 import orrery.game.event.RulesetEdited
 import orrery.game.event.SeatEdited
@@ -55,6 +57,13 @@ class SeatsScreenTest {
 
     private fun described(text: String) = compose.onNodeWithContentDescription(text).performScrollTo()
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
+    @Test
+    fun `a seat is marked eliminated and taken back with a second tap`() {
+        described("Ben eliminated").performClick()
+        described("Ben eliminated").assertIsSelected().performClick()
+        assertEquals(listOf<GameEvent>(EliminatedSet(BEN, true), EliminatedSet(BEN, false)), sent)
+    }
 
     @Test
     fun `a rename is committed once, when the typing is done`() {

@@ -15,6 +15,22 @@ sealed interface RoundEvent : GameEvent
 @SerialName("strategyCardPicked")
 data class StrategyCardPicked(val seat: SeatId, val card: StrategyCardId) : RoundEvent
 
+/**
+ * A correction: [holders] says for each strategy card that changes hands who holds it now, null for nobody. The turn
+ * follows from the new cards, unless a [TurnKept] comes after it.
+ */
+@Serializable
+@SerialName("strategyCardsSet")
+data class StrategyCardsSet(val holders: Map<StrategyCardId, SeatId?>) : RoundEvent
+
+/**
+ * Strategy cards go by another id from now on, as when another box brings its own version of them. Whatever the round
+ * holds about a card stays with it.
+ */
+@Serializable
+@SerialName("strategyCardsRenamed")
+data class StrategyCardsRenamed(val names: Map<StrategyCardId, StrategyCardId>) : RoundEvent
+
 /** The active seat takes its strategic action with a card it holds; the others may follow from now on. */
 @Serializable
 @SerialName("strategyCardPlayed")

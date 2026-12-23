@@ -6,6 +6,7 @@ import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
 import orrery.game.Seat
 import orrery.game.SeatId
+import orrery.game.event.EliminatedSet
 import orrery.game.event.GameCreated
 import orrery.game.event.RulesetEdited
 import orrery.game.event.SeatEdited
@@ -14,9 +15,14 @@ import orrery.game.log.GameState
 
 /**
  * [seats] stand in table order, so a seat's id is its index. [firstSpeaker] held the token when the game began; who
- * holds it now is the query `speaker()`.
+ * holds it now is the query `speaker()`. [eliminated] seats keep their place and history and take no further part.
  */
-data class SetupState(val seats: List<Seat>, val firstSpeaker: SeatId, val ruleset: Ruleset) {
+data class SetupState(
+    val seats: List<Seat>,
+    val firstSpeaker: SeatId,
+    val ruleset: Ruleset,
+    val eliminated: Set<SeatId> = emptySet(),
+) {
     companion object {
         internal fun initial(catalog: Catalog) = SetupState(
             seats = emptyList(),
@@ -46,6 +52,12 @@ internal fun reduce(state: GameState, event: SetupEvent, at: Long): SetupState =
     } else {
         state.setup.copy(ruleset = state.setup.ruleset.playing(event.ruleset))
     }
+
+    is EliminatedSet -> when {
+        state.seat(event.seat) == null -> state.setup
+        event.eliminated -> state.setup.copy(eliminated = state.setup.eliminated + event.seat)
+        else -> state.setup.copy(eliminated = state.setup.eliminated - event.seat)
+    }
 }
 
 private fun SeatEdited.applied() = Seat(seat, name, color, faction)
@@ -62,8 +74,14 @@ private fun created(setup: SetupState, event: GameCreated) = SetupState(
 
 internal fun summarize(state: GameState, event: SetupEvent): String = when (event) {
     is GameCreated -> "Game started"
+
     is SeatEdited -> state.seatChange(event)
+
     is RulesetEdited -> state.rulesetChange(event)
+
+    is EliminatedSet -> "${state.nameOf(
+        event.seat,
+    )} ${if (event.eliminated) "is eliminated" else "is in the game again"}"
 }
 
 private fun GameState.seatChange(event: SeatEdited): String {

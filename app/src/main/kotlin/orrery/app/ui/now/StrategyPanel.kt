@@ -33,6 +33,7 @@ import orrery.game.round.speaker
 import orrery.game.round.startActionPhase
 import orrery.game.round.zeroToken
 import orrery.game.setup.nameOf
+import orrery.game.setup.seatsPlaying
 
 /** One tap per pick; the picker moves on by itself. After the last pick it shows the turn order that came of it. */
 @Composable
@@ -124,7 +125,8 @@ private fun TurnOrder(state: GameState, onAct: (Command) -> Unit) {
     var moving by remember(state) { mutableStateOf(false) }
     if (moving) {
         Text("Who has the 0 token?", style = MaterialTheme.typography.titleLarge)
-        SeatChoice(state.setup.seats.filter { it.id != state.zeroToken() }) { seat -> onAct { giveZeroToken(seat) } }
+        SeatChoice(state.seatsPlaying().filter { it.id != state.zeroToken() }) { seat -> onAct { giveZeroToken(seat) } }
+        if (state.round.zeroToken != null) QuietButton("Put it back", { onAct { giveZeroToken(null) } })
     } else {
         QuietButton("0 token: ${state.zeroToken()?.let(state::nameOf) ?: "nobody"}", { moving = true })
     }

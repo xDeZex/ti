@@ -13,6 +13,7 @@ import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.shoot
+import orrery.game.log.setEliminated
 import orrery.game.round.Phase
 import orrery.game.round.StatusStep
 import orrery.game.round.finishStep
@@ -38,6 +39,16 @@ class NowShots {
     @Test
     @Config(qualifiers = TABLET)
     fun tablet() = shoot("now-tablet", turns)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun eliminatedPhone() = shoot("now-eliminated-phone", withoutOne())
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun eliminatedTablet() = shoot("now-eliminated-tablet", withoutOne())
+
+    private fun withoutOne() = game(seats = 4) { act { setEliminated(BEN, true) } }
 
     @Test
     @Config(qualifiers = PHONE)

@@ -3,29 +3,59 @@ package orrery.game.agenda
 import orrery.catalog.Agenda
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaPoints
+import orrery.catalog.AgendaType
 import orrery.catalog.Objective
 import orrery.catalog.PlanetExclusion
 import orrery.catalog.PlanetKind
 import orrery.catalog.agendaPoints
+import orrery.catalog.executesElected
 import orrery.catalog.mayVote
+import orrery.catalog.repealsElectedLaw
 import orrery.catalog.votesFirst
 import orrery.game.SeatId
+import orrery.game.log.Advice
 import orrery.game.log.GameState
 import orrery.game.round.speaker
+import orrery.game.setup.isEliminated
+import orrery.game.setup.nameOf
 import orrery.game.setup.seat
+import orrery.game.setup.seatsPlaying
 
 /** A round has this many agendas; a card can add more. */
 const val AGENDAS_PER_ROUND = 2
 
 private const val MECATOL_REX = "Mecatol Rex"
 
-/** Clockwise from the speaker's left, the speaker last, as far as no faction says otherwise. */
+/**
+ * Why [seat] is not asked to vote on the open agenda, though the table can have it vote anyway. Null when it is asked.
+ */
+fun GameState.voteBar(seat: SeatId): Advice? = when {
+    !setup.ruleset.mayVote(seat(seat)?.faction) ->
+        Advice("agenda.cannotVote", "${nameOf(seat)}'s faction does not vote on agendas.")
+
+    agendasThisRound().any {
+        setup.ruleset.executesElected(it.agenda.card) && it.outcome == Choice.Player(seat)
+    } -> Advice(
+        "agenda.executed",
+        "${nameOf(seat)} was elected by Public Execution and has no votes for the rest of this agenda phase.",
+    )
+
+    agenda.open?.riders.orEmpty().any { it.seat == seat && it.keepsFromVoting } ->
+        Advice("agenda.rider", "${nameOf(seat)} played a rider and cannot vote on this agenda.")
+
+    else -> null
+}
+
+/**
+ * Clockwise from the speaker's left, the speaker last, as far as no faction says otherwise. A seat with a [voteBar]
+ * is left out.
+ */
 fun GameState.votingOrder(): List<SeatId> {
     val rules = setup.ruleset
     val speaker = speaker()
     val (first, rest) = generateSequence(speaker.clockwise(setup.seats.size)) { it.clockwise(setup.seats.size) }
         .take(setup.seats.size)
-        .filter { rules.mayVote(seat(it)?.faction) }
+        .filter { !isEliminated(it) && voteBar(it) == null }
         .partition { rules.votesFirst(seat(it)?.faction) }
     return first + rest
 }
@@ -36,11 +66,11 @@ fun GameState.voter(): SeatId? {
     return votingOrder().firstOrNull { seat -> open.votes.none { it.seat == seat } }
 }
 
-/** The seats whose faction does not vote and that have not voted anyway on the open agenda, in table order. */
+/** The seats with a [voteBar] that have not voted anyway on the open agenda, in table order. */
 fun GameState.nonVoters(): List<SeatId> {
     val open = agenda.open ?: return emptyList()
-    return setup.seats
-        .filter { seat -> !setup.ruleset.mayVote(seat.faction) && open.votes.none { it.seat == seat.id } }
+    return seatsPlaying()
+        .filter { seat -> voteBar(seat.id) != null && open.votes.none { it.seat == seat.id } }
         .map { it.id }
 }
 
@@ -48,12 +78,60 @@ fun GameState.nonVoters(): List<SeatId> {
 fun GameState.agendaCards(search: String = ""): List<Agenda> =
     setup.ruleset.agendas().filter { it.name.contains(search.trim(), ignoreCase = true) }.sortedBy { it.name }
 
+/**
+ * The law that was put back to the vote in this round and is still in play, until an agenda of its name is resolved:
+ * that one is its second vote. Null when there is none. One the table never recorded is forgotten with its round.
+ */
+fun GameState.secondVote(): Law? {
+    val called = roundSoFar().first
+    return agenda.laws.find { it.name.equals(called, ignoreCase = true) }
+}
+
+/**
+ * For each of [agendasThisRound], which of the round's agendas it is, from 1. A second vote is part of the agenda that
+ * called for it and has its number.
+ */
+fun GameState.agendaNumbers(): List<Int> = roundSoFar().second
+
+/** How many of the round's agendas are decided. */
+fun GameState.agendasDone(): Int = agendaNumbers().lastOrNull() ?: 0
+
+/** The name still waiting for its second vote, and the [agendaNumbers]. */
+private fun GameState.roundSoFar(): Pair<String?, List<Int>> {
+    var called: String? = null
+    var number = 0
+    val numbers = agendasThisRound().map { resolution ->
+        if (resolution.name.equals(called, ignoreCase = true)) called = null else number++
+        calledBack(resolution)?.let { called = it }
+        number
+    }
+    return called to numbers
+}
+
+/** The name of the law [resolution] put back to the vote. */
+private fun GameState.calledBack(resolution: Resolution): String? {
+    val elected = resolution.outcome as? Choice.Named ?: return null
+    val again = resolution.agenda.kind == AgendaOutcome.ElectLaw &&
+        !setup.ruleset.repealsElectedLaw(resolution.agenda.card)
+    return elected.name.takeIf { again }
+}
+
+/**
+ * The open agenda as it is decided: the second vote on a law is that law's card voted again, also when its name was
+ * typed in.
+ */
+internal fun GameState.votedOn(): OpenAgenda? {
+    val open = agenda.open ?: return null
+    val law = secondVote()?.takeIf { it.name.equals(open.name, ignoreCase = true) } ?: return open
+    return open.copy(type = AgendaType.Law, card = open.card ?: law.card)
+}
+
 /** The catalog card of [open], when it was picked from there. */
 internal fun GameState.openCard(open: OpenAgenda): Agenda? = open.card?.let(setup.ruleset::agenda)
 
 /** Whether resolving the open agenda gives a point to whoever controls the elected planet, who must be named. */
 fun GameState.needsPointFor(): Boolean {
-    val card = agenda.open?.let(::openCard) ?: return false
+    val card = votedOn()?.let(::openCard) ?: return false
     return setup.ruleset.agendaPoints(card) == AgendaPoints.PlanetController
 }
 
@@ -69,14 +147,14 @@ fun GameState.choices(): List<Choice> {
     return when (open.kind) {
         AgendaOutcome.ForAgainst -> listOf(Choice.For, Choice.Against)
 
-        AgendaOutcome.ElectPlayer -> setup.seats.map { Choice.Player(it.id) }
+        AgendaOutcome.ElectPlayer -> seatsPlaying().map { Choice.Player(it.id) }
 
         AgendaOutcome.ElectPlanet,
         AgendaOutcome.ElectSecretObjective,
         AgendaOutcome.ElectLaw,
         AgendaOutcome.ElectStrategyCard,
         AgendaOutcome.HiddenAgenda,
-        -> open.votes.mapNotNull { it.choice as? Choice.Named }.distinct()
+        -> open.votes.mapNotNull { it.choice as? Choice.Named }.distinctBy { it.name.lowercase() }
     }
 }
 
@@ -132,7 +210,10 @@ fun GameState.tally(): Map<Choice, Int> {
         tally[Choice.Against] = 0
     }
     open.votes.forEach { vote ->
-        if (vote.choice != null) tally[vote.choice] = tally.getOrDefault(vote.choice, 0) + vote.votes
+        if (vote.choice != null) {
+            val choice = tally.keys.firstOrNull { it.sameAs(vote.choice) } ?: vote.choice
+            tally[choice] = tally.getOrDefault(choice, 0) + vote.votes
+        }
     }
     return tally
 }

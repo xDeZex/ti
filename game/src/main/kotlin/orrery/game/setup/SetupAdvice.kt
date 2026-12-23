@@ -4,6 +4,7 @@ import orrery.catalog.Faction
 import orrery.catalog.Ruleset
 import orrery.game.Seat
 import orrery.game.SeatId
+import orrery.game.event.EliminatedSet
 import orrery.game.event.GameCreated
 import orrery.game.event.RulesetEdited
 import orrery.game.event.SeatEdited
@@ -37,6 +38,8 @@ internal fun advise(state: GameState, ruleset: Ruleset, event: SetupEvent): List
         } else {
             brought(issues(seats, ruleset), issues(seats, ruleset.playing(event.ruleset)))
         }
+
+        is EliminatedSet -> emptyList()
     }
 }
 

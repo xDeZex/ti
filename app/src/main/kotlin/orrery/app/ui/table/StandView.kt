@@ -33,12 +33,13 @@ import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
 import orrery.game.round.endTurn
-import orrery.game.round.initiativeOrder
 import orrery.game.round.nextSeat
 import orrery.game.round.pass
 import orrery.game.round.play
+import orrery.game.round.seatsInOrder
 import orrery.game.round.unplayedCards
 import orrery.game.score.points
+import orrery.game.setup.isEliminated
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 
@@ -93,17 +94,21 @@ private fun Seats(state: GameState, now: Long, modifier: Modifier) =
     Column(modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
         val expanded = LocalExpanded.current
         val type = MaterialTheme.typography
-        state.initiativeOrder().mapNotNull(state::seat).forEach { seat ->
+        state.seatsInOrder().forEach { seat ->
+            val out = state.isEliminated(seat.id)
             SeatTile(
                 seat,
                 active = seat.id == state.activeSeat(),
                 passed = seat.id in state.round.passed,
                 Modifier.fillMaxWidth(),
+                out = out,
             ) {
-                Text(
-                    spell(state.seatTime(seat.id, now)),
-                    style = if (expanded) type.headlineSmall else type.titleMedium,
-                )
+                if (!out) {
+                    Text(
+                        spell(state.seatTime(seat.id, now)),
+                        style = if (expanded) type.headlineSmall else type.titleMedium,
+                    )
+                }
                 Text("${state.points(seat.id)}", style = if (expanded) type.displayMedium else type.headlineMedium)
             }
         }

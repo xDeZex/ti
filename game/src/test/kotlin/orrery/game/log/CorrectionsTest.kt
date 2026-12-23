@@ -3,10 +3,15 @@ package orrery.game.log
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import org.junit.Test
+import orrery.catalog.StrategyCardId
 import orrery.game.event.ActiveSeatSet
+import orrery.game.event.Passed
 import orrery.game.event.PassedSet
+import orrery.game.event.TurnKept
 import orrery.game.round.Phase
 import orrery.game.round.activeSeat
+import orrery.game.round.secondariesOwed
+import orrery.game.round.speakerOwed
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
@@ -31,10 +36,11 @@ class CorrectionsTest {
 
         play.act { setPassed(ANNA, true) }
         assertEquals(BEN, play.state.activeSeat())
-        assertEquals(listOf(PassedSet(ANNA, false)), play.state.setPassed(ANNA, false))
+        assertEquals(listOf(PassedSet(ANNA, false), TurnKept(BEN)), play.state.setPassed(ANNA, false))
 
         play.act { setPassed(ANNA, false) }
         assertEquals(emptySet(), play.state.round.passed)
+        assertEquals(BEN, play.state.activeSeat())
     }
 
     @Test
@@ -52,6 +58,39 @@ class CorrectionsTest {
         assertEquals(false, play.state.round.playedThisTurn)
         assertEquals(null, play.state.round.strategicAction)
         assertNotEquals(first, play.state.activeSeat())
+    }
+
+    @Test
+    fun `a seat put back in does not take the turn from the seat that has it`() {
+        // Order Anna 1, Ben 2, Cleo 3, Dan 4. Ben passed in lap one. In lap two Cleo is resolving Politics.
+        val play = game(seats = 4, startIn = Phase.Strategy) {
+            pick(1, 2, 3, 4, 5, 6, 7, 8)
+            startActionPhase()
+            endTurn()
+            act { listOf(Passed(BEN)) }
+            endTurn()
+            endTurn()
+            endTurn()
+            play(3)
+            follow(DAN)
+        }
+        assertEquals(CLEO, play.state.activeSeat())
+        val owed = play.state.secondariesOwed()
+        assertEquals(listOf(PassedSet(BEN, false), TurnKept(CLEO)), play.state.setPassed(BEN, false))
+
+        play.act { setPassed(BEN, false) }
+
+        assertEquals(CLEO, play.state.activeSeat())
+        assertEquals(StrategyCardId("politics"), play.state.round.strategicAction?.card)
+        assertEquals(owed, play.state.secondariesOwed())
+        assertEquals(true, play.state.speakerOwed())
+    }
+
+    @Test
+    fun `a seat put back in where the turn would not move keeps none`() {
+        val play = game(seats = 3) { act { setPassed(CLEO, true) } }
+
+        assertEquals(listOf(PassedSet(CLEO, false)), play.state.setPassed(CLEO, false))
     }
 
     @Test

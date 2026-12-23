@@ -8,6 +8,7 @@ import orrery.game.agenda.Choice
 import orrery.game.agenda.LawId
 import orrery.game.agenda.abstain
 import orrery.game.agenda.castVote
+import orrery.game.agenda.changeVote
 import orrery.game.agenda.choices
 import orrery.game.agenda.openAgenda
 import orrery.game.agenda.playRider
@@ -20,6 +21,7 @@ import orrery.game.event.LawEnacted
 import orrery.game.event.LawRemoved
 import orrery.game.event.RiderPlayed
 import orrery.game.event.VoteCast
+import orrery.game.event.VoteChanged
 import orrery.game.log.GameState
 
 internal val agendaMoves = Moves(
@@ -28,8 +30,15 @@ internal val agendaMoves = Moves(
         { random -> openAgenda(CATALOG.agendas.random(random)) },
         { random -> voter()?.let { castVote(fittingChoice(random), random.nextInt(0..8), it) }.orEmpty() },
         { voter()?.let { abstain(it) }.orEmpty() },
+        { random ->
+            val cast = agenda.open?.votes?.randomOrNull(random)
+            val choice = if (random.nextBoolean()) fittingChoice(random) else null
+            cast?.let { changeVote(choice, random.nextInt(0..8), it.seat) }.orEmpty()
+        },
         { random -> castVote(fittingChoice(random), random.nextInt(0..8), anySeat(random)) },
-        { random -> playRider(anySeat(random), fittingChoice(random), random.nextBoolean()) },
+        { random ->
+            playRider(anySeat(random), fittingChoice(random), random.nextBoolean(), bars = random.nextBoolean())
+        },
         { random -> resolveAgenda(fittingChoice(random), anySeat(random).takeIf { random.nextBoolean() }) },
         { random -> agenda.laws.randomOrNull(random)?.let { removeLaw(it.id) }.orEmpty() },
     ),
@@ -44,8 +53,12 @@ internal val agendaMoves = Moves(
             val choice = if (random.nextBoolean()) anyChoice(random) else null
             listOf(VoteCast(strangeSeat(random), choice, random.nextInt(-3..9)))
         },
+        { random ->
+            val choice = if (random.nextBoolean()) anyChoice(random) else null
+            listOf(VoteChanged(strangeSeat(random), choice, random.nextInt(-3..9)))
+        },
         { random -> listOf(AgendaResolved(anyChoice(random))) },
-        { random -> listOf(RiderPlayed(strangeSeat(random), anyChoice(random))) },
+        { random -> listOf(RiderPlayed(strangeSeat(random), anyChoice(random), barsVote = random.nextBoolean())) },
         { random -> listOf(LawEnacted(strangeLaw(random), "Law", anyChoice(random))) },
         { random -> listOf(LawRemoved(strangeLaw(random))) },
     ),

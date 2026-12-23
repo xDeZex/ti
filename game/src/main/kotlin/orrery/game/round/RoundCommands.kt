@@ -1,5 +1,6 @@
 package orrery.game.round
 
+import orrery.catalog.Ruleset
 import orrery.catalog.StrategyCardId
 import orrery.game.SeatId
 import orrery.game.event.GameEvent
@@ -12,11 +13,14 @@ import orrery.game.event.SpeakerSet
 import orrery.game.event.StatusStepDone
 import orrery.game.event.StrategyCardPicked
 import orrery.game.event.StrategyCardPlayed
+import orrery.game.event.StrategyCardsRenamed
+import orrery.game.event.StrategyCardsSet
 import orrery.game.event.TurnEnded
+import orrery.game.event.TurnKept
 import orrery.game.log.GameState
 import orrery.game.log.keepingTurn
 import orrery.game.score.isOver
-import orrery.game.setup.seat
+import orrery.game.setup.isPlaying
 import orrery.game.sheet.readyCards
 import orrery.game.sheet.readyPlanets
 
@@ -25,6 +29,44 @@ import orrery.game.sheet.readyPlanets
 /** The seat whose pick it is takes [card], unless someone has it already. */
 fun GameState.pick(card: StrategyCardId): List<GameEvent> =
     listOfNotNull(pickingSeat()?.takeIf { card !in round.picks }?.let { StrategyCardPicked(it, card) })
+
+/** A correction: [seat] holds [card] from now on. */
+fun GameState.giveCard(card: StrategyCardId, seat: SeatId): List<GameEvent> =
+    if (!isPlaying(seat)) emptyList() else setCards(mapOf(card to seat))
+
+/** A correction: nobody holds [card]. */
+fun GameState.putCardBack(card: StrategyCardId): List<GameEvent> = setCards(mapOf(card to null))
+
+/** Two held cards change hands. Nothing unless two different seats hold them. */
+fun GameState.swapCards(one: StrategyCardId, other: StrategyCardId): List<GameEvent> {
+    val first = round.picks[one]
+    val second = round.picks[other]
+    return if (first == null || second == null || first == second || !isPlaying(first) || !isPlaying(second)) {
+        emptyList()
+    } else {
+        setCards(mapOf(one to second, other to first))
+    }
+}
+
+/** Once a turn has ended or a card has been played, whoever has the turn keeps it. */
+private fun GameState.setCards(holders: Map<StrategyCardId, SeatId?>): List<GameEvent> {
+    val cards = setup.ruleset.strategyCards().map { it.id }
+    val changes = holders.any { (card, seat) -> card in cards && round.picks[card] != seat }
+    if (isOver() || round.phase == Phase.Agenda || !changes) return emptyList()
+    val keeps = activeSeat()?.takeIf { round.turnsEnded > 0 || round.playedThisTurn }
+    return listOfNotNull(StrategyCardsSet(holders), keeps?.let(::TurnKept))
+}
+
+/** The cards the round knows that go by another id under [after], matched by initiative. */
+internal fun GameState.cardRenames(after: Ruleset): List<GameEvent> {
+    val inUse = round.picks.keys + round.tradeGoods.keys + round.played + setOfNotNull(round.strategicAction?.card)
+    val next = after.strategyCards().associate { it.initiative to it.id }
+    val names = setup.ruleset.strategyCards()
+        .mapNotNull { card -> next[card.initiative]?.let { card.id to it } }
+        .filter { (old, new) -> old != new && old in inUse }
+        .toMap()
+    return if (names.isEmpty()) emptyList() else listOf(StrategyCardsRenamed(names))
+}
 
 /** From the strategy phase to the turns, also with cards still to pick or none picked at all. */
 fun GameState.startActionPhase(): List<GameEvent> = enter(Phase.Action, round.phase == Phase.Strategy)
@@ -55,11 +97,13 @@ fun GameState.closeSecondaries(): List<GameEvent> =
 
 /** [seat] gets the speaker token, unless it has it. */
 fun GameState.giveSpeaker(seat: SeatId): List<GameEvent> =
-    if (isOver() || seat(seat) == null || seat == speaker()) emptyList() else listOf(SpeakerSet(seat))
+    if (isOver() || !isPlaying(seat) || seat == speaker()) emptyList() else listOf(SpeakerSet(seat))
 
-/** [seat] gets the token with initiative 0, unless it has it. */
-fun GameState.giveZeroToken(seat: SeatId): List<GameEvent> =
-    if (isOver() || seat(seat) == null || seat == zeroToken()) emptyList() else keepingTurn(listOf(NaaluTokenSet(seat)))
+/** [seat] gets the token with initiative 0, unless it has it. Null takes back a token someone was given. */
+fun GameState.giveZeroToken(seat: SeatId?): List<GameEvent> {
+    val changes = if (seat == null) round.zeroToken != null else isPlaying(seat) && seat != zeroToken()
+    return if (isOver() || !changes) emptyList() else keepingTurn(listOf(NaaluTokenSet(seat)))
+}
 
 /** On from the action phase when everyone has passed by correction. */
 fun GameState.startStatusPhase(): List<GameEvent> =

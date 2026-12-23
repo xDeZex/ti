@@ -138,6 +138,19 @@ class NowScreenTest {
     }
 
     @Test
+    fun `a 0 token given by mistake is put back`() {
+        show(
+            game(seats = 3, startIn = Phase.Strategy) {
+                pick(1, 2, 4, 8, 3, 5)
+                act { listOf(NaaluTokenSet(CLEO)) }
+            },
+        )
+        compose.onNodeWithText("0 token: Cleo").performScrollTo().performClick()
+        compose.onNodeWithText("Put it back").performScrollTo().performClick()
+        assertEquals(listOf<List<GameEvent>>(listOf(NaaluTokenSet(null))), acts)
+    }
+
+    @Test
     fun `the last pass leads to the status phase`() {
         show(game(seats = 3) { repeat(3) { pass() } })
         compose.onNodeWithText("Round 1 · Status").assertIsDisplayed()

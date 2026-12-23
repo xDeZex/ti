@@ -12,6 +12,7 @@ import orrery.game.event.RulesetEdited
 import orrery.game.event.SeatEdited
 import orrery.game.log.GameState
 import orrery.game.log.keepingTurn
+import orrery.game.round.cardRenames
 
 val SEAT_COUNTS = 3..8
 
@@ -66,11 +67,14 @@ fun GameState.recolorSeat(seat: SeatId, color: PlayerColor): List<GameEvent> = e
 fun GameState.setFaction(seat: SeatId, faction: FactionId?): List<GameEvent> =
     editSeat(seat) { it.copy(faction = faction) }
 
-/** Nothing before there is a game, or when nothing changes. */
+/**
+ * Nothing before there is a game, or when nothing changes. Strategy cards in use move over to the new boxes' versions
+ * of them.
+ */
 fun GameState.editRuleset(config: RulesetConfig): List<GameEvent> {
     val wanted = config.copy(vpTarget = config.vpTarget.coerceAtLeast(1))
     if (setup.seats.isEmpty() || wanted == setup.ruleset.config) return emptyList()
-    return keepingTurn(listOf(RulesetEdited(wanted)))
+    return keepingTurn(listOf(RulesetEdited(wanted)) + cardRenames(setup.ruleset.playing(wanted)))
 }
 
 private fun GameState.editSeat(id: SeatId, change: (Seat) -> Seat): List<GameEvent> {

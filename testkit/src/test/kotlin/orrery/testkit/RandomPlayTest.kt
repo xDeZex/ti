@@ -14,14 +14,23 @@ class RandomPlayTest {
         assertEquals(
             setOf<String?>("GameCreated", "TurnEnded", "Passed", "PhaseEntered", "VpGranted", "VpRevoked") +
                 setOf("StrategyCardPicked", "StrategyCardPlayed", "SecondaryAnswered", "SecondariesClosed") +
+                setOf("StrategyCardsSet", "StrategyCardsRenamed") +
                 setOf("SpeakerSet", "NaaluTokenSet", "ActiveSeatSet", "TurnKept", "PassedSet", "StatusStepDone") +
                 setOf("GameEnded", "GameReopened", "ObjectiveRevealed", "ObjectiveRemoved", "SecretCountSet") +
-                setOf("AgendaOpened", "VoteCast", "AgendaResolved", "RiderPlayed", "LawEnacted", "LawRemoved") +
+                setOf(
+                    "AgendaOpened",
+                    "VoteCast",
+                    "VoteChanged",
+                    "AgendaResolved",
+                    "RiderPlayed",
+                    "LawEnacted",
+                    "LawRemoved",
+                ) +
                 setOf("CounterSet", "TechGained", "TechLost", "LeaderSet", "NoteSet") +
                 setOf("PlanetGained", "PlanetLost", "PlanetExhaustedSet", "RelicGained", "RelicLost") +
                 setOf("SliceClaimed", "BreakthroughSet", "FractureRolled", "FractureOpenSet") +
                 setOf("ClockPaused", "ClockResumed", "TimeAway") +
-                setOf("SeatEdited", "RulesetEdited"),
+                setOf("SeatEdited", "RulesetEdited", "EliminatedSet"),
             drawn,
         )
     }

@@ -1,5 +1,6 @@
 package orrery.app.ui.agenda
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -35,6 +36,7 @@ import orrery.testkit.abstain
 import orrery.testkit.agendaPhase
 import orrery.testkit.game
 import orrery.testkit.openAgenda
+import orrery.testkit.openCard
 import orrery.testkit.vote
 
 @RunWith(RobolectricTestRunner::class)
@@ -126,6 +128,22 @@ class AgendaShots {
         val app = Device().start(play)
         compose.setContent { Shell(app) }
         compose.shoot("agenda-crowded-phone")
+    }
+
+    /** The most that stands before the last voter's Cast, which must be there without scrolling. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneLastVoter() {
+        val play = game(seats = 8) {
+            agendaPhase()
+            openCard("minister_war")
+            act { playRider(CLEO, Choice.Player(BEN)) }
+            repeat(7) { vote(Choice.Player(listOf(ANNA, BEN, DAN)[it % 3]), 14) }
+        }
+        val app = Device().start(play)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Cast").assertIsDisplayed()
+        compose.shoot("agenda-last-voter-phone")
     }
 
     private fun shootVoting(name: String) {

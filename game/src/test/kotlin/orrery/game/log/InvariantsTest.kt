@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import orrery.game.round.activeSeat
 import orrery.game.score.points
+import orrery.game.setup.isPlaying
 import orrery.testkit.CATALOG
 import orrery.testkit.randomGame
 
@@ -48,10 +49,10 @@ class InvariantsTest {
     }
 
     @Test
-    fun `the active seat is in the game and has not passed`() = games.forEach { play ->
+    fun `the active seat is still playing and has not passed`() = games.forEach { play ->
         val state = play.state
         state.activeSeat()?.let {
-            assertTrue(it in state.setup.seats.map { seat -> seat.id })
+            assertTrue(state.isPlaying(it))
             assertTrue(it !in state.round.passed)
         }
     }

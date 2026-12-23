@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,14 +22,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ScrollingPane
+import orrery.app.ui.design.touchTarget
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
+import orrery.game.log.setEliminated
+import orrery.game.score.isOver
 import orrery.game.setup.checklist
 import orrery.game.setup.editRuleset
+import orrery.game.setup.isEliminated
 import orrery.game.setup.recolorSeat
 import orrery.game.setup.renameSeat
 import orrery.game.setup.setFaction
@@ -69,7 +77,12 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
                     },
                     onFaction = { then { picking = index } },
                     onChecklist = { then { listing = index } },
-                )
+                ) {
+                    val out = state.isEliminated(seat.id)
+                    EliminatedChip(seat, out, enabled = !state.isOver()) {
+                        then { onAct { setEliminated(seat.id, !out) } }
+                    }
+                }
             }
         }
     }
@@ -123,6 +136,16 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
         state.checklist(seat.id)?.let { ChecklistDialog(it) { listing = null } }
     }
 }
+
+/** Out of the game, and back with a second tap. */
+@Composable
+private fun EliminatedChip(seat: Seat, out: Boolean, enabled: Boolean, onClick: () -> Unit) = FilterChip(
+    out,
+    onClick,
+    { Text("Eliminated") },
+    Modifier.heightIn(min = touchTarget()).semantics { contentDescription = "${seat.name} eliminated" },
+    enabled,
+)
 
 /** Commits once, when the typing is over: on Done, on leaving the field and on leaving the screen. */
 @Composable

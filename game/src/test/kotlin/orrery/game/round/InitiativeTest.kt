@@ -16,6 +16,7 @@ import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.Script
+import orrery.testkit.game
 
 class InitiativeTest {
     /** Three seats in the strategy phase, speaker Anna; [naalu] plays the faction that owns the 0 token. */
@@ -181,5 +182,18 @@ class InitiativeTest {
             act { listOf(PhaseEntered(Phase.Agenda)) }
         }
         assertEquals(listOf(ANNA, BEN, CLEO), play.state.initiativeOrder())
+    }
+
+    @Test
+    fun `a token given by mistake is taken back`() {
+        val play = game(seats = 3, startIn = Phase.Strategy) {
+            pick(1, 2, 3, 4, 5, 6)
+            act { giveZeroToken(CLEO) }
+        }
+
+        play.act { giveZeroToken(null) }
+
+        assertEquals(null, play.state.zeroToken())
+        assertEquals(emptyList(), play.state.giveZeroToken(null))
     }
 }

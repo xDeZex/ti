@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -36,19 +37,27 @@ import orrery.game.SeatId
 import orrery.game.agenda.AGENDAS_PER_ROUND
 import orrery.game.agenda.Choice
 import orrery.game.agenda.OpenAgenda
+import orrery.game.agenda.Vote
 import orrery.game.agenda.abstain
 import orrery.game.agenda.agendaCards
+import orrery.game.agenda.agendaNumbers
+import orrery.game.agenda.agendasDone
 import orrery.game.agenda.agendasThisRound
+import orrery.game.agenda.backing
 import orrery.game.agenda.castVote
+import orrery.game.agenda.changeVote
 import orrery.game.agenda.choices
 import orrery.game.agenda.leading
 import orrery.game.agenda.needsPointFor
 import orrery.game.agenda.nonVoters
 import orrery.game.agenda.openAgenda
+import orrery.game.agenda.openSecondVote
 import orrery.game.agenda.playRider
 import orrery.game.agenda.resolveAgenda
+import orrery.game.agenda.secondVote
 import orrery.game.agenda.suggestions
 import orrery.game.agenda.tally
+import orrery.game.agenda.voteBar
 import orrery.game.agenda.voter
 import orrery.game.agenda.votesFromPlanets
 import orrery.game.agenda.votingOrder
@@ -57,11 +66,15 @@ import orrery.game.log.GameState
 import orrery.game.round.speaker
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
+import orrery.game.setup.seatsPlaying
 
 /** A list to choose from that is longer than this waits until something is typed. */
 private const val SHORT_LIST = 8
 
 private const val MOST_OFFERED = 6
+
+/** What was played before the vote. A rider of either kind keeps its player from voting. */
+private enum class Played { Imperial, Rider, Prediction }
 
 /** The agendas of a round, one at a time. The way to the next round is not here but below it, on Now. */
 @Composable
@@ -75,11 +88,17 @@ fun AgendaPanel(state: GameState, onAct: (Command) -> Unit) = ScrollingPane {
 @Composable
 private fun BetweenAgendas(state: GameState, onAct: (Command) -> Unit) {
     val resolved = state.agendasThisRound()
+    val numbers = state.agendaNumbers()
+    val done = state.agendasDone()
     var name by remember(resolved.size) { mutableStateOf("") }
     var type by remember(resolved.size) { mutableStateOf(AgendaType.Directive) }
     var kind by remember(resolved.size) { mutableStateOf(AgendaOutcome.ForAgainst) }
 
-    Text("Agenda ${resolved.size + 1}", style = MaterialTheme.typography.headlineLarge)
+    Text("Agenda ${done + 1}", style = MaterialTheme.typography.headlineLarge)
+    val again = state.secondVote()
+    again?.let { law ->
+        PrimaryButton("Vote again on ${law.name}", { onAct { openSecondVote() } }, Modifier.fillMaxWidth())
+    }
     Field("Card or name", name) { name = it }
     if (name.isNotBlank()) {
         state.agendaCards(name.trim()).take(MOST_OFFERED).forEach { card ->
@@ -100,13 +119,13 @@ private fun BetweenAgendas(state: GameState, onAct: (Command) -> Unit) {
     val typedType = type
     val typedKind = kind
     val openTyped = { onAct { openAgenda(typedName, typedType, typedKind) } }
-    if (resolved.size < AGENDAS_PER_ROUND) {
+    if (done < AGENDAS_PER_ROUND && again == null) {
         PrimaryButton("Open agenda", openTyped, Modifier.fillMaxWidth())
     } else {
         QuietButton("Open agenda", openTyped, Modifier.fillMaxWidth())
     }
     resolved.forEachIndexed { index, resolution ->
-        val title = title(resolution.name, index)
+        val title = title(resolution.name, numbers[index])
         Marked(
             state,
             (resolution.outcome as? Choice.Player)?.seat,
@@ -119,40 +138,61 @@ private fun BetweenAgendas(state: GameState, onAct: (Command) -> Unit) {
 @Composable
 private fun OnTheTable(state: GameState, open: OpenAgenda, onAct: (Command) -> Unit) {
     val type = MaterialTheme.typography
-    Text(title(open.name, state.agendasThisRound().size), style = type.titleLarge)
+    Text(title(open.name, state.agendasDone() + 1), style = type.titleLarge)
     open.card
         ?.let { id -> state.agendaCards("").firstOrNull { it.id == id } }
         ?.let { Text(it.summary, style = type.bodyMedium) }
     Tally(state, open)
-    Riders(state, open)
     var riding by remember(open) { mutableStateOf(false) }
-    // A seat that does not vote and is voting all the same.
+    // A seat that is not asked and is voting all the same.
     var anyway by remember(open) { mutableStateOf<SeatId?>(null) }
+    // A vote already cast, opened again.
+    var changing by remember(open) { mutableStateOf<Vote?>(null) }
+    Riders(state, open)
     if (riding) {
         RiderForm(state, open, onAct) { riding = false }
         return
     }
+    val cast = changing
     val voter = anyway ?: state.voter()
-    if (voter == null) {
-        Result(state, open, onAct)
-    } else {
-        Ballot(state, open, voter, onAct, onCancel = anyway?.let { { anyway = null } })
+    val votes = @Composable {
+        CastVotes(state, open) {
+            anyway = null
+            changing = it
+        }
     }
+    // Above the result, but below an open ballot, which a late voter would otherwise have to scroll to.
+    val balloting = cast != null || voter != null
+    if (!balloting) votes()
+    when {
+        cast != null -> Ballot(state, open, cast.seat, onAct, onCancel = { changing = null }, cast)
+        voter == null -> Result(state, open, onAct)
+        else -> Ballot(state, open, voter, onAct, onCancel = anyway?.let { { anyway = null } })
+    }
+    if (balloting) votes()
     // Riders come before the first vote; down here the button costs the voting nothing.
     if (open.votes.isEmpty()) {
         QuietButton("Rider or prediction", { riding = true }, Modifier.fillMaxWidth())
     }
     val voted = open.votes.map { it.seat }
     state.nonVoters().filter { it != anyway && it !in voted }.forEach { seat ->
-        QuietButton("${state.nameOf(seat)} votes anyway", { anyway = seat }, Modifier.fillMaxWidth())
-        Text("${state.nameOf(seat)}'s faction does not vote.", style = type.bodyMedium)
+        QuietButton(
+            "${state.nameOf(seat)} votes anyway",
+            {
+                changing = null
+                anyway = seat
+            },
+            Modifier.fillMaxWidth(),
+        )
+        state.voteBar(seat)?.let { Text(it.text, style = type.bodyMedium) }
     }
 }
 
 @Composable
 private fun Riders(state: GameState, open: OpenAgenda) {
     open.riders.forEach { rider ->
-        val note = if (rider.name.isEmpty()) "" else " (${rider.name})"
+        val called = rider.name.ifEmpty { if (rider.barsVote) "rider" else "" }
+        val note = if (called.isEmpty()) "" else " ($called)"
         Marked(
             state,
             rider.seat,
@@ -166,10 +206,10 @@ private fun Riders(state: GameState, open: OpenAgenda) {
 private fun RiderForm(state: GameState, open: OpenAgenda, onAct: (Command) -> Unit, onCancel: () -> Unit) {
     var seat by remember { mutableStateOf<SeatId?>(null) }
     var prediction by remember { mutableStateOf<Choice?>(null) }
-    var imperial by remember { mutableStateOf(false) }
+    var played by remember { mutableStateOf(Played.Rider) }
 
     Text("Who plays it?", style = MaterialTheme.typography.titleLarge)
-    state.setup.seats.chunked(2).forEach { pair ->
+    state.seatsPlaying().chunked(2).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             pair.forEach {
                 Option(state, Choice.Player(it.id), it.id == seat, Modifier.weight(1f)) { seat = it.id }
@@ -178,13 +218,25 @@ private fun RiderForm(state: GameState, open: OpenAgenda, onAct: (Command) -> Un
     }
     Text("Predicted outcome", style = MaterialTheme.typography.titleLarge)
     Choosing(state, open, prediction) { prediction = it }
-    FilterChip(imperial, { imperial = !imperial }, { Text("Imperial Rider") }, Modifier.heightIn(min = touchTarget()))
+    Chips(
+        listOf(
+            Played.Imperial to "Imperial Rider",
+            Played.Rider to "Other rider",
+            Played.Prediction to "Prediction only",
+        ),
+        played,
+    ) { played = it }
     val rider = seat
     val outcome = prediction
     if (rider != null && outcome != null) {
-        val played = imperial
+        val imperial = played == Played.Imperial
+        val bars = played == Played.Rider
         // The rider changes the agenda, which closes the form; a rider that is not done leaves it filled in.
-        PrimaryButton("Add", { onAct { playRider(rider, outcome, played) } }, Modifier.fillMaxWidth())
+        PrimaryButton(
+            "Add",
+            { onAct { playRider(rider, outcome, imperial, bars = bars) } },
+            Modifier.fillMaxWidth(),
+        )
     } else {
         QuietButton("Add", {}, Modifier.fillMaxWidth())
     }
@@ -211,6 +263,23 @@ private fun Tally(state: GameState, open: OpenAgenda) {
     }
 }
 
+/** Who has voted what; a tap opens the vote again. */
+@Composable
+private fun CastVotes(state: GameState, open: OpenAgenda, onChange: (Vote) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        open.votes.forEach { vote ->
+            val backed = vote.choice?.let { state.backing(it, vote.votes) } ?: "abstains"
+            AssistChip(
+                { onChange(vote) },
+                { Text("${state.nameOf(vote.seat)}: $backed") },
+                Modifier.heightIn(min = touchTarget()),
+                leadingIcon = { state.seat(vote.seat)?.let { SeatGlyph(it.color) } },
+            )
+        }
+    }
+}
+
+/** The ballot of [voter]. With the vote it has [cast], it opens filled in and replaces that one. */
 @Composable
 private fun Ballot(
     state: GameState,
@@ -218,19 +287,21 @@ private fun Ballot(
     voter: SeatId,
     onAct: (Command) -> Unit,
     onCancel: (() -> Unit)?,
+    cast: Vote? = null,
 ) {
     // Keyed on the agenda, so both start over after each vote and after an undo.
-    var choice by remember(open, voter) { mutableStateOf<Choice?>(null) }
-    var typed by remember(open, voter) { mutableStateOf<Int?>(null) }
+    var choice by remember(open, voter) { mutableStateOf(cast?.choice) }
+    // A vote opened again starts from what was cast, a new one or an abstention from the planets.
+    var typed by remember(open, voter) { mutableStateOf(cast?.votes?.takeIf { it > 0 }) }
     val fromPlanets = state.votesFromPlanets(voter)
     val votes = typed ?: fromPlanets ?: 0
     val type = MaterialTheme.typography
 
     fun name(seat: SeatId) = state.nameOf(seat) + if (seat == state.speaker()) " (speaker)" else ""
 
-    Marked(state, voter, "${name(voter)} votes", type.displaySmall)
+    Marked(state, voter, "${name(voter)} ${if (cast == null) "votes" else "changes the vote"}", type.displaySmall)
     val voted = open.votes.map { it.seat }.toSet()
-    val waiting = state.votingOrder().filter { it != voter && it !in voted }
+    val waiting = if (cast == null) state.votingOrder().filter { it != voter && it !in voted } else emptyList()
     if (waiting.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("then", style = type.bodyLarge)
@@ -244,20 +315,36 @@ private fun Ballot(
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val chosen = choice
         val count = votes
-        val cast = Modifier.weight(1f)
+        val wide = Modifier.weight(1f)
         // Brass only once a tap on it will do something.
         if (chosen != null && count > 0) {
             // The seat drawn here: a second tap cannot vote for the next one.
-            PrimaryButton("Cast", { onAct { castVote(chosen, count, voter) } }, cast)
+            val confirm = {
+                if (cast == null) {
+                    onAct { castVote(chosen, count, voter) }
+                } else {
+                    // The vote as it was is no act; the ballot just closes.
+                    if (chosen == cast.choice && count == cast.votes) onCancel?.invoke()
+                    onAct { changeVote(chosen, count, voter) }
+                }
+            }
+            PrimaryButton("Cast", confirm, wide)
         } else {
-            QuietButton("Cast", {}, cast)
+            QuietButton("Cast", {}, wide)
         }
         // Who does not vote cannot abstain either: the way out is back to the one whose turn it is.
-        if (onCancel == null) {
-            QuietButton("Abstain", { onAct { abstain(voter) } }, Modifier.weight(1f))
-        } else {
-            QuietButton("Back", onCancel, Modifier.weight(1f))
+        if (onCancel == null || cast != null) {
+            val abstaining = {
+                if (cast == null) {
+                    onAct { abstain(voter) }
+                } else {
+                    if (cast.choice == null) onCancel?.invoke()
+                    onAct { changeVote(null, 0, voter) }
+                }
+            }
+            QuietButton("Abstain", abstaining, Modifier.weight(1f))
         }
+        onCancel?.let { QuietButton("Back", it, Modifier.weight(1f)) }
     }
 }
 
@@ -321,6 +408,7 @@ private fun Result(state: GameState, open: OpenAgenda, onAct: (Command) -> Unit)
     val winner = leading.singleOrNull()
     if (winner != null) {
         PrimaryButton("Record ${state.word(winner)}", { record(winner) }, Modifier.fillMaxWidth())
+        OtherOutcomes(state, open, listOf(winner), record)
         return
     }
     val speaker = state.speaker()
@@ -332,26 +420,49 @@ private fun Result(state: GameState, open: OpenAgenda, onAct: (Command) -> Unit)
     )
     // Among those tied; when nobody voted, anything.
     val offered = leading.ifEmpty { state.choices() }
-    offered.forEach { SpeakerChoice(state, it, record) }
-    if (leading.isEmpty() && open.kind != AgendaOutcome.ForAgainst && open.kind != AgendaOutcome.ElectPlayer) {
+    offered.forEach { OutcomeButton(state, "Speaker: ", it, record) }
+    if (leading.isNotEmpty()) {
+        OtherOutcomes(state, open, offered, record)
+    } else if (open.isNamed()) {
         var typed by remember(open) { mutableStateOf("") }
         NameEntry(state, typed, offered) { typed = it }
-        if (typed.isNotBlank()) SpeakerChoice(state, Choice.Named(typed.trim()), record)
+        if (typed.isNotBlank()) OutcomeButton(state, "Speaker: ", Choice.Named(typed.trim()), record)
+    }
+}
+
+/** Whether what is elected is a name that can be typed. */
+private fun OpenAgenda.isNamed() = kind != AgendaOutcome.ForAgainst && kind != AgendaOutcome.ElectPlayer
+
+/** Any outcome besides those [offered] can be recorded too, as a card can change what the votes say. */
+@Composable
+private fun OtherOutcomes(state: GameState, open: OpenAgenda, offered: List<Choice>, onRecord: (Choice) -> Unit) {
+    val others = state.choices().filter { it !in offered }
+    if (others.isEmpty() && !open.isNamed()) return
+    var shown by remember(open) { mutableStateOf(false) }
+    if (!shown) {
+        QuietButton("Another outcome", { shown = true }, Modifier.fillMaxWidth())
+        return
+    }
+    others.forEach { OutcomeButton(state, "Record ", it, onRecord) }
+    if (open.isNamed()) {
+        var typed by remember(open) { mutableStateOf("") }
+        NameEntry(state, typed, offered + others) { typed = it }
+        if (typed.isNotBlank()) OutcomeButton(state, "Record ", Choice.Named(typed.trim()), onRecord)
     }
 }
 
 @Composable
-private fun SpeakerChoice(state: GameState, choice: Choice, onRecord: (Choice) -> Unit) {
+private fun OutcomeButton(state: GameState, lead: String, choice: Choice, onRecord: (Choice) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (choice is Choice.Player) state.seat(choice.seat)?.let { SeatGlyph(it.color) }
-        QuietButton("Speaker: ${state.word(choice)}", { onRecord(choice) }, Modifier.weight(1f))
+        QuietButton(lead + state.word(choice), { onRecord(choice) }, Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun WhoControls(state: GameState, planet: Choice, onPoint: (SeatId?) -> Unit, onBack: () -> Unit) {
     Text("Who controls ${state.word(planet)}?", style = MaterialTheme.typography.headlineSmall)
-    state.setup.seats.chunked(2).forEach { pair ->
+    state.seatsPlaying().chunked(2).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             pair.forEach { Option(state, Choice.Player(it.id), false, Modifier.weight(1f)) { onPoint(it.id) } }
         }
@@ -418,7 +529,7 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit) {
     )
 }
 
-private fun title(name: String, index: Int) = name.ifEmpty { "Agenda ${index + 1}" }
+private fun title(name: String, number: Int) = name.ifEmpty { "Agenda $number" }
 
 internal fun GameState.word(choice: Choice) = when (choice) {
     Choice.For -> "For"

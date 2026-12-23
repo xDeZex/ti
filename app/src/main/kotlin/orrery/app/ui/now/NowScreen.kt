@@ -13,7 +13,8 @@ import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.ScrollingPane
 import orrery.game.SeatId
 import orrery.game.agenda.AGENDAS_PER_ROUND
-import orrery.game.agenda.agendasThisRound
+import orrery.game.agenda.agendasDone
+import orrery.game.agenda.secondVote
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.Phase
@@ -73,7 +74,7 @@ private fun AgendaPhase(state: GameState, onAct: (Command) -> Unit, agenda: @Com
     val text = "Start round ${state.round.number + 1}"
     val start = { onAct { nextRound() } }
     val place = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-    if (state.agendasThisRound().size < AGENDAS_PER_ROUND) {
+    if (state.agendasDone() < AGENDAS_PER_ROUND || state.secondVote() != null) {
         QuietButton(text, start, place)
     } else {
         PrimaryButton(text, start, place)

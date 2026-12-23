@@ -26,3 +26,8 @@ data class SeatEdited(val seat: SeatId, val name: String, val color: PlayerColor
 @Serializable
 @SerialName("rulesetEdited")
 data class RulesetEdited(val ruleset: RulesetConfig) : SetupEvent
+
+/** [seat] is out of the game from now on, or back in it when not [eliminated]. */
+@Serializable
+@SerialName("eliminatedSet")
+data class EliminatedSet(val seat: SeatId, val eliminated: Boolean) : SetupEvent

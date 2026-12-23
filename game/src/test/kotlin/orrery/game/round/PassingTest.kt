@@ -3,6 +3,7 @@ package orrery.game.round
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import orrery.game.SeatId
 import orrery.game.event.ActiveSeatSet
 import orrery.game.event.PassedSet
@@ -29,16 +30,31 @@ class PassingTest {
         assertEquals(listOf("unplayed-card"), table.passAdvice().distinct())
         table.play(1)
         table.everyonesDone()
-        assertEquals(listOf("unplayed-card"), table.passAdvice())
         repeat(3) { table.endTurn() }
+        assertEquals(listOf("unplayed-card"), table.passAdvice())
         table.play(4)
         table.everyonesDone()
+        repeat(3) { table.endTurn() }
         assertEquals(emptyList(), table.passAdvice())
     }
 
     @Test
     fun `passing without cards is not advised against`() {
         assertEquals(emptyList(), game(seats = 3).passAdvice())
+    }
+
+    @Test
+    fun `passing in the turn a strategy card was played is advised against, but not in the next`() {
+        val play = game(seats = 3, startIn = Phase.Strategy) {
+            pick(1, 2, 3, 4, 5, 6)
+            startActionPhase()
+            play(1)
+            everyonesDone()
+        }
+
+        assertTrue("passed-after-action" in play.passAdvice())
+        repeat(3) { play.endTurn() }
+        assertTrue("passed-after-action" !in play.passAdvice())
     }
 
     @Test

@@ -5,6 +5,9 @@ private val NEKRO = FactionId("nekro")
 private val MUTINY = AgendaId("mutiny")
 private val SEED_OF_AN_EMPIRE = AgendaId("seed_empire")
 private val MISCOUNT = AgendaId("miscount")
+private val CENSURE = AgendaId("censure")
+private val NEW_CONSTITUTION = AgendaId("constitution")
+private val PUBLIC_EXECUTION = AgendaId("execution")
 private val IMPERIAL_RIDER = VpSourceId("imp_rider")
 
 /** Who an agenda card moves points for when it is resolved. */
@@ -40,6 +43,22 @@ fun Ruleset.agendaPoints(card: Agenda): AgendaPoints? = when {
 
 /** Whether electing a law discards it. Miscount Disclosed only has it voted on again. */
 fun Ruleset.repealsElectedLaw(card: AgendaId?): Boolean = card != MISCOUNT
+
+/**
+ * The source of the point that goes wherever this card goes, and with it when the card leaves play. Null for a card
+ * whose points stay with whoever got them.
+ */
+fun Ruleset.pointLeavingWith(card: AgendaId?): VpSourceId? =
+    card?.takeIf { it == CENSURE }?.let { agenda(it)?.vpSourceId }
+
+/** Whether For on this card discards every law in play. */
+fun Ruleset.discardsAllLaws(card: AgendaId?): Boolean = card == NEW_CONSTITUTION
+
+/**
+ * Whether the player elected on this card gives up the speaker token, if holding it, and has no votes for the rest of
+ * the agenda phase.
+ */
+fun Ruleset.executesElected(card: AgendaId?): Boolean = card == PUBLIC_EXECUTION
 
 /** Where the point for a correct Imperial Rider comes from. */
 fun Ruleset.imperialRiderSource(): VpSourceId = IMPERIAL_RIDER

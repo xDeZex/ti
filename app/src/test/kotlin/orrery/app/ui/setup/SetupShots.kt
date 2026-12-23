@@ -20,10 +20,13 @@ import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.shoot
 import orrery.app.ui.design.OrreryTheme
+import orrery.game.log.setEliminated
 import orrery.game.round.startActionPhase
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.testkit.BASE_GAME
+import orrery.testkit.BEN
+import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -130,6 +133,21 @@ class SetupShots {
         compose.onNodeWithText("Same group as last time").assertIsDisplayed()
         compose.onNodeWithText("Start").assertIsDisplayed()
         compose.shoot("setup-same-group-phone")
+    }
+
+    /** Seats in a running game, one of them eliminated. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun seatsPhone() = seatsInGame("seats-eliminated-phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun seatsTablet() = seatsInGame("seats-eliminated-tablet")
+
+    private fun seatsInGame(name: String) {
+        val app = Device().start(game(seats = 4) { act { setEliminated(BEN, true) } }, Screen.Seats)
+        compose.setContent { Shell(app) }
+        compose.shoot(name)
     }
 
     private fun shoot(name: String) {

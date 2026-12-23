@@ -22,6 +22,7 @@ import orrery.game.round.speaker
 import orrery.game.round.speakerOwed
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
+import orrery.game.setup.seatsPlaying
 
 /**
  * Who still owes an answer to the strategy card being played. It goes away with the last answer, or in one tap.
@@ -45,7 +46,7 @@ internal fun SecondariesPanel(
     if (card.scoresPoints && onScore != null) QuietButton("Open score", onScore)
     if (state.speakerOwed()) {
         Text("Who is the new speaker?", style = type.titleLarge)
-        SeatChoice(state.setup.seats.filter { it.id != state.speaker() }) { seat -> onAct { giveSpeaker(seat) } }
+        SeatChoice(state.seatsPlaying().filter { it.id != state.speaker() }) { seat -> onAct { giveSpeaker(seat) } }
     }
     Text("Others may: ${card.secondary.joinToString(" ")} ${words(card.secondaryCost)}", style = type.bodyLarge)
     state.followers().mapNotNull(state::seat).forEach { seat ->

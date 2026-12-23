@@ -31,6 +31,11 @@ data class AgendaOpened(
 @SerialName("voteCast")
 data class VoteCast(val seat: SeatId, val choice: Choice? = null, val votes: Int = 0) : AgendaEvent
 
+/** The seat's vote on the open agenda is this one now, in place of the one it cast. A null [choice] is an abstention. */
+@Serializable
+@SerialName("voteChanged")
+data class VoteChanged(val seat: SeatId, val choice: Choice? = null, val votes: Int = 0) : AgendaEvent
+
 @Serializable
 @SerialName("agendaResolved")
 data class AgendaResolved(val outcome: Choice) : AgendaEvent
@@ -46,7 +51,8 @@ data class LawEnacted(val law: LawId, val name: String, val elected: Choice, val
 data class LawRemoved(val law: LawId) : AgendaEvent
 
 /**
- * A rider or other prediction, played before the vote. [source] is set when being right is worth a point.
+ * A rider or other prediction, played before the vote. [source] is set when being right is worth a point. A rider keeps
+ * its player from voting on the agenda: one with a [source] always, another when [barsVote] says so.
  */
 @Serializable
 @SerialName("riderPlayed")
@@ -55,4 +61,5 @@ data class RiderPlayed(
     val prediction: Choice,
     val name: String = "",
     val source: VpSourceId? = null,
+    val barsVote: Boolean = false,
 ) : AgendaEvent

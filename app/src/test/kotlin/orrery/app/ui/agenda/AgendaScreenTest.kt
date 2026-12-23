@@ -20,12 +20,16 @@ import org.robolectric.annotation.Config
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
+import orrery.game.agenda.Choice
 import orrery.game.agenda.agendaCards
 import orrery.testkit.BEN
+import orrery.testkit.abstain
 import orrery.testkit.agendaPhase
 import orrery.testkit.game
 import orrery.testkit.openAgenda
 import orrery.testkit.openCard
+import orrery.testkit.resolve
+import orrery.testkit.vote
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
@@ -161,6 +165,49 @@ class AgendaScreenTest {
     }
 
     @Test
+    fun `a tap on a cast vote opens it again, and more can be added`() {
+        val app = Device().start(
+            game(seats = 3) {
+                agendaPhase()
+                openAgenda("Test motion")
+            },
+        )
+        compose.setContent { Shell(app) }
+        tap("For")
+        tap("3")
+        tap("Cast")
+        tap("Ben: 3 For")
+        sees("Ben changes the vote")
+        tap("Clear")
+        tap("5")
+        tap("Cast")
+        sees("For 5")
+        sees("Cleo votes")
+        tap("Ben: 5 For")
+        tap("Abstain")
+        sees("For 0")
+        sees("Ben: abstains")
+    }
+
+    @Test
+    fun `an outcome the votes do not lead to can be recorded all the same`() {
+        val app = Device().start(
+            game(seats = 3) {
+                agendaPhase()
+                openAgenda("Test motion")
+                vote(Choice.For, 3)
+                abstain()
+                abstain()
+            },
+        )
+        compose.setContent { Shell(app) }
+        sees("Record For")
+        tap("Another outcome")
+        tap("Record Against")
+        sees("Test motion: Against")
+    }
+
+    @Test
     fun `a rider is played before the first vote and stays listed`() {
         val app = Device().start(
             game(seats = 3) {
@@ -183,6 +230,46 @@ class AgendaScreenTest {
     }
 
     @Test
+    fun `a seat that played a rider is not asked to vote, but can`() {
+        val app = Device().start(
+            game(seats = 3) {
+                agendaPhase()
+                openAgenda("Test motion")
+            },
+        )
+        compose.setContent { Shell(app) }
+        tap("Rider or prediction")
+        choose("Ben")
+        choose("For")
+        tap("Add")
+        sees("Cleo votes")
+        sees("Ben played a rider and cannot vote on this agenda.")
+        tap("Ben votes anyway")
+        tap("For")
+        tap("4")
+        tap("Cast")
+        compose.onNodeWithText("Anyway").performClick()
+        sees("For 4")
+    }
+
+    @Test
+    fun `a prediction only leaves the seat its vote`() {
+        val app = Device().start(
+            game(seats = 3) {
+                agendaPhase()
+                openAgenda("Test motion")
+            },
+        )
+        compose.setContent { Shell(app) }
+        tap("Rider or prediction")
+        choose("Ben")
+        choose("For")
+        tap("Prediction only")
+        tap("Add")
+        sees("Ben votes")
+    }
+
+    @Test
     fun `a faction that does not vote can vote anyway`() {
         val app = Device().start(
             withNekro(3) {
@@ -191,7 +278,7 @@ class AgendaScreenTest {
             },
         )
         compose.setContent { Shell(app) }
-        sees("Ben's faction does not vote.")
+        sees("Ben's faction does not vote on agendas.")
         tap("Ben votes anyway")
         tap("For")
         tap("4")
@@ -202,6 +289,27 @@ class AgendaScreenTest {
         compose.onNodeWithText("Anyway").performClick()
         sees("For 4")
         compose.onNodeWithText("Ben votes anyway").assertDoesNotExist()
+    }
+
+    @Test
+    fun `after Miscount the second vote is the next thing offered`() {
+        val app = Device().start(
+            game(seats = 3) {
+                agendaPhase()
+                openCard("regulations")
+                resolve(Choice.For)
+                openCard("miscount")
+                resolve(Choice.Named("Fleet Regulations"))
+            },
+        )
+        compose.setContent { Shell(app) }
+        tap("Vote again on Fleet Regulations")
+        repeat(3) { tap("Abstain") }
+        tap("Speaker: Against")
+        compose.onNodeWithText("Vote again on Fleet Regulations").assertDoesNotExist()
+        // Miscount was the second agenda of the two, and its second vote does not make a third.
+        sees("Agenda 3")
+        assertEquals(emptyList(), app.session.state.value?.game?.agenda?.laws.orEmpty())
     }
 
     @Test

@@ -14,9 +14,11 @@ import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.shoot
 import orrery.game.clock.pauseClock
+import orrery.game.log.setEliminated
 import orrery.game.round.Phase
 import orrery.store.TableLook
 import orrery.store.Theme
+import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.Script
@@ -102,6 +104,17 @@ class TableShots {
     @Test
     @Config(qualifiers = PHONE)
     fun flatPhone3() = shoot("table-flat-3-phone", seats = 3, look = Flat.copy(turn = 1))
+
+    /** An eliminated seat is shown as out. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun standEliminated() = shoot("table-stand-eliminated-tablet", play = withoutOne())
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun flatEliminated() = shoot("table-flat-eliminated-phone", look = Flat, play = withoutOne())
+
+    private fun withoutOne() = midRound(6).apply { act { setEliminated(ANNA, true) } }
 
     private fun shoot(
         name: String,

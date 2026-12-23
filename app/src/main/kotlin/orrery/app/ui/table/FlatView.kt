@@ -36,6 +36,7 @@ import orrery.game.round.pass
 import orrery.game.round.play
 import orrery.game.round.unplayedCards
 import orrery.game.score.points
+import orrery.game.setup.isEliminated
 import orrery.game.setup.nameOf
 import orrery.store.TableLook
 
@@ -115,12 +116,14 @@ private class Edges(val top: List<Seat>, val right: List<Seat>, val bottom: List
 private fun EdgeTile(state: GameState, seat: Seat, now: Long, onAct: (Command) -> Unit) {
     val type = MaterialTheme.typography
     val active = seat.id == state.activeSeat()
+    val out = state.isEliminated(seat.id)
     SeatTile(
         seat,
         active,
         passed = seat.id in state.round.passed,
         Modifier.fillMaxSize(),
-        detail = spell(state.seatTime(seat.id, now)),
+        detail = if (out) null else spell(state.seatTime(seat.id, now)),
+        out = out,
         below = if (active) ({ EdgeButtons(state, seat, onAct) }) else null,
     ) {
         Text(

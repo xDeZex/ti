@@ -1,17 +1,20 @@
 package orrery.game.round
 
 import orrery.catalog.StrategyCard
+import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.log.GameState
 import orrery.game.score.custodiansTaken
 import orrery.game.score.isOver
 import orrery.game.setup.SEAT_COUNTS
+import orrery.game.setup.isEliminated
+import orrery.game.setup.seat
 
 /** The seat that holds the speaker token. */
 fun GameState.speaker(): SeatId = round.speaker ?: setup.firstSpeaker
 
-/** The seat that holds the token with initiative 0. Null when nobody does. */
-fun GameState.zeroToken(): SeatId? = round.zeroToken ?: zeroTokenOwner()
+/** The seat that holds the token with initiative 0. Null when nobody does, and when its holder is eliminated. */
+fun GameState.zeroToken(): SeatId? = (round.zeroToken ?: zeroTokenOwner())?.takeUnless(::isEliminated)
 
 /** The seat whose faction owns that token. */
 internal fun GameState.zeroTokenOwner(): SeatId? = setup.seats.find { it.faction == setup.ruleset.zeroTokenFaction }?.id
@@ -24,7 +27,7 @@ fun GameState.cardsOf(seat: SeatId): List<StrategyCard> =
 fun GameState.picksToCome(): List<SeatId> {
     if (isOver() || round.phase != Phase.Strategy || setup.seats.size !in SEAT_COUNTS) return emptyList()
     return (1..setup.ruleset.picksPerSeat(setup.seats.size)).flatMap { lap ->
-        clockwiseFrom(speaker()).filter { cardsOf(it).size < lap }
+        clockwiseFrom(speaker()).filter { !isEliminated(it) && cardsOf(it).size < lap }
     }
 }
 
@@ -42,10 +45,18 @@ fun GameState.initiative(seat: SeatId): Int? = when {
 }
 
 /**
- * Every seat in the order turns and status steps are taken: by initiative. Seats without one come last, clockwise from
- * the speaker, and so does everyone while no cards are held. Voting and secondaries have orders of their own.
+ * The seats still playing in the order turns and status steps are taken: by initiative. Seats without one come last,
+ * clockwise from the speaker, and so does everyone while no cards are held. Voting and secondaries have orders of their
+ * own.
  */
-fun GameState.initiativeOrder(): List<SeatId> = clockwiseFrom(speaker()).sortedBy { initiative(it) ?: Int.MAX_VALUE }
+fun GameState.initiativeOrder(): List<SeatId> = turnOrder().filterNot(::isEliminated)
+
+/** Every seat of the game as a list shows them: in [initiativeOrder], then the eliminated ones. */
+fun GameState.seatsInOrder(): List<Seat> =
+    initiativeOrder().mapNotNull(::seat) + setup.seats.filter { isEliminated(it.id) }
+
+/** Every seat by initiative, the eliminated ones too: the turn may have stood at one of them. */
+private fun GameState.turnOrder(): List<SeatId> = clockwiseFrom(speaker()).sortedBy { initiative(it) ?: Int.MAX_VALUE }
 
 /** Every seat once, [first] first. */
 private fun GameState.clockwiseFrom(first: SeatId): List<SeatId> =
@@ -54,7 +65,7 @@ private fun GameState.clockwiseFrom(first: SeatId): List<SeatId> =
 /** Whose turn it is. Null outside the action phase, once everyone has passed and once the game is over. */
 fun GameState.activeSeat(): SeatId? = when {
     isOver() || round.phase != Phase.Action -> null
-    round.turn != null -> round.turn
+    round.turn != null && !isEliminated(round.turn) -> round.turn
     else -> following(round.lastTurn).firstOrNull()
 }
 
@@ -62,7 +73,8 @@ fun GameState.activeSeat(): SeatId? = when {
 fun GameState.nextSeat(): SeatId? = activeSeat()?.let { active -> following(active).firstOrNull { it != active } }
 
 /** Who may follow the strategy card being played: everyone else, clockwise, whether they have passed or not. */
-fun GameState.followers(): List<SeatId> = round.strategicAction?.let { clockwiseFrom(it.seat).drop(1) }.orEmpty()
+fun GameState.followers(): List<SeatId> =
+    round.strategicAction?.let { action -> clockwiseFrom(action.seat).drop(1).filterNot(::isEliminated) }.orEmpty()
 
 /** The followers who have not answered yet. */
 fun GameState.secondariesOwed(): List<SeatId> = round.strategicAction?.takeIf {
@@ -83,7 +95,7 @@ fun GameState.phaseAfterStatus(): Phase = if (custodiansTaken()) Phase.Agenda el
 
 /** The seats still in the round, starting after [seat] and ending with it. */
 private fun GameState.following(seat: SeatId?): List<SeatId> {
-    val order = initiativeOrder()
+    val order = turnOrder()
     val start = if (seat == null) 0 else order.indexOf(seat) + 1
-    return (order.drop(start) + order.take(start)).filter { it !in round.passed }
+    return (order.drop(start) + order.take(start)).filter { it !in round.passed && !isEliminated(it) }
 }

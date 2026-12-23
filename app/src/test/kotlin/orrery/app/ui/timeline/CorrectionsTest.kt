@@ -14,12 +14,14 @@ import org.robolectric.annotation.Config
 import orrery.app.PHONE
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.ScrollingPane
+import orrery.catalog.StrategyCardId
 import orrery.game.GrantId
 import orrery.game.event.ActiveSeatSet
 import orrery.game.event.CounterSet
 import orrery.game.event.GameEvent
 import orrery.game.event.PassedSet
 import orrery.game.event.SpeakerSet
+import orrery.game.event.StrategyCardsSet
 import orrery.game.event.VpGranted
 import orrery.game.round.Phase
 import orrery.game.score.VpSource
@@ -65,6 +67,32 @@ class CorrectionsTest {
                 listOf(ActiveSeatSet(BEN)),
                 listOf(PassedSet(ANNA, true)),
                 listOf(CounterSet(BEN, Counter.TradeGoods, 1)),
+            ),
+            sent,
+        )
+    }
+
+    @Test
+    fun `a strategy card is given, swapped and put back`() {
+        show(
+            game(seats = 6, startIn = Phase.Strategy) {
+                pick(1, 2, 3, 4, 5, 6)
+                startActionPhase()
+            },
+        )
+        val leadership = StrategyCardId("leadership")
+        val diplomacy = StrategyCardId("diplomacy")
+
+        press("Card Leadership")
+        press("Leadership to Ben")
+        press("Swap Leadership with Diplomacy")
+        compose.onNodeWithText("Put Leadership back").performScrollTo().performClick()
+
+        assertEquals(
+            listOf<List<GameEvent>>(
+                listOf(StrategyCardsSet(mapOf(leadership to BEN))),
+                listOf(StrategyCardsSet(mapOf(leadership to BEN, diplomacy to ANNA))),
+                listOf(StrategyCardsSet(mapOf(leadership to null))),
             ),
             sent,
         )

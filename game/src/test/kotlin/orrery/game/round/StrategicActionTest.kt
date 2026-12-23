@@ -8,6 +8,7 @@ import kotlin.test.assertTrue
 import orrery.catalog.StrategyCardId
 import orrery.game.SeatId
 import orrery.game.event.SpeakerSet
+import orrery.game.log.Command
 import orrery.game.log.advise
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
@@ -185,6 +186,20 @@ class StrategicActionTest {
         val bare = game(seats = 6) { play(1) }
         assertNull(bare.state.round.strategicAction)
         assertEquals(emptyList(), bare.playedInitiatives())
+    }
+
+    @Test
+    fun `ending Politics while the speaker choice is owed is advised against`() {
+        val play = politics()
+        fun codes(command: Command) = advise(play.state, play.state.setup.ruleset, play.state.command()).map { it.code }
+
+        assertEquals(listOf("speaker-unchosen"), codes { closeSecondaries() })
+        assertEquals(listOf("speaker-unchosen"), codes { endTurn() })
+        assertTrue("speaker-unchosen" in codes { pass() })
+
+        play.speakerTo(BEN)
+        assertEquals(emptyList(), codes { closeSecondaries() })
+        assertEquals(emptyList(), codes { endTurn() })
     }
 
     @Test

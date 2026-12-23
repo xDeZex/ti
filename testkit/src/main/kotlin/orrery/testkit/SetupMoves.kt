@@ -4,9 +4,11 @@ import kotlin.random.Random
 import kotlin.random.nextInt
 import orrery.catalog.FactionId
 import orrery.game.PlayerColor
+import orrery.game.event.EliminatedSet
 import orrery.game.event.GameCreated
 import orrery.game.event.RulesetEdited
 import orrery.game.event.SeatEdited
+import orrery.game.log.setEliminated
 import orrery.game.setup.SEAT_COUNTS
 import orrery.game.setup.defaultSeats
 import orrery.game.setup.editRuleset
@@ -20,6 +22,7 @@ internal val setupMoves = Moves(
         { random -> recolorSeat(anySeat(random), PlayerColor.entries.random(random)) },
         { random -> setFaction(anySeat(random), setup.ruleset.factions().random(random).id) },
         { random -> editRuleset(setup.ruleset.config.copy(vpTarget = if (random.nextBoolean()) 10 else 14)) },
+        { random -> setEliminated(anySeat(random), random.nextInt(4) == 0) },
     ),
     senseless = listOf(
         // A second creation, or the first of a log that has lost its own.
@@ -31,6 +34,7 @@ internal val setupMoves = Moves(
             listOf(SeatEdited(strangeSeat(random), "", PlayerColor.entries.random(random), faction))
         },
         { random -> listOf(RulesetEdited(strangeRuleset(random))) },
+        { random -> listOf(EliminatedSet(strangeSeat(random), random.nextBoolean())) },
     ),
 )
 

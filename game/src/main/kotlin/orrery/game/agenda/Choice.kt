@@ -25,3 +25,10 @@ sealed interface Choice {
     @SerialName("named")
     data class Named(val name: String) : Choice
 }
+
+/** The same outcome, whatever case a name is typed in. */
+fun Choice.sameAs(other: Choice): Boolean = if (this is Choice.Named && other is Choice.Named) {
+    name.equals(other.name, ignoreCase = true)
+} else {
+    this == other
+}

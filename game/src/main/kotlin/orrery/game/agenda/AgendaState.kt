@@ -5,7 +5,6 @@ import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
 import orrery.catalog.Ruleset
 import orrery.catalog.VpSourceId
-import orrery.catalog.mayVote
 import orrery.game.SeatId
 import orrery.game.event.AgendaEvent
 import orrery.game.event.AgendaOpened
@@ -14,6 +13,7 @@ import orrery.game.event.LawEnacted
 import orrery.game.event.LawRemoved
 import orrery.game.event.RiderPlayed
 import orrery.game.event.VoteCast
+import orrery.game.event.VoteChanged
 import orrery.game.log.Advice
 import orrery.game.log.GameState
 import orrery.game.setup.nameOf
@@ -21,7 +21,16 @@ import orrery.game.setup.seat
 
 data class Vote(val seat: SeatId, val choice: Choice?, val votes: Int)
 
-data class Rider(val seat: SeatId, val prediction: Choice, val name: String, val source: VpSourceId?)
+data class Rider(
+    val seat: SeatId,
+    val prediction: Choice,
+    val name: String,
+    val source: VpSourceId?,
+    val barsVote: Boolean = false,
+) {
+    /** A card with a point is always a rider, whatever an older log says. */
+    val keepsFromVoting: Boolean get() = barsVote || source != null
+}
 
 /** The agenda being voted on. [votes] are in the order they were cast, abstentions included. */
 data class OpenAgenda(
@@ -67,8 +76,15 @@ internal fun reduce(state: GameState, event: AgendaEvent, at: Long): AgendaState
             agenda
         }
 
+        is VoteChanged -> if (open != null && state.mayReplace(event)) {
+            val vote = Vote(event.seat, event.choice, if (event.choice == null) 0 else event.votes)
+            agenda.copy(open = open.copy(votes = open.votes.map { if (it.seat == vote.seat) vote else it }))
+        } else {
+            agenda
+        }
+
         is RiderPlayed -> {
-            val rider = Rider(event.seat, event.prediction, event.name, event.source)
+            val rider = Rider(event.seat, event.prediction, event.name, event.source, event.barsVote)
             if (open != null && state.seat(rider.seat) != null && state.isPossible(rider.prediction) &&
                 !open.has(rider)
             ) {
@@ -104,6 +120,7 @@ internal fun OpenAgenda.has(rider: Rider) = riders.any {
     it.seat == rider.seat &&
         it.name == rider.name &&
         it.source == rider.source &&
+        it.barsVote == rider.barsVote &&
         (rider.source != null || it.prediction == rider.prediction)
 }
 
@@ -113,6 +130,11 @@ internal fun GameState.mayRecord(vote: VoteCast) = seat(vote.seat) != null &&
     (vote.choice == null || isPossible(vote.choice)) &&
     agenda.open?.votes?.none { it.seat == vote.seat } == true
 
+/** A vote in place of one the seat has cast on the open agenda, with no negative votes. */
+internal fun GameState.mayReplace(vote: VoteChanged) = vote.votes >= 0 &&
+    (vote.choice == null || isPossible(vote.choice)) &&
+    agenda.open?.votes?.any { it.seat == vote.seat } == true
+
 /** Not a player who is not at the table, and not a blank name. */
 internal fun GameState.isPossible(choice: Choice) = when (choice) {
     Choice.For, Choice.Against -> true
@@ -120,17 +142,12 @@ internal fun GameState.isPossible(choice: Choice) = when (choice) {
     is Choice.Named -> choice.name.isNotBlank()
 }
 
+@Suppress("UNUSED_PARAMETER") // the same shape as every family's advise
 internal fun advise(state: GameState, ruleset: Ruleset, event: AgendaEvent): List<Advice> {
     if (event !is VoteCast || state.agenda.open == null || !state.mayRecord(event)) return emptyList()
-    val name = state.nameOf(event.seat)
-    return when {
-        !ruleset.mayVote(state.seat(event.seat)?.faction) ->
-            listOf(Advice("agenda.cannotVote", "$name's faction does not vote on agendas."))
-
-        event.seat != state.voter() -> listOf(Advice("agenda.outOfTurn", "It is not $name's turn to vote."))
-
-        else -> emptyList()
-    }
+    state.voteBar(event.seat)?.let { return listOf(it) }
+    if (event.seat == state.voter()) return emptyList()
+    return listOf(Advice("agenda.outOfTurn", "It is not ${state.nameOf(event.seat)}'s turn to vote."))
 }
 
 internal fun summarize(state: GameState, event: AgendaEvent): String = when (event) {
@@ -139,9 +156,13 @@ internal fun summarize(state: GameState, event: AgendaEvent): String = when (eve
     is VoteCast -> if (event.choice == null) {
         "${state.nameOf(event.seat)} abstained"
     } else {
-        val backed = state.word(event.choice)
-        val elected = event.choice is Choice.Player || event.choice is Choice.Named
-        "${state.nameOf(event.seat)} voted ${event.votes} ${if (elected) "for $backed" else backed}"
+        "${state.nameOf(event.seat)} voted ${state.backing(event.choice, event.votes)}"
+    }
+
+    is VoteChanged -> if (event.choice == null) {
+        "${state.nameOf(event.seat)} now abstains"
+    } else {
+        "${state.nameOf(event.seat)} now votes ${state.backing(event.choice, event.votes)}"
     }
 
     is RiderPlayed -> "${state.nameOf(event.seat)} predicted ${state.word(event.prediction)}"
@@ -151,6 +172,12 @@ internal fun summarize(state: GameState, event: AgendaEvent): String = when (eve
     is LawEnacted -> "Law passed: ${event.name}"
 
     is LawRemoved -> state.agenda.laws.find { it.id == event.law }?.let { "Law repealed: ${it.name}" }.orEmpty()
+}
+
+/** "4 For" or "4 for Anna". */
+fun GameState.backing(choice: Choice, votes: Int): String {
+    val elected = choice is Choice.Player || choice is Choice.Named
+    return "$votes ${if (elected) "for " else ""}${word(choice)}"
 }
 
 private fun named(name: String, text: String) = if (name.isEmpty()) text else "$name: $text"

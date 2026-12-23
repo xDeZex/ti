@@ -2,6 +2,8 @@ package orrery.app.ui.timeline
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
@@ -15,6 +17,7 @@ import orrery.app.shoot
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.Window
+import orrery.game.round.Phase
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.testkit.BASE_GAME
@@ -42,6 +45,27 @@ class CorrectionsShots {
     @Test
     @Config(qualifiers = TABLET)
     fun `eight long names on tablet`() = shootTopAndEnd(crowded(), "corrections-crowded-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `strategy cards on phone`() = shootCards("corrections-cards-phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `strategy cards on tablet`() = shootCards("corrections-cards-tablet")
+
+    private fun shootCards(name: String) {
+        show(
+            game(seats = 6, startIn = Phase.Strategy) {
+                pick(1, 2, 3, 4, 5, 8)
+                startActionPhase()
+                endTurn()
+            },
+        )
+        compose.onNodeWithContentDescription("Card Trade").performScrollTo().performClick()
+        compose.onNodeWithText("Put Trade back").performScrollTo()
+        compose.shoot(name)
+    }
 
     private fun played() = game(seats = 6) {
         endTurn()

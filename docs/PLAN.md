@@ -157,7 +157,7 @@ class GameLog(val records: List<Record>) {
 fun fold(catalog: Catalog, acts: List<Act>): GameState    // total: never throws, for any act list
 ```
 
-- Undo is linear. "Rewind to here" in the timeline is one undo record with a count, so it is saved whole or not at all; it never withdraws the first act. Redo then restores one act at a time, the oldest first, as after that many single undos. An old mistake is fixed by a **correction event** (`VpGranted` with source `Manual`, `SpeakerSet`, `ActiveSeatSet`, `PassedSet`, `CounterSet`), never by removing a record from the middle.
+- Undo is linear. "Rewind to here" in the timeline is one undo record with a count, so it is saved whole or not at all; it never withdraws the first act. Redo then restores one act at a time, the oldest first, as after that many single undos. An old mistake is fixed by a **correction event** (`VpGranted` with source `Manual`, `SpeakerSet`, `ActiveSeatSet`, `PassedSet`, `StrategyCardsSet`, `CounterSet`), never by removing a record from the middle.
 - The file only grows. Undone acts stay in it.
 - The first act of every game holds exactly one `GameCreated`.
 
@@ -166,11 +166,11 @@ fun fold(catalog: Catalog, acts: List<Act>): GameState    // total: never throws
 ```kotlin
 // orrery.game.event, one file per family
 @Serializable sealed interface GameEvent
-@Serializable sealed interface SetupEvent    : GameEvent   // GameCreated, SeatEdited, RulesetEdited
-@Serializable sealed interface RoundEvent    : GameEvent   // StrategyCardPicked, StrategyCardPlayed, SecondaryAnswered, SecondariesClosed,
-                                                           // TurnEnded, Passed, PhaseEntered, StatusStepDone, SpeakerSet, NaaluTokenSet, ActiveSeatSet, PassedSet
+@Serializable sealed interface SetupEvent    : GameEvent   // GameCreated, SeatEdited, RulesetEdited, EliminatedSet
+@Serializable sealed interface RoundEvent    : GameEvent   // StrategyCardPicked, StrategyCardsSet, StrategyCardsRenamed, StrategyCardPlayed, SecondaryAnswered, SecondariesClosed,
+                                                           // TurnEnded, Passed, PhaseEntered, StatusStepDone, SpeakerSet, NaaluTokenSet, ActiveSeatSet, PassedSet, TurnKept
 @Serializable sealed interface ScoreEvent    : GameEvent   // ObjectiveRevealed, ObjectiveRemoved, VpGranted, VpRevoked, SecretCountSet, GameEnded, GameReopened
-@Serializable sealed interface AgendaEvent   : GameEvent   // AgendaOpened, RiderPlayed, VoteCast, AgendaResolved, LawEnacted, LawRemoved
+@Serializable sealed interface AgendaEvent   : GameEvent   // AgendaOpened, RiderPlayed, VoteCast, VoteChanged, AgendaResolved, LawEnacted, LawRemoved
 @Serializable sealed interface SheetEvent    : GameEvent   // CounterSet, TechGained, TechLost, PlanetGained, PlanetLost, PlanetExhaustedSet, LeaderSet, RelicGained, RelicLost, NoteSet
 @Serializable sealed interface FrontierEvent : GameEvent   // SliceClaimed, BreakthroughSet, FractureRolled, FractureOpenSet
 @Serializable sealed interface ClockEvent    : GameEvent   // ClockPaused, ClockResumed, TimeAway

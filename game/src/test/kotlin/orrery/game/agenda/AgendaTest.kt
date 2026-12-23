@@ -7,15 +7,21 @@ import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
 import orrery.catalog.FactionId
 import orrery.catalog.Objective
+import orrery.catalog.VpSourceId
 import orrery.game.SeatId
 import orrery.game.event.AgendaOpened
 import orrery.game.event.AgendaResolved
 import orrery.game.event.GameEvent
+import orrery.game.event.RiderPlayed
 import orrery.game.event.VoteCast
+import orrery.game.event.VoteChanged
 import orrery.game.log.Act
 import orrery.game.log.Command
 import orrery.game.log.advise
+import orrery.game.log.setEliminated
 import orrery.game.log.summary
+import orrery.game.round.speaker
+import orrery.game.score.points
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.testkit.ANNA
@@ -23,6 +29,7 @@ import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CATALOG
 import orrery.testkit.CLEO
+import orrery.testkit.DAN
 import orrery.testkit.Script
 import orrery.testkit.abstain
 import orrery.testkit.agendaPhase
@@ -135,6 +142,63 @@ class AgendaTest {
     }
 
     @Test
+    fun `a cast vote can be added to or corrected, in its place`() {
+        val play = game(seats = 3) {
+            openAgenda()
+            vote(Choice.For, 3)
+            vote(Choice.Against, 4)
+            abstain()
+            act { changeVote(Choice.For, 6, BEN) }
+            act { changeVote(null, 0, CLEO) }
+        }
+        val votes = listOf(Vote(BEN, Choice.For, 6), Vote(CLEO, null, 0), Vote(ANNA, null, 0))
+        assertEquals(votes, play.state.agenda.open?.votes)
+        val records = play.log.records.size
+        play.act { changeVote(Choice.For, 6, BEN) }
+        play.act { changeVote(Choice.For, 0, BEN) }
+        play.act { changeVote(Choice.For, 2, SeatId(8)) }
+        play.act { setEliminated(BEN, true) }
+        play.act { changeVote(Choice.For, 9, BEN) }
+        assertEquals(records + 1, play.log.records.size)
+        assertEquals(votes, play.state.agenda.open?.votes)
+        val said = summary(play.state, Act(play.now, listOf(VoteChanged(CLEO, Choice.Against, 2))))
+        assertEquals("Cleo now votes 2 Against", said)
+    }
+
+    @Test
+    fun `Public Execution passes the speaker token on, and the elected player has no votes that phase`() {
+        val play = game(seats = 4) {
+            agendaPhase()
+            openCard("execution")
+            resolve(Choice.Player(ANNA))
+            openAgenda()
+        }
+        assertEquals(BEN, play.state.speaker())
+        assertEquals(listOf(CLEO, DAN, BEN), play.state.votingOrder())
+        assertEquals(listOf(ANNA), play.state.nonVoters())
+        val events = play.state.castVote(Choice.For, 2, ANNA)
+        val advice = advise(play.state, play.state.setup.ruleset, events)
+        assertEquals(listOf("agenda.executed"), advice.map { it.code })
+        play.resolve(Choice.For)
+        play.nextRound()
+        play.agendaPhase()
+        play.openAgenda()
+        assertEquals(listOf(CLEO, DAN, ANNA, BEN), play.state.votingOrder())
+    }
+
+    @Test
+    fun `Public Execution of another player leaves the token where it is`() {
+        val play = game(seats = 3) {
+            agendaPhase()
+            openCard("execution")
+            resolve(Choice.Player(CLEO))
+            openAgenda()
+        }
+        assertEquals(ANNA, play.state.speaker())
+        assertEquals(listOf(BEN, ANNA), play.state.votingOrder())
+    }
+
+    @Test
     fun `a vote out of turn counts but is warned about`() {
         val play = game(seats = 3) { openAgenda() }
         val events = listOf(VoteCast(ANNA, Choice.For, 2))
@@ -206,6 +270,32 @@ class AgendaTest {
     }
 
     @Test
+    fun `a name in another case is the same outcome, in the spelling known first`() {
+        val play = game(seats = 3) { openCard("disarmament") }
+        play.vote(Choice.Named("jord"), 3)
+        play.vote(Choice.Named("JORD"), 2)
+        assertEquals(mapOf<Choice, Int>(Choice.Named("Jord") to 5), play.state.tally())
+        play.resolve(Choice.Named("jOrd"))
+        assertEquals(Choice.Named("Jord"), play.state.agendasThisRound().single().outcome)
+    }
+
+    @Test
+    fun `an older log with both spellings tallies them as one, and a rider on either comes true`() {
+        val play = game(seats = 3) { openAgenda("Mining", outcome = AgendaOutcome.ElectPlanet) }
+        play.act {
+            listOf(
+                RiderPlayed(ANNA, Choice.Named("thing"), "Imperial Rider", VpSourceId("imp_rider")),
+                VoteCast(BEN, Choice.Named("Thing"), 2),
+                VoteCast(CLEO, Choice.Named("THING"), 1),
+            )
+        }
+        assertEquals(listOf<Choice>(Choice.Named("Thing")), play.state.choices())
+        assertEquals(mapOf<Choice, Int>(Choice.Named("Thing") to 3), play.state.tally())
+        play.resolve(Choice.Named("Thing"))
+        assertEquals(1, play.state.points(ANNA))
+    }
+
+    @Test
     fun `planets suggested are those the card allows`() {
         fun suggested(card: String, typed: String) = game(seats = 3) { openCard(card) }.state.suggestions(typed)
         assertEquals(listOf("Bereg"), suggested("core_mining", "bere"))
@@ -272,7 +362,7 @@ class AgendaTest {
         assertEquals(emptyList(), advised { castVote(Choice.For, 2, CLEO) })
         assertEquals(emptyList(), advised { abstain(CLEO) })
         assertEquals(emptyList(), advised { playRider(ANNA, Choice.For, imperial = true) })
-        play.rider(ANNA, Choice.For, imperial = true)
+        play.rider(ANNA, Choice.For)
         assertEquals(emptyList(), advised { resolveAgenda(Choice.For) })
         assertEquals(listOf("agenda.outOfTurn"), advised { abstain(ANNA) })
         assertEquals(listOf("agenda.cannotVote"), advised { abstain(BEN) })
