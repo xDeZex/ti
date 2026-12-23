@@ -112,6 +112,19 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `a damaged game carries no winner's mark`() {
+        val device = Device()
+        device.start(game(seats = 3) { endGame(BEN) }).navigator.home()
+        device.damageOpenGame()
+        val app = device.start()
+        compose.setContent { Shell(app) }
+        fun left(text: String) =
+            compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.x
+        // The mark has no words; it would push the title to the right of a row without one.
+        assertEquals(left("All in the archive"), left("Partly unreadable, round 1"))
+    }
+
+    @Test
     fun `a start after a crash says so at home, until a game is opened`() {
         val device = Device()
         device.start(game(seats = 3) { points(BEN, 4) })

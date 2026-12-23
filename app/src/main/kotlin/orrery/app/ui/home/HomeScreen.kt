@@ -164,12 +164,11 @@ private fun GameState.turn(): Pair<Seat, String>? = when (round.phase) {
 @Composable
 private fun GameRow(entry: GameEntry, onOpen: (GameId) -> Unit) {
     val game = entry.game
-    val winner = game?.score?.winner?.let(game::seat)
     ListRow(
         entry.title { name, round -> "$name won, round $round" },
         onClick = if (game == null) null else ({ onOpen(entry.id) }),
         support = entry.standings,
-        leading = winner?.let { { SeatGlyph(it.color) } },
+        leading = entry.winner?.let { { SeatGlyph(it.color) } },
         trailing = if (game == null) null else ({ Chevron() }),
         enabled = game != null,
     )
