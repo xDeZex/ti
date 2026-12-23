@@ -84,6 +84,19 @@ class AuditTest {
 
     @Test
     @Config(qualifiers = PHONE)
+    fun `a text that is faint by day only, also in a picture without the shell`() {
+        compose.setContent { StillTheme { Window { Text("white", color = Color.White) } } }
+        assertEquals(emptyList(), compose.onRoot().faintTexts())
+        compose.runOnIdle { auditDay = true }
+        try {
+            assertEquals(listOf("white"), compose.onRoot().faintTexts().map { it.split('"')[1] })
+        } finally {
+            auditDay = false
+        }
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
     fun `a second brass button in a window, but not one that cannot be used or one in a dialog`() {
         show {
             Column {
