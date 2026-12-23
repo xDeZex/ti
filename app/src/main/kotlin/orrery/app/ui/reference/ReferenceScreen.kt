@@ -20,20 +20,28 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.Window
 import orrery.app.ui.design.tappable
@@ -140,16 +148,36 @@ fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ru
 private fun <T : Any> Filters(options: List<T>, chosen: T?, label: (T) -> String, onChoose: (T?) -> Unit) {
     // One option filters nothing.
     if (options.size < 2) return
-    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-        options.forEach { option ->
-            FilterChip(
-                selected = option == chosen,
-                onClick = { onChoose(option.takeIf { it != chosen }) },
-                label = { Text(label(option)) },
-                modifier = Modifier.tappable(),
-            )
+    val scroll = rememberScrollState()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).horizontalScroll(scroll), Arrangement.spacedBy(8.dp)) {
+            options.forEach { option ->
+                FilterChip(
+                    selected = option == chosen,
+                    onClick = { onChoose(option.takeIf { it != chosen }) },
+                    label = { Text(label(option)) },
+                    modifier = Modifier.tappable(),
+                )
+            }
         }
+        MoreFilters(scroll)
     }
+}
+
+/** Shows that a row of filters goes on beyond its edge, and pages through it; at the end it leads back. */
+@Composable
+private fun MoreFilters(row: ScrollState) {
+    // Unmeasured, the row reports the largest number there is.
+    val overflows by remember(row) { derivedStateOf { row.maxValue in 1..<Int.MAX_VALUE } }
+    val atEnd by remember(row) { derivedStateOf { !row.canScrollForward } }
+    if (!overflows) return
+    val coroutines = rememberCoroutineScope()
+    val description = if (atEnd) "First filters" else "More filters"
+    TextButton(
+        { coroutines.launch { row.animateScrollTo(if (atEnd) 0 else row.value + row.viewportSize * 3 / 4) } },
+        Modifier.tappable().semantics { contentDescription = description },
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+    ) { Text(if (atEnd) "‹" else "›", style = MaterialTheme.typography.headlineMedium) }
 }
 
 @Composable

@@ -35,6 +35,8 @@ import orrery.app.cover
 import orrery.app.typeOnPhone
 import orrery.app.ui.design.OrreryTheme
 import orrery.catalog.FactionId
+import orrery.catalog.Ruleset
+import orrery.catalog.RulesetConfig
 import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.SeatId
@@ -52,6 +54,7 @@ class SetupScreenTest {
     private var started: List<GameEvent> = emptyList()
     private var failure: String? = null
     private var lastGroup by mutableStateOf(emptyList<Seat>())
+    private var lastConfig by mutableStateOf<RulesetConfig?>(null)
     private val created get() = started.filterIsInstance<GameCreated>().single()
 
     private val restoration = StateRestorationTester(compose)
@@ -59,7 +62,7 @@ class SetupScreenTest {
     @Before
     fun open() = restoration.setContent {
         view = LocalView.current
-        OrreryTheme { SetupScreen(CATALOG, lastGroup, ::start, {}) }
+        OrreryTheme { SetupScreen(CATALOG, lastGroup, ::start, {}, lastConfig = lastConfig) }
     }
 
     private fun start(events: List<GameEvent>): String? {
@@ -345,6 +348,31 @@ class SetupScreenTest {
         press("8 players")
         start()
         assertEquals(8, created.seats.map { it.color }.toSet().size)
+    }
+
+    @Test
+    fun `the group of last time brings its boxes, target and galactic events`() {
+        val boxes = RulesetConfig(pok = true, thundersEdge = true, vpTarget = 14, galacticEvents = emptySet())
+        val event = Ruleset(boxes, CATALOG).galacticEvents().first().id
+        lastGroup = listOf("Ada", "Ben", "Cleo").zip(PlayerColor.entries)
+            .mapIndexed { index, (name, color) -> Seat(SeatId(index), name, color) }
+        lastConfig = boxes.copy(galacticEvents = setOf(event))
+        press("Same group as last time")
+        start()
+        assertEquals(lastConfig, created.ruleset)
+    }
+
+    @Test
+    fun `a group whose options are not known leaves the boxes and the target as they are`() {
+        lastGroup = listOf("Ada", "Ben", "Cleo").zip(PlayerColor.entries)
+            .mapIndexed { index, (name, color) -> Seat(SeatId(index), name, color) }
+        tap("14 points")
+        press("Prophecy of Kings")
+        press("Same group as last time")
+        start()
+        assertEquals(listOf("Ada", "Ben", "Cleo"), created.seats.map { it.name })
+        val chosen = RulesetConfig(pok = true, thundersEdge = false, vpTarget = 14, galacticEvents = emptySet())
+        assertEquals(chosen, created.ruleset)
     }
 
     @Test

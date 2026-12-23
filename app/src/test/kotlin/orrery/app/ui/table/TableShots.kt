@@ -147,13 +147,16 @@ class TableShots {
         val device = Device()
         var app = device.start(play, Screen.Table)
         app.chooseTheme(theme)
-        app.chooseTable(look)
+        app.chooseTable(look.copy(turn = 0))
         if (paused) app.session.perform { pauseClock() }
         if (damaged) {
             device.damageOpenGame()
             app = device.start()
         }
         compose.setContent { Shell(app) }
+        compose.waitForIdle()
+        // By hand, so after the middle has turned to the active player.
+        if (look.turn != 0) app.chooseTable(look)
         device.clock.time += 47 * 60_000
         compose.mainClock.advanceTimeBy(10_000)
         compose.shoot(name)

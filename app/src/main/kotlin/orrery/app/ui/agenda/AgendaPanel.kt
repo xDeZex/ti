@@ -43,6 +43,7 @@ import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.SearchField
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.tappable
+import orrery.catalog.Agenda
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
 import orrery.game.SeatId
@@ -120,9 +121,22 @@ private fun BetweenAgendas(state: GameState, onAct: (Command) -> Unit) {
         PrimaryButton("Vote again on ${law.name}", { onAct { openSecondVote() } }, Modifier.fillMaxWidth())
     }
     SearchField("Card or name", name) { name = it }
-    if (name.isNotBlank()) {
-        state.agendaCards(name.trim()).take(MOST_OFFERED).forEach { card ->
-            QuietButton(card.name, { onAct { openAgenda(card) } }, Modifier.fillMaxWidth())
+    // Read here, so that the act says what was on the screen.
+    val typedName = name.trim()
+    val found = if (typedName.isEmpty()) emptyList() else state.agendaCards(typedName)
+    val named = { card: Agenda -> card.name.equals(typedName, ignoreCase = true) }
+    // A card named in full goes first, however many others hold its name.
+    val offered = found.sortedByDescending(named).take(MOST_OFFERED)
+    // The card that is meant for certain: the one named in full, or the only one found.
+    val meant = offered.firstOrNull()?.takeIf { named(it) || found.size == 1 }
+    // Whether an agenda is the next thing to do.
+    val due = done < AGENDAS_PER_ROUND && again == null
+    offered.forEach { card ->
+        val openCard = { onAct { openAgenda(card) } }
+        if (due && card == meant) {
+            PrimaryButton(card.name, openCard, Modifier.fillMaxWidth())
+        } else {
+            QuietButton(card.name, openCard, Modifier.fillMaxWidth())
         }
     }
     Chips(listOf(AgendaType.Law to "Law", AgendaType.Directive to "Directive"), type) { type = it }
@@ -134,15 +148,15 @@ private fun BetweenAgendas(state: GameState, onAct: (Command) -> Unit) {
         ),
         kind,
     ) { kind = it }
-    // Read here, so that the act says what was on the screen.
-    val typedName = name.trim()
     val typedType = type
     val typedKind = kind
     val openTyped = { onAct { openAgenda(typedName, typedType, typedKind) } }
-    if (done < AGENDAS_PER_ROUND && again == null) {
-        PrimaryButton("Open agenda", openTyped, Modifier.fillMaxWidth())
+    // Beside a card that was found, the typed text opens quietly and says what it leaves out.
+    val openText = if (offered.isEmpty()) "Open agenda" else "Open without a card"
+    if (due && offered.isEmpty()) {
+        PrimaryButton(openText, openTyped, Modifier.fillMaxWidth())
     } else {
-        QuietButton("Open agenda", openTyped, Modifier.fillMaxWidth())
+        QuietButton(openText, openTyped, Modifier.fillMaxWidth())
     }
     resolved.forEachIndexed { index, resolution ->
         val title = title(resolution.name, numbers[index])
@@ -197,10 +211,8 @@ private fun OnTheTable(state: GameState, open: OpenAgenda, onAct: (Command) -> U
                 changing = null
                 anyway = null
             }
-            Ballot(state, open, voter, onAct, onCancel = back.takeIf { cast != null || anyway != null }, onRide, cast) {
-                votes()
-                nonVoters()
-            }
+            val onCancel = back.takeIf { cast != null || anyway != null }
+            Ballot(state, open, voter, onAct, onCancel, onRide, cast, votes, nonVoters)
         }
     }
 }
@@ -324,7 +336,8 @@ private fun CastVotes(state: GameState, open: OpenAgenda, onChange: (Vote) -> Un
 /**
  * The ballot of [voter]. With the vote it has [cast], it opens filled in and replaces that one. Cast and Abstain stand
  * below what scrolls; where there is room for it the whole ballot does. The keyboard, up for a name, gets that room.
- * [below] comes last of what scrolls.
+ * [votes], those cast so far, scroll. So do [nonVoters], unless the ballot is pinned: it leaves what scrolls too little
+ * height for them, so they stand with it, beside the number pad.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -336,15 +349,16 @@ private fun Ballot(
     onCancel: (() -> Unit)?,
     onRide: (() -> Unit)?,
     cast: Vote?,
-    below: @Composable () -> Unit,
+    votes: @Composable () -> Unit,
+    nonVoters: @Composable () -> Unit,
 ) = BoxWithConstraints {
     // Keyed on the agenda, so both start over after each vote and after an undo.
     var choice by remember(open, voter, cast) { mutableStateOf(cast?.choice) }
     // A vote opened again starts from what was cast, a new one or an abstention from the planets.
     var typed by remember(open, voter, cast) { mutableStateOf(cast?.votes?.takeIf { it > 0 }) }
     val fromPlanets = state.votesFromPlanets(voter)
-    val votes = typed ?: fromPlanets ?: 0
-    val onVotes = { padded: Int -> typed = if (typed == null) typedOver(votes, padded) else padded }
+    val count = typed ?: fromPlanets ?: 0
+    val onVotes = { padded: Int -> typed = if (typed == null) typedOver(count, padded) else padded }
     val typing = WindowInsets.isImeVisible
     // Names to vote for grow in number and have a field, so they scroll.
     val named = open.isNamed()
@@ -356,7 +370,7 @@ private fun Ballot(
     val planets = @Composable {
         fromPlanets?.let { Text("From tracked planets: $it", style = MaterialTheme.typography.bodyMedium) }
     }
-    val buttons = @Composable { CastOrAbstain(voter, choice, votes, cast, onAct, onCancel) }
+    val buttons = @Composable { CastOrAbstain(voter, choice, count, cast, onAct, onCancel) }
     PinnedPane(
         buttons = {
             if (roomy) {
@@ -367,12 +381,13 @@ private fun Ballot(
                         // No height of its own, so that the pad beside it sets the row's.
                         Column(Modifier.weight(1f).height(0.dp).verticalScroll(rememberScrollState())) {
                             planets()
+                            nonVoters()
                             waiting()
                         }
                         onRide?.let { RiderButton(it) }
                         buttons()
                     }
-                    NumberPad(votes, onVotes)
+                    NumberPad(count, onVotes)
                 }
             } else if (!typing) {
                 buttons()
@@ -389,10 +404,11 @@ private fun Ballot(
             if (named || !roomy) choosing(2)
             if (!roomy) {
                 planets()
-                NumberPad(votes, onVotes, Modifier.fillMaxWidth())
+                NumberPad(count, onVotes, Modifier.fillMaxWidth())
                 onRide?.let { RiderButton(it) }
             }
-            below()
+            votes()
+            if (!roomy) nonVoters()
         }
     }
 }

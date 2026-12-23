@@ -3,10 +3,13 @@ package orrery.app.ui.table
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -15,6 +18,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import org.junit.Rule
@@ -97,6 +103,54 @@ class TableScreenTest {
             compose.onNodeWithText("Next").performClick()
             compose.onNodeWithText("Undo: $name ended turn").assertIsDisplayed()
         }
+    }
+
+    /** Eight seats take all four edges of a tablet. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `in the flat view the card to play faces the active player, whose turn moves round the table`() {
+        val app = device.start(eightToPlay(), Screen.Table)
+        app.chooseTable(TableLook(flat = true))
+        compose.setContent { Shell(app) }
+
+        val faced = (1..8).map {
+            val player = passButton().quarterTurns()
+            assertEquals(player, playButton().quarterTurns())
+            compose.onNodeWithText("Next:", substring = true).performClick()
+            player
+        }
+        assertEquals(listOf(2, 2, 2, 3, 0, 0, 0, 1), faced)
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `the middle turned by hand stays so until the turn moves on`() {
+        val app = device.start(eightToPlay(), Screen.Table)
+        app.chooseTable(TableLook(flat = true, turn = 3))
+        compose.setContent { Shell(app) }
+        assertEquals(2, playButton().quarterTurns())
+
+        compose.onNodeWithContentDescription("Turn the middle").performClick()
+        assertEquals(3, playButton().quarterTurns())
+
+        compose.onNodeWithText("Next: Ben").performClick()
+        assertEquals(2, playButton().quarterTurns())
+    }
+
+    private fun eightToPlay() = game(seats = 8, startIn = Phase.Strategy) {
+        pick(1, 2, 3, 4, 5, 6, 7, 8)
+        startActionPhase()
+    }
+
+    private fun playButton() = compose.onNode(hasText("Play ", substring = true) and hasClickAction())
+
+    private fun passButton() = compose.onNodeWithText("Pass")
+
+    /** How far the node is turned clockwise on the screen, from where its own left to right points. */
+    private fun SemanticsNodeInteraction.quarterTurns(): Int {
+        val coordinates = fetchSemanticsNode().layoutInfo.coordinates
+        val along = coordinates.localToRoot(Offset(100f, 0f)) - coordinates.localToRoot(Offset.Zero)
+        return (atan2(along.y, along.x) / (PI.toFloat() / 2)).roundToInt().mod(4)
     }
 
     @Test

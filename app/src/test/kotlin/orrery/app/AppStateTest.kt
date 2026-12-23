@@ -7,7 +7,11 @@ import kotlin.test.assertNull
 import okio.Path.Companion.toPath
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import orrery.catalog.RulesetConfig
 import orrery.game.GameId
+import orrery.game.SeatId
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
 import orrery.store.Settings
 import orrery.store.SettingsFile
 import orrery.store.Theme
@@ -78,6 +82,14 @@ class AppStateTest {
         assertEquals(emptyList(), device.start().lastGroup)
         device.start().startGame(events)
         assertEquals(listOf("Anna", "Ben", "Cleo"), device.start().lastGroup.map { it.name })
+    }
+
+    @Test
+    fun `the options of the game started last are still there after a restart`() {
+        val config = RulesetConfig(pok = true, thundersEdge = true, vpTarget = 14, galacticEvents = emptySet())
+        assertNull(device.start().lastConfig)
+        device.start().startGame(createGame(defaultSeats(3), config, SeatId(0)))
+        assertEquals(config, device.start().lastConfig)
     }
 
     /** Saves a game, then adds one file that cannot be read and one without a single act. */

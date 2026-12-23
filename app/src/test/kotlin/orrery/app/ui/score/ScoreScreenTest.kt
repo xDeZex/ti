@@ -71,6 +71,7 @@ class ScoreScreenTest {
         val ben = compose.onNodeWithContentDescription("Ben: Form a Spy Network")
         ben.performScrollTo().assertIsNotSelected().performClick().assertIsSelected()
         compose.onNodeWithContentDescription("1. Ben 1").assertExists()
+        compose.onNodeWithText("Remove a card").assertDoesNotExist()
         compose.onNodeWithText("Remove Form a Spy Network").assertDoesNotExist()
         compose.onNodeWithText("Public while its law is in play").assertExists()
     }
@@ -129,10 +130,10 @@ class ScoreScreenTest {
         compose.onNodeWithContentDescription("Ben 1", substring = true).performClick()
         compose.onNodeWithText("Eliminated").assertExists()
         compose.onNodeWithText("Score a secret").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Ben secrets plus 1").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Ben: secrets held or scored plus 1").assertDoesNotExist()
         compose.onNodeWithText("Add points").assertDoesNotExist()
         compose.onNodeWithContentDescription("Move Support for the Throne to Anna").assertExists()
-        compose.onNodeWithContentDescription("Lost: Support for the Throne").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Lose point: Support for the Throne").performScrollTo().performClick()
         compose.onNodeWithText("0 VP").assertExists()
 
         tap("Back")

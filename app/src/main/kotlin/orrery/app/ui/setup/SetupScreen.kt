@@ -46,9 +46,10 @@ private val OFFERS = listOf(2, 3)
 
 /**
  * [onStart] gets the first act of the new game and answers with null, or with why the game did not start. [lastGroup]
- * holds the seats of the game started last, empty before the first. [saved] is what [onDraft] was given last, so that
- * what was entered is there again; [onDraft] hears null when nothing is entered. [drafted] fills the form in from a
- * finished galaxy draft; the form in [saved] is then kept aside, and is what [onDraft] hears last once the game starts.
+ * holds the seats of the game started last, empty before the first, and [lastConfig] what it was played with, null when
+ * that is not known. [saved] is what [onDraft] was given last, so that what was entered is there again; [onDraft] hears
+ * null when nothing is entered. [drafted] fills the form in from a finished galaxy draft; the form in [saved] is then
+ * kept aside, and is what [onDraft] hears last once the game starts.
  */
 @Composable
 fun SetupScreen(
@@ -60,6 +61,7 @@ fun SetupScreen(
     saved: String? = null,
     onDraft: (String?) -> Unit = {},
     drafted: DraftedTable? = null,
+    lastConfig: RulesetConfig? = null,
 ) {
     var draft by rememberSaveable(stateSaver = Draft.Saver) {
         val kept = Draft.read(saved, catalog) ?: Draft()
@@ -115,6 +117,7 @@ fun SetupScreen(
         if (lastGroup.isNotEmpty()) {
             QuietButton("Same group as last time", {
                 draft = draft.seating(lastGroup)
+                lastConfig?.let(::play)
                 coloring = null
             })
         }

@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,7 +37,10 @@ import orrery.catalog.AgendaType
 import orrery.game.agenda.Choice
 import orrery.game.agenda.agendaCards
 import orrery.game.agenda.openAgenda
+import orrery.game.agenda.playRider
+import orrery.testkit.ANNA
 import orrery.testkit.BEN
+import orrery.testkit.CLEO
 import orrery.testkit.Script
 import orrery.testkit.abstain
 import orrery.testkit.agendaPhase
@@ -139,6 +143,28 @@ class AgendaScreenTest {
         type("Card or name", "Minister of War")
         tap("Minister of War")
         sees(play.state.agendaCards("Minister of War").first().summary)
+    }
+
+    @Test
+    fun `beside a card that was found the typed text opens without it, and says so`() {
+        val app = Device().start(game(seats = 3) { agendaPhase() })
+        compose.setContent { Shell(app) }
+        type("Card or name", "Minister")
+        compose.onNodeWithText("Open agenda").assertDoesNotExist()
+        tap("Open without a card")
+        val open = app.session.state.value?.game?.agenda?.open
+        assertEquals("Minister", open?.name)
+        assertNull(open?.card)
+    }
+
+    @Test
+    fun `a name no card has opens as it is`() {
+        val app = Device().start(game(seats = 3) { agendaPhase() })
+        compose.setContent { Shell(app) }
+        type("Card or name", "House rule")
+        compose.onNodeWithText("Open without a card").assertDoesNotExist()
+        tap("Open agenda")
+        assertEquals("House rule", app.session.state.value?.game?.agenda?.open?.name)
     }
 
     @Test
@@ -387,6 +413,36 @@ class AgendaScreenTest {
         (listOf("Clear", "Delete", "Cast", "Abstain", "Rider or prediction") + (0..9).map { "$it" }).forEach {
             pinned(it).assertInReach()
         }
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `on a tablet a faction that does not vote can be made to without scrolling`() {
+        show(
+            withNekro(6) {
+                agendaPhase()
+                openCard("minister_war")
+                vote(Choice.Player(ANNA), 3)
+                vote(Choice.Player(ANNA), 2)
+            },
+        )
+        compose.runOnIdle { view.cover(top = 36, bottom = 48) }
+        pinned("Ben votes anyway").assertInReach()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `on a tablet so can a seat that played a rider, before the first vote`() {
+        show(
+            game(seats = 6) {
+                agendaPhase()
+                openCard("minister_war")
+                act { playRider(CLEO, Choice.Player(BEN), true) }
+            },
+        )
+        compose.runOnIdle { view.cover(top = 36, bottom = 48) }
+        pinned("Cleo votes anyway").assertInReach()
+        pinned("Rider or prediction").assertInReach()
     }
 
     @Test

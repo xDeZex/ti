@@ -85,7 +85,7 @@ class FrontierShots {
         }
         val app = Device().start(play, Screen.Frontier)
         compose.setContent { Shell(app) }
-        compose.onNodeWithContentDescription("Styx is lost").performScrollTo()
+        compose.onNodeWithContentDescription("Lose point: Styx").performScrollTo()
         compose.shoot(name)
     }
 

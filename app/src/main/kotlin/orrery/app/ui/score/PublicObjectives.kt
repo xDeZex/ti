@@ -5,14 +5,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,11 +46,24 @@ import orrery.game.setup.isEliminated
  * The public objectives face up and the secrets made public, each with one button per seat: a tap scores it, another
  * takes it back. A seat that keeps its sheet sees on its button how far it is.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PublicObjectives(state: GameState, onAct: (Command) -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    Text("Public objectives", style = MaterialTheme.typography.titleLarge)
-    state.revealedObjectives().forEach { ObjectiveCard(state, it, onAct) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Text("Public objectives", style = MaterialTheme.typography.titleLarge)
+        // Removing is rare and takes points with it, so its buttons stay off the scoring grid until asked for.
+        if (state.score.revealed.isNotEmpty()) {
+            SecondaryButton(if (removing) "Done removing" else "Remove a card") { removing = !removing }
+        }
+    }
+    state.revealedObjectives().forEach { card ->
+        ObjectiveCard(state, card, removing, onAct) {
+            onAct { unreveal(card.id) }
+            removing = false
+        }
+    }
     if (choosing) {
         CardSearch(
             "Search objectives",
@@ -68,7 +84,13 @@ internal fun PublicObjectives(state: GameState, onAct: (Command) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ObjectiveCard(state: GameState, objective: Objective, onAct: (Command) -> Unit) {
+private fun ObjectiveCard(
+    state: GameState,
+    objective: Objective,
+    removing: Boolean,
+    onAct: (Command) -> Unit,
+    onRemove: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("${objective.name} · ${objective.vp} VP", style = MaterialTheme.typography.titleMedium)
         Text(objective.condition, style = MaterialTheme.typography.bodyMedium)
@@ -88,11 +110,23 @@ private fun ObjectiveCard(state: GameState, objective: Objective, onAct: (Comman
             }
         }
         // A secret a law made public was never turned up, so only the law can take it away.
-        if (objective.id in state.score.revealed) {
-            QuietButton("Remove ${objective.name}", { onAct { unreveal(objective.id) } })
-        } else {
+        if (objective.id !in state.score.revealed) {
             Text("Public while its law is in play", style = MaterialTheme.typography.bodyMedium)
+        } else if (removing) {
+            SecondaryButton("Remove ${objective.name}", onRemove)
         }
+    }
+}
+
+/** Plain text, so it does not compete with the buttons that score. */
+@Composable
+private fun SecondaryButton(text: String, onClick: () -> Unit) {
+    TextButton(
+        onClick,
+        Modifier.tappable(),
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 

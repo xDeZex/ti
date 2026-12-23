@@ -7,6 +7,7 @@ import kotlinx.serialization.json.Json
 import okio.FileSystem
 import okio.IOException
 import okio.Path
+import orrery.catalog.RulesetConfig
 import orrery.game.GameId
 import orrery.game.Seat
 
@@ -34,6 +35,8 @@ data class TableLook(val flat: Boolean = false, val shift: Int = 0, val turn: In
  * @property lastGame the game that was open
  * @property lastScreens the screens that were open, as the app wrote them down
  * @property lastGroup the seats of the game that was started last
+ * @property lastConfig the boxes, target and galactic events that game was started with; null before the first, and in
+ * a file from before they were kept
  * @property answeredCrash when the crash happened that a start last answered by opening no game, in epoch milliseconds;
  * 0 for never
  * @property setupDraft a new game as far as it has been entered, as setup wrote it down
@@ -50,6 +53,7 @@ data class Settings(
     val answeredCrash: Long = 0,
     val setupDraft: String? = null,
     val galaxyDraft: String? = null,
+    val lastConfig: RulesetConfig? = null,
 )
 
 /** Use one per file: it keeps changes from different threads from undoing each other. */

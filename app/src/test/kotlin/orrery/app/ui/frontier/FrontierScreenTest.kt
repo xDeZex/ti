@@ -185,7 +185,8 @@ class FrontierScreenTest {
         assertEquals(1, points(ANNA))
         tap("Styx goes to Ben")
         assertEquals(listOf(0, 1), listOf(points(ANNA), points(BEN)))
-        tap("Styx is lost")
+        compose.onNodeWithText("Lose point").assertExists()
+        tap("Lose point: Styx")
         assertEquals(0, points(BEN))
     }
 

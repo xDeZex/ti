@@ -2,8 +2,12 @@ package orrery.store
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
+import orrery.game.PlayerColor
+import orrery.game.Seat
+import orrery.game.SeatId
 
 class SettingsFileTest {
     private val fileSystem = FakeFileSystem()
@@ -34,6 +38,15 @@ class SettingsFileTest {
     fun `the theme is saved by name`() {
         file.write(Settings(theme = Theme.Day))
         assertEquals("{\"theme\":\"day\"}", fileSystem.read(path) { readUtf8() })
+    }
+
+    @Test
+    fun `a file from before the options of the last game were kept still gives its group`() {
+        fileSystem.createDirectories("/data".toPath())
+        fileSystem.write(path) { writeUtf8("{\"lastGroup\":[{\"id\":0,\"name\":\"Ada\",\"color\":\"red\"}]}") }
+        val read = file.read()
+        assertEquals(listOf(Seat(SeatId(0), "Ada", PlayerColor.Red)), read.lastGroup)
+        assertNull(read.lastConfig)
     }
 
     @Test

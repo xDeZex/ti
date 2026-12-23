@@ -12,6 +12,7 @@ import okio.BufferedSource
 import okio.ByteString
 import okio.IOException
 import orrery.catalog.Catalog
+import orrery.catalog.RulesetConfig
 import orrery.game.GameId
 import orrery.game.Seat
 import orrery.game.event.GameCreated
@@ -56,6 +57,10 @@ class AppState(
     var lastGroup by mutableStateOf(emptyList<Seat>())
         private set
 
+    /** What the game started last was played with; null when that is not known. */
+    var lastConfig by mutableStateOf<RulesetConfig?>(null)
+        private set
+
     /** The start followed a crash and no game has been opened since. */
     var afterCrash by mutableStateOf(false)
         private set
@@ -76,6 +81,7 @@ class AppState(
         val last = settings.read()
         theme = last.theme
         lastGroup = last.lastGroup
+        lastConfig = last.lastConfig
         table = last.table
         // A start that follows a crash opens no game: what made the app fail, drawing it for one, could do so at every
         // start, and only from Home can the updater be reached. A crash is answered once.
@@ -124,7 +130,8 @@ class AppState(
         }
         events.filterIsInstance<GameCreated>().firstOrNull()?.let { created ->
             lastGroup = created.seats
-            settings.update { it.copy(lastGroup = created.seats) }
+            lastConfig = created.ruleset
+            settings.update { it.copy(lastGroup = created.seats, lastConfig = created.ruleset) }
         }
         afterCrash = false
         keepSetupDraft(null)

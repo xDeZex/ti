@@ -38,9 +38,9 @@ internal fun Styx(state: GameState, onAct: (Command) -> Unit) {
             }
             if (holder != null) {
                 QuietButton(
-                    "Lost",
+                    "Lose point",
                     { onAct { loseStyx() } },
-                    Modifier.semantics { contentDescription = "Styx is lost" },
+                    Modifier.semantics { contentDescription = "Lose point: Styx" },
                 )
             }
         }

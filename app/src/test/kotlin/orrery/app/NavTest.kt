@@ -21,6 +21,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.store.Theme
+import orrery.testkit.BEN
+import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
@@ -107,6 +109,37 @@ class NavTest {
         show()
         tap("New game")
         compose.onNodeWithText("6 players").assertIsSelected()
+    }
+
+    @Test
+    fun `a game that is over leads from Now to its summary, and back returns`() = summaryFromNow()
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `so it does on a tablet`() = summaryFromNow()
+
+    private fun summaryFromNow() {
+        app = device.start(
+            game(seats = 3) {
+                points(BEN, 10)
+                endGame(BEN)
+            },
+        )
+        show()
+
+        compose.onNodeWithText("Game summary").assertInReach().performClick()
+        compose.onNodeWithText("Summary").assertIsSelected()
+        compose.onNodeWithText("Share as image").assertIsDisplayed()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Game summary").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a game that is still running has no way to a summary on Now`() {
+        app = device.start(game(seats = 3))
+        show()
+        compose.onNodeWithText("Game summary").assertDoesNotExist()
     }
 
     @Test

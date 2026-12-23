@@ -30,6 +30,7 @@ import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.Rotated
 import orrery.app.ui.design.SeatTile
 import orrery.game.Seat
+import orrery.game.SeatId
 import orrery.game.clock.seatTime
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -42,7 +43,6 @@ import orrery.game.round.unplayedCards
 import orrery.game.score.points
 import orrery.game.setup.isEliminated
 import orrery.game.setup.nameOf
-import orrery.store.TableLook
 
 /** Below this, either way, the middle cannot show everything at once. */
 private val RoomyMiddle = 320.dp
@@ -50,19 +50,23 @@ private val RoomyMiddle = 320.dp
 /** The controls of the way out fit in one row here, and undo beside redo. */
 private val PinnedWidth = 296.dp
 
-/** For a screen that lies on the table: every seat on an edge, turned to its player. The middle follows `look.turn`. */
+/**
+ * For a screen that lies on the table: every seat on an edge, turned to its player, [shift] seats further round. The
+ * middle faces the active player, and [byHand] quarter turns further if somebody turned it.
+ */
 @Composable
 internal fun FlatView(
     state: GameState,
     now: Long,
     onAct: (Command) -> Unit,
-    look: TableLook,
+    shift: Int,
+    byHand: Int,
     controls: @Composable (way: Boolean, rest: Boolean) -> Unit,
     problem: @Composable () -> Unit,
     undoBar: @Composable () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp)) {
     val seats = state.setup.seats
-    val edges = Edges.of(seats.indices.map { seats[(it + look.shift) % seats.size] }, wide = maxWidth >= maxHeight)
+    val edges = Edges.of(seats.indices.map { seats[(it + shift) % seats.size] }, wide = maxWidth >= maxHeight)
     val depth = if (LocalExpanded.current) 188.dp else 120.dp
     val gap = Arrangement.spacedBy(8.dp)
     val tile = @Composable { seat: Seat, turns: Int, modifier: Modifier ->
@@ -71,34 +75,48 @@ internal fun FlatView(
     Column(Modifier.fillMaxSize(), gap) {
         if (edges.top.isNotEmpty()) {
             Row(Modifier.height(depth), gap) {
-                edges.top.forEach { tile(it, 2, Modifier.weight(1f).fillMaxHeight()) }
+                edges.top.forEach { tile(it, TOP, Modifier.weight(1f).fillMaxHeight()) }
             }
         }
         Row(Modifier.weight(1f), gap) {
             if (edges.left.isNotEmpty()) {
                 Column(Modifier.width(depth), gap) {
-                    edges.left.asReversed().forEach { tile(it, 1, Modifier.weight(1f).fillMaxWidth()) }
+                    edges.left.asReversed().forEach { tile(it, LEFT, Modifier.weight(1f).fillMaxWidth()) }
                 }
             }
-            Rotated(look.turn, Modifier.weight(1f).fillMaxHeight()) {
+            Rotated(edges.turnsTo(state.activeSeat()) + byHand, Modifier.weight(1f).fillMaxHeight()) {
                 Middle(state, onAct, controls, problem, undoBar)
             }
             if (edges.right.isNotEmpty()) {
                 Column(Modifier.width(depth), gap) {
-                    edges.right.forEach { tile(it, 3, Modifier.weight(1f).fillMaxWidth()) }
+                    edges.right.forEach { tile(it, RIGHT, Modifier.weight(1f).fillMaxWidth()) }
                 }
             }
         }
         if (edges.bottom.isNotEmpty()) {
             Row(Modifier.height(depth), gap) {
-                edges.bottom.asReversed().forEach { tile(it, 0, Modifier.weight(1f).fillMaxHeight()) }
+                edges.bottom.asReversed().forEach { tile(it, BOTTOM, Modifier.weight(1f).fillMaxHeight()) }
             }
         }
     }
 }
 
+/** The quarter turns, clockwise, that face each edge. */
+private const val BOTTOM = 0
+private const val LEFT = 1
+private const val TOP = 2
+private const val RIGHT = 3
+
 /** The seats along each edge, clockwise as they sit: top from the left, right from the top, bottom from the right. */
 private class Edges(val top: List<Seat>, val right: List<Seat>, val bottom: List<Seat>, val left: List<Seat>) {
+    /** The turns that face [seat]; with nobody to face, the bottom. */
+    fun turnsTo(seat: SeatId?): Int = when {
+        top.any { it.id == seat } -> TOP
+        right.any { it.id == seat } -> RIGHT
+        left.any { it.id == seat } -> LEFT
+        else -> BOTTOM
+    }
+
     companion object {
         /** The long edges take more. The short ones have one seat each, but for three seats, where one stays free. */
         fun of(seats: List<Seat>, wide: Boolean): Edges {

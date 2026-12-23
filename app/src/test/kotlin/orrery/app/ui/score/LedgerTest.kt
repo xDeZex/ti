@@ -1,12 +1,15 @@
 package orrery.app.ui.score
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -67,7 +70,7 @@ class LedgerTest {
         show(play)
         press("1. Ben 1")
         compose.onNodeWithText("Round 1 · Support for the Throne · +1").assertIsDisplayed()
-        press("Lost: Support for the Throne")
+        press("Lose point: Support for the Throne")
         press("Move Support for the Throne to Anna")
         sent(play.state.losePoint(GrantId(1)), play.state.transferPoint(GrantId(1), ANNA))
     }
@@ -90,7 +93,8 @@ class LedgerTest {
         val play = game(seats = 3)
         show(play)
         press("2. Ben 0")
-        press("Ben secrets plus 1")
+        compose.onNodeWithText("Ben: secrets held or scored").assertExists()
+        press("Ben: secrets held or scored plus 1")
         tap("Score a secret")
         tap("Adapt New Strategies")
         sent(play.state.setSecretCount(BEN, 2), play.state.toggleScore(BEN, ObjectiveId("ans")))
@@ -125,11 +129,33 @@ class LedgerTest {
     }
 
     @Test
-    fun `a revealed objective is removed`() {
+    fun `a ledger line says what taking it away does`() {
+        val play = game(seats = 3) {
+            reveal(ObjectiveId("corner"))
+            score(BEN, ObjectiveId("corner"))
+            act { addPoints(BEN, VpSourceId("sftt")) }
+            act { addPoints(BEN, VpSourceId("mutiny"), -1) }
+        }
+        show(play)
+        press("1. Ben 1")
+        compose.onNodeWithContentDescription("Lose point: Corner the Market").assertTextEquals("Lose point")
+        compose.onNodeWithContentDescription("Lose point: Support for the Throne").assertTextEquals("Lose point")
+        compose.onNodeWithContentDescription("Remove penalty: Mutiny").assertTextEquals("Remove penalty")
+    }
+
+    @Test
+    fun `a revealed objective is removed only after asking to remove`() {
         val play = game(seats = 3) { reveal(ObjectiveId("corner")) }
         show(play)
+        compose.onNodeWithText("Remove Corner the Market").assertDoesNotExist()
+        tap("Remove a card")
+        tap("Done removing")
+        compose.onNodeWithText("Remove Corner the Market").assertDoesNotExist()
+        tap("Remove a card")
+        compose.onNodeWithText("Remove Corner the Market").assertHeightIsAtLeast(48.dp)
         tap("Remove Corner the Market")
         sent(play.state.unreveal(ObjectiveId("corner")))
+        compose.onNodeWithText("Remove Corner the Market").assertDoesNotExist()
     }
 
     @Test

@@ -2,8 +2,10 @@ package orrery.app.ui.reference
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
@@ -86,6 +89,36 @@ class ReferenceScreenTest {
         compose.onAllNodesWithText("X-89 Bacterial Weapon", substring = true).onFirst().assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextReplacement("mecatol")
         compose.onAllNodesWithText("Mecatol Rex").onFirst().assertIsDisplayed()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Measures the text for real.
+    fun `on a phone the filters beyond the edge are shown to be there, and reached`() = pageThroughFilters()
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun `so they are with large text`() = pageThroughFilters()
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = TABLET)
+    fun `so they are beside the page on a tablet`() = pageThroughFilters()
+
+    private fun pageThroughFilters() {
+        compose.setContent { OrreryTheme { ReferenceScreen(facts) } }
+        val last = compose.onNodeWithText("Galactic events")
+        last.assertIsNotDisplayed()
+
+        var pages = 0
+        while (compose.onAllNodesWithContentDescription("More filters").fetchSemanticsNodes().isNotEmpty()) {
+            check(++pages <= 10) { "the row never ends" }
+            compose.onAllNodesWithContentDescription("More filters").onFirst().performClick()
+        }
+        last.assertIsDisplayed()
+        // The kinds stand above the boxes, whose row may go on as well.
+        compose.onAllNodesWithContentDescription("First filters").onFirst().performClick()
+        compose.onNodeWithText("Strategy cards").assertIsDisplayed()
     }
 
     @Test

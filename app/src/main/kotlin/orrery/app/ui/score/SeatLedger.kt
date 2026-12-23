@@ -81,10 +81,11 @@ private fun LedgerLine(state: GameState, grant: Grant, onAct: (Command) -> Unit)
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
+        val loss = lossText(grant.points)
         QuietButton(
-            "Lost",
+            loss,
             { onAct { losePoint(grant.id) } },
-            Modifier.semantics { contentDescription = "Lost: $source" },
+            Modifier.semantics { contentDescription = "$loss: $source" },
         )
         if (state.isMovable(grant)) {
             Text("Move to", style = MaterialTheme.typography.bodyLarge)
@@ -106,7 +107,7 @@ private fun Secrets(state: GameState, seat: Seat, out: Boolean, onAct: (Command)
     val scored = state.scoredSecrets(seat.id)
     if (!out) {
         Stepper(
-            "${seat.name} secrets",
+            "${seat.name}: secrets held or scored",
             state.secretCount(seat.id),
             { onAct { setSecretCount(seat.id, it) } },
             scored.size..MOST_SECRETS,
@@ -155,6 +156,13 @@ private fun AddableSource(source: VpSourceEntry, onAdd: (sign: Int) -> Unit) {
             QuietButton("−1", { onAdd(-1) }, Modifier.semantics { contentDescription = "${source.name} −1" })
         }
     }
+}
+
+/** What taking a ledger line away does to the seat's score. */
+private fun lossText(points: Int) = when {
+    points < 0 -> "Remove penalty"
+    points == 1 -> "Lose point"
+    else -> "Lose $points points"
 }
 
 private fun signed(points: Int) = if (points < 0) "−${-points}" else "+$points"

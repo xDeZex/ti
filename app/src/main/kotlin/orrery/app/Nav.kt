@@ -103,6 +103,7 @@ fun OrreryApp(
             saved = app.setupDraft,
             onDraft = app::keepSetupDraft,
             drafted = drafted,
+            lastConfig = app.lastConfig,
         )
 
         Screen.Archive -> ArchiveRoute(app, io) { archive ->
@@ -206,6 +207,8 @@ private fun Framed(
                 agenda = { AgendaPanel(game, act) },
                 score = if (LocalExpanded.current) ({ ScoreScreen(game, act) }) else null,
                 onScore = { navigator.switchTo(Screen.Score) },
+                // A game that is over opens the timeline on its summary.
+                onSummary = { navigator.open(Screen.Timeline) },
             )
 
             Screen.Score -> ScoreScreen(game, act)

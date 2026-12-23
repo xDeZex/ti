@@ -26,7 +26,8 @@ import orrery.game.setup.nameOf
 
 /**
  * The panel of the current phase, or the winner once the game is over. [agenda] is the agenda phase's; [score] stands
- * beside it where there is room, and otherwise [onScore] opens it when it is time to score.
+ * beside it where there is room, and otherwise [onScore] opens it when it is time to score. [onSummary] leads on from a
+ * game that is over; where there is nowhere to go, as in the table view, it is null.
  */
 @Composable
 fun NowScreen(
@@ -35,12 +36,13 @@ fun NowScreen(
     agenda: @Composable () -> Unit,
     score: (@Composable () -> Unit)? = null,
     onScore: () -> Unit = {},
+    onSummary: (() -> Unit)? = null,
 ) {
     Row {
         Box(Modifier.weight(1f)) {
             val winner = state.score.winner
             if (winner != null) {
-                WinnerPanel(state, winner)
+                WinnerPanel(state, winner, onSummary)
             } else {
                 PhasePanel(state, onAct, agenda, onScore.takeIf { score == null })
             }
@@ -62,10 +64,11 @@ private fun PhasePanel(
     Phase.Agenda -> AgendaPhase(state, onAct, agenda)
 }
 
-/** Nothing to tap: whoever wants to play on takes the end back. */
+/** Nothing left to play: whoever wants to play on takes the end back. */
 @Composable
-private fun WinnerPanel(state: GameState, winner: SeatId) = ScrollingPane {
+private fun WinnerPanel(state: GameState, winner: SeatId, onSummary: (() -> Unit)?) = ScrollingPane {
     Headline(state, above = "Round ${state.round.number}", title = "${state.nameOf(winner)} has won", seat = winner)
+    if (onSummary != null) PrimaryButton("Game summary", onSummary, Modifier.fillMaxWidth())
 }
 
 /** The way out of the agenda phase stands below its panel, and is the thing to tap once the agendas are done. */

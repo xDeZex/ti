@@ -162,6 +162,25 @@ class AgendaShots {
         compose.shoot("agenda-crowded-phone")
     }
 
+    /** The least room beside the number pad: the button for another rider, and a seat whose rider keeps it from voting. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun tabletCrowded() {
+        val play = game(seats = 6) {
+            agendaPhase()
+            openCard("minister_war")
+            act { playRider(CLEO, Choice.Player(BEN), true) }
+        }
+        val app = Device().start(play)
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            Shell(app)
+        }
+        compose.runOnIdle { view.cover(top = 36, bottom = 48) }
+        compose.shoot("agenda-crowded-tablet")
+    }
+
     /** The most that stands before the last voter's Cast, which must be there without scrolling. */
     @Test
     @Config(qualifiers = PHONE)

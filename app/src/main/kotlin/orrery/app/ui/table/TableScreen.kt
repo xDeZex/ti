@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.SessionState
@@ -55,6 +56,8 @@ fun TableScreen(
         Unit
     }
     val undoBar = @Composable { UndoBar(session.undo, session.redo, onUndo, onRedo) }
+    // Turning by hand moves the flat view's middle away from the active player only until the turn moves on.
+    val turnWhenMoved = remember(game.activeSeat()) { look.turn }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val room = maxWidth >= FlatWidth && maxHeight >= FlatHeight
         val flat = look.flat && room
@@ -63,7 +66,9 @@ fun TableScreen(
         }
         val inside = Modifier.fillMaxSize().safeDrawingPadding()
         if (flat && game.isTurn() && !paused) {
-            Box(inside) { FlatView(game, now, onAct, look, controls, problem, undoBar) }
+            Box(inside) {
+                FlatView(game, now, onAct, look.shift, look.turn - turnWhenMoved, controls, problem, undoBar)
+            }
         } else {
             Rotated(if (flat) look.turn else 0, inside) {
                 // Turned sideways it has another width.
