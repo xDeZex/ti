@@ -164,6 +164,35 @@ class SetupScreenTest {
     }
 
     @Test
+    fun `a faction comes back with its box, and one still allowed is never touched`() {
+        tap("Prophecy of Kings")
+        pick(1, "Argent Flight")
+        pick(2, "Federation of Sol")
+        tap("Prophecy of Kings")
+        described("Faction of player 1: none").assertExists()
+        tap("Prophecy of Kings")
+        described("Faction of player 1: The Argent Flight").assertExists()
+        described("Faction of player 2: The Federation of Sol").assertExists()
+    }
+
+    @Test
+    fun `a faction chosen while the box was away stays`() {
+        tap("3 players")
+        tap("Prophecy of Kings")
+        pick(1, "Argent Flight")
+        pick(3, "Empyrean")
+        tap("Prophecy of Kings")
+        pick(1, "Federation of Sol")
+        described("Move player 3 up").performClick()
+        tap("Prophecy of Kings")
+        start()
+        assertEquals(
+            listOf(FactionId("sol"), FactionId("empyrean"), null),
+            created.seats.map { it.faction },
+        )
+    }
+
+    @Test
     fun `a Keleres variant is chosen by the home it takes, and rules out that faction and the other variants`() {
         tap("Prophecy of Kings")
         described("Faction of player 1: none").performClick()

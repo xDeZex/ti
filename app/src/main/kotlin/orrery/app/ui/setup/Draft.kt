@@ -35,6 +35,8 @@ internal data class Draft(
     val speaker: SeatId = SeatId(0),
     /** "Pick from N": what was dealt to a seat that has not chosen yet. */
     val offers: Map<SeatId, List<FactionId>> = emptyMap(),
+    /** Factions given up to the rules, each back with its box unless its seat holds another by then. */
+    val shelved: Map<SeatId, FactionId> = emptyMap(),
 ) {
     /** The seats of the players at the table. */
     val table: List<Seat> get() = seats.take(count)
@@ -61,24 +63,41 @@ internal data class Draft(
                 rest.drop(colors.size),
             speaker = SeatId(0),
             offers = emptyMap(),
+            shelved = emptyMap(),
         )
     }
 
-    /** The player at the place [from] sits at [to] instead; the speaker and what was dealt go along. */
+    /** The player at the place [from] sits at [to] instead; the speaker, the factions and what was dealt go along. */
     fun moved(from: Int, to: Int): Draft {
         fun SeatId.moved() = afterMove(SeatId(from), to, count)
-        return withTable(table.movedTo(SeatId(from), to))
-            .copy(speaker = firstSpeaker.moved(), offers = offers.mapKeys { it.key.moved() })
+        return withTable(table.movedTo(SeatId(from), to)).copy(
+            speaker = firstSpeaker.moved(),
+            offers = offers.mapKeys { it.key.moved() },
+            shelved = shelved.mapKeys { if (it.key.index < count) it.key.moved() else it.key },
+        )
     }
 
-    /** Under other rules; a faction or galactic event they do not have is given up. */
+    /**
+     * Under other rules. A faction they do not allow is shelved until they do, a faction they allow is never
+     * touched, and a galactic event they do not have is given up.
+     */
     fun playing(config: RulesetConfig, catalog: Catalog): Draft {
         val ruleset = Ruleset(config, catalog)
         val events = ruleset.galacticEvents().map { it.id }.toSet()
+        // What the seats hold comes first; then what was shelved returns where it still fits.
+        val back = shelved.entries.sortedBy { it.key.index }
+            .fold(seats.playable(ruleset)) { held, (seat, faction) ->
+                val taken = held.mapNotNull { it.faction }.toSet()
+                val fits = ruleset.factions(taken).any { it.id == faction }
+                held.map { if (fits && it.id == seat && it.faction == null) it.copy(faction = faction) else it }
+            }
+        val given = seats.mapNotNull { seat -> seat.faction?.let { seat.id to it } }
+        val without = back.filter { it.faction == null }.map { it.id }.toSet()
         return copy(
             config = config.copy(galacticEvents = config.galacticEvents intersect events),
-            seats = seats.playable(ruleset),
+            seats = back,
             offers = emptyMap(),
+            shelved = (shelved + given).filterKeys { it in without },
         )
     }
 
@@ -90,10 +109,11 @@ internal data class Draft(
     }
 
     fun choose(seat: SeatId, faction: FactionId?, ruleset: Ruleset): Draft =
-        copy(seats = seats.withFaction(seat, faction, ruleset), offers = offers - seat)
+        copy(seats = seats.withFaction(seat, faction, ruleset), offers = offers - seat, shelved = shelved - seat)
 
     fun random(seat: SeatId, ruleset: Ruleset, random: Random): Draft =
-        dealt(table.randomFaction(seat, ruleset, random), ruleset).copy(offers = offers - seat)
+        dealt(table.randomFaction(seat, ruleset, random), ruleset)
+            .copy(offers = offers - seat, shelved = shelved - seat)
 
     /** A random faction for every player without one. */
     fun randomRest(ruleset: Ruleset, random: Random): Draft =
