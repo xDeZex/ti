@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -21,6 +23,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.Segments
 import orrery.app.ui.design.StageTitle
@@ -31,15 +35,39 @@ import orrery.combat.Salvo
 import orrery.combat.Side
 import orrery.combat.Squad
 
-/** The round or how it all ended, and what was rolled: the dice in their [lanes], or their result alone. */
+/**
+ * The round or how it all ended, the card just [played], and what was rolled: the dice in their [lanes], or their result
+ * alone.
+ */
 @Composable
-internal fun Arena(course: Course, moment: Moment, onFast: (Boolean) -> Unit, lanes: @Composable () -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (moment is Moment.Over) Outcome(course.now, moment.ending) else Head(course, moment, onFast)
-        if (course.showsDice(moment)) {
-            if (course.fast) HitCounts(course) else lanes()
-        }
+internal fun Arena(
+    course: Course,
+    moment: Moment,
+    played: Played?,
+    onFast: (Boolean) -> Unit,
+    lanes: @Composable () -> Unit,
+) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (moment is Moment.Over) Outcome(course.now, moment.ending) else Head(course, moment, onFast)
+    if (played != null) Told(played)
+    if (course.showsDice(moment)) {
+        if (course.fast) HitCounts(course) else lanes()
     }
+}
+
+/** What the last card did. It stays until the next act, for whoever looked away. */
+@Composable
+internal fun Told(played: Played) {
+    val style = MaterialTheme.typography.bodyLarge
+    val low = LocalLow.current
+    Text(
+        remember(played) { played.told() },
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        // Where the height is short it leaves the dice what it can.
+        autoSize = if (low) TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp) else null,
+        maxLines = if (low) 2 else Int.MAX_VALUE,
+        style = if (low) style.copy(lineHeight = 1.25.em) else style,
+    )
+}
 
 /** At the end only dice that ended it still count: those of a last round without a hit. */
 internal fun Course.showsDice(moment: Moment): Boolean =
@@ -47,7 +75,9 @@ internal fun Course.showsDice(moment: Moment): Boolean =
 
 @Composable
 internal fun HitCounts(course: Course) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-    Side.entries.forEach { side -> HitCount(side, course.now.salvos.lastOrNull { it.side == side }) }
+    Side.entries.forEach { side ->
+        HitCount(side, course.now.salvos.lastOrNull { it.side == side }, course.now.changesToHits(side))
+    }
 }
 
 @Composable
@@ -82,7 +112,7 @@ private fun Pace(fast: Boolean, onFast: (Boolean) -> Unit) = Box(Modifier.groupe
 }
 
 @Composable
-private fun RowScope.HitCount(side: Side, salvo: Salvo?) = Surface(
+private fun RowScope.HitCount(side: Side, salvo: Salvo?, changes: String?) = Surface(
     Modifier.weight(1f),
     shape = MaterialTheme.shapes.medium,
     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -90,7 +120,9 @@ private fun RowScope.HitCount(side: Side, salvo: Salvo?) = Surface(
     val round = salvo?.let { "${if (it.hits == 1) "hit" else "hits"} in round ${it.round}" } ?: "not rolled yet"
     Column(
         Modifier.padding(if (LocalLow.current) 8.dp else 12.dp).clearAndSetSemantics {
-            contentDescription = "${side.label}: ${listOfNotNull(salvo?.hits, round).joinToString(" ")}"
+            contentDescription =
+                "${side.label}: ${listOfNotNull(salvo?.hits, round).joinToString(" ")}" +
+                changes?.let { ", $it" }.orEmpty()
             liveRegion = LiveRegionMode.Polite
         },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -100,6 +132,7 @@ private fun RowScope.HitCount(side: Side, salvo: Salvo?) = Surface(
         val low = LocalLow.current
         Text("${salvo?.hits ?: "–"}", style = if (low) type.displaySmall else type.displayLarge)
         Text(round, style = MaterialTheme.typography.bodyMedium)
+        if (changes != null) Text(changes, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

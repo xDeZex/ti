@@ -31,6 +31,7 @@ import orrery.combat.Side
 internal fun SidewaysArena(
     course: Course,
     moment: Moment,
+    played: Played?,
     salvos: Map<Side, Salvo?>,
     tumbles: Map<Side, Tumble>,
     shaken: Side?,
@@ -43,11 +44,12 @@ internal fun SidewaysArena(
     } else {
         Head(course, moment, onFast)
     }
+    if (played != null) Told(played)
     if (course.showsDice(moment)) {
         if (course.fast) {
             HitCounts(course)
         } else {
-            val open = shaken
+            val open = shaken ?: played?.dice
                 // The dice that did it to them.
                 ?: (moment as? Moment.Hit)?.side?.enemy
                 ?: Side.entries.lastOrNull { salvos.getValue(it) != null }
@@ -56,8 +58,6 @@ internal fun SidewaysArena(
         }
     }
 }
-
-private val Side.enemy get() = Side.entries.first { it != this }
 
 /** The dice of the side that is [open], under a tab with its result; the other side has only the tab. */
 @Composable
@@ -83,7 +83,10 @@ private fun OpenDice(
                 } else {
                     hitsText(hitsSoFar(salvo, tumbles.getValue(side)))
                 },
-                from = salvo?.round.takeIf { it != round },
+                note = listOfNotNull(
+                    salvo?.round.takeIf { it != round }?.let { "round $it" },
+                    fight.changesToHits(side).takeIf { salvo != null && tumbles.getValue(side).settled },
+                ).joinToString(" · "),
                 open = side == open,
                 modifier = Modifier.weight(1f).background(
                     if (side == open) ground else Color.Transparent,
@@ -105,9 +108,9 @@ private fun OpenDice(
     }
 }
 
-/** [from] is the round the dice are from when that is over. */
+/** The [note] says which round the dice are from when that is over, and what was done to their hits. */
 @Composable
-private fun Tab(side: Side, result: String, from: Int?, open: Boolean, modifier: Modifier) = FlowRow(
+private fun Tab(side: Side, result: String, note: String, open: Boolean, modifier: Modifier) = FlowRow(
     modifier.semantics(mergeDescendants = true) {}.padding(horizontal = 12.dp, vertical = 4.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp),
     itemVerticalAlignment = Alignment.CenterVertically,
@@ -116,5 +119,5 @@ private fun Tab(side: Side, result: String, from: Int?, open: Boolean, modifier:
     val type = MaterialTheme.typography
     Text(side.label, color = if (open) colors.onSurface else colors.dim, style = type.bodyMedium)
     Text(result, style = type.titleMedium)
-    if (from != null) Text("round $from", color = colors.dim, style = type.bodySmall)
+    if (note.isNotEmpty()) Text(note, color = colors.dim, style = type.bodySmall)
 }

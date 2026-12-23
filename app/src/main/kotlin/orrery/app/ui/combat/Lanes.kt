@@ -32,6 +32,7 @@ private const val MANY = 12
  * last lie open, or those in the hand; the other side has a line. While hits are [taking] their toll, dice that would
  * hide the ships have one too.
  *
+ * @param asked the side whose dice are to lie open whatever else is on the table, since they are in play now
  * @param shaken the side whose dice are in the hand
  * @param round what the table calls the present; older dice say when they were thrown
  * @param highest what the dice of one side may take of the height; beyond it they scroll
@@ -41,6 +42,7 @@ internal fun Lanes(
     fight: Fight,
     salvos: Map<Side, Salvo?>,
     tumbles: Map<Side, Tumble>,
+    asked: Side?,
     shaken: Side?,
     round: Int,
     taking: Boolean,
@@ -49,8 +51,8 @@ internal fun Lanes(
     val open = when {
         LocalExpanded.current -> Side.entries
 
-        else -> listOf(shaken ?: Side.entries.lastOrNull { salvos.getValue(it) != null } ?: Side.Attacker)
-            .filterNot { taking && salvos.getValue(it)?.dice.orEmpty().size > MANY }
+        else -> listOf(shaken ?: asked ?: Side.entries.lastOrNull { salvos.getValue(it) != null } ?: Side.Attacker)
+            .filterNot { taking && salvos.getValue(it)?.dice.orEmpty().size > MANY && tumbles.getValue(it).settled }
     }
     BothSides(gap = 8.dp) { side, modifier ->
         val salvo = salvos.getValue(side)
@@ -63,13 +65,21 @@ internal fun Lanes(
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
                 val result = if (salvo == null) dice(waiting.size) else hitsText(salvo.hits).takeIf { tumble.settled }
-                Title(side, salvo?.round.takeIf { it != round }, result.takeIf { side !in open })
+                val changes = fight.changesToHits(side).takeIf { salvo != null && tumble.settled }
+                Title(
+                    side,
+                    listOfNotNull(
+                        salvo?.round.takeIf { it != round }?.let { "from round $it" },
+                        changes.takeIf { side !in open },
+                    ).joinToString(" · "),
+                    result.takeIf { side !in open },
+                )
                 if (side in open) {
                     val scroll = rememberScrollState()
                     // The hits stand below the dice.
                     LaunchedEffect(tumble.settled, salvo) { if (tumble.settled) scroll.scrollTo(scroll.maxValue) }
                     Box(Modifier.heightIn(max = highest).verticalScroll(scroll)) {
-                        DiceLane(waiting, salvo, tumble, shaken == side)
+                        DiceLane(waiting, salvo, tumble, shaken == side, changes = changes)
                     }
                 }
             }
@@ -78,12 +88,12 @@ internal fun Lanes(
 }
 
 @Composable
-private fun Title(side: Side, from: Int?, result: String?) =
+private fun Title(side: Side, note: String, result: String?) =
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         val type = MaterialTheme.typography
         Text(side.label, Modifier.weight(1f), style = type.titleMedium)
-        if (from != null) {
-            Text("from round $from", color = MaterialTheme.colorScheme.dim, style = type.bodyMedium)
+        if (note.isNotEmpty()) {
+            Text(note, color = MaterialTheme.colorScheme.dim, style = type.bodyMedium)
         }
         if (result != null) Text(result, style = type.titleLarge)
     }

@@ -32,7 +32,7 @@ import androidx.compose.ui.window.DialogProperties
  * Lies over the screen on a scrim; the cross, back and a tap beside it close it. A window of its own, because what
  * opens it sits inside a scrolling column, and it takes the insets itself so that the keyboard does not cover it.
  * It is turned like what opened it, to face the same player. The [act] stays in reach below what scrolls, under a line
- * and a chevron while there is more to scroll to.
+ * and a chevron while there is more to scroll to. A [long] sheet shows these without an act too.
  */
 @Composable
 fun Sheet(
@@ -40,6 +40,7 @@ fun Sheet(
     onClose: () -> Unit,
     glyph: (@Composable () -> Unit)? = null,
     act: (@Composable () -> Unit)? = null,
+    long: Boolean = act != null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
@@ -71,7 +72,7 @@ fun Sheet(
                             Arrangement.spacedBy(16.dp),
                             content = content,
                         )
-                        if (act != null) {
+                        if (long) {
                             // Its height is always there, so that nothing moves as the end is reached.
                             Box(Modifier.fillMaxWidth().height(12.dp), contentAlignment = Alignment.TopCenter) {
                                 if (scroll.canScrollForward) {
@@ -79,8 +80,8 @@ fun Sheet(
                                     Icon(OrreryIcons.ChevronDown, null, Modifier.size(16.dp))
                                 }
                             }
-                            act()
                         }
+                        act?.invoke()
                     }
                 }
             }

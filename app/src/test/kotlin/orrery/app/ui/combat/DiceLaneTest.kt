@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -49,6 +50,8 @@ internal class LaneOnTable(first: Salvo?) {
     var waiting by mutableStateOf(first?.unrolled().orEmpty())
     var shaken by mutableStateOf(false)
     var shown by mutableStateOf(true)
+    var again by mutableStateOf(emptySet<Int>())
+    var plays by mutableStateOf(0)
     lateinit var tumble: Tumble
         private set
     var ticks = 0
@@ -64,7 +67,7 @@ internal class LaneOnTable(first: Salvo?) {
         CompositionLocalProvider(LocalHapticFeedback provides haptics) {
             StillTheme {
                 if (shown) {
-                    tumble = rememberTumble(salvo, animated)
+                    tumble = rememberTumble(salvo, animated, again, plays)
                     DiceLane(waiting, salvo, tumble, shaken)
                 }
             }
@@ -174,6 +177,43 @@ class DiceLaneTest {
         compose.showing { lane.salvo = null }
         compose.showing { lane.salvo = Rolled }
         assertEquals("Rolling", compose.said())
+    }
+
+    @Test
+    fun `of a salvo that changed only the dice rolled again tumble, and the others count at once`() {
+        throwDice()
+        compose.mainClock.advanceTimeBy(whole + 100)
+        val ticks = lane.ticks
+        compose.showing {
+            lane.again = setOf(1)
+            lane.plays = 1
+            lane.salvo =
+                Rolled.copy(
+                    dice = Rolled.dice.mapIndexed { at, die ->
+                        if (at ==
+                            1
+                        ) {
+                            die.copy(face = 9, rerolled = 3)
+                        } else {
+                            die
+                        }
+                    },
+                )
+        }
+        assertEquals("Rolling", compose.said())
+        compose.onNodeWithText("2 hits", useUnmergedTree = true).assertExists()
+        compose.mainClock.advanceTimeBy(1_300)
+        assertEquals("Cruiser: 7, 9 rerolled from 3. Fighter: 10. 3 hits", compose.said())
+        assertEquals(1, lane.ticks - ticks)
+    }
+
+    @Test
+    fun `dice that change without being rolled lie still`() {
+        throwDice()
+        compose.mainClock.advanceTimeBy(whole + 100)
+        compose.showing { lane.salvo = Rolled.copy(dice = Rolled.dice.map { it.copy(needs = it.needs - 1) }) }
+        assertTrue(lane.tumble.settled)
+        assertEquals(SAID, compose.said())
     }
 
     @Test

@@ -78,6 +78,7 @@ class SidewaysTest {
     private fun takeHits() {
         val side = Side.entries.first { shows("${it.label}: ") }
         button("Take ").assertWhole()
+        button("Play a card").assertInReach()
         val first = compose.onAllNodes(ofSide(side)).onFirst().fetchSemanticsNode()
         // What a finger needs of it. Its lower edge may lie under the dock where large text meets a small phone.
         val seen = with(first.layoutInfo.density) { first.boundsInRoot.height.toDp() }
@@ -88,6 +89,7 @@ class SidewaysTest {
 
     private fun fightItOut() {
         button("Attacker rolls").assertInReach()
+        button("Play a card").assertInReach()
         Side.entries.forEach { result(it).assertWhole() }
         lane("To roll").assertIsDisplayed()
 
@@ -95,6 +97,7 @@ class SidewaysTest {
         button("Attacker rolls").performClick()
         compose.mainClock.advanceTimeBy(500)
         button("Show all").assertInReach()
+        button("Play a card").assertInReach()
         Side.entries.forEach { result(it).assertWhole() }
         lane("Rolling").assertIsDisplayed()
         compose.mainClock.autoAdvance = true
@@ -110,6 +113,7 @@ class SidewaysTest {
             if (shows("Fight round")) button("Fight round").assertInReach().performClick() else takeHits()
         }
         button("Done").assertInReach()
+        button("Play a card").assertInReach()
         button("Fight again").assertInReach()
     }
 

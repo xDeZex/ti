@@ -48,6 +48,7 @@ The brass button on every screen:
 | Battle, dice tumbling | none | "Attacker rolls" |
 | Battle, hits to take | Take N hits, disabled until each is placed | "Attacker: 2 hits to place" |
 | Battle, over | Done | |
+| Battle, "Play a card" sheet | Roll N dice again, once dice are chosen; none otherwise, each row plays at once | |
 | Vote result, clear | Record <outcome> | |
 | Vote result, tie | none | "Tie: Anna, the speaker, decides" |
 | Agendas done | Start round N | |
@@ -76,6 +77,7 @@ Decide by what the thing **is**, top to bottom; the first that fits wins.
 | Rare or destructive act on one item | The item's own menu ("More: <item>") | `RowMenu` |
 | Rare act on the whole screen | Last group on the screen, as a row | `ListRow` |
 | A small act that belongs to a heading (Add, Edit, Done) | Text at the heading's right end | `TextAction` |
+| A small act that can come at any moment (Play a card) | Text at the end of the hint's line, in the same place in every moment | `ActionPane(aside)` |
 
 - **R7.** At most two buttons (brass and tonal) in a dock row, and at most two dock rows. Strategy cards to play are `ChoiceTile`s in the upper row.
 - **R8.** Three or more like items are rows or tiles in one group, never buttons.
@@ -115,7 +117,7 @@ Tests are in `app/src/test`, pictures in `app/src/test/screens`. `ScreenRulesTes
 | Rule | Test | Picture |
 |---|---|---|
 | R1 | `ScreenRulesTest` | |
-| R2 | `AgendaScreenTest`: no brass while nothing is found; a tie waits for the speaker, with nothing in the dock. `FightScreenTest`: while the dice tumble there is no brass; nothing is chosen for the owner. `NowScreenTest`: with the speaker named, everyone's done is the next thing | `secondaries-tablet`, `agenda-elect-phone` |
+| R2 | `AgendaScreenTest`: no brass while nothing is found; a tie waits for the speaker, with nothing in the dock. `FightScreenTest`: while the dice tumble there is no brass; nothing is chosen for the owner. `CardTest`: a ship destroyed by a card leaves the rest of the hits to its owner. `NowScreenTest`: with the speaker named, everyone's done is the next thing | `secondaries-tablet`, `agenda-elect-phone` |
 | R3 | `NowScreenTest`: the action phase can start with picks to come, at the end of the screen | `advice-phone` |
 | R4 | `ScreenRulesTest` (brass does not scroll, but on Home) | `now-phone`, `now-tablet`, `table-flat-6-tablet`, `home-tablet` |
 | R5 | `StatusPanelTest`: finishing leads to the next round; finishing leads to the agenda once the custodians are gone | |
@@ -227,5 +229,8 @@ What a picture does not tell:
 - **Battle on a phone on its side:** the dice stand to the left, the ships and the dock to the right, so that the dice or their result, the ships to choose from and the button are there at once; only the ships scroll. The dice are as large as the height allows, and only counted by kind where they are too many to draw. While hits are placed the dice that made them lie open, and only ships that still stand are listed. The dock has no width for its hint, which stands above the ships it is about.
 - **Battle, the suspense:** while dice tumble nothing gives the outcome away: no hit count, no next round, no ending, no brass. "Show all" stands where the brass was.
 - **Battle, a step back** gives the same dice again, so it corrects a slip and never buys a better roll. "Start over" and "Fight again" can be stepped back from as well (R13).
+- **Battle, "Play a card"** is one quiet act that looks the same in every moment. The app never asks for a card, nor hints that one could be played: that would tell the table what somebody holds. The sheet says what can be done to dice, hits and ships, not which card does it. Direct Hit stands first and only when a ship has just sustained, so it takes two taps; then rolls, hits and dice to roll again.
+- **Battle, a card that reaches back:** a card can change a round that had closed. The line under the round then says so in plain words: "Back to round 1. Defender chooses anew which ships take 3 hits." It stays until the next act. Dice that already lay there lie still; only those rolled again tumble, and until they lie nothing is said of what they led to.
+- **Battle, a card against the rules:** the sheet says why in one short line, with "Anyway" beside it (R3). It never blocks: the table may know a card the app does not.
 - **Battle, one at a time:** it belongs to the game it was opened in, or to none from home, and only there does "Continue the battle" show. Starting another, there or elsewhere, takes its place. Each game has its own sides on Combat, and so has home.
 - **Timeline:** an act is one row and opens in place for "Rewind to here", so that more acts fit on the screen. The rewind says how many acts it takes back.

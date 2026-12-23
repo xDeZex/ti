@@ -31,10 +31,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.ActsInBar
 import orrery.app.ui.design.DockScope
+import orrery.app.ui.design.HintLine
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.MenuAct
@@ -44,9 +46,11 @@ import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Segments
+import orrery.app.ui.design.TextAction
 import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
 import orrery.app.ui.design.dim
+import orrery.app.ui.design.grouped
 import orrery.app.ui.design.rememberHandover
 import orrery.app.ui.design.sideMargin
 import orrery.catalog.Catalog
@@ -54,9 +58,13 @@ import orrery.combat.Fight
 import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Losses
+import orrery.combat.Play
 import orrery.combat.Side
+import orrery.combat.advice
+import orrery.combat.canPlay
 import orrery.combat.combatFactions
 import orrery.combat.notPlayed
+import orrery.combat.room
 import orrery.game.log.GameState
 
 /**
@@ -94,7 +102,7 @@ fun FightScreen(
 }
 
 /** What the dice of a side must leave of the height, for what stands above them and for the dock. */
-private val Reserved = 310.dp
+private val Reserved = 340.dp
 
 /** From this width on a low window has the dice beside the ships. */
 private val BesideWidth = 480.dp
@@ -119,14 +127,31 @@ private fun Battle(
     var takenUp by remember(fight) { mutableStateOf(false) }
     LaunchedEffect(held, fight) { if (held && fight.canAnnounce) takenUp = true }
     val salvos = Side.entries.associateWith { side -> course.salvo(side).takeIf { !takenUp } }
-    val tumbles = salvos.mapValues { (_, salvo) -> rememberTumble(salvo, animated = !course.fast && course.forward) }
+    val played = remember(course) { course.played() }
+    val tumbles = salvos.mapValues { (side, salvo) ->
+        val again = (played?.play as? Play.Reroll)?.takeIf { it.on == side }?.dice.orEmpty()
+        rememberTumble(salvo, animated = !course.fast && course.forward, again, fight.plays.size)
+    }
     val moment = course.moment(rolling = Side.entries.firstOrNull { !tumbles.getValue(it).settled })
     val shaken = (moment as? Moment.Ready)?.side.takeIf { held }
     var losing by remember(fight) { mutableStateOf(fight.toLose()) }
+    // It closes by itself when the battle goes on under it.
+    var playing by remember(fight) { mutableStateOf(false) }
     // The next button stands where this one was: a double tap must not press both.
     val busy = rememberHandover(course).moving
     val onFast = { fast: Boolean -> onCourse(course.copy(fast = fast)) }
     val hint = hint(course, moment, losing)
+    val card: (@Composable () -> Unit)? = if (!fight.canPlay) {
+        null
+    } else {
+        {
+            TextAction("Play a card", {
+                // Nobody plays on dice that have not been seen.
+                tumbles.values.forEach { it.finish() }
+                playing = true
+            })
+        }
+    }
 
     val dock: @Composable DockScope.() -> Unit = {
         when (moment) {
@@ -150,28 +175,31 @@ private fun Battle(
 
             // Nothing to choose where the hits take all there is.
             is Moment.Hit -> Acts(
-                if (moment.hits == fight.squads(moment.side).sumOf { it.room }) {
+                if (moment.hits == fight.room(moment.side)) {
                     null
                 } else {
                     { SecondaryButton("Suggest", { losing = Losing(fight.suggestion(), left = 0) }) }
                 },
             ) {
-                PrimaryButton(
-                    "Take ${hitsText(moment.hits)}",
-                    {
-                        onCourse(
-                            course.act(FightCommand.Take(fight.round, moment.side, losing.losses, fight.plays.size)),
-                        )
-                    },
-                    enabled = fight.accepts(losing.losses),
-                )
+                val take = FightCommand.Take(fight.round, moment.side, losing.losses, fight.plays.size)
+                if (losing.isAgainstTheRules(fight)) {
+                    SecondaryButton("Take ${hitsText(moment.hits)} anyway", { onCourse(course.act(take)) })
+                } else {
+                    PrimaryButton(
+                        "Take ${hitsText(moment.hits)}",
+                        { onCourse(course.act(take)) },
+                        enabled = fight.accepts(losing.losses),
+                    )
+                }
             }
 
             is Moment.Over -> Acts({ SecondaryButton("Fight again", onAgain) }) { PrimaryButton("Done", onDone) }
         }
     }
     val ships = @Composable {
-        BothFleets(catalog, course, moment, onCourse, losing, { losing = it }, game, sideways)
+        // Ships that come back or go would give away what the dice will show.
+        val shown = played?.before?.takeIf { moment is Moment.Rolling } ?: fight
+        BothFleets(catalog, shown, course, moment, onCourse, losing, { losing = it }, game, sideways)
     }
     // The battle changes nothing in the game, so it can be fought beside one that is only looked at: the dock leads.
     if (sideways) {
@@ -179,6 +207,7 @@ private fun Battle(
             SidewaysArena(
                 course,
                 moment,
+                played.takeIf { moment !is Moment.Rolling },
                 salvos,
                 tumbles,
                 shaken,
@@ -188,12 +217,14 @@ private fun Battle(
                 ).fillMaxHeight().padding(start = sideMargin(), top = 8.dp, end = 8.dp, bottom = 8.dp),
             )
             Box(Modifier.weight(1f)) {
-                ActionPane(
-                    dock = dock,
-                    busy = busy,
-                    head = if (hint == null) null else ({ Awaited(hint, (moment as? Moment.Hit)?.side, fight, game) }),
-                    leads = true,
-                ) { ships() }
+                Column {
+                    if (card != null) {
+                        HintLine(card, Modifier.grouped().padding(start = sideMargin(), end = 4.dp)) {
+                            if (hint != null) Awaited(hint, (moment as? Moment.Hit)?.side, fight, game)
+                        }
+                    }
+                    ActionPane(dock = dock, busy = busy, leads = true, edge = 0.dp) { ships() }
+                }
             }
         }
     } else {
@@ -202,11 +233,12 @@ private fun Battle(
             hint = hint,
             busy = busy,
             head = {
-                Arena(course, moment, onFast) {
+                Arena(course, moment, played.takeIf { moment !is Moment.Rolling }, onFast) {
                     Lanes(
                         fight = fight,
                         salvos = salvos,
                         tumbles = tumbles,
+                        asked = played?.dice,
                         shaken = shaken,
                         round = course.round(moment),
                         taking = moment is Moment.Hit,
@@ -215,9 +247,13 @@ private fun Battle(
                 }
             },
             leads = true,
+            aside = card,
         ) { ships() }
     }
+    if (playing) CardSheet(fight, { onCourse(course.act(it)) }, { playing = false })
 }
+
+private fun Losing.isAgainstTheRules(fight: Fight) = fight.accepts(losses) && fight.advice(losses).isNotEmpty()
 
 /** What the dock waits for. */
 private fun hint(course: Course, moment: Moment, losing: Losing): String? = when (moment) {
@@ -226,12 +262,19 @@ private fun hint(course: Course, moment: Moment, losing: Losing): String? = when
     is Moment.Rolling -> "${moment.side.label} rolls"
 
     is Moment.Hit -> "${moment.side.label}: " + when {
+        losing.isAgainstTheRules(course.now) -> course.now.advice(losing.losses).joinToString(" ") { it.text }
+
         losing.left == 0 -> "all hits placed"
 
         // Ships that could have sustained were given up.
         course.now.accepts(losing.losses) -> "every ship lost, ${hitsText(losing.left)} left over"
 
-        else -> "${hitsText(losing.left)} to place"
+        else -> "${hitsText(losing.left)} to place" +
+            when (val ships = (course.now.step as? FightStep.TakeHits)?.nonFighter) {
+                null, 0 -> ""
+                moment.hits -> ", on other ships than fighters"
+                else -> ", $ships of ${moment.hits} on other ships than fighters"
+            }
     }
 
     is Moment.Over -> null
@@ -248,10 +291,10 @@ private fun Awaited(hint: String, side: Side?, fight: Fight, game: GameState?) =
         Text(
             hint,
             if (side == null) Modifier else Modifier.semantics { heading() },
-            // On one line even in large text: the ships need the height.
+            // No higher than what stands beside it, even in large text: the ships need the height.
             autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize),
-            maxLines = 1,
-            style = style,
+            maxLines = 2,
+            style = style.copy(lineHeight = 1.2.em),
         )
     }
 
@@ -259,6 +302,7 @@ private fun Awaited(hint: String, side: Side?, fight: Fight, game: GameState?) =
 @Composable
 private fun BothFleets(
     catalog: Catalog,
+    fight: Fight,
     course: Course,
     moment: Moment,
     onCourse: (Course) -> Unit,
@@ -267,7 +311,6 @@ private fun BothFleets(
     game: GameState?,
     sideways: Boolean,
 ) {
-    val fight = course.now
     val names = remember(catalog) { catalog.combatFactions() }
     val first = (moment as? Moment.Hit)?.side
     BothSides(gap = 24.dp, first) { side, modifier ->
@@ -307,7 +350,7 @@ private fun BothFleets(
 /** Who is lost is for the owner to say, so nothing is chosen for them, unless the hits take all there is. */
 private fun Fight.toLose(): Losing {
     val due = step as? FightStep.TakeHits ?: return Losing(Losses(), left = 0)
-    val all = due.hits == squads(due.side).sumOf { it.room }
+    val all = due.hits == room(due.side)
     return if (all) Losing(suggestion(), left = 0) else Losing(Losses(), due.hits)
 }
 

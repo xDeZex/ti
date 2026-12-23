@@ -30,6 +30,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -61,7 +62,8 @@ interface DockScope {
  * for; it is shown also without a dock. While [busy], as during a handover, the dock takes no taps, so that a double
  * tap cannot act for the next player. [head] stays above what scrolls: whose turn it is must not leave the screen.
  * Content that fits itself to the height it gets, such as a drawing, does not scroll ([scrolls]). A game that is only
- * looked at has neither dock nor hint, unless the dock only [leads] to another screen.
+ * looked at has neither dock nor hint, unless the dock only [leads] to another screen. [aside] is a small act that can be
+ * done at any time, at the end of the hint's line. [edge] is the space above and below what scrolls.
  */
 @Composable
 fun ActionPane(
@@ -71,9 +73,10 @@ fun ActionPane(
     head: (@Composable () -> Unit)? = null,
     scrolls: Boolean = true,
     leads: Boolean = false,
+    aside: (@Composable () -> Unit)? = null,
+    edge: Dp = if (LocalLow.current) 8.dp else 16.dp,
     content: @Composable ColumnScope.(expanded: Boolean) -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
-    val edge = if (LocalLow.current) 8.dp else 16.dp
     if (head != null) {
         Box(Modifier.padding(start = sideMargin(), end = sideMargin(), top = edge, bottom = 4.dp)) { head() }
     }
@@ -89,33 +92,63 @@ fun ActionPane(
             .padding(horizontal = sideMargin(), vertical = edge),
         Arrangement.spacedBy(24.dp),
     ) { content(expanded) }
-    if ((dock != null || hint != null) && (leads || !LocalReadOnly.current)) {
-        Dock(dock, hint, busy, continues = { scrolls && scroll.maxValue - scroll.value > below })
+    if ((dock != null || hint != null || aside != null) && (leads || !LocalReadOnly.current)) {
+        Dock(dock, hint, aside, busy, continues = { scrolls && scroll.maxValue - scroll.value > below })
     }
 }
 
 @Composable
-private fun Dock(dock: (@Composable DockScope.() -> Unit)?, hint: String?, busy: Boolean, continues: () -> Boolean) {
+private fun Dock(
+    dock: (@Composable DockScope.() -> Unit)?,
+    hint: String?,
+    aside: (@Composable () -> Unit)?,
+    busy: Boolean,
+    continues: () -> Boolean,
+) {
     val around = Modifier
         .fillMaxWidth()
         .grouped()
         .deaf(busy)
         .background(MaterialTheme.colorScheme.surfaceContainerLow)
         .continuing(continues)
-        .padding(start = sideMargin(), end = sideMargin(), top = 12.dp, bottom = 8.dp)
+        .padding(
+            start = sideMargin(),
+            end = sideMargin(),
+            top = if (aside == null ||
+                LocalLow.current
+            ) {
+                12.dp
+            } else {
+                4.dp
+            },
+            bottom = 8.dp,
+        )
     val gap = Arrangement.spacedBy(8.dp)
     if (LocalLow.current) {
         Row(around, gap, Alignment.CenterVertically) {
             if (hint != null) Text(hint, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            aside?.invoke()
             if (dock != null) LowDock(this).dock()
         }
     } else {
         Column(around, gap) {
-            if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium)
+            if (aside != null) {
+                HintLine(aside) { if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium) }
+            } else if (hint != null) {
+                Text(hint, style = MaterialTheme.typography.bodyMedium)
+            }
             if (dock != null) HighDock.dock()
         }
     }
 }
+
+/** The [hint], and at its end the act [aside], which stands in the same place without one. */
+@Composable
+internal fun HintLine(aside: @Composable () -> Unit, modifier: Modifier = Modifier, hint: @Composable () -> Unit) =
+    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { hint() }
+        aside()
+    }
 
 private object HighDock : DockScope {
     @Composable

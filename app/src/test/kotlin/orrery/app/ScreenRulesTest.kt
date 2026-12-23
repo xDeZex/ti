@@ -402,6 +402,20 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
             press("Fight round 1")
             if (onAllNodesWithText("Suggest").fetchSemanticsNodes().isNotEmpty()) press("Suggest")
         },
+        at("a card to play before the roll") { press("Play a card") },
+        at("a card to play on dice") {
+            press("Attacker rolls 2 dice")
+            press("Play a card")
+        },
+        at("dice to roll again") {
+            press("Attacker rolls 2 dice")
+            press("Play a card")
+            onNodeWithContentDescription("Attacker Fighter die 1", substring = true).tapped()
+        },
+        at("a card played") {
+            press("Play a card")
+            pressDescribed("On the attacker's rolls: +1")
+        },
         at("fast") { press("Fast") },
         at("fast, a round fought") {
             press("Fast")

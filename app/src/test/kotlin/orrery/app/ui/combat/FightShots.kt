@@ -5,8 +5,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +35,7 @@ import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Side
+import orrery.combat.directHitOn
 import orrery.combat.fight
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
@@ -145,6 +149,95 @@ class FightShots {
         compose.tapAsShown("Fight round 1")
         compose.shoot(name)
     }
+
+    /** Both sides have sustained, and the round has closed: the most there ever is to play on. */
+    private fun sustained() {
+        val hard = fleets.copy(
+            attacker = fleets.attacker.copy(bonus = 2),
+            defender = fleets.defender.copy(counts = fleets.defender.counts + (UnitType.Dreadnought to 2), bonus = 2),
+        )
+        course = (0L..5_000L).firstNotNullOf { seed ->
+            var course = Course(checkNotNull(hard.fight(CATALOG, seed))).rollRound()
+            while (course.now.step is FightStep.TakeHits) {
+                course =
+                    course.act(course.now.taking(course.now.suggestion()))
+            }
+            course.takeIf {
+                it.now.step is FightStep.Roll && it.now.directHitOn(Side.Defender).size == 2 &&
+                    it.now.defender.all { squad -> squad.lost <= 2 }
+            }
+        }
+    }
+
+    private fun sheet(name: String) {
+        sustained()
+        show()
+        compose.tapAsShown("Play a card")
+        compose.shoot(name, compose.onNode(isDialog()))
+    }
+
+    private fun choosingDice(name: String) {
+        sustained()
+        show()
+        compose.tapAsShown("Play a card")
+        listOf("Attacker Fighter die 1", "Attacker Fighter die 2").forEach {
+            compose.onNodeWithContentDescription(it, substring = true).performScrollTo().performClick()
+        }
+        compose.shoot(name, compose.onNode(isDialog()))
+    }
+
+    /** The round is open again, for the rest of the defender's hits. */
+    private fun directHit(name: String) {
+        sustained()
+        show()
+        compose.tapAsShown("Play a card")
+        compose.tapAsShown("Defender: Dreadnought I 1")
+        compose.shoot(name)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun sheetOnPhone() = sheet("fight-card-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun sheetOnPhoneLargeText() = sheet("fight-card-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun sheetOnPhoneSideways() = sheet("fight-card-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun sheetOnTablet() = sheet("fight-card-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun sheetBeforeTheRollOnPhone() {
+        show()
+        compose.tapAsShown("Play a card")
+        compose.shoot("fight-card-ready-phone", compose.onNode(isDialog()))
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun choosingDiceOnPhone() = choosingDice("fight-card-dice-phone")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun choosingDiceOnPhoneSideways() = choosingDice("fight-card-dice-phone-sideways")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun directHitOnPhone() = directHit("fight-played-phone")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun directHitOnPhoneSideways() = directHit("fight-played-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun directHitOnTablet() = directHit("fight-played-tablet")
 
     @Test
     @Config(qualifiers = PHONE)

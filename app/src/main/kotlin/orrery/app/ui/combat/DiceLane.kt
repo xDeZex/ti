@@ -46,13 +46,17 @@ import orrery.catalog.label
 import orrery.combat.RolledDie
 import orrery.combat.Salvo
 
-/** How far the dice of a salvo have come. */
-internal class Tumble(private val salvo: Salvo? = null, still: Boolean = true) {
+/** How far the dice of a salvo have come. Only those [tossed], by their place in it, move; the others lie. */
+internal class Tumble(
+    private val salvo: Salvo? = null,
+    still: Boolean = true,
+    val tossed: Set<Int> = salvo?.dice?.indices?.toSet().orEmpty(),
+) {
     /** False while dice still roll; true when nothing was rolled yet. */
     var settled: Boolean by mutableStateOf(still)
         private set
 
-    private val roll = DieRoll(salvo?.dice?.size ?: 0)
+    private val roll = DieRoll(tossed.size)
     private val progress = Animatable(0f)
 
     /** Lets every die lie at once. */
@@ -80,14 +84,26 @@ internal class Tumble(private val salvo: Salvo? = null, still: Boolean = true) {
 
 /**
  * Follows [salvo]: a new one tumbles and settles die by die. One that was there at the first composition lies still, and
- * so does every one when [animated] is false.
+ * so does every one when [animated] is false. Where a salvo only changes, the dice [again] are thrown anew, and those that
+ * joined it.
+ *
+ * @param plays how many plays there have been: the same dice can show the same faces twice
  */
 @Composable
-internal fun rememberTumble(salvo: Salvo?, animated: Boolean): Tumble {
+internal fun rememberTumble(salvo: Salvo?, animated: Boolean, again: Set<Int> = emptySet(), plays: Int = 0): Tumble {
     val opened = remember { Opened() }
+    val last = remember { LastSalvo() }
     // One for each salvo, so that a new one rolls from the very composition that brings it and never shows its end.
-    val tumble = remember(salvo) { Tumble(salvo, still = salvo == null || !animated || !opened.yet) }
-    SideEffect { opened.yet = true }
+    val tumble = remember(salvo, plays.takeIf { again.isNotEmpty() }) {
+        val dice = salvo?.dice.orEmpty().indices.toSet()
+        val tossed = last.salvo?.takeIf { it.isSameThrow(salvo) }
+            ?.let { before -> dice.filter { it in again || it !in before.dice.indices }.toSet() } ?: dice
+        Tumble(salvo, still = tossed.isEmpty() || !animated || !opened.yet, tossed)
+    }
+    SideEffect {
+        opened.yet = true
+        last.salvo = salvo
+    }
     val tick = rememberTick()
     LaunchedEffect(tumble, tumble.settled, animated) {
         if (!animated) tumble.finish()
@@ -98,10 +114,16 @@ internal fun rememberTumble(salvo: Salvo?, animated: Boolean): Tumble {
 
 private class Opened(var yet: Boolean = false)
 
+private class LastSalvo(var salvo: Salvo? = null)
+
+private fun Salvo.isSameThrow(other: Salvo?) =
+    other != null && round == other.round && side == other.side && roll == other.roll
+
 /**
  * One side's dice. Before the roll [waiting] lie there face down, one per die with what it needs, and tremble while
  * [shaken]. Then [salvo], as far as [tumble] has come.
  *
+ * @param changes what was done to the hits since they were rolled
  * @param fitted whether the dice are made small enough for the height there is, or are only counted where they are too many
  *   for it. How many they are in all and what they hit is then for others to say.
  */
@@ -113,12 +135,13 @@ internal fun DiceLane(
     shaken: Boolean,
     modifier: Modifier = Modifier,
     fitted: Boolean = false,
+    changes: String? = null,
 ) {
     val groups = remember(waiting, salvo) {
         if (salvo == null) {
-            grouped(waiting.map { (card, needs) -> Die(card, needs, rolled = null) })
+            grouped(waiting.mapIndexed { place, (card, needs) -> Die(place, card, needs, rolled = null) })
         } else {
-            grouped(salvo.dice.map { Die(it.card, it.needs, it) })
+            grouped(salvo)
         }
     }
     val count = groups.sumOf { it.dice.size }
@@ -126,7 +149,7 @@ internal fun DiceLane(
     val lies = salvo != null && tumble.lies(salvo)
     val said = when {
         salvo == null -> "To roll: " + groups.joinToString { "${it.dice.size} ${it.label}" }
-        lies -> groups.said(salvo.hits)
+        lies -> listOfNotNull(groups.said(salvo.hits), changes).joinToString()
         else -> "Rolling"
     }
     Column(
@@ -149,7 +172,13 @@ internal fun DiceLane(
             )
         } else {
             val hits = hitsSoFar(salvo, tumble)
-            Text(if (lies) hits(hits) else counted(hits), style = MaterialTheme.typography.headlineLarge)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(if (lies) hits(hits) else counted(hits), style = MaterialTheme.typography.headlineLarge)
+                if (lies && changes != null) Text(changes, style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }
@@ -168,7 +197,7 @@ private fun Dice(groups: List<DieGroup>, size: Dp, salvo: Salvo?, tumble: Tumble
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    group.dice.forEachIndexed { place, die -> Spacer(look(group.first + place, die)) }
+                    group.dice.forEach { die -> Spacer(look(die)) }
                 }
             }
         }
@@ -192,14 +221,14 @@ private fun FittedDice(groups: List<DieGroup>, salvo: Salvo?, tumble: Tumble, sh
 /** What waits of each kind, or how many of it have hit so far, in letters as large as the height allows. */
 @Composable
 private fun CountedDice(groups: List<DieGroup>, salvo: Salvo?, tumble: Tumble) {
-    val roll = remember(groups) { DieRoll(groups.sumOf { it.dice.size }) }
-    val landed by remember(groups, salvo, tumble) {
-        derivedStateOf { if (salvo == null) 0 else roll.landed(tumble.time(salvo)) }
+    val landing = remember(groups, tumble) { Landing(groups, tumble) }
+    val hit by remember(landing, salvo) {
+        derivedStateOf { if (salvo == null) emptyList() else landing.hits(tumble.time(salvo)) }
     }
     val style = MaterialTheme.typography.bodyMedium
     Text(
         groups.joinToString(" · ") { group ->
-            val hits = group.dice.take((landed - group.first).coerceAtLeast(0)).count { it.rolled?.hits == true }
+            val hits = group.dice.count { it in hit }
             val count = group.dice.size
             "${group.label}: " + if (salvo == null) dice(count) else "$hits of $count hit"
         },
@@ -228,7 +257,7 @@ private fun DenseDice(groups: List<DieGroup>, size: Dp, salvo: Salvo?, tumble: T
                 ) {
                     // Never alone at the end of a line.
                     if (place == 0) GroupLabel(group)
-                    Spacer(look(group.first + place, die))
+                    Spacer(look(die))
                 }
             }
         }
@@ -238,10 +267,10 @@ private fun DenseDice(groups: List<DieGroup>, size: Dp, salvo: Salvo?, tumble: T
 private val FittedSizes = listOf(56.dp, 50.dp, 44.dp, 38.dp, 32.dp, 28.dp, 24.dp, 20.dp)
 
 @Composable
-private fun GroupLabel(group: DieGroup) =
+internal fun GroupLabel(group: DieGroup) =
     Text(group.label, color = MaterialTheme.colorScheme.dim, style = MaterialTheme.typography.labelMedium)
 
-/** How to draw a die of this [size], by its place in the lane. */
+/** How to draw a die of this [size]. */
 @Composable
 private fun rememberLook(
     groups: List<DieGroup>,
@@ -249,18 +278,18 @@ private fun rememberLook(
     salvo: Salvo?,
     tumble: Tumble,
     shaken: Boolean,
-): (Int, Die) -> Modifier {
+): (Die) -> Modifier {
     val colors = MaterialTheme.colorScheme
     val numerals = rememberDieNumerals(size)
     val phase = if (shaken && salvo == null) rememberTremble() else null
-    val roll = remember(groups) { DieRoll(groups.sumOf { it.dice.size }) }
-    return { index, die ->
+    val landing = remember(groups, tumble) { Landing(groups, tumble) }
+    return { die ->
         val rolled = die.rolled
         if (salvo == null || rolled == null) {
-            Modifier.size(size).die(numerals, colors) { phase?.let { tremble(index, it.value) } ?: Blank }
+            Modifier.size(size).die(numerals, colors) { phase?.let { tremble(landing.order(die), it.value) } ?: Blank }
         } else {
             Modifier.size(size).die(numerals, colors, rolled.hits, rolled.rerolled) {
-                roll.pose(index, rolled.face, tumble.time(salvo))
+                landing.pose(die, rolled.face, tumble.time(salvo))
             }
         }
     }
@@ -276,17 +305,34 @@ private fun rememberTremble(): State<Float> =
 @Composable
 internal fun hitsSoFar(salvo: Salvo, tumble: Tumble): Int {
     val hits by remember(salvo, tumble) {
-        val order = grouped(salvo.dice.map { Die(it.card, it.needs, it) }).flatMap { it.dice }.mapNotNull { it.rolled }
-        val roll = DieRoll(order.size)
-        derivedStateOf { order.take(roll.landed(tumble.time(salvo))).count { it.hits } }
+        val landing = Landing(grouped(salvo), tumble)
+        derivedStateOf { landing.hits(tumble.time(salvo)).size }
     }
     return hits
 }
 
-private class Die(val card: UnitProfile, val needs: Int, val rolled: RolledDie?)
+/** When each of the dice in [groups] comes down: those of [tumble] one after the other, as they stand in the lane. */
+private class Landing(groups: List<DieGroup>, tumble: Tumble) {
+    private val all = groups.flatMap { it.dice }
+    private val places = all.withIndex().associate { (index, die) -> die.place to index }
+    private val turns = all.map { it.place }.filter { it in tumble.tossed }.withIndex().associate { (n, at) -> at to n }
+    private val roll = DieRoll(turns.size)
 
-/** The dice of one kind of ship that need the same; [first] is the place of its first one in the lane. */
-private class DieGroup(val name: String, val needs: Int, val first: Int, val dice: List<Die>) {
+    fun order(die: Die): Int = turns[die.place] ?: places.getValue(die.place)
+
+    fun hits(time: Float): List<Die> = all.filter { it.rolled?.hits == true && lies(it, time) }
+
+    fun pose(die: Die, face: Int, time: Float): DiePose =
+        if (die.place in turns) roll.pose(order(die), face, time) else DiePose(face, landed = true)
+
+    private fun lies(die: Die, time: Float) = turns[die.place]?.let { roll.lands(it) <= time } ?: true
+}
+
+/** [place] is the one it has in its salvo. */
+internal class Die(val place: Int, val card: UnitProfile, val needs: Int, val rolled: RolledDie?)
+
+/** The dice of one kind of ship that need the same. */
+internal class DieGroup(val name: String, val needs: Int, val dice: List<Die>) {
     val label: String = when {
         needs <= 1 -> "$name always"
         needs > 10 -> "$name never"
@@ -294,12 +340,11 @@ private class DieGroup(val name: String, val needs: Int, val first: Int, val dic
     }
 }
 
-private fun grouped(dice: List<Die>): List<DieGroup> {
-    var first = 0
-    return dice.groupBy { it.card.type.label to it.needs }.map { (kind, same) ->
-        DieGroup(kind.first, kind.second, first, same).also { first += same.size }
-    }
-}
+internal fun grouped(salvo: Salvo): List<DieGroup> =
+    grouped(salvo.dice.mapIndexed { place, die -> Die(place, die.card, die.needs, die) })
+
+private fun grouped(dice: List<Die>): List<DieGroup> =
+    dice.groupBy { it.card.type.label to it.needs }.map { (kind, same) -> DieGroup(kind.first, kind.second, same) }
 
 private fun List<DieGroup>.said(hits: Int): String = joinToString("") { group ->
     val faces = group.dice.mapNotNull { it.rolled }.joinToString { die ->
