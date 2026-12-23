@@ -13,8 +13,12 @@ import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.shoot
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
 import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
+import orrery.testkit.Script
 import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
@@ -30,6 +34,15 @@ class ScoreShots {
     @Test
     @Config(qualifiers = TABLET)
     fun tablet() = shoot("score-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `eight long names on phone`() {
+        val seats = defaultSeats(8).map { it.copy(name = "Bartholomew the ${it.id.index + 1}th") }
+        val app = Device().start(Script(createGame(seats, BASE_GAME)), Screen.Score)
+        compose.setContent { Shell(app) }
+        compose.shoot("score-crowded-phone")
+    }
 
     private fun shoot(name: String) {
         val play = game(seats = 6) {

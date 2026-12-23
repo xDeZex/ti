@@ -1,0 +1,49 @@
+package orrery.game.setup
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import orrery.game.PlayerColor
+import orrery.game.Seat
+import orrery.game.SeatId
+import orrery.game.event.GameCreated
+import orrery.game.log.Act
+import orrery.game.log.fold
+import orrery.game.round.speaker
+import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
+import orrery.testkit.BEN
+import orrery.testkit.CATALOG
+import orrery.testkit.CLEO
+import orrery.testkit.game
+
+class SetupTest {
+    @Test
+    fun `default seats all differ`() = SEAT_COUNTS.forEach { count ->
+        val seats = defaultSeats(count)
+        assertEquals(count, seats.map { it.color }.toSet().size)
+        assertEquals(count, seats.map { it.name }.toSet().size)
+    }
+
+    @Test
+    fun `a taken colour is swapped`() {
+        val seats = defaultSeats(3)
+        val swapped = seats.recolored(ANNA, seats[2].color)
+        assertEquals(listOf(seats[2].color, seats[1].color, seats[0].color), swapped.map { it.color })
+        assertEquals(PlayerColor.Pink, seats.recolored(BEN, PlayerColor.Pink)[1].color)
+    }
+
+    @Test
+    fun `seats are numbered by their place and a stranger is not speaker`() {
+        val seats = listOf(Seat(SeatId(7), "Zoe", PlayerColor.Red), Seat(SeatId(7), "Yan", PlayerColor.Blue))
+        val state = fold(CATALOG, listOf(Act(0, listOf(GameCreated(seats, BASE_GAME, SeatId(5))))))
+        assertEquals("Yan", state.nameOf(BEN))
+        assertEquals(ANNA, state.speaker())
+    }
+
+    @Test
+    fun `a game is created once`() {
+        val play = game(seats = 3, speaker = CLEO) { act { createGame(defaultSeats(8), BASE_GAME) } }
+        assertEquals(3, play.state.setup.seats.size)
+        assertEquals(CLEO, play.state.speaker())
+    }
+}
