@@ -21,9 +21,8 @@ import org.robolectric.annotation.Config
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
-import orrery.app.assertGrouped
 import orrery.app.assertInReach
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
 import orrery.app.ui.design.Brass
 import orrery.app.update.UpdateState
 import orrery.app.update.release
@@ -78,8 +77,7 @@ class HomeScreenTest {
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Continue").assertInReach()
         compose.onNodeWithText("New game").assertInReach()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
         compose.onNode(SemanticsMatcher.keyIsDefined(Brass)).assertTextEquals("Continue")
         compose.onNodeWithText("Continue").performClick()
         compose.runOnIdle { assertEquals(id, app.session.state.value?.id) }
@@ -94,8 +92,7 @@ class HomeScreenTest {
         compose.onNodeWithText("Continue").assertDoesNotExist()
         compose.onNodeWithText("Ben won, round 1").assertExists()
         compose.onNodeWithText("New game").assertInReach()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
         compose.onNode(SemanticsMatcher.keyIsDefined(Brass)).assertTextEquals("New game")
     }
 
@@ -131,8 +128,7 @@ class HomeScreenTest {
         val app = device.start(crashedAt = 1_000)
         compose.setContent { Shell(app) }
         compose.onNodeWithText("stopped unexpectedly", substring = true).assertIsDisplayed()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
         compose.onNode(SemanticsMatcher.keyIsDefined(Brass)).assertTextEquals("Continue")
         compose.onNodeWithText("Continue").assertInReach()
         compose.onNodeWithText("New game").assertInReach()

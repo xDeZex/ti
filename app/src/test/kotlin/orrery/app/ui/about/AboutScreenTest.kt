@@ -17,8 +17,7 @@ import org.robolectric.annotation.Config
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
-import orrery.app.assertGrouped
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
 import orrery.app.update.UpdateState
 import orrery.app.update.release
 
@@ -96,8 +95,7 @@ class AboutScreenTest {
         )
         for (state in states) {
             update = state
-            compose.assertOneBrass()
-            compose.assertGrouped()
+            compose.assertScreenRules()
         }
     }
 

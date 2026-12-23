@@ -15,6 +15,7 @@ import orrery.app.PHONE
 import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.shoot
+import orrery.app.tap
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.Window
 import orrery.game.round.Phase
@@ -66,16 +67,14 @@ class CorrectionsShots {
     @Config(qualifiers = PHONE)
     fun `back in after the last pass on phone`() {
         show(game(seats = 6) { everyonePasses() })
-        open("Turn and passing")
+        compose.tap("Turn and passing")
         compose.onNodeWithContentDescription("Finn back in").performScrollTo()
         compose.shoot("corrections-back-in-phone")
     }
 
-    private fun open(form: String) = compose.onNodeWithText(form).performScrollTo().performClick()
-
     private fun shootForm(form: String, name: String) {
         show(played())
-        open(form)
+        compose.tap(form)
         compose.shoot(name)
     }
 
@@ -87,7 +86,7 @@ class CorrectionsShots {
                 endTurn()
             },
         )
-        open("Strategy cards")
+        compose.tap("Strategy cards")
         compose.onNodeWithContentDescription("Card Trade").performScrollTo().performClick()
         compose.onNodeWithText("Put Trade back").performScrollTo()
         compose.shoot(name)
@@ -117,10 +116,10 @@ class CorrectionsShots {
 
     private fun shootTopAndEnd(play: Script, name: String) {
         show(play)
-        open("Points")
+        compose.tap("Points")
         compose.shoot(name)
         compose.onNodeWithContentDescription("Close").performScrollTo().performClick()
-        open("Counters")
+        compose.tap("Counters")
         compose.onNodeWithContentDescription("Strategy plus 1").performScrollTo()
         compose.shoot("$name-end")
     }

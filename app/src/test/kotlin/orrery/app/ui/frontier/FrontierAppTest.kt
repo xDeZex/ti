@@ -14,6 +14,8 @@ import org.robolectric.annotation.Config
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
+import orrery.app.tap
+import orrery.app.tapAsShown
 
 /** The way to the Expedition screen from a new game, by the switches a table uses. */
 @RunWith(RobolectricTestRunner::class)
@@ -24,20 +26,17 @@ class FrontierAppTest {
 
     private val app = Device().start()
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
-    private fun scrollAndTap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
     @Test
     fun `a game set up with the box has the expedition and the chosen event`() {
         compose.setContent { Shell(app) }
-        tap("New game")
-        scrollAndTap("Thunder's Edge")
-        scrollAndTap("Galactic events: none")
-        scrollAndTap("Total War")
+        compose.tapAsShown("New game")
+        compose.tap("Thunder's Edge")
+        compose.tap("Galactic events: none")
+        compose.tap("Total War")
         compose.onNodeWithContentDescription("Back").performClick()
-        tap("Start")
-        tap("Tools")
-        scrollAndTap("Expedition")
+        compose.tapAsShown("Start")
+        compose.tapAsShown("Tools")
+        compose.tap("Expedition")
         compose.onNodeWithText("Resources").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Total War").performScrollTo().assertIsDisplayed()
     }
@@ -45,19 +44,19 @@ class FrontierAppTest {
     @Test
     fun `a game set up without the box has no way there until the box is added`() {
         compose.setContent { Shell(app) }
-        tap("New game")
-        tap("Start")
-        tap("Tools")
+        compose.tapAsShown("New game")
+        compose.tapAsShown("Start")
+        compose.tapAsShown("Tools")
         compose.onNodeWithText("Expedition").assertDoesNotExist()
 
-        scrollAndTap("Seats")
-        scrollAndTap("Thunder's Edge")
-        tap("Tools")
+        compose.tap("Seats")
+        compose.tap("Thunder's Edge")
+        compose.tapAsShown("Tools")
         compose.onNodeWithText("Expedition").performScrollTo().assertIsDisplayed()
 
-        scrollAndTap("Seats")
-        scrollAndTap("Thunder's Edge")
-        tap("Tools")
+        compose.tap("Seats")
+        compose.tap("Thunder's Edge")
+        compose.tapAsShown("Tools")
         compose.onNodeWithText("Expedition").assertDoesNotExist()
     }
 }

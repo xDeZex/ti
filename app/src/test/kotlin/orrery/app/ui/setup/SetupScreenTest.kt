@@ -31,8 +31,12 @@ import orrery.app.PHONE
 import orrery.app.TABLET
 import orrery.app.assertWhole
 import orrery.app.cover
+import orrery.app.described
 import orrery.app.openSeat
 import orrery.app.seatRow
+import orrery.app.tap
+import orrery.app.tapAsShown
+import orrery.app.tapDescribed
 import orrery.app.typeOnPhone
 import orrery.app.ui.design.OrreryTheme
 import orrery.catalog.FactionId
@@ -71,25 +75,22 @@ class SetupScreenTest {
         return failure
     }
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
-    private fun described(text: String) = compose.onNodeWithContentDescription(text).performScrollTo()
-    private fun choose(segment: String) = described(segment).performClick()
     private fun open(number: Int, name: String = "Player $number") = compose.openSeat(number, name)
 
     private fun draw(lots: String) {
-        press("Draw lots")
-        tap(lots)
+        compose.tap("Draw lots")
+        compose.tapAsShown(lots)
     }
 
     @Test
     fun `count, target, names and colours are taken over`() {
-        choose("4 players")
-        choose("14 points")
+        compose.tapDescribed("4 players")
+        compose.tapDescribed("14 points")
         open(1)
-        described("Name of player 1").performTextReplacement(" Ada ")
-        described("Pink").performClick()
+        compose.described("Name of player 1").performTextReplacement(" Ada ")
+        compose.described("Pink").performClick()
         open(2)
-        described("Name of player 2").performTextReplacement(" ")
+        compose.described("Name of player 2").performTextReplacement(" ")
         compose.onNodeWithText("Start").performClick()
         assertEquals(listOf("Ada", "Player 2", "Player 3", "Player 4"), created.seats.map { it.name })
         assertEquals(PlayerColor.Pink, created.seats.first().color)
@@ -98,14 +99,14 @@ class SetupScreenTest {
 
     @Test
     fun `what was entered survives the death of the process`() {
-        choose("4 players")
-        choose("14 points")
+        compose.tapDescribed("4 players")
+        compose.tapDescribed("14 points")
         open(1)
-        described("Name of player 1").performTextReplacement("Ada")
-        described("Pink").performClick()
+        compose.described("Name of player 1").performTextReplacement("Ada")
+        compose.described("Pink").performClick()
         open(2)
         restoration.emulateSavedInstanceStateRestore()
-        described("Green").performClick()
+        compose.described("Green").performClick()
         compose.onNodeWithText("Start").performClick()
         assertEquals(4, created.seats.size)
         assertEquals("Ada", created.seats[0].name)
@@ -115,16 +116,16 @@ class SetupScreenTest {
 
     private fun pick(player: Int, faction: String) {
         open(player)
-        described("Faction of player $player: none").performClick()
+        compose.described("Faction of player $player: none").performClick()
         compose.onNodeWithText("Search").performTextReplacement(faction)
         compose.onNodeWithText("The $faction").performClick()
     }
 
     @Test
     fun `a faction is found by search, is optional and goes into the game`() {
-        choose("3 players")
+        compose.tapDescribed("3 players")
         pick(2, "Federation of Sol")
-        described("Faction of player 2: The Federation of Sol").assertExists()
+        compose.described("Faction of player 2: The Federation of Sol").assertExists()
         compose.onNodeWithText("Start").performClick()
         assertEquals(listOf(null, FactionId("sol"), null), created.seats.map { it.faction })
     }
@@ -133,7 +134,7 @@ class SetupScreenTest {
     fun `another seat is not offered a taken faction`() {
         pick(1, "Federation of Sol")
         open(2)
-        described("Faction of player 2: none").performClick()
+        compose.described("Faction of player 2: none").performClick()
         compose.onNodeWithText("The Emirates of Hacan").assertExists()
         compose.onNodeWithText("The Federation of Sol").assertDoesNotExist()
         // The base game alone has no Keleres.
@@ -143,7 +144,7 @@ class SetupScreenTest {
     @Test
     fun `a faction can be given back`() {
         pick(1, "Federation of Sol")
-        described("Faction of player 1: The Federation of Sol").performClick()
+        compose.described("Faction of player 1: The Federation of Sol").performClick()
         compose.onNodeWithText("No faction").performClick()
         compose.onNodeWithText("Start").performClick()
         assertNull(created.seats.first().faction)
@@ -153,7 +154,7 @@ class SetupScreenTest {
     fun `a faction and an open picker survive the death of the process`() {
         pick(1, "Federation of Sol")
         open(2)
-        described("Faction of player 2: none").performClick()
+        compose.described("Faction of player 2: none").performClick()
         compose.onNodeWithText("Search").performTextReplacement("Hacan")
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Faction of Player 2").assertExists()
@@ -164,8 +165,8 @@ class SetupScreenTest {
 
     @Test
     fun `the boxes are switched one by one`() {
-        press("Prophecy of Kings")
-        choose("14 points")
+        compose.tap("Prophecy of Kings")
+        compose.tapDescribed("14 points")
         compose.onNodeWithText("Start").performClick()
         assertEquals(true, created.ruleset.pok)
         assertEquals(false, created.ruleset.thundersEdge)
@@ -174,10 +175,10 @@ class SetupScreenTest {
 
     @Test
     fun `a faction goes with the box that brought it`() {
-        press("Prophecy of Kings")
+        compose.tap("Prophecy of Kings")
         pick(1, "Argent Flight")
         pick(2, "Federation of Sol")
-        press("Prophecy of Kings")
+        compose.tap("Prophecy of Kings")
         compose.onNodeWithText("Start").performClick()
         assertEquals(listOf(null, FactionId("sol")), created.seats.take(2).map { it.faction })
         assertEquals(false, created.ruleset.pok)
@@ -185,29 +186,29 @@ class SetupScreenTest {
 
     @Test
     fun `a faction comes back with its box, and one still allowed is never touched`() {
-        press("Prophecy of Kings")
+        compose.tap("Prophecy of Kings")
         pick(1, "Argent Flight")
         pick(2, "Federation of Sol")
-        press("Prophecy of Kings")
+        compose.tap("Prophecy of Kings")
         open(1)
-        described("Faction of player 1: none").assertExists()
-        press("Prophecy of Kings")
-        described("Faction of player 1: The Argent Flight").assertExists()
+        compose.described("Faction of player 1: none").assertExists()
+        compose.tap("Prophecy of Kings")
+        compose.described("Faction of player 1: The Argent Flight").assertExists()
         open(2)
-        described("Faction of player 2: The Federation of Sol").assertExists()
+        compose.described("Faction of player 2: The Federation of Sol").assertExists()
     }
 
     @Test
     fun `a faction chosen while the box was away stays`() {
-        choose("3 players")
-        press("Prophecy of Kings")
+        compose.tapDescribed("3 players")
+        compose.tap("Prophecy of Kings")
         pick(1, "Argent Flight")
         pick(3, "Empyrean")
-        press("Prophecy of Kings")
+        compose.tap("Prophecy of Kings")
         pick(1, "Federation of Sol")
         open(3)
-        described("Move player 3 up").performClick()
-        press("Prophecy of Kings")
+        compose.described("Move player 3 up").performClick()
+        compose.tap("Prophecy of Kings")
         start()
         assertEquals(
             listOf(FactionId("sol"), FactionId("empyrean"), null),
@@ -217,16 +218,16 @@ class SetupScreenTest {
 
     @Test
     fun `a Keleres variant is chosen by the home it takes, and rules out that faction and the other variants`() {
-        press("Prophecy of Kings")
+        compose.tap("Prophecy of Kings")
         open(1)
-        described("Faction of player 1: none").performClick()
+        compose.described("Faction of player 1: none").performClick()
         compose.onNodeWithText("Search").performTextReplacement("Keleres")
         compose.onNodeWithText("The Council Keleres - Xxcha").assertExists()
         compose.onNodeWithText("The Council Keleres - Argent").assertExists()
         compose.onNodeWithText("Search").performTextReplacement("")
         compose.onNodeWithText("The Council Keleres - Mentak").performScrollTo().performClick()
         open(2)
-        described("Faction of player 2: none").performClick()
+        compose.described("Faction of player 2: none").performClick()
         compose.onNodeWithText("The Mentak Coalition").assertDoesNotExist()
         compose.onNodeWithText("Keleres", substring = true).assertDoesNotExist()
     }
@@ -234,8 +235,6 @@ class SetupScreenTest {
     private fun start() {
         compose.onNodeWithText("Start").performClick()
     }
-
-    private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
     @Test
     fun `every player without a faction is dealt a different one`() {
@@ -250,21 +249,21 @@ class SetupScreenTest {
     @Test
     fun `one player draws a random faction`() {
         open(2)
-        described("Faction of player 2: none").performClick()
-        press("Random faction")
+        compose.described("Faction of player 2: none").performClick()
+        compose.tap("Random faction")
         start()
         assertEquals(listOf(false, true), created.seats.take(2).map { it.faction != null })
     }
 
     @Test
     fun `pick from N deals choices that survive process death, and a tap takes one`() {
-        choose("3 players")
+        compose.tapDescribed("3 players")
         draw("Pick from 2")
         restoration.emulateSavedInstanceStateRestore()
         val dealt = CATALOG.factions.map { it.name }
             .filter { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(6, dealt.size)
-        press(dealt.first())
+        compose.tap(dealt.first())
         compose.onAllNodesWithText(dealt.first(), substring = true).assertCountEquals(1)
         start()
         val taken = created.seats.mapNotNull { it.faction }.map { id -> CATALOG.factions.single { it.id == id }.name }
@@ -274,18 +273,18 @@ class SetupScreenTest {
     @Test
     fun `the first seat is speaker until another is chosen`() {
         open(1)
-        described("Speaker: player 1").assertIsSelected()
+        compose.described("Speaker: player 1").assertIsSelected()
         open(3)
-        described("Speaker: player 3").performClick()
+        compose.described("Speaker: player 3").performClick()
         restoration.emulateSavedInstanceStateRestore()
-        described("Speaker: player 3").assertIsSelected()
+        compose.described("Speaker: player 3").assertIsSelected()
         start()
         assertEquals(SeatId(2), created.speaker)
     }
 
     @Test
     fun `a random speaker is one of the players`() {
-        choose("3 players")
+        compose.tapDescribed("3 players")
         draw("Random speaker")
         start()
         assertTrue(created.speaker.index in 0..2)
@@ -293,22 +292,22 @@ class SetupScreenTest {
 
     @Test
     fun `up and down change the table order, and speaker, faction and colour go along`() {
-        choose("3 players")
+        compose.tapDescribed("3 players")
         open(1)
-        described("Name of player 1").performTextReplacement("Ada")
+        compose.described("Name of player 1").performTextReplacement("Ada")
         open(2)
-        described("Name of player 2").performTextReplacement("Ben")
+        compose.described("Name of player 2").performTextReplacement("Ben")
         open(1, "Ada")
-        described("Faction of player 1: none").performClick()
-        tap("The Federation of Sol")
-        described("Speaker: player 1").performClick()
-        described("Move player 1 down").performClick()
+        compose.described("Faction of player 1: none").performClick()
+        compose.tapAsShown("The Federation of Sol")
+        compose.described("Speaker: player 1").performClick()
+        compose.described("Move player 1 down").performClick()
         start()
         assertEquals(listOf("Ben", "Ada", "Player 3"), created.seats.map { it.name })
         assertEquals(listOf(null, FactionId("sol"), null), created.seats.map { it.faction })
         assertEquals(PlayerColor.Red, created.seats[1].color)
         assertEquals(SeatId(1), created.speaker)
-        described("Move player 2 up").performClick()
+        compose.described("Move player 2 up").performClick()
         start()
         assertEquals(listOf("Ada", "Ben", "Player 3"), created.seats.map { it.name })
     }
@@ -317,26 +316,26 @@ class SetupScreenTest {
     fun `galactic events come with Thunder's Edge and go with it`() {
         val event = CATALOG.galacticEvents.first()
         compose.onNodeWithText("Galactic events", substring = true).assertDoesNotExist()
-        press("Thunder's Edge")
-        press("Galactic events: none")
-        press(event.name)
+        compose.tap("Thunder's Edge")
+        compose.tap("Galactic events: none")
+        compose.tap(event.name)
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Galactic events: 1").assertExists()
         start()
         assertEquals(setOf(event.id), created.ruleset.galacticEvents)
-        press("Thunder's Edge")
+        compose.tap("Thunder's Edge")
         start()
         assertEquals(emptySet(), created.ruleset.galacticEvents)
     }
 
     @Test
     fun `seven players without Prophecy of Kings are advised, and start all the same`() {
-        choose("7 players")
+        compose.tapDescribed("7 players")
         compose.onNodeWithText("7 players need Prophecy of Kings.").assertExists()
         start()
         assertEquals(7, created.seats.size)
-        press("Prophecy of Kings")
+        compose.tap("Prophecy of Kings")
         compose.onNodeWithText("7 players need Prophecy of Kings.").assertDoesNotExist()
     }
 
@@ -349,12 +348,12 @@ class SetupScreenTest {
             Seat(SeatId(2), "Cleo", PlayerColor.Blue),
             Seat(SeatId(3), "Dan", PlayerColor.Green),
         )
-        press(lastGroup.joinToString { it.name })
+        compose.tap(lastGroup.joinToString { it.name })
         start()
         assertEquals(listOf("Ada", "Ben", "Cleo", "Dan"), created.seats.map { it.name })
         assertEquals(lastGroup.map { it.color }, created.seats.map { it.color })
         assertEquals(listOf(null, null, null, null), created.seats.map { it.faction })
-        choose("8 players")
+        compose.tapDescribed("8 players")
         start()
         assertEquals(8, created.seats.map { it.color }.toSet().size)
     }
@@ -366,7 +365,7 @@ class SetupScreenTest {
         lastGroup = listOf("Ada", "Ben", "Cleo").zip(PlayerColor.entries)
             .mapIndexed { index, (name, color) -> Seat(SeatId(index), name, color) }
         lastConfig = boxes.copy(galacticEvents = setOf(event))
-        press(lastGroup.joinToString { it.name })
+        compose.tap(lastGroup.joinToString { it.name })
         start()
         assertEquals(lastConfig, created.ruleset)
     }
@@ -375,9 +374,9 @@ class SetupScreenTest {
     fun `a group whose options are not known leaves the boxes and the target as they are`() {
         lastGroup = listOf("Ada", "Ben", "Cleo").zip(PlayerColor.entries)
             .mapIndexed { index, (name, color) -> Seat(SeatId(index), name, color) }
-        choose("14 points")
-        press("Prophecy of Kings")
-        press(lastGroup.joinToString { it.name })
+        compose.tapDescribed("14 points")
+        compose.tap("Prophecy of Kings")
+        compose.tap(lastGroup.joinToString { it.name })
         start()
         assertEquals(listOf("Ada", "Ben", "Cleo"), created.seats.map { it.name })
         val chosen = RulesetConfig(pok = true, thundersEdge = false, vpTarget = 14, galacticEvents = emptySet())
@@ -389,7 +388,7 @@ class SetupScreenTest {
         open(1)
         compose.onNodeWithText("Checklist").assertDoesNotExist()
         pick(1, "Federation of Sol")
-        described("Setup checklist of player 1").performClick()
+        compose.described("Setup checklist of player 1").performClick()
         compose.onNodeWithText("Jord").assertExists()
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithText("Jord").assertDoesNotExist()
@@ -404,7 +403,7 @@ class SetupScreenTest {
 
     private fun startAtTheLastPlayer() {
         failure = "The game was not saved."
-        choose("7 players")
+        compose.tapDescribed("7 players")
         compose.seatRow("Player 7").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Start").assertIsDisplayed().performClick()
         compose.onNodeWithText("The game was not saved.").assertIsDisplayed()
@@ -417,7 +416,7 @@ class SetupScreenTest {
     fun `the field typed in stays in sight above the keyboard`() {
         val hidden = (1..6).filter { player ->
             open(player)
-            described("Name of player $player").performClick()
+            compose.described("Name of player $player").performClick()
             compose.runOnIdle { view.typeOnPhone() }
             val inSight = compose.onNodeWithContentDescription("Name of player $player").isDisplayed()
             compose.onNodeWithText("Start").assertIsDisplayed()
@@ -432,8 +431,8 @@ class SetupScreenTest {
     fun `the checklist stands under the longest faction name, both whole`() {
         pick(1, "Universities of Jol-Nar")
         val name = "Faction of player 1: The Universities of Jol-Nar"
-        described(name).assertWhole()
-        val checklist = described("Setup checklist of player 1").assertWhole().fetchSemanticsNode().boundsInRoot
+        compose.described(name).assertWhole()
+        val checklist = compose.described("Setup checklist of player 1").assertWhole().fetchSemanticsNode().boundsInRoot
         val faction = compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
         assertTrue(checklist.top >= faction.bottom, "$faction $checklist")
     }
@@ -441,9 +440,9 @@ class SetupScreenTest {
     @Test
     fun `a game that did not start says why and keeps what was entered`() {
         failure = "The game was not saved."
-        choose("4 players")
+        compose.tapDescribed("4 players")
         open(1)
-        described("Name of player 1").performTextReplacement("Ada")
+        compose.described("Name of player 1").performTextReplacement("Ada")
         compose.onNodeWithText("Start").performClick()
         compose.onNodeWithText("The game was not saved.").assertExists()
         compose.seatRow("Ada").assertExists()

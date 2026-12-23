@@ -3,8 +3,6 @@ package orrery.app.ui.score
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -18,6 +16,8 @@ import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.assertInReach
+import orrery.app.tap
+import orrery.app.tapAsShown
 import orrery.catalog.GalacticEventId
 import orrery.game.round.finishStep
 import orrery.game.round.stepsToDo
@@ -37,10 +37,6 @@ class EndGamePromptTest {
 
     private val question = "Ben has 10. End the game?"
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
-
-    private fun row(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
     private fun show(screen: Screen.InGame, play: Script = game(seats = 3) { points(BEN, 10) }): AppState {
         val app = Device().start(play, screen)
         compose.setContent { Shell(app) }
@@ -57,7 +53,7 @@ class EndGamePromptTest {
     private fun endFrom(screen: Screen.InGame) {
         val app = show(screen)
         compose.onNodeWithText(question).assertIsDisplayed()
-        tap("End game")
+        compose.tapAsShown("End game")
         compose.onNodeWithText(question).assertDoesNotExist()
         assertOnNow(app)
     }
@@ -78,15 +74,15 @@ class EndGamePromptTest {
     @Test
     fun `after playing on, the row on Score ends the game`() {
         val app = show(Screen.Score)
-        tap("Keep playing")
-        row("End the game: Ben wins")
+        compose.tapAsShown("Keep playing")
+        compose.tap("End the game: Ben wins")
         assertOnNow(app)
     }
 
     @Test
     fun `a reopened game stays where it is`() {
         val app = show(Screen.Score, game(seats = 3) { endGame(BEN) })
-        row("Reopen game")
+        compose.tap("Reopen game")
         compose.onNodeWithText("Reopen game").assertDoesNotExist()
         compose.onNodeWithText("Standings").assertExists()
         compose.runOnIdle { assertEquals(Screen.Score, app.navigator.current) }
@@ -95,8 +91,8 @@ class EndGamePromptTest {
     @Test
     fun `keep playing is not asked again on another screen`() {
         show(Screen.Now)
-        tap("Keep playing")
-        tap("Score")
+        compose.tapAsShown("Keep playing")
+        compose.tapAsShown("Score")
         compose.onNodeWithText(question).assertDoesNotExist()
     }
 
@@ -130,16 +126,16 @@ class EndGamePromptTest {
         val app = show(Screen.Score, levelAtTheEnd())
         compose.onNodeWithText(question).assertIsDisplayed()
         compose.onNodeWithText("Level on points. Tie break: Ben 2, Anna 0.").assertIsDisplayed()
-        tap("Anna wins instead")
+        compose.tapAsShown("Anna wins instead")
         assertOnNow(app, winner = "Anna")
     }
 
     @Test
     fun `after playing on through a tie, each level seat has its row`() {
         val app = show(Screen.Score, levelAtTheEnd())
-        tap("Keep playing")
+        compose.tapAsShown("Keep playing")
         compose.onNodeWithText("End the game: Ben wins").assertExists()
-        row("End the game: Anna wins")
+        compose.tap("End the game: Anna wins")
         assertOnNow(app, winner = "Anna")
     }
 }

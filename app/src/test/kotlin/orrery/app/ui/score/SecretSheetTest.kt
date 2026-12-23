@@ -21,6 +21,7 @@ import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.assertGrouped
+import orrery.app.tap
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.Window
@@ -40,8 +41,6 @@ class SecretSheetTest {
     private val secret = ObjectiveId("ans")
     private val name = "Adapt New Strategies"
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
     private fun chip() = compose.onNodeWithContentDescription("Anna: secret objective")
 
     private fun open() = chip().performScrollTo().performClick()
@@ -56,7 +55,7 @@ class SecretSheetTest {
         show(game(seats = 3))
         chip().assertIsNotSelected()
         open()
-        tap(name)
+        compose.tap(name)
         compose.onNode(isDialog()).assertDoesNotExist()
         chip().assertIsSelected()
     }
@@ -121,7 +120,7 @@ class SecretSheetTest {
         compose.assertGrouped()
         open()
         compose.assertGrouped()
-        tap(name)
+        compose.tap(name)
         val expected = listOf(play.state.toggleScore(ANNA, ObjectiveId("corner")), play.state.toggleScore(ANNA, secret))
         assertEquals(expected, acts)
     }

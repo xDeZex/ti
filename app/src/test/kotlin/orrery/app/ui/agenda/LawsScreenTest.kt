@@ -1,6 +1,5 @@
 package orrery.app.ui.agenda
 
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -15,8 +14,8 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
-import orrery.app.assertGrouped
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
+import orrery.app.sees
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
 import orrery.game.agenda.Choice
@@ -38,12 +37,10 @@ class LawsScreenTest {
         compose.setContent { Shell(app) }
     }
 
-    private fun sees(text: String) = compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
-
     @Test
     fun `without laws it says so`() {
         show(game(seats = 3))
-        sees("No laws are in play.")
+        compose.sees("No laws are in play.")
     }
 
     @Test
@@ -55,21 +52,20 @@ class LawsScreenTest {
                 resolve(Choice.Player(BEN))
             },
         )
-        sees("Test law")
-        sees("Ben")
-        sees("Passed in round 1")
+        compose.sees("Test law")
+        compose.sees("Ben")
+        compose.sees("Passed in round 1")
 
-        compose.assertGrouped()
-        compose.assertOneBrass()
+        compose.assertScreenRules()
         // A tap on the name removes nothing.
         compose.onNodeWithText("Test law").performClick()
-        sees("Test law")
+        compose.sees("Test law")
 
         compose.onNodeWithContentDescription("More: Test law").performScrollTo().performClick()
         compose.onNodeWithText("Remove").performClick()
-        sees("No laws are in play.")
+        compose.sees("No laws are in play.")
 
         compose.onNodeWithText("Undo:", substring = true).performClick()
-        sees("Test law")
+        compose.sees("Test law")
     }
 }

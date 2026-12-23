@@ -114,8 +114,7 @@ open class ScreenRulesTest(private val name: String) {
         compose.waitForIdle()
         sight.then(compose)
         compose.waitForIdle()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
         compose.assertIconsLabelled()
         if (sight.lookedUp) compose.assertNoBrass()
         if (sight.rests) compose.assertBrassStandsStill()
@@ -183,9 +182,9 @@ private fun readOnly(screen: Screen.InGame): (Picker) -> AppState = {
 
 // What is done on it.
 
-private fun ComposeContentTestRule.tap(text: String) = onNode(hasText(text) and hasClickAction()).tapped()
+private fun ComposeContentTestRule.press(text: String) = onNode(hasText(text) and hasClickAction()).tapped()
 
-private fun ComposeContentTestRule.tapDescribed(text: String) = onNodeWithContentDescription(text).tapped()
+private fun ComposeContentTestRule.pressDescribed(text: String) = onNodeWithContentDescription(text).tapped()
 
 private fun ComposeContentTestRule.type(field: String, text: String) =
     onNode(hasText(field) and hasSetTextAction()).performTextInput(text)
@@ -230,32 +229,32 @@ private fun setup(): List<Sight> {
     return listOf(
         Sight("untouched", new),
         Sight("the players of last time", again),
-        Sight("the players of last time taken", again) { tap("Anna, Ben, Cleo") },
+        Sight("the players of last time taken", again) { press("Anna, Ben, Cleo") },
         Sight("an open seat", new) { openSeat(1) },
         Sight("a faction to choose", new) {
             openSeat(1)
-            tapDescribed("Faction of player 1: none")
+            pressDescribed("Faction of player 1: none")
         },
         Sight("a checklist", new) {
             openSeat(1)
-            tapDescribed("Faction of player 1: none")
-            tap("The Federation of Sol")
-            tapDescribed("Setup checklist of player 1")
+            pressDescribed("Faction of player 1: none")
+            press("The Federation of Sol")
+            pressDescribed("Setup checklist of player 1")
         },
-        Sight("lots to draw", new) { tap("Draw lots") },
+        Sight("lots to draw", new) { press("Draw lots") },
         Sight("factions dealt to pick from", new) {
-            tap("Draw lots")
-            tap("Pick from 3")
+            press("Draw lots")
+            press("Pick from 3")
         },
         Sight("events to choose", new) {
-            tap("Thunder's Edge")
-            tap("Galactic events: none")
+            press("Thunder's Edge")
+            press("Galactic events: none")
         },
-        Sight("advice against eight players", new) { tapDescribed("8 players") },
+        Sight("advice against eight players", new) { pressDescribed("8 players") },
         Sight("filled in by a draft", { homeWith() }) {
             openDraft()
             finishDraft()
-            tap("Start a game with this draft")
+            press("Start a game with this draft")
         },
     )
 }
@@ -276,7 +275,7 @@ private fun archive(): List<Sight> {
                 navigator.open(Screen.Archive)
             }
         }),
-        Sight("a longer copy in a file", ::withLongerCopy) { tap("Import games") },
+        Sight("a longer copy in a file", ::withLongerCopy) { press("Import games") },
     )
 }
 
@@ -299,7 +298,7 @@ private fun maps() = listOf(
     Sight("a map", { homeWith() }) { openGalaxy(MAP_STRING) },
     Sight("a map with a tile and the pull list", { homeWith() }) {
         openGalaxy(MAP_STRING)
-        tap("Pull list")
+        press("Pull list")
         onNodeWithContentDescription("tile 18", substring = true).tapped()
     },
 )
@@ -311,36 +310,36 @@ private fun drafts(): List<Sight> {
     }
 
     fun ComposeContentTestRule.changeSeed() {
-        tap("Start draft")
+        press("Start draft")
         pickFirst(5)
-        tap("Change setup")
+        press("Change setup")
         onNode(hasSetTextAction() and hasText("Seed")).performTextReplacement("8")
     }
     return listOf(
         draft("setup"),
         draft("too few factions left") {
-            tap("Banned factions")
-            CATALOG.factions.map { it.name }.filter { hasNode(it) }.forEach { tap(it) }
+            press("Banned factions")
+            CATALOG.factions.map { it.name }.filter { hasNode(it) }.forEach { press(it) }
             onNodeWithText("Ban fewer: six factions are needed.").assertExists()
         },
-        draft("a slice to pick") { tap("Start draft") },
+        draft("a slice to pick") { press("Start draft") },
         draft("a faction to pick") {
-            tap("Start draft")
-            tap("Faction")
+            press("Start draft")
+            press("Faction")
         },
         draft("a position to pick") {
-            tap("Start draft")
+            press("Start draft")
             pickFirst(5)
-            tap("Position")
+            press("Position")
         },
         draft("its setup again") {
-            tap("Start draft")
-            tap("Change setup")
+            press("Start draft")
+            press("Change setup")
         },
         draft("its setup changed") { changeSeed() },
         draft("in place of another") {
             changeSeed()
-            tap("Start draft")
+            press("Start draft")
         },
         draft("complete") { finishDraft() },
         draft("complete, with a tile") {
@@ -356,7 +355,7 @@ private fun reference(app: (Picker) -> AppState) = listOf(
     Sight("the search", app),
     Sight("an entry", app) {
         onNode(hasSetTextAction()).performTextInput("leadership")
-        tap("Leadership")
+        press("Leadership")
     },
     Sight("nothing found", app) { onNode(hasSetTextAction()).performTextInput("no such thing") },
 )
@@ -364,11 +363,11 @@ private fun reference(app: (Picker) -> AppState) = listOf(
 private fun combat(app: (Picker) -> AppState) = listOf(
     Sight("no units", app),
     Sight("units", app) {
-        tapDescribed("More: Attacker Fighter")
-        tapDescribed("More: Defender Fighter")
+        pressDescribed("More: Attacker Fighter")
+        pressDescribed("More: Defender Fighter")
     },
-    Sight("a faction to choose", app) { tapDescribed("Attacker faction") },
-    Sight("on the ground", app) { tap("Ground") },
+    Sight("a faction to choose", app) { pressDescribed("Attacker faction") },
+    Sight("on the ground", app) { press("Ground") },
 )
 
 // Now, phase by phase.
@@ -381,7 +380,7 @@ private fun cards(play: Script.() -> Unit = {}) = game(startIn = Phase.Strategy,
 private fun strategy() = listOf(
     now("strategy, picks to come") { cards { pick(1, 2) } },
     now("strategy, all picked") { cards { pick(1, 2, 3, 4, 5, 6) } },
-    now("strategy, the 0 token", then = { tap("0 token: nobody") }) { cards { pick(1, 2, 3, 4, 5, 6) } },
+    now("strategy, the 0 token", then = { press("0 token: nobody") }) { cards { pick(1, 2, 3, 4, 5, 6) } },
 )
 
 private fun turns() = listOf(
@@ -393,9 +392,9 @@ private fun turns() = listOf(
             everyonesDone()
         }
     },
-    now("a turn, advice against a pass", then = { tap("Pass") }) { midRound(6) },
+    now("a turn, advice against a pass", then = { press("Pass") }) { midRound(6) },
     now("the look-ups of a turn", then = {
-        if (onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty()) tapDescribed("More")
+        if (onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty()) pressDescribed("More")
     }) { midRound(6) },
     now("everyone passed") {
         game { state.setup.seats.forEach { seat -> act { setPassed(seat.id, true) } } }
@@ -433,9 +432,9 @@ private fun inStatus(steps: Int, play: Script.() -> Unit = {}) = game {
 
 private fun status() = listOf(
     now("status, scoring") { inStatus(steps = 0) },
-    now("status, a secret to score", then = { tapDescribed("Anna: secret objective") }) { inStatus(steps = 0) },
+    now("status, a secret to score", then = { pressDescribed("Anna: secret objective") }) { inStatus(steps = 0) },
     now("status, revealing") { inStatus(steps = 1) },
-    now("status, a card to reveal", then = { tap("Reveal objective") }) { inStatus(steps = 1) },
+    now("status, a card to reveal", then = { press("Reveal objective") }) { inStatus(steps = 1) },
     now("status, the deck spent") {
         inStatus(steps = 1) { state.unrevealed().take(8).forEach { reveal(it.id) } }
     },
@@ -460,7 +459,7 @@ private fun decided(count: Int) = inAgenda {
 private fun agenda() = listOf(
     now("agenda, none found") { inAgenda() },
     now("agenda, one found", then = { type("Card or name", "Minister of War") }) { inAgenda() },
-    now("agenda, not listed", then = { tap("Agenda not listed") }) { inAgenda() },
+    now("agenda, not listed", then = { press("Agenda not listed") }) { inAgenda() },
     now("agenda, the second") { decided(1) },
     now("agenda, a second vote") {
         inAgenda {
@@ -471,12 +470,12 @@ private fun agenda() = listOf(
         }
     },
     now("agendas done") { decided(2) },
-    now("agendas done, another", then = { tap("Another agenda") }) { decided(2) },
+    now("agendas done, another", then = { press("Another agenda") }) { decided(2) },
 )
 
 private fun ComposeContentTestRule.fillIn() {
     onNode(hasText("For") and isSelectable()).tapped()
-    tap("7")
+    press("7")
 }
 
 private fun ballots() = listOf(
@@ -489,24 +488,24 @@ private fun ballots() = listOf(
         }
     },
     now("ballot for a planet") { inAgenda { openAgenda("", AgendaType.Law, AgendaOutcome.ElectPlanet) } },
-    now("ballot, a rider", then = { tap("Rider or prediction") }) { inAgenda { openAgenda() } },
+    now("ballot, a rider", then = { press("Rider or prediction") }) { inAgenda { openAgenda() } },
     now("ballot, a rider filled in", then = {
-        tap("Rider or prediction")
+        press("Rider or prediction")
         inSheet("Cleo")
         inSheet("Against")
     }) { inAgenda { openAgenda() } },
     now("ballot, a vote to change", then = {
-        tapDescribed("More: Ben")
-        tap("Change vote")
+        pressDescribed("More: Ben")
+        press("Change vote")
     }) {
         inAgenda {
             openAgenda()
             vote(Choice.For, 4)
         }
     },
-    now("ballot, a vote that is not asked for", then = { tap("Ben votes anyway") }) { withoutBensVote() },
+    now("ballot, a vote that is not asked for", then = { press("Ben votes anyway") }) { withoutBensVote() },
     now("ballot, advice against a vote", then = {
-        tap("Ben votes anyway")
+        press("Ben votes anyway")
         inSheet("For")
         inSheet("4")
         inSheet("Cast")
@@ -526,10 +525,10 @@ private fun results(): List<Sight> {
     }
     return listOf(
         now("result, clear") { voted(9, 4) },
-        now("result, another outcome", then = { tap("Another outcome") }) { voted(9, 4) },
+        now("result, another outcome", then = { press("Another outcome") }) { voted(9, 4) },
         now("result, a tie") { voted(4, 4) },
         now("result, no votes") { voted() },
-        now("result, a planet's controller", then = { tap("Record Lodor") }) {
+        now("result, a planet's controller", then = { press("Record Lodor") }) {
             inAgenda {
                 openCard("holy_planet_of_ixth")
                 vote(Choice.Named("Lodor"), 2)
@@ -562,20 +561,20 @@ private fun score(): List<Sight> {
         Sight(name, inGame(Screen.Score, play), then = then)
 
     fun ledger(then: ComposeContentTestRule.() -> Unit = {}): ComposeContentTestRule.() -> Unit = {
-        tapDescribed("1. Ben 2")
+        pressDescribed("1. Ben 2")
         then()
     }
     return listOf(
         score("nothing scored") { game() },
         score("standings"),
-        score("objectives to remove", then = { tap("Edit") }),
-        score("a card to reveal", then = { tap("Reveal an objective") }),
-        score("a secret to score", then = { tapDescribed("Anna: secret objective") }),
+        score("objectives to remove", then = { press("Edit") }),
+        score("a card to reveal", then = { press("Reveal an objective") }),
+        score("a secret to score", then = { pressDescribed("Anna: secret objective") }),
         score("a ledger", then = ledger()),
         score("the menu of a ledger", then = ledger { openRowMenu() }),
-        score("a secret to score from a ledger", then = ledger { tap("Score a secret") }),
+        score("a secret to score from a ledger", then = ledger { press("Score a secret") }),
         score("the end asked for") { game { points(BEN, 10) } },
-        score("playing on", then = { tap("Keep playing") }) { game { points(BEN, 10) } },
+        score("playing on", then = { press("Keep playing") }) { game { points(BEN, 10) } },
         score("the deck spent") { inStatus(steps = 1) { state.unrevealed().take(8).forEach { reveal(it.id) } } },
         score("a winner", play = ::won),
         Sight("only to be looked at", readOnly(Screen.Score)),
@@ -600,16 +599,16 @@ private fun players(): List<Sight> {
             }
         },
     ) {
-        tap("Ben")
+        press("Ben")
         then()
     }
     return listOf(
         Sight("the list", inGame(Screen.Players)),
         sheet("a sheet"),
         sheet("the menu of a row") { openRowMenu() },
-        sheet("a technology to add") { tapDescribed("Add technology to Ben") },
-        sheet("a planet to add") { tapDescribed("Add planet to Ben") },
-        sheet("a relic to add") { tapDescribed("Add relic to Ben") },
+        sheet("a technology to add") { pressDescribed("Add technology to Ben") },
+        sheet("a planet to add") { pressDescribed("Add planet to Ben") },
+        sheet("a relic to add") { pressDescribed("Add relic to Ben") },
     )
 }
 
@@ -625,17 +624,17 @@ private fun seats(): List<Sight> {
         Sight("an open seat", seats) { openSeat(1, "Anna") },
         Sight("a faction to choose", seats) {
             openSeat(1, "Anna")
-            tapDescribed("Faction of player 1: none")
+            pressDescribed("Faction of player 1: none")
         },
         Sight("a checklist", seats) {
             openSeat(1, "Anna")
-            tapDescribed("Faction of player 1: none")
-            tap("The Federation of Sol")
-            tapDescribed("Setup checklist of player 1")
+            pressDescribed("Faction of player 1: none")
+            press("The Federation of Sol")
+            pressDescribed("Setup checklist of player 1")
         },
         Sight("events to choose", seats) {
-            tap("Thunder's Edge")
-            tap("Galactic events: none")
+            press("Thunder's Edge")
+            press("Galactic events: none")
         },
     )
 }
@@ -679,10 +678,10 @@ private fun expedition(): List<Sight> {
         Sight(name, inGame(Screen.Frontier) { game(ruleset = EDGE_GAME, play = play) }, then = then)
     return listOf(
         at("nothing claimed"),
-        at("a slice to claim", then = { tap("Influence") }),
+        at("a slice to claim", then = { press("Influence") }),
         at("a roll due") { claim(ANNA, "resources") },
-        at("a real die", then = { tap("Real die") }) { claim(ANNA, "resources") },
-        at("a roll to read", then = { tap("Roll") }) { claim(ANNA, "resources") },
+        at("a real die", then = { press("Real die") }) { claim(ANNA, "resources") },
+        at("a roll to read", then = { press("Roll") }) { claim(ANNA, "resources") },
         at("the Fracture open") {
             claim(ANNA, "resources")
             rollFracture(10)
@@ -699,8 +698,8 @@ private fun timeline(): List<Sight> {
 
     fun form(name: String, play: () -> Script = { midRound(6) }, then: ComposeContentTestRule.() -> Unit = {}) =
         timeline("correct, $name", play) {
-            tap("Correct")
-            tap(name)
+            press("Correct")
+            press(name)
             then()
         }
     return listOf(
@@ -710,15 +709,15 @@ private fun timeline(): List<Sight> {
             openAct()
             onNode(hasContentDescription("Rewind to here: ", substring = true)).tapped()
         },
-        timeline("correct") { tap("Correct") },
+        timeline("correct") { press("Correct") },
         form("Points"),
         form("Speaker"),
         form("Turn and passing"),
         form("Turn and passing", { game { everyonePasses() } }).let { it.copy(name = "${it.name} after the last") },
         form("Strategy cards"),
-        form("Strategy cards") { tapDescribed("Card Trade") }.let { it.copy(name = "${it.name}, one chosen") },
+        form("Strategy cards") { pressDescribed("Card Trade") }.let { it.copy(name = "${it.name}, one chosen") },
         form("Counters"),
-        timeline("summary so far") { tap("Summary") },
+        timeline("summary so far") { press("Summary") },
         timeline("summary of a finished game", { summaryGame() }),
         Sight("only to be looked at", readOnly(Screen.Timeline)),
     )

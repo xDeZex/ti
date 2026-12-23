@@ -31,8 +31,8 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
-import orrery.app.assertGrouped
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
+import orrery.app.tapAsShown
 import orrery.game.log.Undo
 import orrery.game.log.timeline
 import orrery.game.score.points
@@ -71,8 +71,6 @@ class TimelineScreenTest {
         compose.onNodeWithContentDescription("Rewind to here: $text").performClick()
     }
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
-
     private fun systemBack() {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
@@ -83,11 +81,6 @@ class TimelineScreenTest {
     private fun brightness() = compose.runOnIdle { compose.activity.window.attributes.screenBrightness }
 
     private fun texts(app: AppState) = timeline(app.state().catalog, app.state().log.liveActs).map { it.text }
-
-    private fun checks() {
-        compose.assertOneBrass()
-        compose.assertGrouped()
-    }
 
     @Test
     fun `acts are listed under their round`() {
@@ -113,13 +106,13 @@ class TimelineScreenTest {
         val app = show()
         val texts = texts(app)
         offersRewind().assertDoesNotExist()
-        checks()
+        compose.assertScreenRules()
 
         openAct(2)
         compose.onAllNodesWithTag(ACT)[2].assertIsSelected()
         compose.onNodeWithContentDescription("Rewind to here: ${texts[2]}").assertIsDisplayed()
         sees("Takes back 2 acts")
-        checks()
+        compose.assertScreenRules()
 
         openAct(1)
         compose.onNodeWithContentDescription("Rewind to here: ${texts[1]}").assertIsDisplayed()
@@ -169,8 +162,8 @@ class TimelineScreenTest {
         sees("Undo 2 acts?")
         sees("Round 1: ${texts[0]}")
         sees("Round 1: ${texts[1]}")
-        checks()
-        tap("Cancel")
+        compose.assertScreenRules()
+        compose.tapAsShown("Cancel")
 
         compose.onNodeWithText("Undo 2 acts?").assertDoesNotExist()
         assertEquals(log, app.state().log)
@@ -183,7 +176,7 @@ class TimelineScreenTest {
         val texts = texts(app)
 
         rewindTo(2, texts[2])
-        tap("Rewind")
+        compose.tapAsShown("Rewind")
 
         val after = app.state().log
         assertEquals(before.log.records.size + 1, after.records.size)
@@ -212,19 +205,19 @@ class TimelineScreenTest {
     @Test
     fun `corrections open as five rows, and back closes each form`() {
         val app = show()
-        tap("Correct")
+        compose.tapAsShown("Correct")
         forms.forEach(::sees)
         compose.onNodeWithContentDescription("Anna VP plus 1").assertDoesNotExist()
-        checks()
+        compose.assertScreenRules()
 
         for (form in forms) {
-            tap(form)
-            checks()
+            compose.tapAsShown(form)
+            compose.assertScreenRules()
             systemBack()
             forms.forEach(::sees)
             assertEquals(Screen.Timeline, app.navigator.current)
 
-            tap(form)
+            compose.tapAsShown(form)
             compose.onNodeWithContentDescription("Close").performClick()
             forms.forEach(::sees)
         }
@@ -234,13 +227,13 @@ class TimelineScreenTest {
     fun `a correction is made from the timeline and listed with the acts`() {
         val app = show()
 
-        tap("Correct")
-        tap("Points")
+        compose.tapAsShown("Correct")
+        compose.tapAsShown("Points")
         compose.onNodeWithContentDescription("Anna VP plus 1").performClick()
         compose.waitForIdle()
 
         assertEquals(2, app.state().game.points(ANNA))
-        tap("Acts")
+        compose.tapAsShown("Acts")
         // Listed twice: the act of the game so far and the correction.
         compose.onAllNodesWithText("Anna +1 VP").assertCountEquals(2)
     }
@@ -252,8 +245,8 @@ class TimelineScreenTest {
 
         compose.onNodeWithText("Ben wins").assertExists()
         compose.onNodeWithText("Share as image").assertIsDisplayed()
-        checks()
-        tap("Acts")
+        compose.assertScreenRules()
+        compose.tapAsShown("Acts")
         compose.onNodeWithText("Ben won").assertExists()
     }
 

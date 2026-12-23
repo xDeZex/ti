@@ -29,9 +29,11 @@ import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
-import orrery.app.assertGrouped
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
 import orrery.app.assertWhole
+import orrery.app.fromMore
+import orrery.app.tapDescribed
+import orrery.app.tapDescribedAsShown
 import orrery.catalog.Catalog
 import orrery.catalog.UnitType
 import orrery.combat.Battlefield
@@ -53,8 +55,8 @@ class CombatScreenTest {
         compose.onNodeWithText("Combat odds").performClick()
         compose.onNodeWithText("Add units to both sides").assertIsDisplayed()
 
-        scrollTo("More: Attacker Fighter")
-        scrollTo("More: Defender Fighter")
+        compose.tapDescribed("More: Attacker Fighter")
+        compose.tapDescribed("More: Defender Fighter")
         expect("Attacker wins 44 %", "Defender wins 44 %", "Both gone 11 %")
     }
 
@@ -63,8 +65,8 @@ class CombatScreenTest {
         val app = Device().start(game(seats = 3) {}, Screen.Tools)
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Combat odds").performClick()
-        scrollTo("More: Attacker Fighter")
-        scrollTo("More: Defender Fighter")
+        compose.tapDescribed("More: Attacker Fighter")
+        compose.tapDescribed("More: Defender Fighter")
         expect("Attacker wins 44 %")
 
         compose.onNodeWithText("Tools").performClick()
@@ -95,24 +97,24 @@ class CombatScreenTest {
         val catalog = Catalog.load()
         compose.setContent { CombatScreen(catalog, matchup, onChange = { matchup = it }, onBack = {}) }
 
-        scrollTo("More: Attacker Cruiser")
-        act("Swap sides")
+        compose.tapDescribed("More: Attacker Cruiser")
+        compose.fromMore("Swap sides")
         assertEquals(1, matchup.defender.count(UnitType.Cruiser))
 
-        scrollTo("Attacker faction")
+        compose.tapDescribed("Attacker faction")
         compose.onNodeWithText("Yin", substring = true).performScrollTo().performClick()
         assertEquals("yin", matchup.attacker.faction?.value)
         compose.onNode(hasText("Cruiser II") and hasAnyAncestor(hasTestTag("Attacker modifiers")))
             .performScrollTo()
             .performClick()
         assertEquals(setOf(UnitType.Cruiser), matchup.attacker.upgraded)
-        scrollTo("More: Rounds")
+        compose.tapDescribed("More: Rounds")
         assertEquals(1, matchup.rounds)
-        scrollTo("Fewer: Rounds")
+        compose.tapDescribed("Fewer: Rounds")
         assertEquals(null, matchup.rounds)
 
         compose.onNodeWithContentDescription("Ground").performClick()
-        scrollTo("More: Attacker Infantry")
+        compose.tapDescribed("More: Attacker Infantry")
         assertEquals(Battlefield.Ground, matchup.field)
         assertEquals(1, matchup.attacker.count(UnitType.Infantry))
     }
@@ -127,14 +129,14 @@ class CombatScreenTest {
         var matchup by mutableStateOf(fleets)
         compose.setContent { CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}) }
 
-        act("Clear")
+        compose.fromMore("Clear")
         assertEquals(Matchup(field = Battlefield.Ground), matchup)
-        act("Undo clear")
+        compose.fromMore("Undo clear")
         assertEquals(fleets, matchup)
 
-        act("Clear")
-        scrollTo("More: Attacker Infantry")
-        tap("More")
+        compose.fromMore("Clear")
+        compose.tapDescribed("More: Attacker Infantry")
+        compose.tapDescribedAsShown("More")
         compose.onNodeWithText("Undo clear").assertDoesNotExist()
         compose.onNodeWithText("Clear").assertIsDisplayed()
     }
@@ -143,7 +145,7 @@ class CombatScreenTest {
     fun `clear is not offered when there is nothing to clear`() {
         compose.setContent { CombatScreen(Catalog.load(), Matchup(), onChange = {}, onBack = {}) }
 
-        tap("More")
+        compose.tapDescribedAsShown("More")
         compose.onNodeWithText("Swap sides").assertIsDisplayed()
         compose.onNodeWithText("Clear").assertDoesNotExist()
     }
@@ -176,12 +178,12 @@ class CombatScreenTest {
         val app = Device().start(game(seats = 3) {})
         compose.setContent { Shell(app) }
 
-        tap("More")
+        compose.tapDescribedAsShown("More")
         compose.onNodeWithText("Combat odds").performClick()
-        tap("More")
+        compose.tapDescribedAsShown("More")
         compose.onNodeWithText("Swap sides").assertIsDisplayed()
         compose.onNodeWithText("Swap sides").performClick()
-        tap("Back")
+        compose.tapDescribedAsShown("Back")
 
         compose.runOnIdle { assertEquals(Screen.Now, app.navigator.current) }
     }
@@ -204,40 +206,25 @@ class CombatScreenTest {
     private fun audit() {
         val fleets = Matchup(attacker = Party(counts = mapOf(UnitType.Fighter to 1)))
         compose.setContent { CombatScreen(Catalog.load(), fleets, onChange = {}, onBack = {}) }
-        check()
+        compose.assertScreenRules()
 
         if (compose.onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty()) {
-            tap("More")
-            check()
+            compose.tapDescribedAsShown("More")
+            compose.assertScreenRules()
         }
     }
 
     private fun auditInGame(menu: String?) {
         compose.setContent { Shell(Device().start(game(seats = 3) {}, Screen.Combat)) }
-        check()
+        compose.assertScreenRules()
 
         if (menu != null) {
-            tap(menu)
-            check()
+            compose.tapDescribedAsShown(menu)
+            compose.assertScreenRules()
         }
     }
 
-    private fun check() {
-        compose.assertOneBrass()
-        compose.assertGrouped()
-    }
-
-    private fun act(name: String) {
-        tap("More")
-        compose.onNodeWithText(name).performClick()
-    }
-
     private fun percent(chance: Double) = "${(chance * 100).roundToInt()} %"
-
-    private fun tap(description: String) = compose.onNodeWithContentDescription(description).performClick()
-
-    private fun scrollTo(description: String) =
-        compose.onNodeWithContentDescription(description).performScrollTo().performClick()
 
     private fun expect(vararg descriptions: String) = descriptions.forEach {
         compose.waitUntilAtLeastOneExists(hasContentDescription(it), 10_000)

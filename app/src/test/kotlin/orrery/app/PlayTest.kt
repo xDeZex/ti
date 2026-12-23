@@ -41,41 +41,39 @@ class PlayTest {
 
     private val game: GameState get() = checkNotNull(app.session.state.value).game
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
-
     /** A row of Tools, which a phone may have below the fold. */
     private fun row(name: String) = compose.onNodeWithText(name).performScrollTo()
 
     @Test
     fun `a game is played, undone and found again after a restart`() {
         compose.setContent { Shell(app) }
-        tap("New game")
+        compose.tapAsShown("New game")
         compose.onNodeWithContentDescription("3 players").performClick()
-        tap("Start")
+        compose.tapAsShown("Start")
         for (card in listOf("8 Imperial", "2 Diplomacy", "3 Politics", "4 Construction", "5 Trade", "1 Leadership")) {
             compose.onNodeWithContentDescription(card).performScrollTo().performClick()
         }
         compose.onNodeWithText("Turn order").assertIsDisplayed()
-        tap("Start action phase")
+        compose.tapAsShown("Start action phase")
         // Player 3 has Leadership, Player 2 Diplomacy, Player 1 Construction.
         compose.onNodeWithText("Next: Player 2").assertIsDisplayed()
-        tap("End turn")
+        compose.tapAsShown("End turn")
         compose.onNodeWithText("Next: Player 1").assertIsDisplayed()
 
-        tap("Score")
+        compose.tapAsShown("Score")
         compose.onNodeWithContentDescription("2. Player 2 0").performClick()
         compose.onNodeWithContentDescription("Player 2 plus 1").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Player 2 has 1").assertIsDisplayed()
-        tap("Undo: Player 2 +1 VP")
+        compose.tapAsShown("Undo: Player 2 +1 VP")
         compose.onNodeWithContentDescription("Player 2 has 0").assertIsDisplayed()
-        tap("Redo: Player 2 +1 VP")
+        compose.tapAsShown("Redo: Player 2 +1 VP")
 
         app = device.start()
         compose.onNodeWithContentDescription("Player 2 has 1").performScrollTo().assertIsDisplayed()
-        tap("Now")
+        compose.tapAsShown("Now")
         compose.onNodeWithText("Next: Player 1").assertIsDisplayed()
-        tap("Undo: Player 2 +1 VP")
-        tap("Undo: Player 3 ended turn")
+        compose.tapAsShown("Undo: Player 2 +1 VP")
+        compose.tapAsShown("Undo: Player 3 ended turn")
         compose.onNodeWithText("Next: Player 2").assertIsDisplayed()
     }
 
@@ -88,12 +86,12 @@ class PlayTest {
             },
         )
         compose.setContent { Shell(app) }
-        while (game.activeSeat() != ANNA) tap("End turn")
-        tap("Play Imperial")
-        tap("Score objectives")
+        while (game.activeSeat() != ANNA) compose.tapAsShown("End turn")
+        compose.tapAsShown("Play Imperial")
+        compose.tapAsShown("Score objectives")
         scoreFirstObjective()
-        tap("Now")
-        tap("Everyone's done")
+        compose.tapAsShown("Now")
+        compose.tapAsShown("Everyone's done")
         compose.onNodeWithText("Score objectives").assertDoesNotExist()
     }
 
@@ -109,7 +107,7 @@ class PlayTest {
         compose.setContent { Shell(app) }
         compose.onNodeWithContentDescription("Anna: ${first.name}").performScrollTo().performClick()
         assertEquals(first.vp, game.points(ANNA))
-        tap("Scoring done")
+        compose.tapAsShown("Scoring done")
         val next = revealNext()
         assertTrue(next in game.score.revealed)
         compose.onNodeWithText("All done: Round 2").assertIsDisplayed()
@@ -123,14 +121,14 @@ class PlayTest {
     fun `once the custodians are gone the status phase leads to the agendas and they to the next round`() {
         app = device.start(game(seats = 3) { everyonePasses() })
         compose.setContent { Shell(app) }
-        tap("Scoring done")
+        compose.tapAsShown("Scoring done")
         revealNext()
         compose.onNodeWithText("All done: Round 2").assertIsDisplayed()
-        tap("Score")
+        compose.tapAsShown("Score")
         compose.onNodeWithContentDescription("1. Anna 0").performClick()
         compose.onNodeWithText("Custodians token").performScrollTo().performClick()
-        tap("Now")
-        tap("All done: Agenda phase")
+        compose.tapAsShown("Now")
+        compose.tapAsShown("All done: Agenda phase")
         repeat(2) {
             compose.onNodeWithText("Agenda not listed").performScrollTo().performClick()
             compose.onNodeWithText("Open agenda").performClick()
@@ -138,14 +136,14 @@ class PlayTest {
             repeat(3) { compose.onNodeWithText("Abstain").performClick() }
             compose.onNodeWithText("Record For").performScrollTo().performClick()
         }
-        tap("Start round 2")
+        compose.tapAsShown("Start round 2")
         compose.onNodeWithContentDescription("Round 2, Strategy phase").assertIsDisplayed()
     }
 
     /** Turns up the first card left, through the search of the reveal step. */
     private fun revealNext(): ObjectiveId {
         val card = game.unrevealed().first()
-        tap("Reveal objective")
+        compose.tapAsShown("Reveal objective")
         compose.onNodeWithText("${card.name} · stage ${card.stage}").performScrollTo().performClick()
         return card.id
     }
@@ -163,7 +161,7 @@ class PlayTest {
         app = device.start(game(seats = 3))
         compose.setContent { Shell(app) }
         for (tool in listOf("Table view", "Combat odds", "Reference", "Laws", "Timeline", "Seats")) {
-            tap("Tools")
+            compose.tapAsShown("Tools")
             row(tool).performClick()
             compose.onNodeWithText("All games").assertDoesNotExist()
             compose.runOnIdle { app.navigator.back() }

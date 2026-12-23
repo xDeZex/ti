@@ -9,7 +9,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -20,6 +19,7 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.tapDescribed
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.combat.Matchup
@@ -91,8 +91,8 @@ class CombatSeatsTest {
         var matchup by mutableStateOf(Matchup(attacker = chosen))
         compose.setContent { CombatScreen(CATALOG, matchup, onChange = { matchup = it }, game = play.state) }
 
-        tap("Attacker is Anna")
-        tap("Defender is Ben")
+        compose.tapDescribed("Attacker is Anna")
+        compose.tapDescribed("Defender is Ben")
 
         assertEquals(chosen.copy(faction = FactionId("sol")), matchup.attacker)
         assertEquals(FactionId("l1z1x"), matchup.defender.faction)
@@ -104,7 +104,7 @@ class CombatSeatsTest {
     fun `a game offers its seats`() {
         compose.setContent { Shell(Device().start(table(), Screen.Combat)) }
 
-        tap("Attacker is Anna")
+        compose.tapDescribed("Attacker is Anna")
 
         compose.onNodeWithContentDescription("Attacker is Anna").assertIsSelected()
     }
@@ -116,7 +116,4 @@ class CombatSeatsTest {
 
         compose.onNodeWithContentDescription("Attacker is", substring = true).assertDoesNotExist()
     }
-
-    private fun tap(description: String) =
-        compose.onNodeWithContentDescription(description).performScrollTo().performClick()
 }

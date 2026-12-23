@@ -18,6 +18,8 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.tap
+import orrery.app.tapDescribed
 import orrery.catalog.FactionId
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
@@ -46,36 +48,31 @@ class PlanetListTest {
 
     private var app by mutableStateOf(device.start(play, Screen.Players))
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
-    private fun press(description: String) =
-        compose.onNodeWithContentDescription(description).performScrollTo().performClick()
-
     private fun see(description: String) = compose.onNodeWithContentDescription(description).assertExists()
 
     @Test
     fun `a planet is exhausted with one tap and found so after a restart`() {
         compose.setContent { Shell(app) }
-        tap("Anna")
-        press("Exhaust Jord for Anna")
+        compose.tap("Anna")
+        compose.tapDescribed("Exhaust Jord for Anna")
         see("Anna has 0 of 4 resources and 0 of 2 influence ready")
 
         app = device.start() // the sheet is still the open one
-        press("Ready Jord for Anna")
+        compose.tapDescribed("Ready Jord for Anna")
         see("Anna has 4 of 4 resources and 2 of 2 influence ready")
     }
 
     @Test
     fun `a planet is taken from its holder and removed`() {
         compose.setContent { Shell(app) }
-        tap("Ben")
-        press("Add planet to Ben")
+        compose.tap("Ben")
+        compose.tapDescribed("Add planet to Ben")
         compose.onNodeWithText("Planet name").performScrollTo().performTextInput("jord")
-        press("Add Jord to Ben · held by Anna")
+        compose.tapDescribed("Add Jord to Ben · held by Anna")
         compose.onNodeWithContentDescription("Close").performClick()
         see("Ready Jord for Ben") // gained planets arrive exhausted
 
-        press("More: Jord")
+        compose.tapDescribed("More: Jord")
         compose.onNodeWithText("Remove").performClick()
         compose.onNodeWithContentDescription("Ready Jord for Ben").assertDoesNotExist()
     }

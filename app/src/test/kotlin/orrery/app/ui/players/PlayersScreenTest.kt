@@ -36,7 +36,9 @@ import orrery.app.Shell
 import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.assertGrouped
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
+import orrery.app.tap
+import orrery.app.tapDescribed
 import orrery.game.log.setEliminated
 import orrery.testkit.BEN
 import orrery.testkit.game
@@ -50,19 +52,14 @@ class PlayersScreenTest {
     private val device = Device()
     private var app by mutableStateOf(device.start(game(seats = 3), Screen.Players))
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
-    private fun press(description: String) =
-        compose.onNodeWithContentDescription(description).performScrollTo().performClick()
-
     private fun see(description: String) = compose.onNodeWithContentDescription(description).assertExists()
 
     @Test
     fun `trade goods are changed, undone and found again after a restart`() {
         compose.setContent { Shell(app) }
-        tap("Ben")
-        press("Trade goods plus 1")
-        press("Trade goods plus 1")
+        compose.tap("Ben")
+        compose.tapDescribed("Trade goods plus 1")
+        compose.tapDescribed("Trade goods plus 1")
         compose.onNodeWithText("Undo: Ben +1 trade goods").performClick()
         compose.onNodeWithText("Redo: Ben +1 trade goods").assertIsDisplayed()
 
@@ -81,15 +78,15 @@ class PlayersScreenTest {
     }
 
     private fun give(technology: String) {
-        press("Add technology to Ben")
-        tap(technology)
+        compose.tapDescribed("Add technology to Ben")
+        compose.tap(technology)
         close()
     }
 
     @Test
     fun `a technology is given, undone and found again after a restart`() {
         compose.setContent { Shell(app) }
-        tap("Ben")
+        compose.tap("Ben")
         give("Sarween Tools")
         see("Ben has Sarween Tools")
 
@@ -104,13 +101,13 @@ class PlayersScreenTest {
     @Test
     fun `a tap on a technology's name removes nothing, its menu does, and that can be undone`() {
         compose.setContent { Shell(app) }
-        tap("Ben")
+        compose.tap("Ben")
         give("Sarween Tools")
 
         compose.onNodeWithText("Sarween Tools").performScrollTo().performTouchInput { click() }
         see("Ben has Sarween Tools")
 
-        press("More: Sarween Tools")
+        compose.tapDescribed("More: Sarween Tools")
         compose.onNodeWithText("Remove").performClick()
         compose.onNodeWithContentDescription("Ben has Sarween Tools").assertDoesNotExist()
         compose.onNodeWithText("Undo: Ben lost Sarween Tools").performClick()
@@ -120,22 +117,21 @@ class PlayersScreenTest {
     @Test
     fun `the sheet of technologies stays open for more, says what one lacks and finds by name`() {
         compose.setContent { Shell(app) }
-        tap("Ben")
-        press("Add technology to Ben")
-        tap("Sarween Tools")
+        compose.tap("Ben")
+        compose.tapDescribed("Add technology to Ben")
+        compose.tap("Sarween Tools")
         compose.onNodeWithText("Technology name").performScrollTo().performTextInput("fleet")
 
         compose.onNodeWithText("Fleet Logistics").assertTextContains("Lacks 2 blue", substring = true)
         compose.onNode(hasText("Sarween Tools") and hasAnyAncestor(isDialog())).assertDoesNotExist()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
     }
 
     @Test
     fun `back closes the sheet to add from, then the seat's sheet`() {
         compose.setContent { Shell(app) }
-        tap("Ben")
-        press("Add planet to Ben")
+        compose.tap("Ben")
+        compose.tapDescribed("Add planet to Ben")
         backFromSheet()
         compose.onNodeWithText("Planet name").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back").assertExists()
@@ -149,15 +145,14 @@ class PlayersScreenTest {
     fun `everything on the list and on a sheet stands in a group`() {
         compose.setContent { Shell(app) }
         compose.assertGrouped()
-        tap("Ben")
-        compose.assertGrouped()
-        compose.assertOneBrass()
+        compose.tap("Ben")
+        compose.assertScreenRules()
     }
 
     @Test
     fun `whose sheet it is stays in sight at its end`() {
         compose.setContent { Shell(app) }
-        tap("Ben")
+        compose.tap("Ben")
         compose.onNode(hasSetTextAction()).performScrollTo()
 
         compose.onNode(hasText("Ben") and isHeading()).assertIsDisplayed()
@@ -195,7 +190,7 @@ class PlayersScreenTest {
         app = withoutBen()
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Eliminated", substring = true).assertExists()
-        tap("Ben")
+        compose.tap("Ben")
         see("Trade goods plus 1")
     }
 

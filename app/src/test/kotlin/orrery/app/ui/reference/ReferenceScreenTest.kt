@@ -25,8 +25,7 @@ import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
-import orrery.app.assertGrouped
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
 import orrery.app.ui.design.OrreryTheme
 import orrery.catalog.Catalog
 import orrery.catalog.Ruleset
@@ -106,13 +105,11 @@ class ReferenceScreenTest {
         val (app, fromHome) = start()
         compose.setContent { Shell(app) }
         if (fromHome) compose.onNodeWithText("Reference").performClick()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
 
         search("leadership")
         compose.onNodeWithText("Leadership").performClick()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
     }
 
     @Test

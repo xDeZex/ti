@@ -37,10 +37,10 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
 import orrery.app.TABLET
-import orrery.app.assertGrouped
 import orrery.app.assertInReach
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
 import orrery.app.assertWhole
+import orrery.app.back
 import orrery.app.ui.design.Brass
 import orrery.app.ui.design.OrreryTheme
 import orrery.game.SeatId
@@ -70,8 +70,6 @@ class DraftScreenTest {
         compose.waitForIdle()
     }
 
-    private fun arrowBack() = compose.onNodeWithContentDescription("Back").performClick()
-
     private fun typeSeed(seed: String) =
         compose.onNode(hasSetTextAction() and hasText("Seed")).performScrollTo().performTextReplacement(seed)
 
@@ -84,11 +82,6 @@ class DraftScreenTest {
         tap("Start draft")
         compose.pickFirst(count)
         pickNumber(count + 1)
-    }
-
-    private fun audit() {
-        compose.assertGrouped()
-        compose.assertOneBrass()
     }
 
     private fun typeNames() = repeat(6) { player ->
@@ -140,8 +133,8 @@ class DraftScreenTest {
             compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Pick 2 of 18 · round 1 of 3") }
         }
         // Back to the map, then home.
-        arrowBack()
-        arrowBack()
+        compose.back()
+        compose.back()
         tap("Galaxy and draft")
         resume()
 
@@ -403,14 +396,14 @@ class DraftScreenTest {
     private fun reachAndAudit() {
         open()
         compose.onNodeWithText("Start draft").assertInReach()
-        audit()
+        compose.assertScreenRules()
 
         compose.onNodeWithText("Start draft").performClick()
-        audit()
+        compose.assertScreenRules()
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(Brass)).assertCountEquals(0)
 
         compose.pickFirst(18)
         compose.onNodeWithText(START_GAME).assertInReach()
-        audit()
+        compose.assertScreenRules()
     }
 }

@@ -30,9 +30,9 @@ import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
-import orrery.app.assertGrouped
 import orrery.app.assertInReach
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
+import orrery.app.tap
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.Window
 import orrery.catalog.ObjectiveId
@@ -107,9 +107,6 @@ class StatusPanelTest {
     /** In the dock. */
     private fun press(text: String) = compose.onNodeWithText(text).assertIsDisplayed().performClick()
 
-    /** In what scrolls. */
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
     private fun assertSent(vararg events: GameEvent) = assertEquals(listOf(events.toList()), acts)
 
     @Test
@@ -133,8 +130,7 @@ class StatusPanelTest {
         compose.onNodeWithContentDescription("Anna: ${play.state.objectiveName(card)}").assertIsDisplayed()
         compose.onNodeWithContentDescription("Anna: secret objective").assertIsDisplayed()
         compose.onNodeWithText("Score objectives").assertDoesNotExist()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
     }
 
     @Test
@@ -159,7 +155,7 @@ class StatusPanelTest {
     @Test
     fun `a card that was turned up on the score screen needs no second one`() {
         show(status { done(StatusStep.ScoreObjectives) })
-        tap("Already revealed")
+        compose.tap("Already revealed")
         assertSent(StatusStepDone(StatusStep.RevealObjective))
     }
 
@@ -191,8 +187,7 @@ class StatusPanelTest {
         step(StatusStep.DrawActionCards).assert(spoken("Done")).assertIsNotEnabled().performClick()
         step(StatusStep.RepairUnits).assert(spoken("To do"))
         assertEquals(emptyList<List<GameEvent>>(), acts)
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
     }
 
     @Test
@@ -212,8 +207,7 @@ class StatusPanelTest {
         step(StatusStep.RevealObjective).assert(spoken("Next step"))
         step(StatusStep.DrawActionCards).assert(spoken("To do"))
         compose.onNodeWithText("Then").assertDoesNotExist()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
     }
 
     @Test
@@ -250,7 +244,7 @@ class StatusPanelTest {
     @Test
     fun `the other destination is one tap too`() {
         show(atTheTable())
-        tap("Agenda phase")
+        compose.tap("Agenda phase")
         assertSent(PhaseEntered(Phase.Agenda))
     }
 
@@ -258,7 +252,7 @@ class StatusPanelTest {
     fun `the phase can be left before it is scored`() {
         show(status())
         compose.onNodeWithText("Agenda phase").performScrollTo().assertIsDisplayed()
-        tap("Round 2")
+        compose.tap("Round 2")
         assertSent(PhaseEntered(Phase.Strategy))
     }
 }

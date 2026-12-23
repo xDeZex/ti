@@ -31,8 +31,7 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
 import orrery.app.TABLET
-import orrery.app.assertGrouped
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
 import orrery.app.ui.design.OrreryTheme
 import orrery.testkit.CATALOG
 
@@ -224,8 +223,7 @@ class GalaxyScreenTest {
         hex("tile 18").performScrollTo().performClick()
         compose.onNodeWithText("Tile 18").assertExists()
 
-        compose.assertGrouped()
-        compose.assertOneBrass()
+        compose.assertScreenRules()
     }
 
     private fun openDraftSegment() {

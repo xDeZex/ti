@@ -21,8 +21,7 @@ import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
-import orrery.app.assertGrouped
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
 import orrery.app.shoot
 import orrery.catalog.GalacticEventId
 import orrery.catalog.ObjectiveId
@@ -176,8 +175,7 @@ class ScoreShots {
     /** The picture of [window], and the rules every window of the screen holds. */
     private fun picture(name: String, window: SemanticsNodeInteraction = compose.onAllNodes(isRoot()).onFirst()) {
         compose.shoot(name, window)
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
     }
 
     /** Ben's ledger, after [then] has been done in it. */

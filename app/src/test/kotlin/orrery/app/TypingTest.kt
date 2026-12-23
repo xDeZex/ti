@@ -37,8 +37,6 @@ class TypingTest {
         }
     }
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
     /** [into] is the view the keyboard comes up in: a sheet is a window of its own, with its own. */
     private fun type(field: String, text: String, into: () -> View = { view }) {
         compose.onNodeWithText(field).performScrollTo().performClick()
@@ -51,7 +49,7 @@ class TypingTest {
     @Test
     fun `undo and the destinations make room for the keyboard and come back after it`() {
         open(Screen.Players)
-        tap("Anna")
+        compose.tap("Anna")
         type("Anything to remember", "Meca")
         compose.onNodeWithText("Redo").assertDoesNotExist()
         compose.onNodeWithText("Tools").assertDoesNotExist()
@@ -64,7 +62,7 @@ class TypingTest {
     @Test
     fun `the matches of a planet are in sight below the field`() {
         open(Screen.Players)
-        tap("Anna")
+        compose.tap("Anna")
         compose.onNodeWithContentDescription("Add planet to Anna").performScrollTo().performClick()
         type("Planet name", "Mecatol", into = ::sheetView)
         compose.onNodeWithText("Mecatol").assertIsDisplayed()
@@ -75,7 +73,7 @@ class TypingTest {
     @Test
     fun `the matches of an objective are in sight below the field`() {
         open(Screen.Score)
-        tap("Reveal an objective")
+        compose.tap("Reveal an objective")
         type("Search objectives", "Corn", into = ::sheetView)
         compose.onNodeWithText("Corn").assertIsDisplayed()
         compose.onNodeWithText("Corner the Market · stage 1").assertIsDisplayed()

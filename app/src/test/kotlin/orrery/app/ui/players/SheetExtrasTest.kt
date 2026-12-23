@@ -26,6 +26,8 @@ import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
+import orrery.app.tap
+import orrery.app.tapDescribed
 import orrery.catalog.FactionId
 import orrery.game.SeatId
 import orrery.game.setup.createGame
@@ -51,22 +53,17 @@ class SheetExtrasTest {
         return Script(createGame(seats, BASE_GAME.copy(pok = true), ANNA))
     }
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
-    private fun press(description: String) =
-        compose.onNodeWithContentDescription(description).performScrollTo().performClick()
-
     private fun see(description: String) = compose.onNodeWithContentDescription(description).assertExists()
 
     private fun open() {
         compose.setContent { Shell(app) }
-        tap("Anna")
+        compose.tap("Anna")
     }
 
     @Test
     fun `commodities over the faction's limit are advised, not blocked`() {
         open()
-        repeat(7) { press("Commodities plus 1") }
+        repeat(7) { compose.tapDescribed("Commodities plus 1") }
 
         compose.onNodeWithText("This faction holds at most 6 commodities.").assertExists()
     }
@@ -74,11 +71,11 @@ class SheetExtrasTest {
     @Test
     fun `a leader takes its next step with one tap, and is purged from the menu`() {
         open()
-        press("Exhaust Carth of Golden Sands")
+        compose.tapDescribed("Exhaust Carth of Golden Sands")
         see("Ready Carth of Golden Sands")
 
-        press("Unlock Harrugh Gefhara")
-        press("More: Harrugh Gefhara")
+        compose.tapDescribed("Unlock Harrugh Gefhara")
+        compose.tapDescribed("More: Harrugh Gefhara")
         compose.onNodeWithText("Purge").performClick()
         see("Bring back Harrugh Gefhara")
     }
@@ -86,11 +83,11 @@ class SheetExtrasTest {
     @Test
     fun `a relic is added from a sheet that stays open, and removed by its menu`() {
         open()
-        press("Add relic to Anna")
-        tap("Shard of the Throne")
+        compose.tapDescribed("Add relic to Anna")
+        compose.tap("Shard of the Throne")
         compose.onNode(hasText("Shard of the Throne") and hasAnyAncestor(isDialog())).assertDoesNotExist()
         compose.onNodeWithContentDescription("Close").performClick()
-        press("More: Shard of the Throne")
+        compose.tapDescribed("More: Shard of the Throne")
         compose.onNodeWithText("Remove").performClick()
 
         compose.onNodeWithContentDescription("Anna has Shard of the Throne").assertDoesNotExist()
@@ -161,7 +158,7 @@ class SheetExtrasTest {
     fun `a note is one act, and the field follows undo`() {
         open()
         compose.onNode(field).performScrollTo().performTextInput("owes Ben 2")
-        tap("Save note")
+        compose.tap("Save note")
         compose.onNodeWithText("owes Ben 2").assertExists()
 
         compose.onNodeWithText("Undo: Anna's note changed").performClick()

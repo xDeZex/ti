@@ -25,8 +25,9 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
-import orrery.app.assertGrouped
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
+import orrery.app.tap
+import orrery.app.tapDescribed
 import orrery.app.ui.design.OrreryTheme
 import orrery.catalog.ExpeditionSliceId
 import orrery.catalog.GalacticEventId
@@ -63,13 +64,8 @@ class FrontierScreenTest {
         compose.setContent { Shell(app) }
     }
 
-    private fun tap(description: String) =
-        compose.onNodeWithContentDescription(description).performScrollTo().performClick()
-
-    private fun row(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
     private fun menu(item: String, act: String) {
-        tap("More: $item")
+        compose.tapDescribed("More: $item")
         compose.onNodeWithText(act).performClick()
     }
 
@@ -84,8 +80,8 @@ class FrontierScreenTest {
         show(game(seats = 3, ruleset = EDGE_GAME))
         sees("0 of 6 slices claimed")
 
-        row("Trade goods")
-        tap("Ben claims Trade goods")
+        compose.tap("Trade goods")
+        compose.tapDescribed("Ben claims Trade goods")
         assertEquals(BEN, claimant("trade_goods"))
         sees("1 of 6 slices claimed")
 
@@ -99,8 +95,8 @@ class FrontierScreenTest {
     fun `a claimed slice changes hands only after the advice`() {
         show(game(seats = 3, ruleset = EDGE_GAME) { claim(ANNA, "resources") })
 
-        row("Resources")
-        tap("Ben claims Resources")
+        compose.tap("Resources")
+        compose.tapDescribed("Ben claims Resources")
         sees("Anna has already claimed the Resources slice.")
         assertEquals(ANNA, claimant("resources"))
 
@@ -112,8 +108,8 @@ class FrontierScreenTest {
     fun `a second slice in one turn is advised against`() {
         show(game(seats = 3, ruleset = EDGE_GAME) { claim(ANNA, "resources") })
 
-        row("Influence")
-        tap("Anna claims Influence")
+        compose.tap("Influence")
+        compose.tapDescribed("Anna claims Influence")
         sees("Anna has already claimed a slice this turn.")
         compose.onNodeWithText("Cancel").performClick()
         assertEquals(null, claimant("influence"))
@@ -125,16 +121,15 @@ class FrontierScreenTest {
         compose.onNode(hasText("Resources") and hasText("Anna")).assertExists()
         compose.onNode(hasText("Influence") and hasText("Free")).assertExists()
 
-        row("Influence")
+        compose.tap("Influence")
         compose.onNodeWithContentDescription("Ben claims Influence").assertExists()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithContentDescription("Ben claims Influence").assertDoesNotExist()
         compose.runOnIdle { assertEquals(Screen.Frontier, app.navigator.current) }
 
-        row("Influence")
-        row("Influence")
+        compose.tap("Influence")
+        compose.tap("Influence")
         compose.onNodeWithContentDescription("Ben claims Influence").assertDoesNotExist()
     }
 
@@ -143,9 +138,9 @@ class FrontierScreenTest {
         app = device.start(game(seats = 3, ruleset = EDGE_GAME))
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Tools").performClick()
-        row("Expedition")
-        row("Resources")
-        tap("Ben claims Resources")
+        compose.tap("Expedition")
+        compose.tap("Resources")
+        compose.tapDescribed("Ben claims Resources")
         assertEquals(BEN, claimant("resources"))
     }
 
@@ -153,13 +148,11 @@ class FrontierScreenTest {
     fun `a roll that is due stands in the dock, and back or the cross leaves the real die`() {
         show(game(seats = 3, ruleset = EDGE_GAME) { breakthrough(BEN) })
         compose.onNodeWithText("Roll").assertIsDisplayed()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
 
         compose.onNodeWithText("Real die").performClick()
         compose.onNodeWithContentDescription("The die shows 10").assertIsDisplayed()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("Roll").assertIsDisplayed()
 
@@ -181,8 +174,8 @@ class FrontierScreenTest {
     fun `a first claim asks for the roll, and a real die is typed`() {
         show(game(seats = 3, ruleset = EDGE_GAME))
         compose.onNodeWithText("Roll").assertDoesNotExist()
-        row("Resources")
-        tap("Ben claims Resources")
+        compose.tap("Resources")
+        compose.tapDescribed("Ben claims Resources")
         sees("Ben rolls for the Fracture")
         sees("It opens on 1 or 10.")
 
@@ -217,7 +210,7 @@ class FrontierScreenTest {
     @Test
     fun `a breakthrough is set by hand, and the roll can be let go`() {
         show(game(seats = 3, ruleset = EDGE_GAME))
-        tap("Gain Cleo's breakthrough")
+        compose.tapDescribed("Gain Cleo's breakthrough")
         sees("Cleo rolls for the Fracture")
         compose.onNodeWithText("No roll").performClick()
         compose.onNodeWithText("Roll").assertDoesNotExist()
@@ -229,9 +222,9 @@ class FrontierScreenTest {
     @Test
     fun `the Fracture is opened and closed by hand`() {
         show(game(seats = 3, ruleset = EDGE_GAME))
-        row("Open Fracture")
+        compose.tap("Open Fracture")
         assertEquals(true, open())
-        row("Close Fracture")
+        compose.tap("Close Fracture")
         assertEquals(false, open())
     }
 
@@ -239,13 +232,12 @@ class FrontierScreenTest {
     fun `Styx changes hands with one tap, and only once the Fracture is open`() {
         show(game(seats = 3, ruleset = EDGE_GAME))
         compose.onNodeWithText("Styx").assertDoesNotExist()
-        row("Open Fracture")
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.tap("Open Fracture")
+        compose.assertScreenRules()
 
-        tap("Styx goes to Anna")
+        compose.tapDescribed("Styx goes to Anna")
         assertEquals(1, points(ANNA))
-        tap("Styx goes to Ben")
+        compose.tapDescribed("Styx goes to Ben")
         assertEquals(listOf(0, 1), listOf(points(ANNA), points(BEN)))
         menu("Styx", "Lose point")
         assertEquals(0, points(BEN))
@@ -285,11 +277,11 @@ class FrontierScreenTest {
         compose.onNodeWithContentDescription("Gain Anna's breakthrough").assertExists()
         compose.onNodeWithContentDescription("Styx goes to Anna").assertExists()
 
-        row("Influence")
+        compose.tap("Influence")
         compose.onNodeWithContentDescription("Anna claims Influence").assertExists()
         compose.onNodeWithContentDescription("Ben claims Influence").assertDoesNotExist()
 
-        tap("Styx goes to Anna")
+        compose.tapDescribed("Styx goes to Anna")
         compose.onNodeWithContentDescription("Styx goes to Ben").assertDoesNotExist()
         menu("Ben's breakthrough", "Remove")
         compose.onNodeWithContentDescription("Gain Ben's breakthrough").assertDoesNotExist()

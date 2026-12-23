@@ -46,17 +46,9 @@ class NavTest {
 
     private fun show() = compose.setContent { key(app) { Shell(app) } }
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
     private fun typeName(name: String) {
         compose.openSeat(1)
         compose.onNodeWithContentDescription("Name of player 1").performScrollTo().performTextReplacement(name)
-    }
-
-    /** An act of setup's top bar, which a phone holds in a menu. */
-    private fun act(text: String) {
-        compose.onNodeWithContentDescription("More").performClick()
-        compose.onNodeWithText(text).performClick()
     }
 
     private fun seesName(name: String) = compose.onNodeWithText(name).assertExists()
@@ -64,15 +56,15 @@ class NavTest {
     @Test
     fun `what was entered in setup is there after leaving it and after a restart`() {
         show()
-        tap("New game")
+        compose.tap("New game")
         typeName("Ada")
         compose.onNodeWithContentDescription("Back").performClick()
-        tap("New game")
+        compose.tap("New game")
         seesName("Ada")
 
         compose.onNodeWithContentDescription("Back").performClick()
         restart()
-        tap("New game")
+        compose.tap("New game")
         seesName("Ada")
 
         // Killed while setup is on the screen.
@@ -83,26 +75,26 @@ class NavTest {
     @Test
     fun `starting the game clears the setup draft`() {
         show()
-        tap("New game")
+        compose.tap("New game")
         typeName("Ada")
         compose.onNodeWithText("Start").performClick()
         compose.runOnUiThread { app.navigator.home() }
-        tap("New game")
+        compose.tap("New game")
         compose.onNodeWithText("Ada").assertDoesNotExist()
     }
 
     @Test
     fun `setup can be started over, and that can be taken back`() {
         show()
-        tap("New game")
+        compose.tap("New game")
         compose.onNodeWithText("Start over").assertDoesNotExist()
         typeName("Ada")
-        act("Start over")
+        compose.fromMore("Start over")
         compose.onNodeWithText("Ada").assertDoesNotExist()
-        act("Undo start over")
+        compose.fromMore("Undo start over")
         seesName("Ada")
 
-        act("Start over")
+        compose.fromMore("Start over")
         restart()
         compose.onNodeWithText("Ada").assertDoesNotExist()
     }
@@ -119,7 +111,7 @@ class NavTest {
         }
         app = device.start()
         show()
-        tap("New game")
+        compose.tap("New game")
         compose.onNodeWithContentDescription("6 players").assertIsSelected()
     }
 
@@ -154,8 +146,6 @@ class NavTest {
         compose.onNodeWithText("Game summary").assertDoesNotExist()
     }
 
-    private fun back() = compose.onNodeWithContentDescription("Back").performClick()
-
     private fun sees(text: String) = compose.onAllNodesWithText(text).onFirst().assertIsDisplayed()
 
     @Test
@@ -183,7 +173,7 @@ class NavTest {
         for (tool in tools) {
             compose.runOnIdle { app.navigator.open(tool) }
             sees("Round 2 · Action")
-            back()
+            compose.back()
         }
     }
 
@@ -195,7 +185,7 @@ class NavTest {
         compose.onNodeWithText("Combat odds").performClick()
         compose.onNodeWithText("Now").assertIsSelected()
 
-        back()
+        compose.back()
         compose.runOnIdle { assertEquals(Screen.Now, app.navigator.current) }
     }
 
@@ -206,7 +196,7 @@ class NavTest {
         compose.onNodeWithText("Combat odds").performScrollTo().performClick()
         compose.onNodeWithText("Tools").assertIsSelected()
 
-        back()
+        compose.back()
         compose.runOnIdle { assertEquals(Screen.Tools, app.navigator.current) }
     }
 
@@ -214,7 +204,7 @@ class NavTest {
     fun `a tap on the destination that is shown returns to its top`() {
         app = device.start(game(seats = 3), Screen.Players)
         show()
-        tap("Anna")
+        compose.tap("Anna")
         compose.onNodeWithContentDescription("Back").assertExists()
         compose.onNodeWithText("Players").performClick()
         compose.onNodeWithContentDescription("Back").assertDoesNotExist()
@@ -224,7 +214,7 @@ class NavTest {
     fun `a row of the turn order opens that seat's sheet`() {
         app = device.start(game(seats = 3))
         show()
-        tap("Cleo")
+        compose.tap("Cleo")
         compose.runOnIdle { assertEquals(Screen.Players, app.navigator.current) }
         compose.onNodeWithContentDescription("Back").assertExists()
         compose.onNodeWithText("Cleo").assertExists()

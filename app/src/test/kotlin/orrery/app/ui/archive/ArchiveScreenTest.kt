@@ -37,8 +37,8 @@ import orrery.app.Picker
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
-import orrery.app.assertGrouped
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
+import orrery.app.tap
 import orrery.game.GrantId
 import orrery.game.event.VpGranted
 import orrery.game.log.Act
@@ -56,8 +56,6 @@ class ArchiveScreenTest {
     val folder = TemporaryFolder()
 
     private val picker = Picker()
-
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
     private fun menu(title: String) = compose
         .onNodeWithContentDescription("More: $title", substring = true)
@@ -192,7 +190,7 @@ class ArchiveScreenTest {
         showArchive(app)
         val document = folder.newFile("games.orrery")
         picker.pick(document)
-        tap("Export all games")
+        compose.tap("Export all games")
 
         compose.onNodeWithText("2 games exported. 1 unreadable game was left out.").assertIsDisplayed()
         val fresh = GameFiles(FakeFileSystem(), "/elsewhere".toPath())
@@ -221,7 +219,7 @@ class ArchiveScreenTest {
 
         shown = fresh.start().also { it.navigator.open(Screen.Archive) }
         compose.onNodeWithText("No saved games.").assertIsDisplayed()
-        tap("Import games")
+        compose.tap("Import games")
 
         compose.onNodeWithText("1 game imported.").assertIsDisplayed()
         compose.onNodeWithText("0 finished, 1 running").assertExists()
@@ -246,7 +244,7 @@ class ArchiveScreenTest {
         longer.append(id, Act(device.clock.time + 1, listOf(VpGranted(GrantId(9), ANNA, VpSource.Custodians, 1))))
         document.sink().buffer().use { longer.export(listOf(id), it) }
 
-        tap("Import games")
+        compose.tap("Import games")
         compose.onNodeWithText("In the file: Round 1. Ben 4, Anna 1, Cleo 0", substring = true).assertExists()
         compose.onNodeWithText("Replace with longer copy").performScrollTo().performClick()
 
@@ -303,15 +301,13 @@ class ArchiveScreenTest {
         device.fileSystem.write("/files/games/${id.value}.jsonl".toPath()) { writeUtf8(shorter) }
         picker.pick(document)
         showArchive(app)
-        tap("Import games")
+        compose.tap("Import games")
         compose.onNodeWithText("Longer copy in the file").assertExists()
         compose.onNodeWithText("Undo: deleted", substring = true).assertIsDisplayed()
 
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
         menu("Finished")
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
     }
 
     @Test

@@ -29,12 +29,10 @@ class DraftedOverSetupTest {
     private val device = Device()
     private var app by mutableStateOf(device.start())
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
     @Test
     fun `the form entered before a drafted game is there after it and a restart`() {
         compose.setContent { key(app) { Shell(app) } }
-        tap("New game")
+        compose.tap("New game")
         compose.openSeat(1)
         compose.onNodeWithContentDescription("Name of player 1").performScrollTo().performTextReplacement("Zed")
         compose.onNodeWithContentDescription("Back").performClick()
@@ -50,7 +48,7 @@ class DraftedOverSetupTest {
         app = device.start()
         compose.waitForIdle()
         compose.runOnUiThread { app.navigator.home() }
-        tap("New game")
+        compose.tap("New game")
         compose.onNodeWithText("Zed").assertExists()
     }
 }

@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -62,14 +61,12 @@ class AdviceGateTest {
         }
     }
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
-
     private fun sheetIsGone() = compose.onNodeWithText(REASON).assertDoesNotExist()
 
     @Test
     fun `an act nothing speaks against is done at once`() {
         show()
-        tap("Point")
+        compose.tapAsShown("Point")
         sheetIsGone()
         assertEquals(2, acts)
     }
@@ -77,11 +74,11 @@ class AdviceGateTest {
     @Test
     fun `an advised act waits and is done once by Anyway`() {
         show()
-        tap("End")
+        compose.tapAsShown("End")
         compose.onNodeWithText(REASON).assertIsDisplayed()
         assertEquals(1, acts)
 
-        tap("Anyway")
+        compose.tapAsShown("Anyway")
         sheetIsGone()
         assertEquals(2, acts)
         assertEquals(BEN, active)
@@ -90,8 +87,8 @@ class AdviceGateTest {
     @Test
     fun `Cancel drops a waiting act`() {
         show()
-        tap("End")
-        tap("Cancel")
+        compose.tapAsShown("End")
+        compose.tapAsShown("Cancel")
         sheetIsGone()
         assertEquals(1, acts)
     }
@@ -99,8 +96,8 @@ class AdviceGateTest {
     @Test
     fun `a tap beside the sheet cancels and reaches nothing under it`() {
         show()
-        tap("End")
-        tap("Point")
+        compose.tapAsShown("End")
+        compose.tapAsShown("Point")
         sheetIsGone()
         assertEquals(1, acts)
     }
@@ -108,7 +105,7 @@ class AdviceGateTest {
     @Test
     fun `the back gesture drops a waiting act`() {
         show()
-        tap("End")
+        compose.tapAsShown("End")
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         sheetIsGone()
         assertEquals(1, acts)
@@ -117,7 +114,7 @@ class AdviceGateTest {
     @Test
     fun `a change of the game drops a waiting act`() {
         show()
-        tap("End")
+        compose.tapAsShown("End")
         // Not by a tap: the scrim takes those.
         compose.runOnIdle { app.session.perform { adjustPoints(ANNA, 1) } }
         sheetIsGone()
@@ -129,7 +126,7 @@ class AdviceGateTest {
     @Test
     fun `a change of the screen drops a waiting act for good`() {
         show()
-        tap("End")
+        compose.tapAsShown("End")
         compose.runOnIdle { screen = Screen.Score }
         sheetIsGone()
         compose.runOnIdle { screen = Screen.Now }
@@ -140,9 +137,9 @@ class AdviceGateTest {
     @Test
     fun `an act is judged on the game as it is now, not as it was drawn`() {
         show()
-        tap("Both")
+        compose.tapAsShown("Both")
         compose.onNodeWithText(REASON).assertIsDisplayed()
-        tap("Anyway")
+        compose.tapAsShown("Anyway")
         assertEquals(3, acts)
     }
 
@@ -151,7 +148,7 @@ class AdviceGateTest {
         device.damageOpenGame()
         app = device.start()
         show()
-        tap("End")
+        compose.tapAsShown("End")
         sheetIsGone()
         assertEquals(ANNA, active)
     }

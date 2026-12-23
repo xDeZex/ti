@@ -44,8 +44,12 @@ import orrery.app.TABLET
 import orrery.app.assertGrouped
 import orrery.app.assertInReach
 import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
 import orrery.app.assertWhole
 import orrery.app.cover
+import orrery.app.pinned
+import orrery.app.sees
+import orrery.app.tapButton
 import orrery.app.typeOnPhone
 import orrery.app.ui.design.Brass
 import orrery.catalog.AgendaOutcome
@@ -76,15 +80,8 @@ class AgendaScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /** A button, not the field or the line of text that says the same. */
-    private fun tap(text: String) =
-        compose.onNode(hasText(text) and hasClickAction() and !hasSetTextAction()).performScrollTo().performClick()
-
-    /** A button that stands below the scrolling pane. */
-    private fun pinned(text: String) = compose.onNode(hasText(text) and hasClickAction())
-
     /** The act in the dock. */
-    private fun press(text: String) = pinned(text).assertIsDisplayed().performClick()
+    private fun press(text: String) = compose.pinned(text).assertIsDisplayed().performClick()
 
     private lateinit var view: View
 
@@ -107,15 +104,9 @@ class AgendaScreenTest {
 
     private fun systemBack() = compose.runOnIdle { activity.onBackPressedDispatcher.onBackPressed() }
 
-    /** At most one brass button, and nothing to tap on the bare background. */
-    private fun assertRules() {
-        compose.assertOneBrass()
-        compose.assertGrouped()
-    }
-
     /** Opens an agenda that has no card, under the name that is typed. */
     private fun openUnlisted() {
-        tap("Agenda not listed")
+        compose.tapButton("Agenda not listed")
         press("Open agenda")
     }
 
@@ -161,8 +152,6 @@ class AgendaScreenTest {
         play()
     }
 
-    private fun sees(text: String) = compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
-
     /** The undo bar stands outside the scrolling pane. */
     private fun tapBar(verb: String) = compose.onNodeWithText("$verb:", substring = true).performClick()
 
@@ -173,48 +162,48 @@ class AgendaScreenTest {
         type("Card or name", "Test motion")
         openUnlisted()
 
-        tap("For")
-        tap("3")
-        pinned("Cast").performClick()
-        sees("For 3")
+        compose.tapButton("For")
+        compose.tapButton("3")
+        compose.pinned("Cast").performClick()
+        compose.sees("For 3")
 
-        tap("Against")
-        tap("2")
-        pinned("Cast").performClick()
-        sees("Against 2")
+        compose.tapButton("Against")
+        compose.tapButton("2")
+        compose.pinned("Cast").performClick()
+        compose.sees("Against 2")
 
-        pinned("Abstain").performClick()
+        compose.pinned("Abstain").performClick()
         press("Record For")
-        sees("For wins")
-        sees("Second agenda")
+        compose.sees("For wins")
+        compose.sees("Second agenda")
 
         tapBar("Undo")
-        pinned("Record For").assertIsDisplayed()
+        compose.pinned("Record For").assertIsDisplayed()
         tapBar("Redo")
-        sees("For wins")
+        compose.sees("For wins")
     }
 
     @Test
     fun `without votes the speaker decides, and after two agendas the round can end`() {
         show(game(seats = 3) { agendaPhase() })
-        sees("First agenda")
+        compose.sees("First agenda")
         for (outcome in listOf("For", "Against")) {
             openUnlisted()
-            repeat(3) { pinned("Abstain").performClick() }
+            repeat(3) { compose.pinned("Abstain").performClick() }
             compose.onNodeWithText("No votes: Anna, the speaker, decides").assertIsDisplayed()
             assertNoBrass()
-            assertRules()
-            tap("Record $outcome")
+            compose.assertScreenRules()
+            compose.tapButton("Record $outcome")
         }
-        sees("Agendas done")
-        sees("Agenda 1")
-        sees("For wins")
-        sees("Agenda 2")
-        sees("Against wins")
+        compose.sees("Agendas done")
+        compose.sees("Agenda 1")
+        compose.sees("For wins")
+        compose.sees("Agenda 2")
+        compose.sees("Against wins")
         compose.onNodeWithText("Card or name").assertDoesNotExist()
         compose.onNodeWithText("Leave early").assertDoesNotExist()
         assertBrass("Start round 2")
-        assertRules()
+        compose.assertScreenRules()
         press("Start round 2")
         compose.onNodeWithText("Anna picks").assertIsDisplayed()
     }
@@ -233,47 +222,47 @@ class AgendaScreenTest {
         assertTrue(card.bottom <= search.top)
         compose.onNodeWithText("Second agenda").assertIsDisplayed()
         compose.onNodeWithText("Decided this round").assertDoesNotExist()
-        assertRules()
+        compose.assertScreenRules()
     }
 
     @Test
     fun `another agenda brings the search back, and back closes it`() {
         show(twoDone())
         compose.onNodeWithText("Decided this round").assertDoesNotExist()
-        tap("Another agenda")
+        compose.tapButton("Another agenda")
         compose.onNodeWithText("Card or name").assertIsDisplayed()
         compose.onNodeWithText("Second motion").assertIsDisplayed()
         compose.onNodeWithText("Decided this round").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Find the agenda that was read out").assertIsDisplayed()
         assertNoBrass()
-        assertRules()
+        compose.assertScreenRules()
         type("Card or name", "Minister of War")
         assertBrass("Open Minister of War")
         systemBack()
-        sees("Agendas done")
+        compose.sees("Agendas done")
         assertBrass("Start round 2")
 
-        tap("Another agenda")
+        compose.tapButton("Another agenda")
         compose.onNodeWithContentDescription("Close").performClick()
-        sees("Agendas done")
+        compose.sees("Agendas done")
     }
 
     @Test
     fun `the form of an agenda that is not listed closes with back and keeps what was typed`() {
         show(game(seats = 3) { agendaPhase() })
         type("Card or name", "House rule")
-        tap("Agenda not listed")
+        compose.tapButton("Agenda not listed")
         compose.onNodeWithText("House rule").assertIsDisplayed()
         listOf("Law", "Directive", "For/Against", "A player", "A planet or name").forEach {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
         assertBrass("Open agenda")
-        assertRules()
+        compose.assertScreenRules()
         systemBack()
         compose.onNodeWithText("Open agenda").assertDoesNotExist()
-        sees("First agenda")
+        compose.sees("First agenda")
         compose.onNodeWithText("House rule").assertExists()
-        assertRules()
+        compose.assertScreenRules()
     }
 
     @Test
@@ -283,7 +272,7 @@ class AgendaScreenTest {
         type("Card or name", "House rule")
         assertNoBrass()
         compose.onNodeWithText("Find the agenda that was read out").assertIsDisplayed()
-        assertRules()
+        compose.assertScreenRules()
     }
 
     private fun twoDone() = game(seats = 3) {
@@ -299,7 +288,7 @@ class AgendaScreenTest {
         show(game(seats = 3) { agendaPhase() })
         type("Card or name", "Minister of War")
         press("Open Minister of War")
-        sees("Ben votes")
+        compose.sees("Ben votes")
         compose.assertOneBrass()
     }
 
@@ -307,9 +296,9 @@ class AgendaScreenTest {
     fun `the ballot says what it waits for`() {
         show(sixVoting(AgendaOutcome.ForAgainst))
         compose.onNodeWithText("Choose an outcome").assertIsDisplayed()
-        tap("For")
+        compose.tapButton("For")
         compose.onNodeWithText("Enter the votes").assertIsDisplayed()
-        tap("3")
+        compose.tapButton("3")
         compose.onNodeWithText("Enter the votes").assertDoesNotExist()
         compose.assertOneBrass()
     }
@@ -326,12 +315,12 @@ class AgendaScreenTest {
             },
         )
         compose.onNodeWithText("Tie: Anna, the speaker, decides").assertIsDisplayed()
-        sees("Tie, 3 to 3")
+        compose.sees("Tie, 3 to 3")
         assertNoBrass()
-        assertRules()
-        tap("Record Against")
-        sees("Test motion")
-        sees("Against wins")
+        compose.assertScreenRules()
+        compose.tapButton("Record Against")
+        compose.sees("Test motion")
+        compose.sees("Against wins")
     }
 
     @Test
@@ -340,8 +329,8 @@ class AgendaScreenTest {
         val app = Device().start(play)
         compose.setContent { Shell(app) }
         type("Card or name", "Minister of War")
-        tap("Minister of War")
-        sees(play.state.agendaCards("Minister of War").first().summary)
+        compose.tapButton("Minister of War")
+        compose.sees(play.state.agendaCards("Minister of War").first().summary)
     }
 
     @Test
@@ -352,7 +341,7 @@ class AgendaScreenTest {
             act { editRuleset(BASE_GAME) }
         }
         show(play)
-        sees(CATALOG.agendas.single { it.id.value == "articles_war" }.summary)
+        compose.sees(CATALOG.agendas.single { it.id.value == "articles_war" }.summary)
     }
 
     @Test
@@ -360,7 +349,7 @@ class AgendaScreenTest {
         val app = Device().start(game(seats = 3) { agendaPhase() })
         compose.setContent { Shell(app) }
         type("Card or name", "Minister")
-        sees("Open “Minister” without a card")
+        compose.sees("Open “Minister” without a card")
         compose.assertGrouped()
         openUnlisted()
         val open = app.session.state.value?.game?.agenda?.open
@@ -381,38 +370,37 @@ class AgendaScreenTest {
     fun `a player is elected`() {
         val app = Device().start(game(seats = 3) { agendaPhase() })
         compose.setContent { Shell(app) }
-        tap("Agenda not listed")
-        tap("A player")
+        compose.tapButton("Agenda not listed")
+        compose.tapButton("A player")
         press("Open agenda")
         choose("Ben")
-        tap("2")
-        pinned("Cast").performClick()
-        sees("Ben 2")
-        repeat(2) { pinned("Abstain").performClick() }
-        sees("Ben wins with 2")
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.tapButton("2")
+        compose.pinned("Cast").performClick()
+        compose.sees("Ben 2")
+        repeat(2) { compose.pinned("Abstain").performClick() }
+        compose.sees("Ben wins with 2")
+        compose.assertScreenRules()
         press("Record Ben")
-        sees("Ben elected")
+        compose.sees("Ben elected")
     }
 
     @Test
     fun `a name is typed once and tapped by the next voter`() {
         val app = Device().start(game(seats = 3) { agendaPhase() })
         compose.setContent { Shell(app) }
-        tap("Agenda not listed")
-        tap("A planet or name")
+        compose.tapButton("Agenda not listed")
+        compose.tapButton("A planet or name")
         press("Open agenda")
         type("Name", "Jord")
-        tap("2")
-        pinned("Cast").performClick()
+        compose.tapButton("2")
+        compose.pinned("Cast").performClick()
         choose("Jord")
-        tap("3")
-        pinned("Cast").performClick()
-        sees("Jord 5")
-        pinned("Abstain").performClick()
+        compose.tapButton("3")
+        compose.pinned("Cast").performClick()
+        compose.sees("Jord 5")
+        compose.pinned("Abstain").performClick()
         press("Record Jord")
-        sees("Jord elected")
+        compose.sees("Jord elected")
     }
 
     @Test
@@ -424,17 +412,17 @@ class AgendaScreenTest {
             },
         )
         compose.setContent { Shell(app) }
-        tap("For")
-        tap("3")
-        val cast = pinned("Cast")
+        compose.tapButton("For")
+        compose.tapButton("3")
+        val cast = compose.pinned("Cast")
         // No frame between the taps, so the second lands on the ballot the first one was cast from.
         compose.mainClock.autoAdvance = false
         cast.performClick()
         cast.performClick()
         compose.mainClock.autoAdvance = true
 
-        sees("For 3")
-        sees("Cleo votes")
+        compose.sees("For 3")
+        compose.sees("Cleo votes")
         val votes = app.session.state.value?.game?.agenda?.open?.votes.orEmpty()
         assertEquals(listOf(BEN), votes.map { it.seat })
     }
@@ -442,21 +430,21 @@ class AgendaScreenTest {
     @Test
     fun `a cast vote is changed from its menu, in a sheet`() {
         show(motion { vote(Choice.For, 3) })
-        assertRules()
+        compose.assertScreenRules()
         changeVote("Ben")
         compose.onNodeWithText("Ben changes the vote").assertIsDisplayed()
-        assertRules()
+        compose.assertScreenRules()
         sheet("Clear").performClick()
         sheet("5").performClick()
         sheetAct("Cast").performClick()
         noSheet()
-        sees("For 5")
-        sees("Cleo votes")
+        compose.sees("For 5")
+        compose.sees("Cleo votes")
         changeVote("Ben")
         sheetAct("Abstain").performClick()
         noSheet()
-        sees("For 0")
-        sees("abstains")
+        compose.sees("For 0")
+        compose.sees("abstains")
     }
 
     @Test
@@ -465,7 +453,7 @@ class AgendaScreenTest {
         changeVote("Ben")
         sheetAct("Cast").performClick()
         noSheet()
-        sees("For 3")
+        compose.sees("For 3")
     }
 
     @Test
@@ -481,13 +469,13 @@ class AgendaScreenTest {
         compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performScrollTo().performTextInput("jord")
         sheetAct("Cast").performClick()
         noSheet()
-        sees("Cleo votes")
+        compose.sees("Cleo votes")
     }
 
     @Test
     fun `a rider the seat already has closes the sheet`() {
         show(motion { rider(CLEO, Choice.For, bars = true) })
-        tap("Rider or prediction")
+        compose.tapButton("Rider or prediction")
         sheet("Cleo").performClick()
         sheet("For").performClick()
         sheetAct("Add").performClick()
@@ -501,11 +489,11 @@ class AgendaScreenTest {
         sheet("5").performClick()
         back()
         noSheet()
-        sees("Cleo votes")
+        compose.sees("Cleo votes")
         changeVote("Ben")
         compose.onNodeWithContentDescription("Close").performClick()
         noSheet()
-        sees("For 3")
+        compose.sees("For 3")
     }
 
     @Test
@@ -513,9 +501,9 @@ class AgendaScreenTest {
     fun `on a tablet a cast vote is changed from the voting order`() {
         show(motion { vote(Choice.For, 3) })
         compose.onNodeWithText("Votes so far").assertDoesNotExist()
-        assertRules()
+        compose.assertScreenRules()
         changeVote("Ben")
-        assertRules()
+        compose.assertScreenRules()
         sheet("Against").performClick()
         sheetAct("Cast").performClick()
         noSheet()
@@ -533,7 +521,7 @@ class AgendaScreenTest {
             },
         )
         compose.onNodeWithText("3 For").assertIsDisplayed()
-        assertRules()
+        compose.assertScreenRules()
         changeVote("Ben")
         sheetAct("Abstain").performClick()
         noSheet()
@@ -550,9 +538,9 @@ class AgendaScreenTest {
                 abstain()
             },
         )
-        sees("Record For")
+        compose.sees("Record For")
         compose.onNodeWithText("Votes").assertDoesNotExist()
-        assertRules()
+        compose.assertScreenRules()
     }
 
     @Test
@@ -560,20 +548,20 @@ class AgendaScreenTest {
     fun `the table view of a tablet has no side pane, so its ballot has the votes`() {
         val app = Device().start(motion { vote(Choice.For, 3) }, Screen.Table)
         compose.setContent { Shell(app) }
-        sees("Votes so far")
+        compose.sees("Votes so far")
         changeVote("Ben")
         sheet("Against").performClick()
         sheetAct("Cast").performClick()
         noSheet()
-        sees("3 Against")
+        compose.sees("3 Against")
     }
 
     @Test
     fun `an election asks for whom, and the ballot names who still votes`() {
         show(sixVoting(AgendaOutcome.ElectPlayer))
-        sees("Vote for whom?")
-        sees("Anna (speaker)")
-        assertRules()
+        compose.sees("Vote for whom?")
+        compose.sees("Anna (speaker)")
+        compose.assertScreenRules()
     }
 
     @Test
@@ -588,17 +576,15 @@ class AgendaScreenTest {
             },
         )
         compose.setContent { Shell(app) }
-        pinned("Record For").assertIsDisplayed()
-        sees("For wins, 3 to 0")
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.pinned("Record For").assertIsDisplayed()
+        compose.sees("For wins, 3 to 0")
+        compose.assertScreenRules()
         compose.onNodeWithText("Record Against").assertDoesNotExist()
-        tap("Another outcome")
-        compose.assertOneBrass()
-        compose.assertGrouped()
-        tap("Record Against")
-        sees("Test motion")
-        sees("Against wins")
+        compose.tapButton("Another outcome")
+        compose.assertScreenRules()
+        compose.tapButton("Record Against")
+        compose.sees("Test motion")
+        compose.sees("Against wins")
     }
 
     @Test
@@ -612,11 +598,11 @@ class AgendaScreenTest {
                 abstain()
             },
         )
-        tap("Another outcome")
-        sees("Record Against")
+        compose.tapButton("Another outcome")
+        compose.sees("Record Against")
         systemBack()
         compose.onNodeWithText("Record Against").assertDoesNotExist()
-        pinned("Record For").assertIsDisplayed()
+        compose.pinned("Record For").assertIsDisplayed()
     }
 
     @Test
@@ -628,8 +614,8 @@ class AgendaScreenTest {
             },
         )
         compose.setContent { Shell(app) }
-        tap("Rider or prediction")
-        assertRules()
+        compose.tapButton("Rider or prediction")
+        compose.assertScreenRules()
         sheet("Cleo").performClick()
         sheet("Against").performClick()
         sheet("Imperial Rider").performClick()
@@ -637,9 +623,9 @@ class AgendaScreenTest {
         noSheet()
         compose.onNodeWithText("Cleo predicts Against", substring = true).performScrollTo().assertIsDisplayed()
 
-        tap("For")
-        tap("3")
-        pinned("Cast").performClick()
+        compose.tapButton("For")
+        compose.tapButton("3")
+        compose.pinned("Cast").performClick()
         compose.onNodeWithText("Rider or prediction").assertDoesNotExist()
     }
 
@@ -652,21 +638,21 @@ class AgendaScreenTest {
             },
         )
         compose.setContent { Shell(app) }
-        tap("Rider or prediction")
+        compose.tapButton("Rider or prediction")
         sheet("Ben").performClick()
         sheet("For").performClick()
         sheetAct("Add").performClick()
-        sees("Cleo votes")
-        sees("Ben played a rider and cannot vote on this agenda.")
-        assertRules()
-        tap("Ben votes anyway")
-        assertRules()
+        compose.sees("Cleo votes")
+        compose.sees("Ben played a rider and cannot vote on this agenda.")
+        compose.assertScreenRules()
+        compose.tapButton("Ben votes anyway")
+        compose.assertScreenRules()
         sheet("For").performClick()
         sheet("4").performClick()
         sheetAct("Cast").performClick()
         compose.onNodeWithText("Anyway").performClick()
         noSheet()
-        sees("For 4")
+        compose.sees("For 4")
     }
 
     @Test
@@ -678,12 +664,12 @@ class AgendaScreenTest {
             },
         )
         compose.setContent { Shell(app) }
-        tap("Rider or prediction")
+        compose.tapButton("Rider or prediction")
         sheet("Ben").performClick()
         sheet("For").performClick()
         sheet("Prediction only").performClick()
         sheetAct("Add").performClick()
-        sees("Ben votes")
+        compose.sees("Ben votes")
     }
 
     @Test
@@ -695,8 +681,8 @@ class AgendaScreenTest {
             },
         )
         compose.setContent { Shell(app) }
-        sees("Ben's faction does not vote on agendas.")
-        tap("Ben votes anyway")
+        compose.sees("Ben's faction does not vote on agendas.")
+        compose.tapButton("Ben votes anyway")
         val ballot = ShadowDialog.getLatestDialog()
         sheet("For").performClick()
         sheet("4").performClick()
@@ -704,7 +690,7 @@ class AgendaScreenTest {
         // In a window opened after the sheet's, so above it: in the screen's own it would be covered.
         compose.onNode(hasText("Anyway") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         assertNotSame(ballot, ShadowDialog.getLatestDialog())
-        assertRules()
+        compose.assertScreenRules()
         // Held back: back and Cancel keep the vote as typed.
         back()
         compose.onNodeWithText("Anyway").assertDoesNotExist()
@@ -713,7 +699,7 @@ class AgendaScreenTest {
         sheetAct("Cast").assertIsEnabled().performClick()
         compose.onNodeWithText("Anyway").performClick()
         noSheet()
-        sees("For 4")
+        compose.sees("For 4")
         compose.onNodeWithText("Ben votes anyway").assertDoesNotExist()
     }
 
@@ -729,17 +715,15 @@ class AgendaScreenTest {
             },
         )
         compose.setContent { Shell(app) }
-        sees("Second agenda")
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.sees("Second agenda")
+        compose.assertScreenRules()
         press("Vote again on Fleet Regulations")
-        repeat(3) { pinned("Abstain").performClick() }
-        tap("Record Against")
+        repeat(3) { compose.pinned("Abstain").performClick() }
+        compose.tapButton("Record Against")
         compose.onNodeWithText("Vote again on Fleet Regulations").assertDoesNotExist()
         // Miscount was the second agenda of the two, and its second vote does not make a third.
-        sees("Agendas done")
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.sees("Agendas done")
+        compose.assertScreenRules()
         assertEquals(emptyList(), app.session.state.value?.game?.agenda?.laws.orEmpty())
     }
 
@@ -752,11 +736,11 @@ class AgendaScreenTest {
             },
         )
         type("Name", "Lodor")
-        tap("2")
-        pinned("Cast").performClick()
-        repeat(2) { pinned("Abstain").performClick() }
+        compose.tapButton("2")
+        compose.pinned("Cast").performClick()
+        repeat(2) { compose.pinned("Abstain").performClick() }
         press("Record Lodor")
-        sees("Who controls Lodor?")
+        compose.sees("Who controls Lodor?")
         compose.onNodeWithText("Nobody").assertIsDisplayed()
         assertNoBrass()
         compose.assertGrouped()
@@ -799,10 +783,10 @@ class AgendaScreenTest {
     private fun ballotInReach(vararg choices: String) {
         // The bars of a 10" tablet.
         compose.runOnIdle { view.cover(top = 36, bottom = 48) }
-        assertRules()
+        compose.assertScreenRules()
         choices.forEach { compose.onNode(hasText(it) and isSelectable()).assertInReach() }
         (listOf("Clear", "Delete", "Cast", "Abstain", "Rider or prediction") + (0..9).map { "$it" }).forEach {
-            pinned(it).assertInReach()
+            compose.pinned(it).assertInReach()
         }
     }
 
@@ -818,7 +802,7 @@ class AgendaScreenTest {
             },
         )
         compose.runOnIdle { view.cover(top = 36, bottom = 48) }
-        pinned("Ben votes anyway").assertInReach()
+        compose.pinned("Ben votes anyway").assertInReach()
     }
 
     @Test
@@ -832,27 +816,27 @@ class AgendaScreenTest {
             },
         )
         compose.runOnIdle { view.cover(top = 36, bottom = 48) }
-        pinned("Cleo votes anyway").assertInReach()
-        pinned("Rider or prediction").assertInReach()
+        compose.pinned("Cleo votes anyway").assertInReach()
+        compose.pinned("Rider or prediction").assertInReach()
     }
 
     @Test
     fun `on a phone Cast and Abstain are in reach whoever is elected`() {
         show(sixVoting(AgendaOutcome.ElectPlayer))
-        pinned("Cast").assertInReach()
-        pinned("Abstain").assertInReach()
+        compose.pinned("Cast").assertInReach()
+        compose.pinned("Abstain").assertInReach()
     }
 
     @Test
     @Config(qualifiers = PHONE_SIDEWAYS_INSET)
     fun `on a phone on its side the number pad and Cast are in reach`() {
         show(sixVoting(AgendaOutcome.ForAgainst))
-        assertRules()
+        compose.assertScreenRules()
         assertPadInReach()
-        pinned("Cast").assertInReach()
-        pinned("Abstain").assertInReach()
-        pinned("For").assertInReach()
-        pinned("Against").assertInReach()
+        compose.pinned("Cast").assertInReach()
+        compose.pinned("Abstain").assertInReach()
+        compose.pinned("For").assertInReach()
+        compose.pinned("Against").assertInReach()
     }
 
     @Test
@@ -866,14 +850,14 @@ class AgendaScreenTest {
         )
         compose.onNode(hasText("Ben") and isSelectable()).assertInReach().performClick()
         assertPadInReach()
-        pinned("3").performClick()
+        compose.pinned("3").performClick()
         press("Cast")
         compose.onNodeWithText("Cleo votes").assertWhole()
         compose.onNodeWithText("Ben 3").assertWhole()
     }
 
     private fun assertPadInReach() =
-        (listOf("Clear", "Delete") + (0..9).map { "$it" }).forEach { pinned(it).assertInReach() }
+        (listOf("Clear", "Delete") + (0..9).map { "$it" }).forEach { compose.pinned(it).assertInReach() }
 
     private fun sixVoting(kind: AgendaOutcome) = game(seats = 6) {
         agendaPhase()
@@ -883,36 +867,36 @@ class AgendaScreenTest {
     @Test
     fun `Cast waits for a choice and a number`() {
         show(sixVoting(AgendaOutcome.ForAgainst))
-        pinned("Cast").assertIsNotEnabled()
-        tap("For")
-        pinned("Cast").assertIsNotEnabled()
-        tap("3")
-        pinned("Cast").assertIsEnabled()
+        compose.pinned("Cast").assertIsNotEnabled()
+        compose.tapButton("For")
+        compose.pinned("Cast").assertIsNotEnabled()
+        compose.tapButton("3")
+        compose.pinned("Cast").assertIsEnabled()
     }
 
     @Test
     fun `a rider is added once it has a player and an outcome`() {
         show(sixVoting(AgendaOutcome.ForAgainst))
-        tap("Rider or prediction")
+        compose.tapButton("Rider or prediction")
         sheetAct("Add").assertIsNotEnabled()
         sheet("Cleo").performClick()
         sheetAct("Add").assertIsNotEnabled()
         sheet("Against").performClick()
         sheetAct("Add").assertIsEnabled()
-        assertRules()
+        compose.assertScreenRules()
     }
 
     @Test
     fun `back and the cross close the rider and stay on the ballot`() {
         show(motion())
-        tap("Rider or prediction")
+        compose.tapButton("Rider or prediction")
         back()
         noSheet()
-        sees("Ben votes")
-        tap("Rider or prediction")
+        compose.sees("Ben votes")
+        compose.tapButton("Rider or prediction")
         compose.onNodeWithContentDescription("Close").performClick()
         noSheet()
-        sees("Rider or prediction")
+        compose.sees("Rider or prediction")
     }
 
     @Test
@@ -922,13 +906,13 @@ class AgendaScreenTest {
         compose.runOnIdle { view.typeOnPhone() }
         compose.onNodeWithText("Start round 2").assertDoesNotExist()
         compose.runOnIdle { view.cover() }
-        sees("Start round 2")
+        compose.sees("Start round 2")
     }
 
     @Test
     fun `on a phone the keyboard makes way for the votes once a name is tapped`() {
         nameTyped { view.typeOnPhone() }
-        tap("2")
+        compose.tapButton("2")
         castForLodor()
     }
 
@@ -936,7 +920,7 @@ class AgendaScreenTest {
     @Config(qualifiers = TABLET)
     fun `so it does on a tablet`() {
         nameTyped { view.cover(top = 36, bottom = 48, keyboard = 552) }
-        pinned("2").assertInReach().performClick()
+        compose.pinned("2").assertInReach().performClick()
         castForLodor()
     }
 
@@ -946,11 +930,11 @@ class AgendaScreenTest {
         compose.runOnIdle(raiseKeyboard)
         compose.onNodeWithText("Abstain").assertDoesNotExist()
         compose.onNodeWithText("Lod").assertIsDisplayed()
-        tap("Lodor")
+        compose.tapButton("Lodor")
     }
 
     private fun castForLodor() {
-        pinned("Cast").assertInReach().performClick()
-        sees("Lodor 2")
+        compose.pinned("Cast").assertInReach().performClick()
+        compose.sees("Lodor 2")
     }
 }

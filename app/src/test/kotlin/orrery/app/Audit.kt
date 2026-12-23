@@ -99,6 +99,12 @@ fun ComposeContentTestRule.assertNoBrass() =
 fun ComposeContentTestRule.assertBrassStandsStill() =
     onAllNodes(brass and !inDialog and hasAnyAncestor(scrolls), useUnmergedTree = true).assertCountEquals(0)
 
+/** What every screen holds: [assertOneBrass] and [assertGrouped]. */
+fun ComposeContentTestRule.assertScreenRules() {
+    assertOneBrass()
+    assertGrouped()
+}
+
 /** See [unlabelledIcons]. */
 fun ComposeContentTestRule.assertIconsLabelled() = assertInEveryWindow { it.unlabelledIcons() }
 

@@ -47,7 +47,7 @@ import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.assertGrouped
 import orrery.app.assertInReach
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
 import orrery.app.assertWhole
 import orrery.app.ui.design.Brass
 import orrery.app.ui.design.OrreryTheme
@@ -167,8 +167,7 @@ class NowScreenTest {
         assertTrue(compose.onNodeWithText("End turn").getUnclippedBoundsInRoot().right < place("Anna").left)
         compose.onNodeWithContentDescription("Anna's turn, then Ben").assertWhole()
         assertBareSide(names)
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
     }
 
     @Test
@@ -194,8 +193,7 @@ class NowScreenTest {
         compose.setContent { Shell(Device().start(game(seats = 3, startIn = Phase.Strategy) { pick(1) }, Screen.Now)) }
         compose.onNodeWithText("Ben picks").assertIsDisplayed()
         assertBareSide(listOf("Anna", "Ben", "Cleo"))
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
     }
 
     @Test
@@ -203,8 +201,7 @@ class NowScreenTest {
     fun `a tablet shows the seats beside the secondaries`() {
         compose.setContent { Shell(Device().start(dealt { play(8) }, Screen.Now)) }
         assertBareSide(listOf("Anna", "Ben", "Cleo"))
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
     }
 
     @Test
@@ -222,8 +219,7 @@ class NowScreenTest {
         listOf("Voting order", "3 For", "Laws in play", "Minister of War").forEach {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
     }
 
     @Test
@@ -253,8 +249,7 @@ class NowScreenTest {
         compose.onNodeWithText("Next: Ben").assertIsDisplayed()
         compose.onNodeWithContentDescription("Ben has 5").performScrollTo().assertIsDisplayed()
         compose.onNode(hasText("Anna") and isSelected()).assertExists()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
         compose.onNodeWithContentDescription("Ben has 5").performClick()
         assertEquals(Screen.Players, app.navigator.current)
     }
@@ -289,8 +284,7 @@ class NowScreenTest {
     fun `with everyone passed the status phase is next`() {
         show(game(seats = 3) { listOf(ANNA, BEN, CLEO).forEach { seat -> act { setPassed(seat, true) } } })
         compose.onNodeWithText("Everyone has passed").assertIsDisplayed()
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
         compose.onNodeWithText("Status phase").performClick()
         assertEquals(listOf<List<GameEvent>>(listOf(PhaseEntered(Phase.Status))), acts)
     }
@@ -360,8 +354,7 @@ class NowScreenTest {
         compose.onNodeWithContentDescription("Ben: Skip").assertIsNotSelected().assertIsNotEnabled()
         compose.onNodeWithContentDescription("Cleo: Done").assertIsEnabled()
         assertEquals(before, followerBounds("Ben", "Cleo"))
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
     }
 
     @Test
@@ -429,8 +422,7 @@ class NowScreenTest {
         compose.setContent {
             OrreryTheme { Window { NowScreen(play.state, {}, agenda = {}, onScore = { opened++ }) } }
         }
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
         compose.onNodeWithText("Score objectives").assertIsDisplayed().performClick()
         assertEquals(1, opened)
     }
@@ -500,8 +492,7 @@ class NowScreenTest {
     fun `a game that is over leads on to its summary`() {
         val app = Device().start(game(seats = 3) { endGame(BEN) }, Screen.Now)
         compose.setContent { Shell(app) }
-        compose.assertOneBrass()
-        compose.assertGrouped()
+        compose.assertScreenRules()
         compose.onNodeWithText("Game summary").assertInReach().performClick()
         assertEquals(Screen.Timeline, app.navigator.current)
     }

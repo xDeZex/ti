@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import kotlin.test.assertEquals
 import org.junit.Rule
@@ -21,6 +20,10 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.back
+import orrery.app.tap
+import orrery.app.tapAsShown
+import orrery.app.tapDescribed
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.Window
 import orrery.catalog.ObjectiveId
@@ -58,17 +61,6 @@ class LedgerTest {
         OrreryTheme { Window { ScoreScreen(play.state, { command -> acts += play.state.command() }) } }
     }
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
-    private fun press(description: String) =
-        compose.onNodeWithContentDescription(description).performScrollTo().performClick()
-
-    /** An item of the open menu, which is a window of its own and does not scroll. */
-    private fun choose(item: String) = compose.onNodeWithText(item).performClick()
-
-    /** The arrow of the ledger's head, which stays put while the ledger scrolls. */
-    private fun back() = compose.onNodeWithContentDescription("Back").performClick()
-
     private fun sent(vararg expected: List<GameEvent>) = assertEquals(expected.toList(), acts)
 
     private fun benWithSupport() = game(seats = 3) { act { addPoints(BEN, VpSourceId("sftt")) } }
@@ -77,27 +69,27 @@ class LedgerTest {
     fun `a point in the ledger is lost or moved`() {
         val play = benWithSupport()
         show(play)
-        press("1. Ben 1")
+        compose.tapDescribed("1. Ben 1")
         compose.onNodeWithText("1 point").assertIsDisplayed()
         compose.onNodeWithText("Round 1").assertIsDisplayed()
-        press("More: Support for the Throne")
-        choose("Lose point")
-        press("More: Support for the Throne")
+        compose.tapDescribed("More: Support for the Throne")
+        compose.tapAsShown("Lose point")
+        compose.tapDescribed("More: Support for the Throne")
         compose.onNodeWithText("Move to Cleo").assertExists()
         compose.onNodeWithText("Move to Ben").assertDoesNotExist()
-        choose("Move to Anna")
+        compose.tapAsShown("Move to Anna")
         sent(play.state.losePoint(GrantId(1)), play.state.transferPoint(GrantId(1), ANNA))
     }
 
     @Test
     fun `back leads from the ledger to the board`() {
         show(benWithSupport())
-        press("1. Ben 1")
-        back()
+        compose.tapDescribed("1. Ben 1")
+        compose.back()
         compose.onNodeWithText("Standings").assertExists()
         compose.onNodeWithText("Points from").assertDoesNotExist()
 
-        press("1. Ben 1")
+        compose.tapDescribed("1. Ben 1")
         compose.waitForIdle()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("Standings").assertExists()
@@ -108,13 +100,13 @@ class LedgerTest {
     fun `secrets are counted and scored from the ledger`() {
         val play = game(seats = 3)
         show(play)
-        press("2. Ben 0")
+        compose.tapDescribed("2. Ben 0")
         compose.onNodeWithText("0 points").assertExists()
         compose.onNodeWithText("No points yet").assertExists()
         compose.onNodeWithText("Held or scored").assertExists()
-        press("Held or scored plus 1")
-        tap("Score a secret")
-        tap("Adapt New Strategies")
+        compose.tapDescribed("Held or scored plus 1")
+        compose.tap("Score a secret")
+        compose.tap("Adapt New Strategies")
         sent(play.state.setSecretCount(BEN, 2), play.state.toggleScore(BEN, ObjectiveId("ans")))
     }
 
@@ -122,9 +114,9 @@ class LedgerTest {
     fun `points are added from the other sources, up or down`() {
         val play = game(seats = 3)
         show(play)
-        press("2. Ben 0")
-        press("Custodians token +1")
-        press("Mutiny minus 1")
+        compose.tapDescribed("2. Ben 0")
+        compose.tapDescribed("Custodians token +1")
+        compose.tapDescribed("Mutiny minus 1")
         sent(
             play.state.addPoints(BEN, VpSourceId("custodians")),
             play.state.addPoints(BEN, VpSourceId("mutiny"), -1),
@@ -137,11 +129,11 @@ class LedgerTest {
         show(play)
         compose.onNodeWithText("Adjust by hand").assertDoesNotExist()
         compose.onNodeWithContentDescription("Ben plus 1").assertDoesNotExist()
-        press("1. Ben 1")
+        compose.tapDescribed("1. Ben 1")
         compose.onNodeWithText("Adjust by hand").assertExists()
         compose.onNodeWithContentDescription("Ben has 1").assertExists()
-        press("Ben plus 1")
-        press("Ben minus 1")
+        compose.tapDescribed("Ben plus 1")
+        compose.tapDescribed("Ben minus 1")
         sent(play.state.adjustPoints(BEN, 1), play.state.adjustPoints(BEN, -1))
     }
 
@@ -149,13 +141,13 @@ class LedgerTest {
     fun `advice holds an act until it is wanted anyway`() {
         val app = Device().start(game(seats = 3) { act { addPoints(ANNA, VpSourceId("custodians")) } }, Screen.Score)
         compose.setContent { Shell(app) }
-        press("2. Ben 0")
-        press("Custodians token +1")
+        compose.tapDescribed("2. Ben 0")
+        compose.tapDescribed("Custodians token +1")
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Anyway").assertDoesNotExist()
         compose.onNodeWithText("0 points").assertExists()
 
-        press("Custodians token +1")
+        compose.tapDescribed("Custodians token +1")
         compose.onNodeWithText("Anyway").performClick()
         compose.onNodeWithText("1 point").assertExists()
     }
@@ -169,15 +161,15 @@ class LedgerTest {
             act { addPoints(BEN, VpSourceId("mutiny"), -1) }
         }
         show(play)
-        press("1. Ben 1")
+        compose.tapDescribed("1. Ben 1")
         compose.onAllNodesWithText("−1").onFirst().assertExists()
-        press("More: Corner the Market")
+        compose.tapDescribed("More: Corner the Market")
         compose.onNodeWithText("Move to Anna").assertDoesNotExist()
-        choose("Lose point")
-        press("More: Support for the Throne")
-        choose("Lose point")
-        press("More: Mutiny")
-        choose("Remove penalty")
+        compose.tapAsShown("Lose point")
+        compose.tapDescribed("More: Support for the Throne")
+        compose.tapAsShown("Lose point")
+        compose.tapDescribed("More: Mutiny")
+        compose.tapAsShown("Remove penalty")
         sent(
             play.state.losePoint(GrantId(1)),
             play.state.losePoint(GrantId(2)),
@@ -191,12 +183,12 @@ class LedgerTest {
         show(play)
         val remove = compose.onNodeWithContentDescription("Remove Corner the Market")
         remove.assertDoesNotExist()
-        tap("Edit")
-        tap("Done")
+        compose.tap("Edit")
+        compose.tap("Done")
         remove.assertDoesNotExist()
-        tap("Edit")
+        compose.tap("Edit")
         remove.assertHeightIsAtLeast(48.dp)
-        press("Remove Corner the Market")
+        compose.tapDescribed("Remove Corner the Market")
         sent(play.state.unreveal(ObjectiveId("corner")))
         remove.assertDoesNotExist()
     }
@@ -208,7 +200,7 @@ class LedgerTest {
         }
         show(play)
         compose.onNodeWithText("No card left to reveal", substring = true).assertExists()
-        tap("End the game: ${play.state.nameOf(play.state.leader())} wins")
+        compose.tap("End the game: ${play.state.nameOf(play.state.leader())} wins")
         sent(play.state.endGame(play.state.leader()))
     }
 
@@ -226,7 +218,7 @@ class LedgerTest {
         show(play)
         compose.onNodeWithText("Winner").assertExists()
         compose.onNodeWithText("Ben has won").assertExists()
-        tap("Reopen game")
+        compose.tap("Reopen game")
         sent(play.state.reopenGame())
     }
 }

@@ -30,12 +30,12 @@ import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
-import orrery.app.assertGrouped
 import orrery.app.assertInReach
-import orrery.app.assertOneBrass
+import orrery.app.assertScreenRules
 import orrery.app.assertWhole
 import orrery.app.openSeat
 import orrery.app.seatRow
+import orrery.app.tap
 import orrery.app.typeOnPhone
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
@@ -80,8 +80,6 @@ class NewGameTest {
         field(number).performScrollTo().performTextReplacement(name)
     }
 
-    private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
     private fun startHeadingAndTwoSeats(first: String, second: String) {
         compose.onNodeWithText("Start").assertInReach()
         compose.onNode(hasText("Players") and isHeading()).assertIsDisplayed()
@@ -117,9 +115,9 @@ class NewGameTest {
     @Test
     fun `applying last time's group can be undone`() {
         open(played = true)
-        press(group)
+        compose.tap(group)
         compose.seatRow("Ada").assertExists()
-        press("Undo same players")
+        compose.tap("Undo same players")
         compose.seatRow("Player 1").assertExists()
         compose.seatRow("Ada").assertDoesNotExist()
         compose.onNodeWithText("Undo same players").assertDoesNotExist()
@@ -130,9 +128,9 @@ class NewGameTest {
         open(played = true)
         compose.onNodeWithContentDescription("4 players").performClick()
         type(1, "Zed")
-        press(group)
+        compose.tap(group)
         compose.seatRow("Zed").assertDoesNotExist()
-        press("Undo same players")
+        compose.tap("Undo same players")
         compose.seatRow("Zed").assertExists()
         compose.seatRow("Player 4").assertExists()
         compose.seatRow("Player 5").assertDoesNotExist()
@@ -181,7 +179,7 @@ class NewGameTest {
     fun `the draft row leads to the draft, and back keeps the form`() {
         val app = open()
         type(1, "Zed")
-        press("Draft map, factions and seats")
+        compose.tap("Draft map, factions and seats")
         compose.runOnIdle { assertEquals(Screen.Galaxy, app.navigator.current) }
         compose.onNodeWithText("Start draft").assertExists()
         back()
@@ -191,8 +189,7 @@ class NewGameTest {
 
     private fun audit() {
         compose.waitForIdle()
-        compose.assertGrouped()
-        compose.assertOneBrass()
+        compose.assertScreenRules()
     }
 
     @Test
@@ -205,14 +202,14 @@ class NewGameTest {
     private fun auditSetup() {
         open(played = true)
         audit()
-        press("Thunder's Edge")
+        compose.tap("Thunder's Edge")
         compose.openSeat(1)
         audit()
         compose.onNodeWithContentDescription("Faction of player 1: none").performScrollTo().performClick()
         audit()
-        press("The Federation of Sol")
+        compose.tap("The Federation of Sol")
         audit()
-        press("Galactic events: none")
+        compose.tap("Galactic events: none")
         audit()
     }
 
@@ -231,9 +228,9 @@ class NewGameTest {
         audit()
         compose.onNodeWithContentDescription("Faction of player 1: none").performScrollTo().performClick()
         audit()
-        press("The Federation of Sol")
-        press("Thunder's Edge")
-        press("Galactic events: none")
+        compose.tap("The Federation of Sol")
+        compose.tap("Thunder's Edge")
+        compose.tap("Galactic events: none")
         audit()
     }
 }

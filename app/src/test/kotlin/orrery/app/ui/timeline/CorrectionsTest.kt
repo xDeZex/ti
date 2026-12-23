@@ -12,6 +12,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.PHONE
+import orrery.app.tap
+import orrery.app.tapDescribed
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.ScrollingPane
 import orrery.catalog.StrategyCardId
@@ -50,30 +52,25 @@ class CorrectionsTest {
         }
     }
 
-    private fun press(description: String) =
-        compose.onNodeWithContentDescription(description).performScrollTo().performClick()
-
-    private fun open(form: String) = compose.onNodeWithText(form).performScrollTo().performClick()
-
-    private fun close() = press("Close")
+    private fun close() = compose.tapDescribed("Close")
 
     @Test
     fun `each correction sends its own events`() {
         show(game(seats = 3))
 
-        open("Points")
-        press("Ben VP plus 1")
+        compose.tap("Points")
+        compose.tapDescribed("Ben VP plus 1")
         close()
-        open("Speaker")
-        press("Speaker Ben")
+        compose.tap("Speaker")
+        compose.tapDescribed("Speaker Ben")
         close()
-        open("Turn and passing")
-        press("Turn to Ben")
-        press("Anna passed")
+        compose.tap("Turn and passing")
+        compose.tapDescribed("Turn to Ben")
+        compose.tapDescribed("Anna passed")
         close()
-        open("Counters")
-        press("Counters of Ben")
-        press("Trade goods plus 1")
+        compose.tap("Counters")
+        compose.tapDescribed("Counters of Ben")
+        compose.tapDescribed("Trade goods plus 1")
 
         assertEquals(
             listOf(
@@ -98,10 +95,10 @@ class CorrectionsTest {
         val leadership = StrategyCardId("leadership")
         val diplomacy = StrategyCardId("diplomacy")
 
-        open("Strategy cards")
-        press("Card Leadership")
-        press("Leadership to Ben")
-        press("Swap Leadership with Diplomacy")
+        compose.tap("Strategy cards")
+        compose.tapDescribed("Card Leadership")
+        compose.tapDescribed("Leadership to Ben")
+        compose.tapDescribed("Swap Leadership with Diplomacy")
         compose.onNodeWithText("Put Leadership back").performScrollTo().performClick()
 
         assertEquals(
@@ -118,7 +115,7 @@ class CorrectionsTest {
     fun `outside the action phase turns are explained instead of offered`() {
         show(game(seats = 3, startIn = Phase.Strategy))
 
-        open("Turn and passing")
+        compose.tap("Turn and passing")
         compose.onNodeWithText("Turns and passing can be corrected in the action phase only.").assertExists()
         compose.onNodeWithContentDescription("Turn to Ben").assertDoesNotExist()
         compose.onNodeWithContentDescription("Anna passed").assertDoesNotExist()
@@ -128,8 +125,8 @@ class CorrectionsTest {
     fun `after the last pass a seat is put back in with one tap`() {
         show(game(seats = 3) { everyonePasses() })
 
-        open("Turn and passing")
-        press("Ben back in")
+        compose.tap("Turn and passing")
+        compose.tapDescribed("Ben back in")
 
         assertEquals(
             listOf<List<GameEvent>>(listOf(PhaseEntered(Phase.Action), PassedSet(ANNA, true), PassedSet(CLEO, true))),
@@ -146,7 +143,7 @@ class CorrectionsTest {
             },
         )
 
-        open("Turn and passing")
+        compose.tap("Turn and passing")
         compose.onNodeWithContentDescription("Ben back in").assertDoesNotExist()
         compose.onNodeWithText("Turns and passing can be corrected in the action phase only.").assertExists()
     }

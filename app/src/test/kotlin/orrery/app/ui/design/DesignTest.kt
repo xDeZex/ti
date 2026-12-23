@@ -66,6 +66,7 @@ import orrery.app.PHONE_SIDEWAYS
 import orrery.app.TABLET
 import orrery.app.against
 import orrery.app.cover
+import orrery.app.tapAsShown
 import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.SeatId
@@ -81,8 +82,6 @@ class DesignTest {
     val compose = createComposeRule()
 
     private fun show(content: @Composable () -> Unit) = compose.setContent { OrreryTheme { Window(content) } }
-
-    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
 
     private fun SemanticsNodeInteraction.bounds() = fetchSemanticsNode().boundsInRoot
 
@@ -143,18 +142,18 @@ class DesignTest {
     fun `the number pad types, deletes and clears`() {
         var value by mutableIntStateOf(0)
         show { NumberPad(value, { value = it }) }
-        tap("4")
-        tap("0")
-        tap("7")
+        compose.tapAsShown("4")
+        compose.tapAsShown("0")
+        compose.tapAsShown("7")
         assertEquals(407, value)
         compose.onNodeWithContentDescription("Entered 407").assertIsDisplayed()
-        tap("Delete")
+        compose.tapAsShown("Delete")
         assertEquals(40, value)
-        tap("9")
-        tap("9")
-        tap("9")
+        compose.tapAsShown("9")
+        compose.tapAsShown("9")
+        compose.tapAsShown("9")
         assertEquals(4099, value)
-        tap("Clear")
+        compose.tapAsShown("Clear")
         assertEquals(0, value)
     }
 
@@ -196,8 +195,8 @@ class DesignTest {
         val advice = listOf(Advice("a", "Ben has passed."), Advice("b", "It is not the action phase."))
         show { AdviceSheet(advice, { taps += "anyway" }, { taps += "cancel" }) }
         advice.forEach { compose.onNodeWithText(it.text).assertIsDisplayed() }
-        tap("Anyway")
-        tap("Cancel")
+        compose.tapAsShown("Anyway")
+        compose.tapAsShown("Cancel")
         assertEquals(listOf("anyway", "cancel"), taps)
     }
 
@@ -229,7 +228,7 @@ class DesignTest {
             val bounds = room.bounds()
             assertEquals(if (turn % 2 == 0) upright.width else upright.height, bounds.width, "turn $turn")
             for (name in listOf("Second", "First")) {
-                tap(name)
+                compose.tapAsShown(name)
                 assertEquals(name, tapped, "turn $turn")
             }
         }
@@ -328,15 +327,15 @@ class DesignTest {
         var turn by mutableIntStateOf(1)
         show { Turn(turn) { turn++ } }
         compose.mainClock.autoAdvance = false
-        tap("End turn")
+        compose.tapAsShown("End turn")
         compose.mainClock.advanceTimeBy(FRAMES)
         assertEquals(2, turn)
-        tap("End turn")
+        compose.tapAsShown("End turn")
         compose.mainClock.advanceTimeBy(HANDOVER_MILLIS / 2L)
-        tap("End turn")
+        compose.tapAsShown("End turn")
         assertEquals(2, turn)
         compose.mainClock.advanceTimeBy(HANDOVER_MILLIS + FRAMES)
-        tap("End turn")
+        compose.tapAsShown("End turn")
         assertEquals(3, turn)
     }
 
@@ -459,7 +458,7 @@ class DesignTest {
         show { StageBar(2, phases, 1, actions = acts) }
         compose.onNodeWithText("Rules").assertDoesNotExist()
         compose.onNodeWithContentDescription("More").performClick()
-        tap("Rules")
+        compose.tapAsShown("Rules")
         assertEquals("Rules", opened)
         compose.onNodeWithText("Rules").assertDoesNotExist()
     }
@@ -469,7 +468,7 @@ class DesignTest {
     fun `the acts of a bar stand in it on a tablet`() {
         var opened = ""
         show { TopBar("Laws", {}, actions = listOf(MenuAct("Rules", OrreryIcons.Rules) { opened = "Rules" })) }
-        tap("Rules")
+        compose.tapAsShown("Rules")
         assertEquals("Rules", opened)
     }
 
@@ -527,7 +526,7 @@ class DesignTest {
         show { Segments(listOf(true, false), answer, { if (it) "Done" else "Skip" }, { answer = it }) }
         val before = compose.onNodeWithText("Skip").assertIsNotSelected().bounds()
         compose.onNodeWithText("Done").assertIsNotSelected()
-        tap("Skip")
+        compose.tapAsShown("Skip")
         assertEquals(false, answer)
         compose.onNodeWithText("Skip").assertIsSelected()
         compose.onNodeWithText("Done").assertIsNotSelected()
@@ -573,8 +572,8 @@ class DesignTest {
             }
         }
         compose.onNodeWithContentDescription("More: Minister of War").performClick()
-        tap("Remove")
-        tap("Minister of War")
+        compose.tapAsShown("Remove")
+        compose.tapAsShown("Minister of War")
         assertEquals(listOf("remove", "row"), taps)
     }
 
@@ -582,7 +581,7 @@ class DesignTest {
     fun `a tap beside the advice cancels, one on it does not`() {
         var cancelled = 0
         show { AdviceSheet(listOf(Advice("a", "Ben has passed.")), {}, { cancelled++ }) }
-        tap("Ben has passed.")
+        compose.tapAsShown("Ben has passed.")
         assertEquals(0, cancelled)
         compose.onRoot().performTouchInput { click(Offset(20f, 20f)) }
         assertEquals(1, cancelled)

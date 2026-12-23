@@ -25,6 +25,7 @@ import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
+import orrery.app.tap
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.Window
 import orrery.catalog.ObjectiveId
@@ -46,14 +47,12 @@ class ScoreScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-
     @Test
     fun `an objective is revealed, scored, undone and redone`() {
         val app = Device().start(game(seats = 3), Screen.Score)
         compose.setContent { Shell(app) }
-        tap("Reveal an objective")
-        tap("Corner the Market · stage 1")
+        compose.tap("Reveal an objective")
+        compose.tap("Corner the Market · stage 1")
         val ben = compose.onNodeWithContentDescription("Ben: Corner the Market")
         ben.performScrollTo().assertIsNotSelected().performClick().assertIsSelected()
         val first = compose.onNodeWithContentDescription("1. Ben 1")
