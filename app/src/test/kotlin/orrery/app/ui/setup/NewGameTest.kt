@@ -42,7 +42,7 @@ import orrery.game.setup.defaultSeats
 import orrery.testkit.BASE_GAME
 import orrery.testkit.game
 
-/** What the New game screen is accepted by: package N of docs/UX.md. */
+/** The New game screen as people use it: what is in reach, and what can be taken back. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // Measures the text for real.

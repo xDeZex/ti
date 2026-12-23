@@ -55,7 +55,7 @@ Data: [`factions.json`](../../catalog/src/main/resources/catalog/factions.json) 
 
 **Turn order, speaker, agenda**
 - Naalu acts first via the zero token (its promissory note can move that to another player).
-- Argent votes first and gets bonus votes. Nekro does not vote. Xxcha can replace agendas. Keleres can suspend laws and can force an out-of-phase agenda.
+- Argent votes first, also as speaker, and gets bonus votes. Nekro does not vote. Xxcha can replace agendas. Keleres can suspend laws and can force an out-of-phase agenda.
 - Ral Nel's hero un-passes; Yssaril and Keleres get extra turns or actions; Winnu's hero and Hacan's Datahub affect strategy cards.
 
 **Counters and scoring**

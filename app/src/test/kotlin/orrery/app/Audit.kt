@@ -43,7 +43,7 @@ private const val CONTRAST = 4.5f
 /** A pixel lost where a layout shares out its space is not a fault. */
 private const val ROUNDING = 1f
 
-/** What is smaller to tap than PLAN section 6 asks: 48 dp, or 64 in an expanded window. One line each. */
+/** What is smaller to tap than docs/UX.md asks: 48 dp, or 64 in an expanded window. One line each. */
 internal fun SemanticsNodeInteraction.smallTargets(): List<String> = smallTargets(fetchSemanticsNode())
 
 /**

@@ -67,7 +67,8 @@ On the project's dev machine, builds go through `tools/dev/gradle.sh` instead, w
 
 ## Docs
 
-- [docs/PLAN.md](docs/PLAN.md): product, architecture and work plan
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): product rules, architecture and the promises to saved games
+- [docs/UX.md](docs/UX.md): the rules and the flow of the screens
 - [CONTEXT.md](CONTEXT.md): glossary
 - [docs/dev-environment.md](docs/dev-environment.md): tools, workflows and screenshots
 - [docs/on-real-devices.md](docs/on-real-devices.md): the checks that need a real phone and tablet

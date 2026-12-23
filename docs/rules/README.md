@@ -2,7 +2,7 @@
 
 Researched 2026-12-23. Covers base game, Prophecy of Kings (PoK), Codex I–IV and Thunder's Edge (TE), for use offline by app designers and implementers. All rule and card descriptions are in our own words.
 
-**Read first:** [expansions.md](expansions.md) §3.1. Fantasy Flight's community-use policy rules out software apps that use their IP, mechanics included. PLAN.md section 1 holds the limits the app keeps to.
+**Read first:** [expansions.md](expansions.md) §3.1. Fantasy Flight's community-use policy rules out software apps that use their IP, mechanics included. The legal rules in [CLAUDE.md](../../CLAUDE.md#legal-rules) are the limits the app keeps to.
 
 ## Files
 
@@ -46,6 +46,7 @@ Each JSON file is `{"_meta": …, "items": [...]}`. `_meta` holds sources, confi
 - **Strong:** unit stats, planet values, objective names and points, technology names, colours and prerequisites (compared with a second source).
 - **Medium:** summaries of abilities, leaders, promissory notes and combat modifiers. They paraphrase community data and were not checked against printed cards.
 - No Living Rules Reference covering TE was found; the latest is PoK 2.0 (2020). TE rules rest on its rulebook and community sources.
+- **Uncertain, so editable in the app and never a block:** every TE card value, the effects of galactic events, starting trade goods with five players, and the two planets below.
 
 ## Open conflicts and gaps (check against physical components)
 

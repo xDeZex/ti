@@ -47,7 +47,7 @@ import orrery.testkit.openAgenda
 import orrery.testkit.tech
 
 /**
- * The tap budgets of PLAN section 1, on a phone and (below) a tablet: from a state, an outcome in so many taps. A
+ * The tap budgets of docs/UX.md, on a phone and (below) a tablet: from a state, an outcome in so many taps. A
  * target that has to be scrolled to costs more than its tap, so every one must be whole on the screen as it is.
  */
 @RunWith(RobolectricTestRunner::class)

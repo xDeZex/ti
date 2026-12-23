@@ -31,7 +31,7 @@ Two checks need no Gradle and take no lock. CI runs both:
 
 ```sh
 tools/dev/ktlint.sh        # check all Kotlin; -F formats
-tools/ci/arch.sh           # the module rules that grep can see (PLAN section 4, rules 1 to 3)
+tools/ci/arch.sh           # the module rules that grep can see (CLAUDE.md, rules 1 to 3)
 ```
 
 `ktlint.sh` downloads the pinned ktlint CLI once, checks its SHA-256 and keeps it in `~/.cache/orrery-tools`.
@@ -103,9 +103,31 @@ Differences from real devices: no vendor skin or taskbar, and software rendering
 
 ## Projects
 
-The version set is pinned in `gradle/libs.versions.toml`: Kotlin 2.4.21, AGP 9.3.3, Gradle 9.7.0, compile and target SDK 36, minimum SDK 31, Compose BOM 2026.06.01, Robolectric 4.18.1, Roborazzi 1.82.0. Later Compose BOMs require compile SDK 37. Kotlin is built into AGP 9, so there is no `org.jetbrains.kotlin.android` plugin.
+The versions are pinned in `gradle/libs.versions.toml`, Gradle in its wrapper, ktlint in `tools/dev/ktlint.sh`, actions by commit SHA. Why these, and not the newest:
+
+- **Kotlin 2.4, not 2.5:** the release is minified, and Google's R8 table stops at Kotlin 2.4. AGP and Gradle are the newest inside both vendors' tables.
+- **SDK 36:** it matches Robolectric and the emulator image, and target 36 keeps the silent self-update on Android 16 and 17. Compose BOMs from 2026.09.00 on require compile SDK 37.
+- Kotlin is built into AGP 9: do not apply the `org.jetbrains.kotlin.android` plugin.
+- The JVM modules compile against Java 17, because they also run on Android 12, which lacks newer methods.
 
 `gradle.sh` sets the heap (2 GB, Kotlin in-process), `--max-workers=4` and `--no-daemon` itself, overriding the project's `gradle.properties`. Do not raise the test JVMs' heap or `maxParallelForks` in the build files.
+
+## Working on a change
+
+- One git worktree per change, on a branch `wp/<id>` from `origin/main`, removed after the merge. The Gradle home and build cache are shared.
+- Write the code and its tests first, then run only the narrow task: `tools/dev/gradle.sh :game:test --tests 'orrery.game.round.*'`, or `:app:testDebugUnitTest --tests 'orrery.app.ui.now.*'`. Never `check`, `build`, `lint`, `assembleRelease` or a whole-project `test` here; those run on GitHub.
+- With several at work set `TI_LOCK_WAIT=3600`. A refusal for lack of memory is not an error to work around: wait and try again. At most four write at a time, and at most two of them need `:app` tests.
+
+## Integration
+
+1. Push the branch; `ci.yml` runs. Look at your own screenshots, and fix until it is green.
+2. Someone who did not write it reads the diff and the pictures against the module rules, [ARCHITECTURE.md](ARCHITECTURE.md), [UX.md](UX.md) and the rules reference.
+3. One coordinator merges: rebase on `origin/main`, fast-forward `main`, push. A rebase with conflicts goes through CI again.
+4. `release.yml` is the final gate. A red `main` is mended before the next merge.
+
+`main` is linear and **never force-pushed**: the version code is its commit count.
+
+**From a pushed change to a release the devices can fetch: 15 minutes at most**, both workflows together, when no other release is running. What is required of a change is a green `ci.yml` on its branch (a change of only `*.md` needs none) and the gates in `release.yml`, nothing else. The whole-game playthrough (`play.yml`) is not a gate. It runs beside the work, after a redesign or a change to navigation or to the texts it taps, and now and then on `main`; what it finds becomes a new change. Whoever adds a step to the way to `main` or to a release says what it costs in minutes, and puts it after publishing or beside the rest unless it must hold a release back.
 
 ## Build plugins
 
@@ -121,7 +143,7 @@ All are in `.github/workflows/`.
 |---|---|---|
 | `checks.yml` | Called by the next two | Two jobs: `test testDebugUnitTest` verifying the goldens, with the artifacts `screens`, `screens-changed` and `reports`; and `arch.sh`, `ktlint.sh`, `lintDebug lintVitalRelease` |
 | `ci.yml` | Push to `wp/**`; a newer push cancels the run | The checks, and a minified release build signed with a throwaway key. No secrets |
-| `play.yml` | By hand, or push to `wp/play*` | Builds the release with a throwaway key and plays a whole game on a phone and a tablet emulator, about 45 minutes. No merge or release waits for it (PLAN section 8, Integration) |
+| `play.yml` | By hand, or push to `wp/play*` | Builds the release with a throwaway key and plays a whole game on a phone and a tablet emulator, about 45 minutes. No merge or release waits for it ([Integration](#integration)) |
 | `release.yml` | Push to `main`, one at a time, never cancelled | Checks, signs, tests on the emulator and publishes |
 
 `release.yml`, in order:
@@ -131,9 +153,36 @@ All are in `.github/workflows/`.
 3. **Smoke**, **features** and **updater**, on fresh emulators that start beside the build and wait for its APK: the new APK installs over the previous release and keeps its game; on its own it plays a game and shows the reference and the share sheet; the version 1 build updates itself to the release now published. **Dim** starts with them, but no release waits for it: when it fails the run is red and the release stays.
 4. **Publish:** `tools/ci/publish.sh` releases `v<code>` with `orrery.apk`, `update.json` and `mapping.txt`, marked latest.
 5. **Update:** the previous release updates itself from GitHub to the new one.
-6. **Withdraw:** if step 5 does not pass, `tools/ci/withdraw.sh` marks the new release a prerelease and the one before it latest again.
+6. **Withdraw:** if step 5 does not pass, `tools/ci/withdraw.sh` marks the new release a prerelease and the one before it latest again. A forced cancellation or a lost runner can skip this; then it is done by hand.
+
+After a withdrawal:
+
+- The release is not updated from and does not start a range of notes, but its version code stays taken.
+- Devices that already installed it keep it, because Android takes no downgrade. The repair is a newer release; if its updater is what broke, the newer APK is installed by hand over it.
+- To check the same release again, for a failure that was not its fault, re-run the **publish** job: it marks the release latest and runs the check and the withdrawal after it. "Re-run failed jobs" leaves it withdrawn, so its check fails.
+- Never re-run a build job alone: the smokes would not have tried the new file, and `publish` refuses it.
 
 `tools/ci/previous-release.sh` tells these scripts which release came before. Every push to `main` releases, except one that changes only `*.md`: its commits are listed with the next release.
+
+`versionName` is `0.<version code>`. Local and branch builds have version code 1; `play.yml` takes the commit count.
+
+## Signing
+
+- One PKCS12 key, RSA 4096, alias `orrery`. Nothing of it is in the repo but `signing/cert-sha256.txt`. **Losing the key means that every device uninstalls the app and loses its games**, so the owner also keeps the keystore and its password outside GitHub.
+- The secrets `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD` are in the GitHub environment `release`, which only `main` may use; only the build job of `release.yml` names it.
+- A secret missing from the environment falls back to the repository's one of the same name without a sign. Only once the repository-level secrets are deleted does a green run prove that the environment holds all four.
+- Without the four values a release build fails. `ci.yml` and `play.yml` pass a throwaway key the same way.
+- Google's developer verification is announced to reach sideloaded apps everywhere in 2027. Before it does, the owner decides whether to register the free account for limited distribution. Installs over `adb` are exempt.
+
+## In-app update
+
+The logic is in `orrery.app.update`, the Android part in `platform/SessionInstaller.kt`. What must stay true:
+
+- An update is offered only on the home screen and in About, **never inside a game**, and only for a higher version code. One that finishes downloading while something is open is installed only after another tap.
+- The size and the SHA-256 of the download are checked, and a file that does not match is deleted.
+- A failed check that nobody asked for is silent. One that was asked for says why it failed, and never "up to date".
+- The app asks for `releases/latest`, which is why a release has to be latest while the update is tried, and is withdrawn if that fails.
+- Android may still ask the user to confirm, so that question and every failure must be handled.
 
 ## Smoke and play scripts
 
@@ -142,7 +191,9 @@ Both drive a booted device with `adb`, find things by their text in `uiautomator
 - `tools/ci/smoke.sh` is the release gate. Modes: `install` (over the previous release), `features` (the reference and sharing the summary), `dim`, `updater`, `update`, and `play` (a short game that the next release must find again). It needs `gh` and `GITHUB_REPOSITORY`. Output: `build/smoke`, or `$SMOKE_OUT`. It reads screen dumps with `tools/ci/ui.py`.
 - `tools/ci/play.py APK` plays a whole game and photographs every screen. A failed step is reported and the run goes on. Output: `build/play`, or `$PLAY_OUT`, with `report.md` and `logcat.txt`. A green run only means every screen was reached: look at the pictures.
 
-A change to a text that these scripts tap must change the script too.
+A change to a text that these scripts tap must change the script too. `smoke.sh` matches whole texts, so what it looks for stays a text node of its own.
+
+Each release runs the `smoke.sh` of the **previous tag** to start the old version's game, so the call `smoke.sh play CODE` never changes.
 
 ## Screenshots
 

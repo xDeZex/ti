@@ -12,10 +12,10 @@ What tests and the emulator cannot show. Walk through it once with a phone and a
 
 - [ ] **T** Lay it flat, or have it ready to. **New game**, six players, type a long name, **Start**. See: the keyboard never hides the field you type in.
 - [ ] **T** Pick the strategy cards, **Start action phase**, then **Tools**, **Table view**, **Flat**. See: each seat tile faces its own edge. Text is sharp, not garbled or clipped.
-- [ ] **T** From each side of the table, tap **End turn** on the active tile. See: the button answers where you see it, and the turn moves on. **Play …** stands in the active tile while a card is to be played.
+- [ ] **T** From each side of the table, tap **End turn** on the active tile. See: the button answers where you see it, the turn moves on, and you notice that from across the table. **Play …** stands in the active tile while a card is to be played.
 - [ ] **T** Tap **Turn**, then **Shift**. See: the middle turns a quarter; the seats move one place round.
 - [ ] **T** Sit where the furthest player would. See: you can read whose turn it is, the round and every score.
-- [ ] **T** Under your brightest lamp, switch **Day** and **Night**. See: one of them is readable despite the glare.
+- [ ] **T** Under your brightest lamp, switch **Day** and **Night**. See: one of them is readable despite the glare. In **Day**, on **Now**, the groups still stand apart from the background.
 - [ ] **T** If the device can show grayscale (an accessibility setting on many), turn it on and look at the table. See: players can be told apart by mark and name alone. Turn it off.
 - [ ] **T** Leave it untouched for two and a half minutes. See: the screen dims after two minutes and does not turn off.
 - [ ] **T** Tap an empty spot. See: full brightness at once. (The tap that wakes the screen also presses what is under it.)

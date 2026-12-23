@@ -1,0 +1,76 @@
+# Architecture
+
+What the code cannot say about itself: what the app is for, how the parts fit together, and what is promised to games already saved. The module and legal rules are in [CLAUDE.md](../CLAUDE.md), the words in [CONTEXT.md](../CONTEXT.md), the screens in [UX.md](UX.md), the game's rules in [rules/](rules/README.md).
+
+## Product rules
+
+Orrery is the shared memory of a game evening: a tablet lying on the table, or one phone, that answers offline and at a glance whose turn it is, who is winning and why, and what happens next. These rules settle arguments:
+
+1. **The cardboard is the truth.** The app records and advises; it never blocks. Anything that looks illegal gets a reason and an "Anyway".
+2. **One tap for what happens every turn** (the budgets are in [UX.md](UX.md#the-flow)). Bookkeeping nobody asked for is optional and off by default.
+3. **Every tap commits at once; undo replaces confirmation.** Undo and redo are always visible and name what they will undo. The only dialog that interrupts play is the one that asks whether to end the game.
+4. **Nothing is lost.** Each act is on disk before the screen changes. A killed process, a flat battery or an update resumes on the same screen.
+5. **Offline always.** The network is used only to check for and download an update.
+6. **Never interrupt a game.** No update prompt, no sound, and the screen stays on.
+
+Out, and not prepared for: joined phones, guest web pages or any network play; Twilight's Fall; the Alliance team variant; units and fleets on the map; hands of action cards and promissory notes; enforcing rules; automating faction abilities; homebrew; iOS; translation.
+
+## Modules
+
+| Module | Kind | Holds | Depends on |
+|---|---|---|---|
+| `:catalog` | JVM | Typed game facts, the JSON data files, `Ruleset` | |
+| `:game` | JVM | Log, events, state, reducers, queries, commands, advice | `:catalog` |
+| `:combat` | JVM | Odds engine | `:catalog` |
+| `:galaxy` | JVM | Hex map, map strings, draft | `:catalog` |
+| `:store` | JVM | Game files, settings, export and import, statistics over files | `:game` |
+| `:testkit` | JVM, tests only | Game scripts, seeded generators, fakes | `:game`, `:store` |
+| `:app` | Android | Compose UI by feature, session, update, platform adapters | all |
+
+No convention plugin: that is a whole build for a few lines. `FileSystem`, `Clock` and `Http` are interfaces passed in; `:app` has the real ones in `platform`, `:testkit` the fakes.
+
+Not used, on purpose: Room, DataStore, Hilt, Koin, Navigation, ViewModel, material3-adaptive, kotlinx-datetime, Ktor, detekt, Konsist, Kover, Spotless, Kotest, Turbine, MockWebServer.
+
+## A game is a log
+
+One tap is one `Act`, a list of events; the state is the fold of the live acts.
+
+- **Undo is linear.** A rewind is one undo record with a count, so it is saved whole or not at all; it never withdraws the first act. Redo restores one act at a time, the oldest first. An old mistake is fixed by a correction event, never by removing a record from the middle.
+- **`fold` and the reducers are total:** they never throw, and an event that makes no sense where it stands changes nothing.
+- **A family's slice of the state changes only on its own events.** It may read the whole state. An effect across families is a query, or one act that carries events of both (Imperial: the card played and the points).
+- **What can be derived is a query,** never stored twice: standings, initiative order, active seat, who owes a secondary, voting order, time per seat.
+- **Screens pass commands, not events.** A `Command` is run on the state as it is at the tap; with events two quick taps would both act on the state last drawn. A command that must not repeat for the next player names what the screen showed (`endTurn(seat)`). Screens never touch the store.
+- **Advice** is asked in one place, `AdviceGate`. A screen calls `onAct` and never asks for it itself.
+- **The game never ends by itself.** A query says who would win, the UI asks, and an event records it. The phase is kept, so reopening simply continues play.
+- **A secret is named only when scored;** until then a shared screen shows a count.
+- **No ticking state.** Time per seat and phase comes from the times of the acts and "now".
+
+## Promises to saved games
+
+Games on people's devices outlive every version of the app.
+
+- **Once an event has been in a release, its name and meaning never change.** Every event has an explicit `@SerialName`. A new field needs a default, and a default never changes. A different meaning is a new event.
+- **Reading is strict.** An unknown event or field, at any depth, makes its line unreadable. The game then opens **read-only up to that line** with a notice; nothing is skipped silently. So an app from before a new field opens a game that uses it read-only. Settings alone are read with unknown keys ignored.
+- **A torn last line is dropped and reported.**
+- **The file only grows.** `games/<id>.jsonl` is a header line, then one record per line, each flushed to the disk before the new state is shown. Undone acts stay in it.
+- **An export is the logs themselves,** one after the other, each starting with its header. Import reads the same.
+- **Old grants keep their score.** A `VpGranted` with `capped` moves the score like a marker on the track: it stops at 0 and at the target, and what is cut off is gone. Every command writes `capped = true`. A grant without it, from before the field, adds to a sum that goes past both edges and is clamped only when shown.
+- **A saved draft is dealt again.** A galaxy draft in progress is kept as its settings, seed and picks. The order of the `Random` calls in `Slices.kt` and `Draft.kt` is therefore part of the format: changing it silently changes drafts on devices.
+- **Every saved log folds for ever.** `store/src/test/resources/logs` holds games as released versions wrote them, with the standings they showed (`SavedLogsTest`). When the format grows, add a real log written by the release that has it. Never edit one.
+
+## Game facts
+
+- `Ruleset` answers what the boxes and galactic events of one game change. By id it finds a fact through every box, for the names of what was recorded.
+- New data files go to `catalog/src/main/resources/catalog/`. Each entry keeps its box, `current` and confidence fields; `ContractTest` holds what every file promises.
+- What the rules reference marks as uncertain stays editable in the app and is never a block.
+
+## Tests
+
+- **No IO.** Files are Okio's `FakeFileSystem`, the network a fake `Http`, time a fake `Clock`, randomness seeded. Exceptions: class-path resources may be read, and screenshot tests write images.
+- JUnit 4 with `kotlin.test` assertions (Robolectric needs JUnit 4). Fakes, never mocks.
+- **Domain tests are the bulk** and run in milliseconds: every reducer, query, command and advice, written against behaviour ("after the last pass the phase is Status") and not against private structure.
+- **Scripts** (`:testkit`) build a log through the commands the UI uses. Whole scripted games at 3, 4, 6 and 8 seats are in `:game`.
+- **Invariants** hold over seeded random acts (`InvariantsTest`).
+- **Screens:** a tap sends the expected events; found by text or content description, never by position.
+- **Screenshots:** each screen with fixed state on a phone and a tablet, inside the real app shell. More variants only where they can break: 8 seats with long names, the day theme for table view, font scale 1.3 on dense phone screens. How a golden is accepted: [dev-environment.md](dev-environment.md#screenshots).
+- Kotlin warnings are errors in every module. A suppression carries its reason on the same line.

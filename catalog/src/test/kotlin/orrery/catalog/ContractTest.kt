@@ -11,7 +11,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** What every data file promises to the code that reads it (PLAN section 5). */
+/** What every data file promises to the code that reads it. */
 class ContractTest {
     private val catalog = Catalog.load()
 

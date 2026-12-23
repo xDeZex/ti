@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# arch.sh [ROOT]: the module rules of docs/PLAN.md section 4 that grep can see. No Gradle.
+# arch.sh [ROOT]: the module rules of CLAUDE.md that grep can see. No Gradle.
 # Comments do not count. Exit 1 lists every violation as file:line:text.
 set -euo pipefail
 cd "${1:-$(dirname "$(readlink -f "$0")")/../..}"
