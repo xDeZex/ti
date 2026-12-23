@@ -4,9 +4,9 @@ import orrery.catalog.Catalog
 import orrery.game.agenda.advise as adviseAgenda
 import orrery.game.agenda.reduce as reduceAgenda
 import orrery.game.agenda.summarize as summarizeAgenda
-import orrery.game.clock.ClockState
 import orrery.game.clock.advise as adviseClock
 import orrery.game.clock.reduce as reduceClock
+import orrery.game.clock.replay
 import orrery.game.clock.summarize as summarizeClock
 import orrery.game.clock.takeIn
 import orrery.game.event.AgendaEvent
@@ -38,11 +38,11 @@ import orrery.game.sheet.toTell
 /** The state after [acts]. Total: an event that makes no sense where it stands changes nothing. */
 fun fold(catalog: Catalog, acts: List<Act>): GameState = acts.fold(GameState.initial(catalog), GameState::plus)
 
-/** The state [log] has come to. Unlike its live acts alone it also knows the breaks that were taken back. */
-fun fold(catalog: Catalog, log: GameLog): GameState = log.liveActs.fold(startOf(catalog, log), GameState::plus)
-
-internal fun startOf(catalog: Catalog, log: GameLog): GameState =
-    GameState.initial(catalog).copy(clock = ClockState(breaks = log.breaks))
+/**
+ * The state [log] has come to. Unlike its live acts alone it also knows the breaks that were taken back, and the turn
+ * timer's time around undo and redo.
+ */
+fun fold(catalog: Catalog, log: GameLog): GameState = replay(catalog, log)
 
 /** The state after one more act; gives the same as folding the whole log again. */
 operator fun GameState.plus(act: Act): GameState =

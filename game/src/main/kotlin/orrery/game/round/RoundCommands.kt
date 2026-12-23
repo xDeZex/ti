@@ -3,6 +3,7 @@ package orrery.game.round
 import orrery.catalog.Ruleset
 import orrery.catalog.StrategyCardId
 import orrery.game.SeatId
+import orrery.game.clock.bonusFor
 import orrery.game.event.GameEvent
 import orrery.game.event.NaaluTokenSet
 import orrery.game.event.Passed
@@ -122,7 +123,14 @@ fun GameState.finishStep(step: StatusStep): List<GameEvent> = when {
 /** Out of the status phase, whatever is still to do there. Cards not readied yet are readied on the way. */
 fun GameState.finishStatus(next: Phase = phaseAfterStatus()): List<GameEvent> {
     val leave = enter(next, round.phase == Phase.Status)
-    return if (leave.isNotEmpty() && StatusStep.ReadyCards in stepsToDo()) leave + readyCards() else leave
+    val bonus = if (leave.isEmpty()) emptyList() else bonusFor(next)
+    return if (leave.isNotEmpty() &&
+        StatusStep.ReadyCards in stepsToDo()
+    ) {
+        leave + readyCards() + bonus
+    } else {
+        leave + bonus
+    }
 }
 
 /**
@@ -131,7 +139,8 @@ fun GameState.finishStatus(next: Phase = phaseAfterStatus()): List<GameEvent> {
  */
 fun GameState.nextRound(): List<GameEvent> {
     val leave = enter(Phase.Strategy, round.phase != Phase.Strategy && activeSeat() == null)
-    return if (leave.isNotEmpty() && round.phase == Phase.Agenda) leave + readyPlanets() else leave
+    val bonus = if (leave.isEmpty()) emptyList() else bonusFor(Phase.Strategy)
+    return if (leave.isNotEmpty() && round.phase == Phase.Agenda) leave + readyPlanets() + bonus else leave + bonus
 }
 
 private fun GameState.enter(phase: Phase, allowed: Boolean): List<GameEvent> =

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.BarActs
@@ -41,6 +42,7 @@ private val DESTINATIONS =
  * what it finds.
  *
  * @param destination the one that is marked: [screen] itself, or what the tool on it was opened from
+ * @param timer the countdown under the bar on top, or in it where the window is low
  * @param onOpen opens a tool from Now's bar, so that back returns to Now
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -54,6 +56,7 @@ fun GameFrame(
     destination: Screen.Destination = screen as? Screen.Destination ?: Screen.Tools,
     onOpen: (Screen.InGame) -> Unit = {},
     onBack: () -> Unit = {},
+    timer: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val destinations = @Composable {
@@ -69,7 +72,18 @@ fun GameFrame(
         Row(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (rail) destinations()
             Column(Modifier.weight(1f)) {
-                if (!crowded) TopOfGame(session.game, screen, bar, onOpen, onBack)
+                val top = @Composable { TopOfGame(session.game, screen, bar, onOpen, onBack) }
+                if (LocalLow.current) {
+                    if (!crowded) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { top() }
+                            timer()
+                        }
+                    }
+                } else {
+                    top()
+                    timer()
+                }
                 session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp)) }
                 Box(Modifier.weight(1f)) { CompositionLocalProvider(LocalBarActs provides bar, content = content) }
                 if (!typing && !session.readOnly) UndoBar(session.undo, session.redo, onUndo, onRedo)
@@ -124,6 +138,7 @@ private fun toolTitle(screen: Screen.InGame): String? = when (screen) {
     Screen.Laws -> "Laws"
     Screen.Frontier -> "Expedition"
     Screen.Timeline -> "Timeline"
+    Screen.Timer -> "Timer"
     Screen.Seats -> "Seats"
     Screen.Now, Screen.Score, Screen.Players, Screen.Tools, Screen.Table -> null
 }

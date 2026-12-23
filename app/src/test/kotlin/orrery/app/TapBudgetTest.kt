@@ -23,6 +23,7 @@ import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.Vote
+import orrery.game.clock.TimerRules
 import orrery.game.log.GameState
 import orrery.game.round.Phase
 import orrery.game.round.StatusStep
@@ -57,6 +58,7 @@ open class TapBudgetTest {
     val compose = createComposeRule()
 
     private val device = Device()
+    protected open val timer: TimerRules? = null
     private lateinit var app: AppState
     private var taps = 0
     private val tablet get() = Resources.getSystem().configuration.screenWidthDp >= 840
@@ -68,7 +70,7 @@ open class TapBudgetTest {
         compose.setContent { Shell(app) }
     }
 
-    protected fun show(play: Script, screen: Screen.InGame = Screen.Now) = show(device.start(play, screen))
+    protected fun show(play: Script, screen: Screen.InGame = Screen.Now) = show(device.start(play, screen, timer))
 
     private fun tap(target: SemanticsNodeInteraction) {
         target.assertWhole().performClick()
@@ -318,7 +320,9 @@ open class TapBudgetTest {
             compose.runOnIdle { app.navigator.switchTo(Screen.Now) }
             inTaps(2) {
                 tap(compose.onNode(hasText("Players") and isSelectable()))
-                tap(compose.onNode(hasText(seat.name) and hasClickAction()))
+                // The strip of the turn timer names the active player too.
+                val strip = hasContentDescription("${seat.name}: ", substring = true)
+                tap(compose.onNode(hasText(seat.name) and hasClickAction() and !strip))
             }
             compose.onNodeWithContentDescription("${seat.name} has $name").assertIsDisplayed()
         }
@@ -368,3 +372,13 @@ open class TapBudgetTest {
 /** The same budgets on a tablet. */
 @Config(qualifiers = TABLET)
 class TapBudgetTabletTest : TapBudgetTest()
+
+/** And with a turn timer, whose strip takes some of the height. */
+class TimedTapBudgetTest : TapBudgetTest() {
+    override val timer = TimerRules.Default
+}
+
+@Config(qualifiers = TABLET)
+class TimedTapBudgetTabletTest : TapBudgetTest() {
+    override val timer = TimerRules.Default
+}

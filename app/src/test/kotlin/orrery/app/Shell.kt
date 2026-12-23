@@ -21,6 +21,9 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlin.math.abs
@@ -34,13 +37,18 @@ import okio.Path.Companion.toPath
 import okio.Source
 import okio.buffer
 import okio.fakefilesystem.FakeFileSystem
+import orrery.app.platform.TimerAlarm
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.update.UpdateState
 import orrery.game.GameId
+import orrery.game.clock.TimerRules
+import orrery.game.clock.TimerSignal
+import orrery.game.event.TimerSet
 import orrery.store.BattleFile
 import orrery.store.GameFiles
 import orrery.store.SettingsFile
 import orrery.store.Theme
+import orrery.store.TimerSignals
 import orrery.testkit.CATALOG
 import orrery.testkit.FakeClock
 import orrery.testkit.Script
@@ -54,10 +62,39 @@ const val PHONE_INSET = "w411dp-h838dp-port-420dpi"
 
 const val TABLET = "w1280dp-h800dp-land-hdpi"
 
+/** Keeps what the turn timer called, in order. */
+class FakeAlarm : TimerAlarm {
+    val calls = mutableListOf<Pair<TimerSignal, TimerSignals>>()
+    val signals get() = calls.map { it.first }
+
+    override fun call(signal: TimerSignal, how: TimerSignals) {
+        calls += signal to how
+    }
+}
+
+/** A lifecycle that a test moves in and out of sight, without the activity and its paused frames. */
+class Backgrounding : LifecycleOwner {
+    private val registry = LifecycleRegistry.createUnsafe(this)
+    override val lifecycle: Lifecycle get() = registry
+
+    init {
+        registry.currentState = Lifecycle.State.RESUMED
+    }
+
+    fun leave() {
+        registry.currentState = Lifecycle.State.CREATED
+    }
+
+    fun comeBack() {
+        registry.currentState = Lifecycle.State.RESUMED
+    }
+}
+
 /** A device's files. Each [start] is a new process that finds what the last one left. */
 class Device {
     val fileSystem = FakeFileSystem()
     val clock = FakeClock(1_800_000_000_000)
+    val alarm = FakeAlarm()
 
     /** [crashedAt] is when the process before died of a crash, [games] what the game files are read through. */
     fun start(crashedAt: Long = 0, games: FileSystem = fileSystem) = AppState(
@@ -67,6 +104,7 @@ class Device {
         battle = BattleFile(fileSystem, "/files/battle.json".toPath()),
         clock = clock,
         random = Random(1),
+        alarm = alarm,
         crashedAt = crashedAt,
     )
 
@@ -78,10 +116,10 @@ class Device {
         }
     }
 
-    /** A process that has [play] open on [screen]. */
-    fun start(play: Script, screen: Screen.InGame = Screen.Now) = start().also { app ->
+    /** A process that has [play] open on [screen], from the first act on the clock where there is a [timer]. */
+    fun start(play: Script, screen: Screen.InGame = Screen.Now, timer: TimerRules? = null) = start().also { app ->
         app.navigator.home()
-        app.startGame(play.log.liveActs.first().events)
+        app.startGame(play.log.liveActs.first().events + listOfNotNull(timer?.let(::TimerSet)))
         play.log.liveActs.drop(1).forEach { app.session.perform { it.events } }
         app.navigator.switchTo(Screen.Now)
         if (screen != Screen.Now) app.navigator.open(screen)

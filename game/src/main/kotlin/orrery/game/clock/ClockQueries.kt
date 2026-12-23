@@ -1,6 +1,8 @@
 package orrery.game.clock
 
 import orrery.game.SeatId
+import orrery.game.event.TimerSet
+import orrery.game.log.GameLog
 import orrery.game.log.GameState
 import orrery.game.round.Phase
 import orrery.game.round.activeSeat
@@ -30,3 +32,53 @@ internal fun GameState.runningFor(now: Long): Long {
     if (since == null || clock.paused || isOver()) return 0
     return (now - since - clock.breaks.within(since, now)).coerceAtLeast(0)
 }
+
+/** The same for the turn timer, which counts from the latest record of any kind and so needs no breaks. */
+internal fun GameState.timerRuns(now: Long): Long {
+    val since = clock.since
+    if (clock.timer.rules == null || since == null || clock.paused || isOver()) return 0
+    return (now - since).coerceAtLeast(0)
+}
+
+/** What the timer allowed when it last ran, to switch it on again with; null where the game never had one. */
+fun GameLog.lastTimerRules(): TimerRules? = liveActs.asReversed().firstNotNullOfOrNull { act ->
+    act.events.filterIsInstance<TimerSet>().firstNotNullOfOrNull { it.rules }
+}
+
+/**
+ * The running clock of the turn timer.
+ *
+ * @property allowance what is left of the time for this decision; the [bank] runs once it is used up
+ * @property over how long the decision has taken beyond both
+ */
+data class Countdown(val decision: Decision, val allowance: Long, val bank: Long, val over: Long) {
+    /** The clock to show: the allowance while it lasts, then the bank. 0 once both are used up. */
+    val left: Long get() = if (allowance > 0) allowance else bank
+}
+
+/** What the turn timer counts down at [now]; null without a timer, and where nothing has a clock. */
+fun GameState.countdown(now: Long): Countdown? {
+    val timer = timerAt(now)
+    if (timer.rules == null || isOver()) return null
+    return running(timer)?.let {
+        Countdown(it, timer.allowanceLeft(it), it.seat?.let(timer.banks::get) ?: 0, timer.spent[it]?.over ?: 0)
+    }
+}
+
+/** All the time the timer gives for [decision], the bank aside; 0 without a timer. */
+fun GameState.allowed(decision: Decision): Long = clock.timer.rules?.allowance(decision) ?: 0
+
+/** What [seat] has left in its bank at [now]. Null while the game has never had a timer. */
+fun GameState.bank(seat: SeatId, now: Long): Long? = timerAt(now).banks[seat]
+
+/** What [seat]'s bank was given in this game beyond the rules, less what was taken from it. */
+fun GameState.given(seat: SeatId): Long = clock.timer.given[seat] ?: 0
+
+internal fun GameState.timerAt(now: Long): TimerState {
+    val millis = timerRuns(now)
+    return if (millis == 0L) clock.timer else clock.timer.charged(deciding(), millis)
+}
+
+/** The decision whose clock runs. */
+internal fun GameState.running(timer: TimerState = clock.timer): Decision? =
+    deciding()?.takeIf { it.seat != null || (timer.rules?.allowance(it) ?: 0) > 0 }

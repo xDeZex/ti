@@ -100,6 +100,10 @@ sealed interface Screen {
     @Serializable
     @SerialName("timeline")
     data object Timeline : InGame
+
+    @Serializable
+    @SerialName("timer")
+    data object Timer : InGame
 }
 
 /** The back stack: home at the bottom, the visible screen on top. [onChange] hears of every move. */

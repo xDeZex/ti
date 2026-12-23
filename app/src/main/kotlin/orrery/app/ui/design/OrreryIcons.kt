@@ -57,6 +57,9 @@ object OrreryIcons {
     /** A toolbox. */
     val Tools = icon("Tools", "M3 9h18v11H3z", "M8 9V5h8v4", "M3 14h18", "M12 12.5v3")
 
+    /** A stopwatch. */
+    val Timer = icon("Timer", circle(12f, 13.5f, 7.5f), "M12 13.5V9.5", "M10 2.5h4", "M12 2.5V6", "M18 7.5l1.5-1.5")
+
     /** A table from above, with a seat on each side. */
     val Table = icon("Table", "M7 7h10v10H7z", "M10 3h4", "M10 21h4", "M3 10v4", "M21 10v4")
 
@@ -108,6 +111,7 @@ object OrreryIcons {
     val Archive = icon("Archive", "M3 4h18v5H3z", "M5 9v11h14V9", "M10 13h4")
     val About = icon("About", circle(12f, 12f, 9f), "M12 11v5.5", dot(12f, 7.5f, 1.3f))
     val Pause = icon("Pause", "M9 5v14", "M15 5v14")
+    val Resume = icon("Resume", "M8 5l11 7-11 7z")
     val Sun = icon(
         "Sun",
         circle(12f, 12f, 4f),

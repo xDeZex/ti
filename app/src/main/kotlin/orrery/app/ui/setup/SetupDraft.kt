@@ -14,6 +14,7 @@ import orrery.catalog.RulesetConfig
 import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.SeatId
+import orrery.game.clock.TimerRules
 import orrery.game.event.GameEvent
 import orrery.game.setup.SEAT_COUNTS
 import orrery.game.setup.afterMove
@@ -40,6 +41,8 @@ internal data class SetupDraft(
     val offers: Map<SeatId, List<FactionId>> = emptyMap(),
     /** Factions given up to the rules, each back with its box unless its seat holds another by then. */
     val shelved: Map<SeatId, FactionId> = emptyMap(),
+    /** What the turn timer allows; null for a game without one. */
+    val timer: TimerRules? = null,
     /** The form a finished draft pushed aside, kept until the user wants it back. */
     val replaced: SetupDraft? = null,
     /** Whether it was last time's group that pushed [replaced] aside, and not a draft. */
@@ -65,11 +68,12 @@ internal data class SetupDraft(
     fun withTable(table: List<Seat>): SetupDraft = copy(seats = table + seats.drop(table.size))
 
     /**
-     * The players of [group] in their places again, without factions, under [config] where it is known; places beyond
+     * The players of [group] in their places again, without factions, under [config] where it is known and with the
+     * turn [timer] they had; where they had none, the one entered stays. Places beyond
      * them get the colours left. This form is kept in [replaced], unless nothing changes.
      */
-    fun seating(group: List<Seat>, config: RulesetConfig?, catalog: Catalog): SetupDraft {
-        val seated = sitting(group.sameGroup(), SeatId(0))
+    fun seating(group: List<Seat>, config: RulesetConfig?, timer: TimerRules?, catalog: Catalog): SetupDraft {
+        val seated = sitting(group.sameGroup(), SeatId(0)).copy(timer = timer ?: this.timer)
         val again = config?.let { seated.playing(it, catalog) } ?: seated
         return if (again.form() == form()) this else again.copy(replaced = this, afterGroup = true)
     }
@@ -79,7 +83,8 @@ internal data class SetupDraft(
      * form itself when it already is just that.
      */
     fun drafted(from: DraftedTable): SetupDraft {
-        val form = SetupDraft().sitting(from.seats, from.speaker).copy(config = from.config)
+        // The draft knows nothing of the time, so that stays.
+        val form = SetupDraft(timer = timer).sitting(from.seats, from.speaker).copy(config = from.config)
         if (form() == form) return this
         return form.copy(replaced = if (entered) this else replaced, afterGroup = false)
     }
@@ -163,7 +168,7 @@ internal data class SetupDraft(
         it.copy(seats = it.seats.playable(ruleset))
     }
 
-    fun create(): List<GameEvent> = createGame(players, config, firstSpeaker)
+    fun create(): List<GameEvent> = createGame(players, config, firstSpeaker, timer)
 
     fun write(): String = json.encodeToString(this)
 

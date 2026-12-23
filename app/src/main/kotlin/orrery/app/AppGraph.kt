@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
+import orrery.app.platform.DeviceAlarm
 import orrery.app.platform.HttpsClient
 import orrery.app.platform.SessionInstaller
 import orrery.app.platform.SystemClock
@@ -35,6 +36,7 @@ class AppGraph(context: Context) {
             battle = BattleFile(FileSystem.SYSTEM, files / "battle.json"),
             clock = SystemClock,
             random = Random.Default,
+            alarm = DeviceAlarm(context.applicationContext),
             crashedAt = context.lastCrashAt(),
         )
     }

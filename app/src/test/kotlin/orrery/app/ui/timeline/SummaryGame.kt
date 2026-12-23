@@ -4,6 +4,8 @@ import orrery.app.SessionState
 import orrery.catalog.ObjectiveId
 import orrery.game.GameId
 import orrery.game.SeatId
+import orrery.game.clock.TimerRules
+import orrery.game.clock.setTimer
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CATALOG
@@ -12,7 +14,8 @@ import orrery.testkit.Script
 import orrery.testkit.game
 
 /** Three rounds that [BEN] wins, with a turn every few minutes. */
-fun summaryGame(seats: Int = 6): Script = game(seats = seats) {
+fun summaryGame(seats: Int = 6, timer: TimerRules? = null): Script = game(seats = seats) {
+    timer?.let { act { setTimer(it) } }
     reveal(ObjectiveId("corner"))
     score(BEN, ObjectiveId("corner"))
     addPoints(BEN, "custodians")

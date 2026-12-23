@@ -6,10 +6,12 @@ import orrery.catalog.RulesetConfig
 import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.SeatId
+import orrery.game.clock.TimerRules
 import orrery.game.event.GameCreated
 import orrery.game.event.GameEvent
 import orrery.game.event.RulesetEdited
 import orrery.game.event.SeatEdited
+import orrery.game.event.TimerSet
 import orrery.game.log.GameState
 import orrery.game.log.keepingTurn
 import orrery.game.round.cardRenames
@@ -52,9 +54,13 @@ fun List<Seat>.playable(ruleset: Ruleset, first: SeatId? = null): List<Seat> {
 fun List<Seat>.withFaction(seat: SeatId, faction: FactionId?, ruleset: Ruleset): List<Seat> =
     map { if (it.id == seat) it.copy(faction = faction) else it }.playable(ruleset, first = seat)
 
-/** The first act of a game, which then waits for the first strategy card to be picked. */
-fun createGame(seats: List<Seat>, ruleset: RulesetConfig, speaker: SeatId = SeatId(0)): List<GameEvent> =
-    listOf(GameCreated(seats, ruleset, speaker))
+/** The first act of a game, which then waits for the first strategy card to be picked; with [timer], on the clock. */
+fun createGame(
+    seats: List<Seat>,
+    ruleset: RulesetConfig,
+    speaker: SeatId = SeatId(0),
+    timer: TimerRules? = null,
+): List<GameEvent> = listOfNotNull(GameCreated(seats, ruleset, speaker), timer?.let(::TimerSet))
 
 /** Nothing for a blank name. */
 fun GameState.renameSeat(seat: SeatId, name: String): List<GameEvent> =

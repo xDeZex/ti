@@ -169,6 +169,7 @@ class NavTest {
             Screen.Frontier,
             Screen.Timeline,
             Screen.Seats,
+            Screen.Timer,
         )
         for (tool in tools) {
             compose.runOnIdle { app.navigator.open(tool) }

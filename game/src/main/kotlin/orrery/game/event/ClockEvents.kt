@@ -1,9 +1,9 @@
-@file:Suppress("ktlint:standard:filename") // The family will grow; its file keeps the name.
-
 package orrery.game.event
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import orrery.game.SeatId
+import orrery.game.clock.TimerRules
 
 @Serializable
 sealed interface ClockEvent : GameEvent
@@ -25,3 +25,26 @@ data object ClockResumed : ClockEvent
 @Serializable
 @SerialName("timeAway")
 data class TimeAway(val millis: Long, val counted: Boolean) : ClockEvent
+
+/** The turn timer runs by [rules] from now on; null switches it off, and the banks stay as they are. */
+@Serializable
+@SerialName("timerSet")
+data class TimerSet(val rules: TimerRules?) : ClockEvent
+
+/** The seat's bank has [millis] more, or less when they are negative; it never goes below nothing. */
+@Serializable
+@SerialName("bankChanged")
+data class BankChanged(val seat: SeatId, val millis: Long) : ClockEvent
+
+/** The bank of every seat still in the game has [millis] more, as with a new round. */
+@Serializable
+@SerialName("banksToppedUp")
+data class BanksToppedUp(val millis: Long) : ClockEvent
+
+/**
+ * All the time that [seat] has taken for what it decides at this moment is given back, what came from its bank too. A
+ * null [seat] is the clock of the whole table.
+ */
+@Serializable
+@SerialName("decisionRestarted")
+data class DecisionRestarted(val seat: SeatId?) : ClockEvent

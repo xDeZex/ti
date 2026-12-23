@@ -2,9 +2,9 @@ package orrery.app.ui.table
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,6 +26,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.Rotated
+import orrery.app.ui.design.RunningTimer
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatTile
 import orrery.app.ui.design.grouped
@@ -40,7 +43,6 @@ import orrery.app.ui.design.rememberHandover
 import orrery.app.ui.design.touchTarget
 import orrery.game.Seat
 import orrery.game.SeatId
-import orrery.game.clock.seatTime
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
@@ -64,6 +66,7 @@ private val PinnedWidth = 296.dp
 internal fun FlatView(
     state: GameState,
     now: Long,
+    timer: RunningTimer?,
     onAct: (Command) -> Unit,
     shift: Int,
     byHand: Int,
@@ -75,7 +78,7 @@ internal fun FlatView(
     val edges = Edges.of(seats.indices.map { seats[(it + shift) % seats.size] }, wide = maxWidth >= maxHeight)
     val gap = Arrangement.spacedBy(space())
     val tile = @Composable { seat: Seat, turns: Int, modifier: Modifier ->
-        Rotated(turns, modifier) { EdgeTile(state, seat, now, onAct) }
+        Rotated(turns, modifier) { EdgeTile(state, seat, now, timer, onAct) }
     }
     Column(Modifier.fillMaxSize(), gap) {
         if (edges.top.isNotEmpty()) {
@@ -90,7 +93,7 @@ internal fun FlatView(
                 }
             }
             Rotated(edges.turnsTo(state.activeSeat()) + byHand, Modifier.weight(1f).fillMaxHeight()) {
-                Middle(state, now, controls, problem, undoBar)
+                Middle(state, now, timer, controls, problem, undoBar)
             }
             if (edges.right.isNotEmpty()) {
                 Column(Modifier.width(depth(state, edges.right)), gap) {
@@ -173,7 +176,7 @@ private class Edges(val top: List<Seat>, val right: List<Seat>, val bottom: List
 
 /** The active seat does all of its turn on its own side of the table; the one after it reads there that it is next. */
 @Composable
-private fun EdgeTile(state: GameState, seat: Seat, now: Long, onAct: (Command) -> Unit) {
+private fun EdgeTile(state: GameState, seat: Seat, now: Long, timer: RunningTimer?, onAct: (Command) -> Unit) {
     val type = MaterialTheme.typography
     val active = seat.id == state.activeSeat()
     val out = state.isEliminated(seat.id)
@@ -186,7 +189,7 @@ private fun EdgeTile(state: GameState, seat: Seat, now: Long, onAct: (Command) -
             null
         } else {
             val next = "Next".takeIf { seat.id == state.nextSeat() }
-            listOfNotNull(next, spell(state.seatTime(seat.id, now))).joinToString(" · ")
+            listOfNotNull(next, timeOf(state, seat.id, now, timer)).joinToString(" · ")
         },
         out = out,
         below = if (seat.id == state.actingSeat()) ({ EdgeActs(state, seat.id, onAct) }) else null,
@@ -225,13 +228,17 @@ private fun EdgeActs(state: GameState, seat: SeatId, onAct: (Command) -> Unit) {
 private fun Middle(
     state: GameState,
     now: Long,
+    timer: RunningTimer?,
     controls: @Composable (way: Boolean, rest: Boolean) -> Unit,
     problem: @Composable () -> Unit,
     undoBar: @Composable () -> Unit,
 ) = BoxWithConstraints {
-    val roomy = minOf(maxWidth, maxHeight) >= RoomyMiddle
+    val width = maxWidth
+    val height = maxHeight
+    val roomy = minOf(width, height) >= RoomyMiddle
     val scrolling = @Composable { modifier: Modifier ->
-        Round(state, now, modifier) {
+        Column(modifier.verticalScroll(rememberScrollState()), Arrangement.Center) {
+            if (timer == null) Round(state, now) else TimedRound(state, now, timer, width, height)
             controls(roomy, true)
             problem()
         }
@@ -257,34 +264,81 @@ private fun Middle(
 
 /** Whose turn it is, in which round, and how long the phase has run. */
 @Composable
-private fun Round(state: GameState, now: Long, modifier: Modifier, rest: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.verticalScroll(rememberScrollState()), Arrangement.Center) {
-        val type = MaterialTheme.typography
-        val expanded = LocalExpanded.current
-        val glance = if (expanded) type.displayLarge.copy(fontSize = 72.sp, lineHeight = 80.sp) else type.displaySmall
-        // Between the tiles of an upright phone there is no width to spare.
-        val margin = Modifier.padding(horizontal = if (expanded) 16.dp else 4.dp)
-        FlowRow(margin, Arrangement.spacedBy(48.dp)) {
-            rememberHandover(state.activeSeat()).content { seat ->
-                seat?.let(state::seat)?.let {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SeatGlyph(it.color, Modifier.size(if (expanded) 48.dp else 24.dp))
-                        Text(
-                            it.name,
-                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = glance,
-                        )
-                    }
-                }
-            }
-            Text("Round ${state.round.number}", maxLines = 1, style = glance)
-        }
-        Text(clockLine(state, now), margin, style = if (expanded) type.headlineSmall else type.titleMedium)
-        rest()
+private fun Round(state: GameState, now: Long) {
+    val type = MaterialTheme.typography
+    val expanded = LocalExpanded.current
+    val glance = if (expanded) type.displayLarge.copy(fontSize = 72.sp, lineHeight = 80.sp) else type.displaySmall
+    // Between the tiles of an upright phone there is no width to spare.
+    val margin = Modifier.padding(horizontal = if (expanded) 16.dp else 4.dp)
+    FlowRow(margin, Arrangement.spacedBy(48.dp)) {
+        ActiveName(state, glance)
+        Text("Round ${state.round.number}", maxLines = 1, style = glance)
     }
+    Text(clockLine(state, now), margin, style = if (expanded) type.headlineSmall else type.titleMedium)
+}
+
+/**
+ * [Round] on the clock: the countdown is the largest thing here, beside the name in a middle [width] by [height] that
+ * is wide, and under it in a tall one.
+ */
+@Composable
+private fun TimedRound(state: GameState, now: Long, timer: RunningTimer, width: Dp, height: Dp) {
+    val type = MaterialTheme.typography
+    val expanded = LocalExpanded.current
+    val glance = if (expanded) type.displayLarge.copy(fontSize = 72.sp, lineHeight = 80.sp) else type.displaySmall
+    val wide = width > height
+    val size = minOf(width / if (wide) 5 else 3, height * 0.36f).coerceIn(if (expanded) 96.dp else 44.dp, 160.dp)
+    val line = if (expanded) type.headlineSmall else type.titleMedium
+    Column(Modifier.padding(horizontal = if (expanded) 16.dp else 4.dp)) {
+        if (wide) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(if (expanded) 48.dp else 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f, fill = false)) { ActiveName(state, glance, shrinks = true) }
+                TurnDigits(timer, size)
+            }
+        } else {
+            ActiveName(state, glance, shrinks = true)
+            TurnDigits(timer, size)
+        }
+        TurnLine(timer)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(if (expanded) 32.dp else 16.dp)) {
+            TurnStanding(timer, line)
+            Text("Round ${state.round.number} · ${clockLine(state, now)}", style = line)
+        }
+    }
+}
+
+/** The active player, who moves with the turn. One that [shrinks] does so rather than being cut. */
+@Composable
+private fun ActiveName(state: GameState, style: TextStyle, shrinks: Boolean = false) {
+    val expanded = LocalExpanded.current
+    rememberHandover(state.activeSeat()).content { seat ->
+        seat?.let(state::seat)?.let {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SeatGlyph(it.color, Modifier.size(if (expanded) 48.dp else 24.dp))
+                Text(
+                    it.name,
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    autoSize = if (shrinks) {
+                        TextAutoSize.StepBased(
+                            style.fontSize * 0.6f,
+                            style.fontSize,
+                            1.sp,
+                        )
+                    } else {
+                        null
+                    },
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = style,
+                )
+            }
+        }
+    }
+}

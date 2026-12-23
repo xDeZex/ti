@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalReadOnly
+import orrery.app.ui.design.RunningTimer
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatTile
 import orrery.app.ui.design.grouped
@@ -55,21 +56,21 @@ import orrery.game.setup.seat
 
 /** One reading direction, for a screen that stands: the active seat as large as it fits, and everyone's points. */
 @Composable
-internal fun StandView(state: GameState, now: Long, onAct: (Command) -> Unit) {
+internal fun StandView(state: GameState, now: Long, timer: RunningTimer?, onAct: (Command) -> Unit) {
     val active = state.activeSeat()?.let(state::seat) ?: return
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp)) {
         if (maxWidth > maxHeight) {
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(24.dp)) {
                 Column(Modifier.weight(3f).fillMaxHeight()) {
-                    Turn(state, active, now, Modifier.weight(1f))
+                    Turn(state, active, now, timer, Modifier.weight(1f))
                     TurnButtons(state, active, onAct)
                 }
-                Seats(state, now, Modifier.weight(2f).fillMaxHeight())
+                Seats(state, now, timer, Modifier.weight(2f).fillMaxHeight())
             }
         } else {
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
-                Turn(state, active, now, upright = true)
-                Seats(state, now, Modifier.weight(1f))
+                Turn(state, active, now, timer, upright = true)
+                Seats(state, now, timer, Modifier.weight(1f))
                 TurnButtons(state, active, onAct)
             }
         }
@@ -78,10 +79,18 @@ internal fun StandView(state: GameState, now: Long, onAct: (Command) -> Unit) {
 
 /**
  * The name, and under it who is next and what the active seat has. An [upright] phone has no height to spare if eight
- * seats are to stay in sight: there who is next takes the place of the round, which stands in the bar just above.
+ * seats are to stay in sight: there who is next takes the place of the round, which stands in the bar just above. With a
+ * [timer] its countdown is the largest thing after the name; on a phone the points are then in the list alone.
  */
 @Composable
-private fun Turn(state: GameState, active: Seat, now: Long, modifier: Modifier = Modifier, upright: Boolean = false) {
+private fun Turn(
+    state: GameState,
+    active: Seat,
+    now: Long,
+    timer: RunningTimer?,
+    modifier: Modifier = Modifier,
+    upright: Boolean = false,
+) {
     val expanded = LocalExpanded.current
     val type = MaterialTheme.typography
     val tight = upright && !expanded
@@ -92,17 +101,29 @@ private fun Turn(state: GameState, active: Seat, now: Long, modifier: Modifier =
             val most = if (expanded) {
                 220.sp
             } else if (tight) {
-                72.sp
+                if (timer == null) 72.sp else 56.sp
             } else {
                 96.sp
             }
-            rememberHandover(active).content { Name(it, least, most) }
+            rememberHandover(active).content { Name(it, least, most, whole = timer != null) }
         }
-        if (!tight) Next(state)
+        if (timer != null) {
+            val size = if (expanded) {
+                144.dp
+            } else if (tight) {
+                64.dp
+            } else {
+                72.dp
+            }
+            TurnClock(timer, size) { Next(state) }
+            if (!expanded) return@Column
+        } else if (!tight) {
+            Next(state)
+        }
         val apart = if (tight) Arrangement.spacedBy(24.dp) else Arrangement.SpaceBetween
         Row(Modifier.fillMaxWidth(), apart, Alignment.CenterVertically) {
             Text("${state.points(active.id)} VP", style = glance)
-            Text(spell(state.seatTime(active.id, now)), style = glance)
+            if (timer == null) Text(spell(state.seatTime(active.id, now)), style = glance)
             if (tight) Next(state, Modifier.weight(1f)) else Text("Round ${state.round.number}", style = glance)
         }
     }
@@ -117,13 +138,13 @@ private fun Next(state: GameState, modifier: Modifier = Modifier) = Text(
     style = MaterialTheme.typography.run { if (LocalExpanded.current) headlineMedium else titleLarge },
 )
 
-/** As large as it fits between [least] and [most]. */
+/** As large as it fits between [least] and [most]; the [whole] line where something stands right under it. */
 @Composable
-private fun Name(seat: Seat, least: TextUnit, most: TextUnit) {
+private fun Name(seat: Seat, least: TextUnit, most: TextUnit, whole: Boolean) {
     val expanded = LocalExpanded.current
     BoxWithConstraints {
-        // By itself a name that may end in dots minds only its width.
-        val height = with(LocalDensity.current) { maxHeight.toSp() }
+        // By itself a name that may end in dots minds only its width. A line is a fifth taller than its font size.
+        val height = with(LocalDensity.current) { (maxHeight / if (whole) 1.2f else 1f).toSp() }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             SeatGlyph(seat.color, Modifier.size(if (expanded) 96.dp else 56.dp))
             Text(
@@ -140,7 +161,7 @@ private fun Name(seat: Seat, least: TextUnit, most: TextUnit) {
 }
 
 @Composable
-private fun Seats(state: GameState, now: Long, modifier: Modifier) {
+private fun Seats(state: GameState, now: Long, timer: RunningTimer?, modifier: Modifier) {
     val expanded = LocalExpanded.current
     val type = MaterialTheme.typography
     val scroll = rememberScrollState()
@@ -160,7 +181,7 @@ private fun Seats(state: GameState, now: Long, modifier: Modifier) {
             ) {
                 if (!out) {
                     Text(
-                        spell(state.seatTime(seat.id, now)),
+                        timeOf(state, seat.id, now, timer),
                         style = if (expanded) type.headlineSmall else type.titleMedium,
                     )
                 }

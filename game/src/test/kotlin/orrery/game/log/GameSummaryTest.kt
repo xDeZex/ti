@@ -2,11 +2,14 @@ package orrery.game.log
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import orrery.catalog.ObjectiveId
 import orrery.game.SeatId
+import orrery.game.clock.TimerRules
 import orrery.game.clock.leaveOutAway
 import orrery.game.clock.pauseClock
 import orrery.game.clock.resumeClock
+import orrery.game.clock.setTimer
 import orrery.game.event.TimeAway
 import orrery.game.event.VpGranted
 import orrery.game.round.Phase
@@ -182,7 +185,7 @@ class GameSummaryTest {
         for ((count, expected) in listOf(false to MINUTE, true to 31 * MINUTE)) {
             val play = game(seats = 3) {
                 after(30 * MINUTE)
-                act { if (count) listOf(TimeAway(30 * MINUTE, true)) else leaveOutAway(30 * MINUTE) }
+                act { if (count) listOf(TimeAway(30 * MINUTE, true)) else leaveOutAway(30 * MINUTE, clock.lastAt) }
                 after(MINUTE)
                 endTurn()
             }
@@ -190,6 +193,49 @@ class GameSummaryTest {
             assertEquals(expected, summary.seatTime[ANNA])
             assertEquals(expected, summary.phaseTime[Phase.Action])
         }
+    }
+
+    @Test
+    fun `a game that never had a timer has nothing to say of one`() {
+        assertNull(game(seats = 3) { endTurn() }.summed().timer)
+    }
+
+    @Test
+    fun `the timer counts each seat's turns, the longest of them, and what went beyond the allowance`() {
+        val play = game(seats = 3) {
+            act { setTimer(TimerRules.Default.copy(bank = MINUTE)) }
+            // Anna takes seven minutes: one from the bank and one over.
+            after(7 * MINUTE)
+            endTurn()
+            after(MINUTE)
+            endTurn()
+            after(MINUTE)
+            endTurn()
+            after(MINUTE)
+            endTurn()
+            act { setTimer(null) }
+        }
+        val timer = play.summed().timer!!
+        assertEquals(TimerStats(2, 4 * MINUTE, 7 * MINUTE, fromBank = MINUTE, over = MINUTE), timer[ANNA])
+        assertEquals(TimerStats(1, MINUTE, MINUTE, fromBank = 0, over = 0), timer[CLEO])
+    }
+
+    @Test
+    fun `a turn with a strategy card in the middle is one turn`() {
+        val play = game(seats = 3, startIn = Phase.Strategy) {
+            (1..6).forEach { pick(it) }
+            startActionPhase()
+            act { setTimer(TimerRules.Default) }
+            after(MINUTE)
+            play(1)
+            after(MINUTE)
+            everyonesDone()
+            after(MINUTE)
+            endTurn()
+        }
+        val timer = play.summed().timer!!
+        assertEquals(TimerStats(1, 2 * MINUTE, 2 * MINUTE, fromBank = 0, over = 0), timer[ANNA])
+        assertEquals(TimerStats(0, 0, 0, fromBank = 0, over = 0), timer[BEN])
     }
 
     @Test

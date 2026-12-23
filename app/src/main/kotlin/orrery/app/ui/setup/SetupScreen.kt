@@ -32,10 +32,12 @@ import orrery.app.ui.design.Padded
 import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Segments
+import orrery.app.ui.design.TimerOptions
 import orrery.catalog.Catalog
 import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
 import orrery.game.Seat
+import orrery.game.clock.TimerRules
 import orrery.game.event.GameEvent
 import orrery.game.setup.SEAT_COUNTS
 import orrery.game.setup.checklist
@@ -46,10 +48,11 @@ private val OFFERS = listOf(2, 3)
 
 /**
  * [onStart] gets the first act of the new game and answers with null, or with why the game did not start. [lastGroup]
- * holds the seats of the game started last, empty before the first, and [lastConfig] what it was played with, null when
- * that is not known. [saved] is what [onDraft] was given last, so that what was entered is there again; [onDraft] hears
- * null when nothing is entered. [drafted] fills the form in from a finished galaxy draft; the form in [saved] is then
- * kept aside, and is what [onDraft] hears last once the game starts. [onDraftFirst] goes to the draft.
+ * holds the seats of the game started last, empty before the first, [lastConfig] what it was played with, null when
+ * that is not known, and [lastTimer] what its turn timer allowed, null when it had none. [saved] is what [onDraft]
+ * was given last, so that what was entered is there again; [onDraft] hears null when nothing is entered. [drafted]
+ * fills the form in from a finished galaxy draft; the form in [saved] is then kept aside, and is what [onDraft] hears
+ * last once the game starts. [onDraftFirst] goes to the draft.
  */
 @Composable
 fun SetupScreen(
@@ -63,6 +66,7 @@ fun SetupScreen(
     drafted: DraftedTable? = null,
     lastConfig: RulesetConfig? = null,
     onDraftFirst: () -> Unit = {},
+    lastTimer: TimerRules? = null,
 ) {
     var draft by rememberSaveable(stateSaver = SetupDraft.Saver) {
         val kept = SetupDraft.read(saved, catalog) ?: SetupDraft()
@@ -71,6 +75,7 @@ fun SetupScreen(
     // Kept as it is entered, so that neither leaving nor a killed process loses it.
     LaunchedEffect(draft) { onDraft(draft.takeIf { it != SetupDraft() }?.write()) }
     var startedOver by remember { mutableStateOf<SetupDraft?>(null) }
+    var switchedOff by remember { mutableStateOf<TimerRules?>(null) } // what the timer's switch gives back
     var wentBack by remember { mutableStateOf<SetupDraft?>(null) } // the form left for the one that was kept aside
     var open by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var picking by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
@@ -125,7 +130,7 @@ fun SetupScreen(
             Section("Same players as last time") {
                 ListRow(
                     lastGroup.joinToString { it.name },
-                    { draft = draft.seating(lastGroup, lastConfig, catalog) },
+                    { draft = draft.seating(lastGroup, lastConfig, lastTimer, catalog) },
                     trailing = { Chevron() },
                 )
                 if (earlier != null && draft.afterGroup) ListRow("Undo same players", { goBack(earlier) })
@@ -144,6 +149,13 @@ fun SetupScreen(
                 )
             }
             GameOptions(ruleset, onChange = { play(it(draft.config)) }, onEvents = { choosingEvents = true })
+        }
+        Section("Time") {
+            TimerOptions(draft.timer, switchedOff ?: TimerRules.Default) { change ->
+                val next = change(draft.timer)
+                if (next == null) switchedOff = draft.timer
+                draft = draft.copy(timer = next)
+            }
         }
     }
     val players: @Composable () -> Unit = {

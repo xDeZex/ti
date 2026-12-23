@@ -23,6 +23,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
 import org.robolectric.annotation.Config
 import orrery.app.ui.galaxy.tapped
 import orrery.app.ui.table.midRound
+import orrery.app.ui.timer.timed as timedGame
 import orrery.game.agenda.Choice
 import orrery.game.event.PhaseEntered
 import orrery.game.round.Phase
@@ -67,7 +68,8 @@ private data class Look(
 /** What a tap may still do: lead somewhere else, or change the view. Anything else that takes one would only act. */
 private val LEADS = setOf(
     "Now", "Score", "Players", "Tools", "Back", "Close", "All games", "More",
-    "Table view", "Combat odds", "Rules", "Reference", "Laws", "Expedition", "Timeline", "Seats",
+    "Table view", "Combat odds", "Rules", "Reference", "Laws", "Expedition", "Timeline", "Timer", "Seats",
+    "More times",
     "Leave table view", "Stand", "Flat", "Turn the middle", "Shift the seats", "Day", "Night",
     "Acts", "Summary", "Share as image", "Game summary", "Score objectives", "Checklist",
 )
@@ -159,6 +161,11 @@ private fun looks(screen: Screen.InGame): List<Look> = when (screen) {
     Screen.Timeline -> listOf(
         Look("acts", ::full, screen),
         Look("the summary", ::full, screen) { press("Summary") },
+    )
+
+    Screen.Timer -> listOf(
+        Look("without a timer", ::full, screen),
+        Look("the times and banks", { timedGame() }, screen) { press("More times") },
     )
 
     // None is given a way to act on the game: what is set there is the question, and a battle is its own.

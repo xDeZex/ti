@@ -195,6 +195,17 @@ class SetupShots {
         compose.shoot(name)
     }
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun timer() {
+        val app = Device().start()
+        app.navigator.open(Screen.Setup)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Turn timer").performScrollTo().performClick()
+        compose.onNodeWithText("More times").performScrollTo()
+        compose.shoot("setup-timer-phone")
+    }
+
     private fun shoot(device: String) {
         val app = Device().start()
         app.navigator.open(Screen.Setup)

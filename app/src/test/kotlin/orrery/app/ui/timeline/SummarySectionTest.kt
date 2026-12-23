@@ -32,6 +32,8 @@ import orrery.app.shoot
 import orrery.app.ui.design.LocalBarActs
 import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
+import orrery.game.clock.TimerRules
+import orrery.game.clock.setTimer
 import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
@@ -100,6 +102,22 @@ class SummarySectionTest {
         compose.onNodeWithText("Round 1, still playing").assertExists()
         says("Anna took 1 min 30 s")
         compose.onNodeWithText("Action phase: 1 min 30 s").assertExists()
+        compose.onNodeWithText("on average", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `tells what a turn timer saw, and nothing of one where there was none`() {
+        val play = game(seats = 3) {
+            act { setTimer(TimerRules.Default.copy(bank = 60_000)) }
+            now += 7 * 60_000 - 1_000
+            endTurn()
+            now += 59_000
+            endTurn()
+        }
+        show(play.session())
+        compose.onNodeWithText("1 turn, 7 min 0 s on average, longest 7 min 0 s").assertExists()
+        compose.onNodeWithText("1 min 0 s from the bank, 1 min 0 s over").assertExists()
+        compose.onNodeWithText("1 turn, 1 min 0 s on average, longest 1 min 0 s").assertExists()
     }
 
     @Test

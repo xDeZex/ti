@@ -14,9 +14,11 @@ import androidx.compose.ui.unit.dp
 import orrery.app.SessionState
 import orrery.app.ui.design.Problem
 import orrery.app.ui.design.Rotated
+import orrery.app.ui.design.TimerStrip
 import orrery.app.ui.design.UndoBar
 import orrery.app.ui.design.Window
 import orrery.app.ui.design.rememberHandover
+import orrery.app.ui.design.rememberTimer
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
@@ -51,6 +53,7 @@ fun TableScreen(
 ) = Window {
     val game = session.game
     val now = rememberNow(clock, game)
+    val timer = rememberTimer(clock, game)
     val paused = game.clock.paused && !game.isOver() && !session.readOnly
     val problem = @Composable {
         session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp)) }
@@ -72,19 +75,25 @@ fun TableScreen(
         val inside = Modifier.fillMaxSize().safeDrawingPadding()
         if (flat && game.isTurn() && !paused) {
             Box(inside) {
-                FlatView(game, now, onTurn, look.shift, look.turn - turnWhenMoved, controls, problem, undoBar)
+                FlatView(game, now, timer, onTurn, look.shift, look.turn - turnWhenMoved, controls, problem, undoBar)
             }
         } else {
             Rotated(if (flat) look.turn else 0, inside) {
                 // Turned sideways it has another width.
                 Window {
                     Column {
-                        TableBar(game, now, paused) { controls(true, true) }
+                        // The turn shows its clock itself, and a pause covers it.
+                        val strip = @Composable {
+                            if (!paused && !game.isTurn()) {
+                                TimerStrip(timer, large = true, onAct, pausable = false)
+                            }
+                        }
+                        TableBar(game, now, paused, strip) { controls(true, true) }
                         problem()
                         Box(Modifier.weight(1f)) {
                             when {
                                 paused -> PausedView(onAct)
-                                game.isTurn() -> StandView(game, now, onTurn)
+                                game.isTurn() -> StandView(game, now, timer, onTurn)
                                 else -> panel()
                             }
                         }

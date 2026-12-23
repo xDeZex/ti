@@ -18,6 +18,9 @@ The code uses these words.
 | Catalog | All game facts, loaded from data files |
 | Sheet | What the app tracks for one seat beyond turns and VP |
 | Panel | The part of the Now screen for one phase |
+| Decision | One thing the turn timer waits for: a turn, a pick, a secondary, a vote, or what the whole table does together |
+| Allowance | The time one decision has before it costs anything; what is left of it is gone |
+| Bank | A seat's extra time for the whole game, which runs once an allowance is used up |
 | Fight | A space battle being played out, one step at a time; the screen calls it "Battle" |
 | Squad | The ships of one kind on one side of a fight, each with its own state |
 | Salvo | The dice one side rolled in one round |

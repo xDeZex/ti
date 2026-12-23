@@ -25,6 +25,9 @@ import orrery.app.ui.combat.CombatScreen
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.FightScreen
 import orrery.app.ui.design.OrreryIcons
+import orrery.app.ui.design.TimerStrip
+import orrery.app.ui.design.countdown
+import orrery.app.ui.design.rememberTimer
 import orrery.app.ui.frontier.FrontierScreen
 import orrery.app.ui.galaxy.GalaxyScreen
 import orrery.app.ui.home.HomeScreen
@@ -40,6 +43,7 @@ import orrery.app.ui.setup.SetupScreen
 import orrery.app.ui.table.AwayPrompt
 import orrery.app.ui.table.TableScreen
 import orrery.app.ui.timeline.TimelineScreen
+import orrery.app.ui.timer.TimerScreen
 import orrery.app.ui.tools.Tool
 import orrery.app.ui.tools.ToolGroup
 import orrery.app.ui.tools.ToolsScreen
@@ -47,6 +51,7 @@ import orrery.app.update.UpdateState
 import orrery.combat.fight
 import orrery.game.SeatId
 import orrery.game.agenda.laws
+import orrery.game.clock.lastTimerRules
 import orrery.game.frontier.expedition
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -124,6 +129,7 @@ fun OrreryApp(
             onDraft = app::keepSetupDraft,
             drafted = drafted,
             lastConfig = app.lastConfig,
+            lastTimer = app.lastTimer,
             onDraftFirst = {
                 drafted = null
                 openGalaxy(onDraft = true)
@@ -212,7 +218,8 @@ private fun InGame(screen: Screen.InGame, session: SessionState, app: AppState) 
     AdviceGate(app.session, screen) { gated ->
         val act = app.leadingToTheWinner(gated)
         if (!session.readOnly) EndGamePrompt(session.game, act)
-        AwayPrompt(session, app.clock, act)
+        AwayPrompt(session, app.clock, act, app::keepLeftSight, app::leftSight, app::forgetLeftSight)
+        TimerCalls(session, app)
         if (screen == Screen.Table) {
             TableScreen(
                 session = session,
@@ -280,6 +287,7 @@ private fun Framed(screen: Screen.InGame, session: SessionState, act: (Command) 
     var asked by remember { mutableStateOf<SeatId?>(null) }
     // Counts the taps on the destination that is shown: what is keyed to it starts again at its top.
     var tops by rememberSaveable { mutableIntStateOf(0) }
+    val timer = rememberTimer(app.clock, game)
     GameFrame(
         session = session,
         screen = screen,
@@ -296,6 +304,14 @@ private fun Framed(screen: Screen.InGame, session: SessionState, act: (Command) 
         destination = navigator.destination,
         onOpen = navigator::open,
         onBack = navigator::back,
+        timer = {
+            TimerStrip(
+                timer,
+                large = screen == Screen.Now,
+                onAct = act,
+                onOpen = { navigator.open(Screen.Timer) }.takeIf { screen != Screen.Timer },
+            )
+        },
     ) {
         key(tops) {
             when (screen) {
@@ -332,6 +348,15 @@ private fun Framed(screen: Screen.InGame, session: SessionState, act: (Command) 
 
                 Screen.Timeline -> TimelineScreen(session, act, app.session::undo, rememberImageShare())
 
+                Screen.Timer -> TimerScreen(
+                    game,
+                    timer,
+                    app.timerSignals,
+                    app::chooseTimerSignals,
+                    act,
+                    session.log.lastTimerRules(),
+                )
+
                 Screen.Table -> Unit
             }
         }
@@ -352,6 +377,8 @@ private fun tools(session: SessionState, navigator: Navigator): List<ToolGroup> 
     } else {
         null
     }
+    val timer = game.clock.timer.rules
+        ?.let { "${countdown(it.turn)} a turn, bank ${countdown(it.bank)}" } ?: "Off"
     return listOf(
         ToolGroup(
             null,
@@ -370,6 +397,7 @@ private fun tools(session: SessionState, navigator: Navigator): List<ToolGroup> 
             listOfNotNull(
                 expedition,
                 tool(OrreryIcons.Timeline, "Timeline", "What happened, corrections and the summary", Screen.Timeline),
+                tool(OrreryIcons.Timer, "Timer", timer, Screen.Timer),
                 tool(OrreryIcons.Seats, "Seats", "Players and game options", Screen.Seats),
             ),
         ),

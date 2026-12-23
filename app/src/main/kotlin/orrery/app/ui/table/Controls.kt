@@ -3,15 +3,8 @@ package orrery.app.ui.table
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,14 +14,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import orrery.app.lowBattery
 import orrery.app.stagePhases
+import orrery.app.ui.design.BarAction
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.StageBar
-import orrery.app.ui.design.TextAction
 import orrery.app.ui.design.grouped
-import orrery.app.ui.design.tappable
 import orrery.game.clock.pauseClock
 import orrery.game.clock.phaseTime
 import orrery.game.log.Command
@@ -45,9 +37,18 @@ internal fun clockLine(state: GameState, now: Long): String {
     return listOfNotNull("${phase.name} ${spell(state.phaseTime(phase, now))}", battery).joinToString(" · ")
 }
 
-/** Where the evening is, and the [controls]: beside it where the window is wide, under it on an upright phone. */
+/**
+ * Where the evening is, and the [controls]: beside it where the window is wide, under it on an upright phone. The
+ * [timer] stands under both, but between them where the window is low.
+ */
 @Composable
-internal fun TableBar(state: GameState, now: Long, paused: Boolean, controls: @Composable () -> Unit) {
+internal fun TableBar(
+    state: GameState,
+    now: Long,
+    paused: Boolean,
+    timer: @Composable () -> Unit = {},
+    controls: @Composable () -> Unit,
+) {
     val phases = stagePhases(state)
     val stage = @Composable {
         StageBar(
@@ -60,6 +61,7 @@ internal fun TableBar(state: GameState, now: Long, paused: Boolean, controls: @C
     if (LocalExpanded.current || LocalLow.current) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { stage() }
+            if (LocalLow.current) timer()
             controls()
         }
     } else {
@@ -68,6 +70,7 @@ internal fun TableBar(state: GameState, now: Long, paused: Boolean, controls: @C
             controls()
         }
     }
+    if (!LocalLow.current) timer()
 }
 
 /**
@@ -111,23 +114,7 @@ internal fun Controls(
 /** Divisible by every count of seats, so that going round is the same as standing still. */
 private const val SHIFTS = 840
 
-/** Always with its word: the view is used too seldom for the icon to be known. On a phone the word stands under it. */
+/** Always with its word: the view is used too seldom for the icon to be known. */
 @Composable
-private fun Control(text: String, icon: ImageVector, description: String = text, onClick: () -> Unit) {
-    val described = Modifier.semantics { contentDescription = description }
-    if (LocalExpanded.current || LocalLow.current) {
-        TextAction(text, onClick, described, icon)
-    } else {
-        TextButton(
-            onClick,
-            described.tappable(),
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(icon, contentDescription = null, Modifier.size(20.dp))
-                Text(text, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-    }
-}
+private fun Control(text: String, icon: ImageVector, description: String = text, onClick: () -> Unit) =
+    BarAction(text, icon, onClick, Modifier.semantics { contentDescription = description })

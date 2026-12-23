@@ -11,12 +11,15 @@ import okio.BufferedSink
 import okio.BufferedSource
 import okio.ByteString
 import okio.IOException
+import orrery.app.platform.TimerAlarm
 import orrery.catalog.Catalog
 import orrery.catalog.RulesetConfig
 import orrery.game.GameId
 import orrery.game.Seat
+import orrery.game.clock.TimerRules
 import orrery.game.event.GameCreated
 import orrery.game.event.GameEvent
+import orrery.game.event.TimerSet
 import orrery.game.log.fold
 import orrery.game.score.standings
 import orrery.game.setup.nameOf
@@ -25,10 +28,12 @@ import orrery.store.BattleFile
 import orrery.store.Clock
 import orrery.store.GameFiles
 import orrery.store.Imported
+import orrery.store.LeftSight
 import orrery.store.SavedGame
 import orrery.store.SettingsFile
 import orrery.store.TableLook
 import orrery.store.Theme
+import orrery.store.TimerSignals
 import orrery.store.newGameId
 import orrery.store.statistics
 
@@ -41,6 +46,8 @@ class AppState(
     val clock: Clock,
     /** What chance decides, a new game's id or a faction, is drawn from this. */
     val random: Random,
+    /** What the turn timer calls with. */
+    val alarm: TimerAlarm,
     /** When the process before this one died of a crash, in epoch milliseconds; 0 when it did not. */
     crashedAt: Long = 0,
 ) {
@@ -62,6 +69,14 @@ class AppState(
 
     /** What the game started last was played with; null when that is not known. */
     var lastConfig by mutableStateOf<RulesetConfig?>(null)
+        private set
+
+    /** What the turn timer of the game started last allowed; null when it had none. */
+    var lastTimer by mutableStateOf<TimerRules?>(null)
+        private set
+
+    /** How the turn timer calls on this device. */
+    var timerSignals by mutableStateOf(TimerSignals())
         private set
 
     /** The start followed a crash and no game has been opened since. */
@@ -86,6 +101,8 @@ class AppState(
         lastGroup = last.lastGroup
         lastConfig = last.lastConfig
         table = last.table
+        lastTimer = last.lastTimer
+        timerSignals = last.timerSignals
         // A start that follows a crash opens no game: what made the app fail, drawing it for one, could do so at every
         // start, and only from Home can the updater be reached. A crash is answered once.
         afterCrash = crashedAt != 0L && crashedAt != last.answeredCrash
@@ -112,6 +129,21 @@ class AppState(
         settings.update { it.copy(table = chosen) }
     }
 
+    fun chooseTimerSignals(chosen: TimerSignals) {
+        timerSignals = chosen
+        settings.update { it.copy(timerSignals = chosen) }
+    }
+
+    /** See [orrery.store.Settings.leftSight]. */
+    fun keepLeftSight(game: GameId, at: Long) = settings.update { it.copy(leftSight = LeftSight(game, at)) }
+
+    /** When the app left [game], while that is kept. */
+    fun leftSight(game: GameId): Long? = settings.read().leftSight?.takeIf { it.game == game }?.at
+
+    fun forgetLeftSight(game: GameId) {
+        if (leftSight(game) != null) settings.update { it.copy(leftSight = null) }
+    }
+
     fun keepSetupDraft(draft: String?) {
         setupDraft = draft
         settings.update { it.copy(setupDraft = draft) }
@@ -134,7 +166,10 @@ class AppState(
         events.filterIsInstance<GameCreated>().firstOrNull()?.let { created ->
             lastGroup = created.seats
             lastConfig = created.ruleset
-            settings.update { it.copy(lastGroup = created.seats, lastConfig = created.ruleset) }
+            lastTimer = events.filterIsInstance<TimerSet>().firstOrNull()?.rules
+            settings.update {
+                it.copy(lastGroup = created.seats, lastConfig = created.ruleset, lastTimer = lastTimer)
+            }
         }
         afterCrash = false
         keepSetupDraft(null)

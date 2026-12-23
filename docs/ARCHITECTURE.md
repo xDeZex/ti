@@ -11,7 +11,7 @@ Orrery is the shared memory of a game evening: a tablet lying on the table, or o
 3. **Every tap commits at once; undo replaces confirmation.** Undo and redo are always visible and name what they will undo. Only two dialogs come up unasked: whether to end the game when somebody would win, and whether to count the time after a long absence.
 4. **Nothing is lost.** Each act is on disk before the screen changes. A killed process, a flat battery or an update resumes on the same screen.
 5. **Offline always.** The network is used only to check for and download an update.
-6. **Never interrupt a game.** No update prompt, no sound, and the screen stays on.
+6. **Never interrupt a game.** No update prompt, no sound but that of a turn timer the table switched on, and the screen stays on.
 
 Out, and not prepared for: joined phones, guest web pages or any network play (it doubles the UI and cannot be checked with one emulator); Twilight's Fall; the Alliance team variant; units and fleets on the map; hands of action cards and promissory notes (in a battle a card is named only when it is played); enforcing rules; automating faction abilities, except in a battle that is played out (Combat odds, Fight it out); homebrew; iOS; translation.
 
@@ -44,6 +44,8 @@ One tap is one `Act`, a list of events; the state is the fold of the live acts.
 - **The game never ends by itself.** A query says who would win, the UI asks, and an event records it. The phase is kept, so reopening simply continues play.
 - **A secret is named only when scored;** until then a shared screen shows a count.
 - **No ticking state.** Time per seat and phase comes from the times of the acts and "now".
+- **The turn timer is a clock too.** What an act took goes to the decisions that waited for it (`deciding()`), first from the allowance, then from the bank, and then as time over; it never blocks anything, and it needs no tap the game does not record anyway. So a bank runs only where the record says who is being waited for; while a strategy card is followed, and until an agenda has its first vote, the table has one clock and no bank, as nobody has to be ticked off or entered. Its rules change from the act that sets them, so earlier time is not counted again. When an undo gives the move back, its clock goes on from where it stood; time itself is never given back, by an undo that moves nothing or by a device clock set back. It counts from record to record, undo and redo included, unlike the clocks per seat and phase. Whoever changes a bank names what the seat had been given (`given`), not the time shown, which runs: so two devices that give the same minute give one.
+- **One source of time.** The clocks follow from the log alone: the order of its records, their `at`, and "now" from the same source as `at`. No device keeps or saves time of its own, so devices that hold the same log show the same. Whoever shares a game between devices has one of them order and stamp the records, and gives the others a `Clock` set to that one's time. Time out of sight, sounds and brightness are each device's own and never logged.
 
 ## Promises to saved games
 
@@ -56,6 +58,7 @@ Games on people's devices outlive every version of the app.
 - **An export is the logs themselves,** one after the other, each starting with its header. Import reads the same.
 - **Old grants keep their score.** A `VpGranted` with `capped` moves the score like a marker on the track: it stops at 0 and at the target, and what is cut off is gone. Every command writes `capped = true`. A grant without it, from before the field, adds to a sum that goes past both edges and is clamped only when shown.
 - **A saved draft is dealt again.** A galaxy draft in progress is kept as its settings, seed and picks. So the order of the `Random` calls in `Slices.kt` and `Draft.kt` is part of the format, and so is what they deal from: the factions with their names, and the tiles with their planets. Changing any of it silently changes drafts on devices, and no test sees that.
+- **The turn timer's sums are never saved.** Banks and time used are worked out from the log each time, so what `deciding()` waits for, how `Decision` numbers it, how `charged()` shares time out and the limits of `TimerRules` are part of the format once released: changing any of them changes the banks of saved games.
 - **Every saved log folds for ever.** `store/src/test/resources/logs` holds games as released versions wrote them, with the standings they showed (`SavedLogsTest`). When the format grows, add a real log written by the release that has it. Never edit one.
 
 **Nothing is promised to a battle.** The one being played out is in `battle.json`, apart from the games and in no export, until it is done. The file holds the start, the acts since and the state they led to. A start replays the acts; when this version cannot read them, or they lead elsewhere, the battle goes on from the saved state without steps back. When that cannot be read either, there is no battle and its screen leads back to the odds. `:store` keeps it as text, since it does not know `:combat`.

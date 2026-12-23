@@ -7,11 +7,16 @@ import okio.fakefilesystem.FakeFileSystem
 import orrery.catalog.StrategyCardId
 import orrery.game.GameId
 import orrery.game.agenda.Choice
+import orrery.game.clock.TimerRules
+import orrery.game.event.BankChanged
+import orrery.game.event.BanksToppedUp
+import orrery.game.event.DecisionRestarted
 import orrery.game.event.GameEvent
 import orrery.game.event.PassedSet
 import orrery.game.event.RiderPlayed
 import orrery.game.event.StrategyCardsRenamed
 import orrery.game.event.StrategyCardsSet
+import orrery.game.event.TimerSet
 import orrery.game.event.TurnKept
 import orrery.game.event.VoteChanged
 import orrery.game.log.Act
@@ -66,4 +71,26 @@ class EventFormatTest {
         PassedSet(BEN, false),
         """{"t":"passedSet","seat":1,"passed":false}""",
     )
+
+    @Test
+    fun `the timer set names all it allows`() = assertSaved(
+        TimerSet(TimerRules(turn = 1, choice = 2, table = 3, bank = 4, roundBonus = 5)),
+        """{"t":"timerSet","rules":{"turn":1,"choice":2,"table":3,"bank":4,"roundBonus":5}}""",
+    )
+
+    @Test
+    fun `the timer switched off`() = assertSaved(TimerSet(null), """{"t":"timerSet","rules":null}""")
+
+    @Test
+    fun `a bank changed`() = assertSaved(BankChanged(BEN, -60_000), """{"t":"bankChanged","seat":1,"millis":-60000}""")
+
+    @Test
+    fun `banks topped up`() = assertSaved(BanksToppedUp(60_000), """{"t":"banksToppedUp","millis":60000}""")
+
+    @Test
+    fun `a decision started again, of a seat or of the table`() {
+        assertSaved(DecisionRestarted(BEN), """{"t":"decisionRestarted","seat":1}""")
+        fileSystem.delete("/games/one.jsonl".toPath())
+        assertSaved(DecisionRestarted(null), """{"t":"decisionRestarted","seat":null}""")
+    }
 }

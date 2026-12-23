@@ -22,6 +22,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import orrery.game.clock.TimerRules
+import orrery.game.clock.resumeClock
+import orrery.game.clock.setTimer
 import orrery.testkit.BEN
 import orrery.testkit.game
 
@@ -52,9 +55,15 @@ class StayAwakeTest {
         Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, setting)
     }
 
-    private fun show(screen: Screen.InGame = Screen.Now, play: Int = 0): AppState {
+    private val device = Device()
+
+    private fun show(screen: Screen.InGame = Screen.Now, play: Int = 0, timer: TimerRules? = null): AppState {
         setBrightness(128)
-        val app = Device().start(game(seats = 3) { if (play != 0) points(BEN, play) }, screen)
+        val script = game(seats = 3) {
+            if (play != 0) points(BEN, play)
+            if (timer != null) act { setTimer(timer) }
+        }
+        val app = device.start(script, screen)
         compose.setContent { Shell(app) }
         return app
     }
@@ -145,6 +154,38 @@ class StayAwakeTest {
         compose.setContent { Shell(app) }
         wait(121)
         assertEquals(false, keptOn())
+        assertEquals(bright, brightness())
+    }
+
+    /** Time passes for the game and for the screen. */
+    private fun pass(seconds: Int) = repeat(seconds) {
+        device.clock.time += 1_000
+        wait(1)
+    }
+
+    @Test
+    fun `a running countdown keeps the screen bright, and time over lets it dim two minutes later`() {
+        show(timer = TimerRules.Default.copy(turn = 180_000, bank = 60_000))
+        pass(200)
+        assertEquals(bright, brightness())
+        // The bank is empty at 240 s.
+        pass(41)
+        pass(115)
+        assertEquals(bright, brightness())
+        pass(6)
+        assertEquals(dimmed, brightness())
+    }
+
+    @Test
+    fun `a pause lets the screen dim as before`() {
+        val app = show(timer = TimerRules.Default)
+        compose.onNodeWithText("Pause").performClick()
+        wait(121)
+        assertEquals(dimmed, brightness())
+
+        compose.runOnIdle { app.session.perform { resumeClock() } }
+        assertEquals(bright, brightness())
+        wait(121)
         assertEquals(bright, brightness())
     }
 

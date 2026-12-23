@@ -3,8 +3,10 @@ package orrery.game.clock
 import orrery.game.event.ClockEvent
 import orrery.game.event.ClockPaused
 import orrery.game.event.ClockResumed
+import orrery.game.event.GameEvent
 import orrery.game.event.RoundEvent
 import orrery.game.event.TimeAway
+import orrery.game.event.TimerSet
 import orrery.game.event.TurnKept
 import orrery.game.log.Act
 
@@ -28,6 +30,9 @@ internal val Act.isClockOnly: Boolean get() = events.all { it is ClockEvent }
 /** The game is played on, which also ends a pause. */
 internal val Act.playsOn: Boolean get() = events.any { it is RoundEvent && it !is TurnKept }
 
+/** The game has a turn timer from here on, or had one and gives it up. */
+internal val Act.setsTimer: Boolean get() = events.any { it is TimerSet }
+
 /** The pause this act began: until one of the acts [after] it ended it, or else until [now]. */
 internal fun Act.pause(after: List<Act>, now: Long): Break? = if (ClockPaused in events) {
     Break(at, after.firstOrNull { it.playsOn || ClockResumed in it.events }?.at ?: now)
@@ -36,5 +41,8 @@ internal fun Act.pause(after: List<Act>, now: Long): Break? = if (ClockPaused in
 }
 
 /** The time away this act left out; it ended with the act. */
-internal fun Act.leftOut(): List<Break> =
-    events.filterIsInstance<TimeAway>().filter { !it.counted && it.millis > 0 }.map { Break(at - it.millis, at) }
+internal fun Act.leftOut(): List<Break> = events.leftOutTimes().map { Break(at - it.millis, at) }
+
+internal fun List<GameEvent>.leftOutMillis(): Long = leftOutTimes().sumOf { it.millis }
+
+private fun List<GameEvent>.leftOutTimes() = filterIsInstance<TimeAway>().filter { !it.counted && it.millis > 0 }

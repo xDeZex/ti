@@ -1,15 +1,23 @@
 package orrery.game.clock
 
+import kotlin.math.abs
 import orrery.game.SeatId
+import orrery.game.event.BankChanged
+import orrery.game.event.BanksToppedUp
 import orrery.game.event.ClockEvent
 import orrery.game.event.ClockPaused
 import orrery.game.event.ClockResumed
+import orrery.game.event.DecisionRestarted
 import orrery.game.event.TimeAway
+import orrery.game.event.TimerSet
 import orrery.game.log.Act
 import orrery.game.log.Advice
 import orrery.game.log.GameState
 import orrery.game.round.Phase
 import orrery.game.score.isOver
+import orrery.game.setup.isPlaying
+import orrery.game.setup.nameOf
+import orrery.game.setup.seatsPlaying
 
 /**
  * All times in milliseconds, pauses left out.
@@ -19,6 +27,8 @@ import orrery.game.score.isOver
  * @property lastAt when the latest act was done; null before the first
  * @property latest what the latest act added, so that [TimeAway] can take it off again
  * @property breaks what does not count although no live act says so
+ * @property timer the turn timer; [seats] and [phases] know nothing of it
+ * @property since the time of the latest record, an undo or redo included; [timer] is kept up to it
  */
 data class ClockState(
     val seats: Map<SeatId, Long> = emptyMap(),
@@ -27,6 +37,8 @@ data class ClockState(
     val paused: Boolean = false,
     val latest: Interval? = null,
     val breaks: List<Break> = emptyList(),
+    val timer: TimerState = TimerState(),
+    val since: Long? = null,
 )
 
 /** Time counted for [phase], and for [seat] when one had the move. */
@@ -40,7 +52,14 @@ internal fun takeIn(state: GameState, act: Act): ClockState {
     val millis = state.runningFor(act.at)
     val latest = if (millis > 0) Interval(millis, state.round.phase, state.onTheMove()) else null
     val playsOn = !state.isOver() && act.playsOn
-    val clock = state.clock.copy(lastAt = act.at, paused = state.clock.paused && !playsOn, latest = latest)
+    val decision = if (state.clock.timer.rules == null) null else state.deciding()
+    val clock = state.clock.copy(
+        lastAt = act.at,
+        since = act.at,
+        paused = state.clock.paused && !playsOn,
+        latest = latest,
+        timer = state.clock.timer.taking(decision, state.timerRuns(act.at)),
+    )
     return if (latest == null) clock else clock.add(latest.millis, latest.phase, latest.seat)
 }
 
@@ -50,16 +69,31 @@ internal fun reduce(state: GameState, event: ClockEvent, at: Long): ClockState {
     if (state.isOver()) return clock
     return when (event) {
         is ClockPaused -> clock.copy(paused = true)
+
         is ClockResumed -> clock.copy(paused = false)
+
         is TimeAway -> if (event.counted) clock else clock.leaveOut(event.millis)
+
+        is TimerSet -> clock.timed { playing(event.rules?.sound(), state.setup.seats.map { it.id }) }
+
+        is BankChanged -> clock.timed { giving(listOfNotNull(event.seat.takeIf(state::isPlaying)), event.millis) }
+
+        is BanksToppedUp -> clock.timed { giving(state.seatsPlaying().map { it.id }, event.millis) }
+
+        is DecisionRestarted -> clock.timed {
+            state.running()?.takeIf { it.seat == event.seat }?.let(::afresh) ?: this
+        }
     }
 }
 
+private fun ClockState.timed(change: TimerState.() -> TimerState) = copy(timer = timer.change())
+
 /** Takes up to [millis] of what the latest act added off again. */
 private fun ClockState.leaveOut(millis: Long): ClockState {
-    val added = latest ?: return this
+    val without = timer.without(millis)
+    val added = latest ?: return copy(timer = without)
     val off = millis.coerceIn(0, added.millis)
-    return add(-off, added.phase, added.seat).copy(latest = added.copy(millis = added.millis - off))
+    return add(-off, added.phase, added.seat).copy(latest = added.copy(millis = added.millis - off), timer = without)
 }
 
 private fun ClockState.add(millis: Long, phase: Phase, seat: SeatId?): ClockState = copy(
@@ -79,6 +113,13 @@ internal fun summarize(state: GameState, event: ClockEvent): String = when (even
     is ClockPaused -> "Paused"
     is ClockResumed -> "Resumed"
     is TimeAway -> if (event.counted) "Counted ${minutes(event)} min away" else "Left out ${minutes(event)} min"
+    is TimerSet -> event.rules?.let { "Timer: ${spell(it.turn)} a turn, bank ${spell(it.bank)}" } ?: "Timer off"
+    is BankChanged -> "${state.nameOf(event.seat)}'s bank ${if (event.millis < 0) "−" else "+"}${spell(event.millis)}"
+    is BanksToppedUp -> "Every bank +${spell(event.millis)}"
+    is DecisionRestarted -> "${event.seat?.let(state::nameOf) ?: "The table"}'s clock started again"
 }
 
 private fun minutes(away: TimeAway): Long = away.millis.coerceAtLeast(0) / 60_000
+
+/** "4:05"; without a sign. */
+private fun spell(millis: Long): String = abs(millis / 1_000).let { "${it / 60}:${"%02d".format(it % 60)}" }

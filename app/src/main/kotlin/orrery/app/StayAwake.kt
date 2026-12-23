@@ -12,6 +12,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -34,11 +35,23 @@ private val DIM_AFTER = 2.minutes
 /** The window brightness of a dimmed game, from 0, the screen's lowest, to 1. */
 private const val DIMMED = 0.05f
 
-private val LocalTouched = staticCompositionLocalOf<() -> Unit> { {} }
+/** What [StayAwake] is told from within the game. */
+internal class Awake {
+    var touches by mutableIntStateOf(0)
+        private set
+
+    /** Something on the screen has to stay readable without a touch: a running countdown. */
+    var counting by mutableStateOf(false)
+
+    /** A touch, or anything else that should be seen: the brightness comes back and the wait starts again. */
+    val touched: () -> Unit = { touches++ }
+}
+
+internal val LocalAwake = staticCompositionLocalOf { Awake() }
 
 /** Tells [StayAwake] of a touch in a window of its own above the game, a dialog's. */
 @Composable
-fun Modifier.wakesOnTouch(): Modifier = onTouch(LocalTouched.current)
+fun Modifier.wakesOnTouch(): Modifier = onTouch(LocalAwake.current.touched)
 
 /** Sees every touch before the content does and takes none of them. */
 private fun Modifier.onTouch(touched: () -> Unit): Modifier = pointerInput(touched) {
@@ -52,7 +65,8 @@ private fun Modifier.onTouch(touched: () -> Unit): Modifier = pointerInput(touch
 
 /**
  * Keeps the screen on while [content] is shown, and dims the window when it has not been touched for [DIM_AFTER].
- * A touch, or the window gaining or losing focus (a dialog, another app and back), restores the brightness.
+ * A touch, or the window gaining or losing focus (a dialog, another app and back), restores the brightness. While a
+ * countdown runs it does not dim, and the wait starts when that is over.
  */
 @Composable
 fun StayAwake(content: @Composable () -> Unit) {
@@ -61,8 +75,7 @@ fun StayAwake(content: @Composable () -> Unit) {
     // None in a preview.
     val window = LocalActivity.current?.window
     val windowInfo = LocalWindowInfo.current
-    var touches by remember { mutableIntStateOf(0) }
-    val touched = remember<() -> Unit> { { touches++ } }
+    val awake = remember { Awake() }
 
     DisposableEffect(view, window) {
         view.keepScreenOn = true
@@ -72,8 +85,9 @@ fun StayAwake(content: @Composable () -> Unit) {
         }
     }
     LaunchedEffect(window, windowInfo) {
-        snapshotFlow { touches to windowInfo.isWindowFocused }.collectLatest {
+        snapshotFlow { Triple(awake.touches, windowInfo.isWindowFocused, awake.counting) }.collectLatest {
             window?.brightness = BRIGHTNESS_OVERRIDE_NONE
+            if (awake.counting) return@collectLatest
             delay(DIM_AFTER)
             // Never brighter than the user has the screen. The setting runs from 1 to 255; unread, it counts as lowest.
             val users = Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 1)
@@ -81,8 +95,8 @@ fun StayAwake(content: @Composable () -> Unit) {
         }
     }
 
-    CompositionLocalProvider(LocalTouched provides touched) {
-        Box(Modifier.fillMaxSize().onTouch(touched)) { content() }
+    CompositionLocalProvider(LocalAwake provides awake) {
+        Box(Modifier.fillMaxSize().onTouch(awake.touched)) { content() }
     }
 }
 

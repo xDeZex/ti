@@ -55,7 +55,7 @@ class GameLogTest {
             act { pauseClock() }
             act { resumeClock() }
             now += 60_000
-            act { leaveOutAway(60_000) }
+            act { leaveOutAway(60_000, clock.lastAt) }
         }
         assertTrue(play.log.canRedo)
         play.redo()

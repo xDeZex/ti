@@ -3,6 +3,7 @@ package orrery.app.ui.design
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -91,6 +92,26 @@ fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             Spacer(Modifier.width(8.dp))
         }
         Text(text, maxLines = 1, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** An act of a bar that needs its word. On an upright phone the word stands under the [icon]. */
+@Composable
+fun BarAction(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    if (LocalExpanded.current || LocalLow.current) {
+        TextAction(text, onClick, modifier, icon)
+    } else {
+        TextButton(
+            onClick,
+            modifier.tappable(),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icon, contentDescription = null, Modifier.size(20.dp))
+                Text(text, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
 

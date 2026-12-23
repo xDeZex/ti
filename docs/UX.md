@@ -15,7 +15,7 @@ Each rule can be checked in a picture or a test. The code and the tests cite the
 - **R3.** An override is never brass ("Anyway", "Leave early", "Start action phase" with picks to come).
 - **R4.** Brass is always in the dock, full width or at the right-hand end, at the same height on the screen. Exceptions: dialogs, sheets, the active tile in Flat, and the Continue card on Home.
 - **R5.** Its label is the act, with where it leads when that is a new phase: "All done: Agenda phase".
-- **R6.** Places you look things up in have no brass: Score, Players, Tools, Laws, Reference, Combat, Timeline, Archive, Galaxy map. Their dock is absent.
+- **R6.** Places you look things up in have no brass: Score, Players, Tools, Laws, Reference, Combat, Timeline, Timer, Archive, Galaxy map. Their dock is absent.
 - Brass as an outline marks the active seat, as today. The input cursor and focused field use `onSurface`, not brass.
 
 The brass button on every screen:
@@ -58,6 +58,19 @@ The brass button on every screen:
 | Fracture roll due | Roll | |
 | About | Update to X / Install X / Try again, else none | |
 | Dialogs | End game, Rewind, Leave it out | |
+
+### The turn timer
+
+A game with a timer has one clock that runs, and it is there to be looked at: nothing in it asks for a tap, and playing on is all it needs.
+
+- While a clock runs or is paused, a **strip** stands under the bar of every screen with the game's frame, tools included: the digits, whose they are, and the bank. It is large on Now and one line elsewhere, and one line in the status phase, whose lists need the height. A phone on its side has no height for it, so there it stands in that bar, and goes with it while the keyboard is up.
+- Where nothing is decided (the turn order before the action phase, an objective to reveal, the search for an agenda) there is no strip and no empty bar in its place. It comes and goes only with an act that changes the whole panel, and the dock stays where it is. A game that is over or only read has none.
+- In table view the countdown is the largest thing after the name (at least 96 sp on expanded), turned to the active player in Flat, and a seat's tile shows its bank in place of its time. Outside the turns the strip stands above the panel.
+- Three states, told apart by word and shape: the allowance ("Bank 10:00" is still to come), "From the bank", and "+0:40" with "Over time". The line under the digits has a long piece for the allowance and a short one for the bank, which empty in that order.
+- What the table does together has no name and no bank: "The others" (a strategy card), "Everyone" (status), "Before the vote".
+- Pause is an offer beside the digits, never brass. While the clock stands the digits step back and the act is "Resume"; the word "Paused" is the stage bar's.
+- The digits keep the room of "10:00", so nothing moves when one goes. They are no live region; TalkBack says "Anna: over 4 minutes left, then 10 minutes in the bank" when asked.
+- A strip that opens the timer's own screen has the ground of a tappable thing (R14) and a chevron, and Pause is its one trailing control (R9).
 
 ### Which form an act takes
 
@@ -112,6 +125,8 @@ Decide by what the thing **is**, top to bottom; the first that fits wins.
 
 ### How each rule is held
 
+The timer is held by `TimerStripTest`, `TableTimerTest`, the timed half of `TapBudgetTest` and the `timer-*` pictures.
+
 Tests are in `app/src/test`, pictures in `app/src/test/screens`. `ScreenRulesTest` and `ScreenRulesTabletTest` look at every screen in every state it can show; a new `Screen` does not compile there until its states are listed. A rule with pictures alone is for the eye: look at them when they change.
 
 | Rule | Test | Picture |
@@ -151,11 +166,11 @@ A brass instrument on deep ink. No space art and no imitation of the game's fram
 - **Signature element: the initiative ring.** Seats on a ring in turn order; the active seat is a filled arc, the next an outline, passed seats sit inward without fill. A small ring is the phone header.
 - **Player colours** stand only on things that belong to a player, always with the glyph and the name. Black is a light outline with hatching. The eight glyphs are our own.
 - **Type:** Barlow Condensed SemiBold for names and numerals (tabular figures), Barlow for text. Both are SIL OFL, bundled with `OFL.txt`.
-- **Never:** blur, blend modes, gradients with alpha or shadows as decoration (some tablet GPUs garble blur and blend modes), long-press or swipe as the only route, sound.
+- **Never:** blur, blend modes, gradients with alpha or shadows as decoration (some tablet GPUs garble blur and blend modes), long-press or swipe as the only route, sound. One exception: a turn timer the table switched on calls when time runs low or out.
 - **Contrast:** text at least 4.5:1, player marks at least 3:1, on every ground in both themes. If a colour fails its test, change the colour, not the threshold.
 - **Windows:** the layout follows the window's width, never the device type. Compact is below 600 dp (bottom bar, one task per screen), expanded from 840 dp (left rail, two panes); between them the compact rules with wider margins. Android 16 forces edge to edge and ignores orientation locks on large screens, so every screen handles insets and both orientations.
 - **Sizes:** touch targets at least 48 dp on compact, 64 dp on expanded. In table view on expanded, what is read at a glance (active player, points, round) is at least 72 sp and seat names at least 36 sp; a name too long for its tile shrinks, to six tenths at most, rather than being cut.
-- **Awake:** in a game the screen stays on. After 2 minutes without a touch it dims; any touch restores it. Below 25 % battery and not charging, table view shows a quiet mark.
+- **Awake:** in a game the screen stays on. After 2 minutes without a touch it dims; any touch restores it. While the turn timer counts down it does not dim, and its signals restore it. Below 25 % battery and not charging, table view shows a quiet mark.
 - A component that several features use is in `ui/design`; one that a single feature uses stays in that feature.
 
 ## The flow
@@ -177,6 +192,7 @@ Home ─ Continue ────────────────────�
 | Score | The standings and why | destination | another destination | StageBar |
 | Players | Each player's sheet | destination; a row in the turn order | same; back to the list | StageBar; the glyph and name stay in the sheet's header |
 | Tools | Everything looked up or rarely done | destination | a row | StageBar |
+| Timer | The turn timer's exceptions: the times, a bank put right, a clock started again, sound and vibration. Nothing in a game leads here by itself | the timer strip; Tools | back returns to the screen it came from | TopBar with round and phase |
 | Combat, Reference | Look-ups | Now's bar; Tools | back returns to the screen they came from | TopBar with round and phase |
 | Battle | A space battle rolled out by the two who fight it, on one device | "Fight it out" in the result of Combat | Done; back keeps the battle for "Continue the battle", also after a restart | TopBar, in a game with round and phase; the battle's own round above the dice |
 | Table view | Now for the middle of the table | Now's bar; Tools | "Leave table view", back | StageBar in Stand, round and phase in Flat's middle |
@@ -209,6 +225,7 @@ Taps that must hold (`TapBudgetTest`), each target whole on the screen without s
 
 What a picture does not tell:
 
+- **Turn timer:** playing with it takes no tap beyond what the app records anyway. In setup and on its tool the switch alone gives a good game; the turn and the bank are rows, the other times stand behind "More times". The times step further the longer they are (`TimerOptions`), so that no value is many taps away.
 - **Pass and Abstain** stand to the left of a wider End turn or Cast, on every size.
 - **The tablet's side pane** holds quiet rows to read, never the Score screen: no steppers and no second way to act beside the phase.
 - **Status, scoring:** the secrets stand first, though last on Score. The public cards grow by one every round and would push them out of sight. The seats are in initiative order here, because that is how they score, and in seat order on Score.

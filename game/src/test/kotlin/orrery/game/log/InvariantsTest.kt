@@ -3,6 +3,10 @@ package orrery.game.log
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import orrery.game.clock.Countdown
+import orrery.game.clock.countdown
+import orrery.game.clock.deciding
+import orrery.game.clock.timerAt
 import orrery.game.event.VpGranted
 import orrery.game.round.activeSeat
 import orrery.game.score.points
@@ -18,10 +22,74 @@ class InvariantsTest {
     fun `undo then redo gives the same state`() = games.forEach { play ->
         if (play.log.canUndo) {
             val before = play.state
+            val at = play.now
             play.undo()
+            val redone = play.now
             play.redo()
-            assertEquals(before, play.state)
+            // The turn timer has counted on in between. Its clock is where it was where the act had moved the game on;
+            // where it had not, it has at most the second in between less, and never more.
+            // A move that stays with its seat shares the bank with the one before, which the second in between goes to.
+            val previous = fold(CATALOG, play.log.liveActs.dropLast(1)).deciding()
+            val moved = previous != before.deciding() &&
+                (before.deciding()?.seat == null || previous?.seat != before.deciding()?.seat)
+            val had = before.countdown(at)
+            val has = play.state.countdown(redone)
+            assertEquals(had?.decision, has?.decision)
+            if (had != null && has != null) {
+                val taken = had.time() - has.time()
+                assertTrue(if (moved) taken == 0L else taken in 0..redone - at, "$had then $has")
+            }
+            val clock = play.state.clock.copy(since = before.clock.since, timer = before.clock.timer)
+            assertEquals(before, play.state.copy(clock = clock))
         }
+    }
+
+    @Test
+    fun `acts undone and redone at the same moment change nothing in the timer`() {
+        var seen = 0
+        games.forEach { play ->
+            val at = play.now
+            val had = play.state.timerAt(at).copy(latest = null)
+            (1..<play.log.liveActs.size).forEach { acts ->
+                var log = play.log + Undo(at, acts)
+                repeat(acts) { log += Redo(at) }
+                assertEquals(had, fold(CATALOG, log).timerAt(at).copy(latest = null), "$acts acts")
+                if (had.spent.isNotEmpty()) seen++
+            }
+        }
+        assertTrue(seen > 0)
+    }
+
+    @Test
+    fun `adding act by act gives what reading the whole log gives`() = games.forEach { play ->
+        var log = GameLog()
+        var state = fold(CATALOG, log)
+        play.log.records.forEach { record ->
+            log += record
+            // As the session does it: an act is added, after an undo or redo the log is read again.
+            state = if (record is Act) state + record else fold(CATALOG, log)
+            assertEquals(fold(CATALOG, log), state)
+        }
+    }
+
+    @Test
+    fun `no bank and no time of a decision is ever negative`() {
+        var seen = 0
+        games.forEach { play ->
+            var log = GameLog()
+            play.log.records.forEach { record ->
+                log += record
+                val state = fold(CATALOG, log)
+                val timer = state.clock.timer
+                (timer.banks.values + timer.short.values).forEach { assertTrue(it >= 0) }
+                timer.spent.values.forEach { assertTrue(it.own >= 0 && it.bank >= 0 && it.over >= 0) }
+                state.countdown(record.at + 10_000)?.let {
+                    assertTrue(it.allowance >= 0 && it.bank >= 0 && it.over >= 0)
+                    seen++
+                }
+            }
+        }
+        assertTrue(seen > 0)
     }
 
     @Test
@@ -105,4 +173,6 @@ class InvariantsTest {
     fun `a log without its first act folds too`() = games.forEach { play ->
         fold(CATALOG, play.log.liveActs.drop(1))
     }
+
+    private fun Countdown.time() = allowance + bank - over
 }

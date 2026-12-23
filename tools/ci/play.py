@@ -41,6 +41,12 @@ MAP = (
 )
 
 
+# A time of the turn timer, which changes by itself.
+CLOCK = re.compile(r"(Bank )?\+?\d+:\d\d")
+# How the timer's strip on top of a game says its clock, which tells which nodes are the strip's.
+SPOKEN = re.compile(r".+: .*(left|in the bank|over time)(, paused)?")
+
+
 class Missing(Exception):
     pass
 
@@ -128,13 +134,33 @@ class Player:
 
     def on_screen(self, wanted, main=False):
         """The node that says WANTED; of several one outside the side pane, and with MAIN only such a one."""
-        said = [n for n in self.nodes if n.says(wanted)]
+        said = self.saying(wanted)
         ahead = [n for n in said if not self.beside(n)]
         return next(iter(ahead if main else ahead or said), None)
 
-    def texts(self):
-        said = [t for n in self.nodes for t in dict.fromkeys((n.text, n.description)) if t]
+    def outside_strip(self):
+        """All but the timer's strip: it names who is on the clock, takes no choice and changes by itself."""
+        strips = [n.box for n in self.nodes if SPOKEN.fullmatch(n.description)]
+        return [
+            n for n in self.nodes
+            if not any(
+                s[0] <= n.box[0] and s[1] <= n.box[1] and s[2] >= n.box[2] and s[3] >= n.box[3] for s in strips
+            )
+        ]
+
+    def saying(self, wanted):
+        """The nodes that say WANTED, none of them in the strip, but for the strip's own button."""
+        nodes = self.nodes if wanted in ("Pause", "Resume") else self.outside_strip()
+        return [n for n in nodes if n.says(wanted)]
+
+    def texts(self, nodes=None):
+        nodes = self.nodes if nodes is None else nodes
+        said = [t for n in nodes for t in dict.fromkeys((n.text, n.description)) if t]
         return list(dict.fromkeys(said))
+
+    def still(self):
+        """The texts that do not change by themselves, to tell whether the screen is another one."""
+        return [t for t in self.texts(self.outside_strip()) if not CLOCK.fullmatch(t)]
 
     def sees(self, wanted, main=False):
         self.look()
@@ -174,12 +200,12 @@ class Player:
         for pane in [n.box for n in self.nodes if n.scrollable and n.height > 150 * self.density]:
             for down in (True, False):
                 for _ in range(25):
-                    before = self.texts()
+                    before = self.still()
                     self.scroll(pane, down)
                     node = self.sees(wanted, main)
                     if node:
                         return node
-                    if self.texts() == before:
+                    if self.still() == before:
                         break
         raise Missing(f"{getattr(wanted, 'pattern', wanted)!r} is not there; on screen: {' | '.join(self.texts())}")
 
@@ -229,8 +255,8 @@ class Player:
         # In its own pane: a tablet names the same players in the other one.
         pane = min(self.around(first), key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), default=None)
         same = [
-            n for n in self.nodes
-            if n.says(wanted) and not self.beside(n) and (pane is None or pane in self.around(n))
+            n for n in self.saying(wanted)
+            if not self.beside(n) and (pane is None or pane in self.around(n))
         ]
         # The ballot also names who votes next, which is nothing to tap.
         self.press(([n for n in same if self.is_button(n)] or same)[-1])
@@ -307,10 +333,10 @@ class Player:
                 return
             # Of the panes that hold OF the innermost, of all panes the largest.
             pane = (min if of else max)(panes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
-            before = self.texts()
+            before = self.still()
             self.scroll(pane)
             self.look()
-            if self.texts() == before:
+            if self.still() == before:
                 return
             self.shot(f"{name}-p{page}", look=False)
 
@@ -427,6 +453,35 @@ def begin(p):
     p.tap("Start")
     if not p.wait("Round 1, Strategy phase", 15):
         raise Missing(f"the game did not start: {p.texts()}")
+
+
+def table_button(p, word):
+    """Pause and Resume are in the table view, also without a timer."""
+    p.tool("Table view")
+    p.wait("Leave table view")
+    p.tap(word)
+    p.tap("Leave table view")
+
+
+def timer(p):
+    """Switched on while the game is paused, as a screen with a running clock is never still enough to be read. One
+    picture of it running, taken blind, and off again, so that nothing ticks for the rest of the evening."""
+    table_button(p, "Pause")
+    p.tool("Timer")
+    p.tap("Turn timer")
+    p.pages("timer", most=3)
+    p.to("Now")
+    p.shot("timer-paused")
+    # Pause takes the place of Resume, so the same spot stops the clock again.
+    button = p.find("Resume")
+    p.press(button)
+    time.sleep(3)
+    p.shot("timer-running", look=False)
+    p.press(button)
+    time.sleep(1)
+    p.tool("Timer")
+    p.tap("Turn timer")
+    table_button(p, "Resume")
 
 
 def strategy(p, number):
@@ -784,12 +839,12 @@ def expedition(p):
 def restart(p):
     p.to("Score")
     p.look()
-    before = p.texts()
+    before = p.still()
     adb("shell", "am", "force-stop", PACKAGE)
     p.start()
     p.wait("Tools", 60)
     p.shot("restarted")
-    after = p.texts()
+    after = p.still()
     if before != after:
         raise Missing(f"another screen after the restart: before {before}, after {after}")
 
@@ -951,6 +1006,8 @@ def evening(p):
     p.step("names", name_players, p)
     p.step("factions", choose_factions, p)
     p.step("start", begin, p)
+    p.step("timer", timer, p)
+    p.to("Now")
 
     p.step("strategy, round 1", strategy, p, 1)
     p.step("actions, round 1", actions, p, 1, lambda: [

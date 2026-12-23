@@ -10,6 +10,7 @@ import okio.Path
 import orrery.catalog.RulesetConfig
 import orrery.game.GameId
 import orrery.game.Seat
+import orrery.game.clock.TimerRules
 
 /** Night is the look; Day is for lamp glare on a screen that lies flat. */
 @Serializable
@@ -30,6 +31,14 @@ enum class Theme {
 @Serializable
 data class TableLook(val flat: Boolean = false, val shift: Int = 0, val turn: Int = 0)
 
+/** How the turn timer calls when an allowance or a bank runs low or out. */
+@Serializable
+data class TimerSignals(val sound: Boolean = true, val vibration: Boolean = true)
+
+/** The moment [at] when the app went out of sight with [game] on the screen, in epoch milliseconds. */
+@Serializable
+data class LeftSight(val game: GameId, val at: Long)
+
 /**
  * @property lastUpdateCheck when an update check last succeeded, in epoch milliseconds; 0 for never
  * @property lastGame the game that was open
@@ -41,6 +50,8 @@ data class TableLook(val flat: Boolean = false, val shift: Int = 0, val turn: In
  * 0 for never
  * @property setupDraft a new game as far as it has been entered, as setup wrote it down
  * @property galaxyDraft the galaxy draft as it stands, as the galaxy screen wrote it down
+ * @property lastTimer what the turn timer of the game that was started last allowed; null when it had none
+ * @property leftSight kept for a game with a turn timer, as Android may kill the app, until it needs no answer
  */
 @Serializable
 data class Settings(
@@ -54,6 +65,9 @@ data class Settings(
     val setupDraft: String? = null,
     val galaxyDraft: String? = null,
     val lastConfig: RulesetConfig? = null,
+    val lastTimer: TimerRules? = null,
+    val timerSignals: TimerSignals = TimerSignals(),
+    val leftSight: LeftSight? = null,
 )
 
 /** Use one per file: it keeps changes from different threads from undoing each other. */

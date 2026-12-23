@@ -30,6 +30,7 @@ class RandomPlayTest {
                 setOf("PlanetGained", "PlanetLost", "PlanetExhaustedSet", "RelicGained", "RelicLost") +
                 setOf("SliceClaimed", "BreakthroughSet", "FractureRolled", "FractureOpenSet") +
                 setOf("ClockPaused", "ClockResumed", "TimeAway") +
+                setOf("TimerSet", "BankChanged", "BanksToppedUp", "DecisionRestarted") +
                 setOf("SeatEdited", "RulesetEdited", "EliminatedSet"),
             drawn,
         )
