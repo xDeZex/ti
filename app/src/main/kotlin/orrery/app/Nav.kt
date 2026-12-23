@@ -130,23 +130,7 @@ fun OrreryApp(
         )
 
         Screen.Archive -> ArchiveRoute(app, io) { archive ->
-            ArchiveScreen(
-                games = archive.games,
-                statistics = archive.statistics,
-                catalog = app.catalog,
-                onOpen = app::openGame,
-                onDelete = archive.delete,
-                deleted = archive.deleted,
-                onRestore = archive.restore,
-                onExport = archive.export,
-                onExportAll = archive.exportAll,
-                onImport = archive.import,
-                longer = archive.longer,
-                onReplace = archive.replace,
-                onKeep = archive.keep,
-                message = archive.message,
-                onBack = navigator::back,
-            )
+            ArchiveScreen(archive, app.catalog, onOpen = app::openGame, onBack = navigator::back)
         }
 
         Screen.Galaxy -> galaxy.SaveableStateProvider("galaxy") {

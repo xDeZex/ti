@@ -29,6 +29,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import orrery.app.Archive
 import orrery.app.GameEntry
 import orrery.app.LongerCopy
 import orrery.app.ui.design.ListRow
@@ -46,44 +47,23 @@ import orrery.app.ui.design.sideMargin
 import orrery.app.ui.design.tappable
 import orrery.catalog.Catalog
 import orrery.game.GameId
-import orrery.store.ArchiveStatistics
 
 /** A column of text is no wider than this, however wide the window. */
 private val TextWidth = 640.dp
 
-/**
- * [games] is null until the files have been read. [deleted] is the game that can be brought back, if any. [message]
- * says how the last delete, export or import went, when there is something to say.
- */
 @Composable
-fun ArchiveScreen(
-    games: List<GameEntry>?,
-    statistics: ArchiveStatistics?,
-    catalog: Catalog,
-    onOpen: (GameId) -> Unit,
-    onDelete: (GameId) -> Unit,
-    deleted: GameEntry?,
-    onRestore: (GameId) -> Unit,
-    onExport: (List<GameId>) -> Unit,
-    onExportAll: () -> Unit,
-    onImport: () -> Unit,
-    longer: List<LongerCopy>,
-    onReplace: (GameId) -> Unit,
-    onKeep: (GameId) -> Unit,
-    message: String?,
-    onBack: () -> Unit,
-) = Window {
+fun ArchiveScreen(archive: Archive, catalog: Catalog, onOpen: (GameId) -> Unit, onBack: () -> Unit) = Window {
     Column(Modifier.safeDrawingPadding()) {
         TopBar("Archive", onBack)
         Box(Modifier.weight(1f)) {
             ScrollingPane { expanded ->
                 // The files are rarely wanted, so they come last; what an import asks stands where it was tapped.
                 val files = @Composable {
-                    longer.forEach { Offer(it, onReplace, onKeep) }
-                    Files(games.orEmpty().any { it.game != null }, onImport, onExportAll)
+                    archive.longer.forEach { Offer(it, archive.replace, archive.keep) }
+                    Files(archive.games.orEmpty().any { it.game != null }, archive.import, archive.exportAll)
                 }
-                val list = @Composable { games?.let { Games(it, onOpen, onExport, onDelete) } }
-                val totals = @Composable { statistics?.let { StatisticsSection(it, catalog) } }
+                val list = @Composable { archive.games?.let { Games(it, onOpen, archive.export, archive.delete) } }
+                val totals = @Composable { archive.statistics?.let { StatisticsSection(it, catalog) } }
                 if (expanded) {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                         Column(Modifier.weight(1f).widthIn(max = TextWidth), Arrangement.spacedBy(24.dp)) {
@@ -102,14 +82,14 @@ fun ArchiveScreen(
             }
         }
         // Below the list, not in it: both are in sight wherever the row that was tapped stood.
-        message?.let {
+        archive.message?.let {
             Text(
                 it,
                 Modifier.padding(horizontal = sideMargin(), vertical = 8.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
-        deleted?.let { UndoDelete(it, onRestore) }
+        archive.deleted?.let { UndoDelete(it, archive.restore) }
     }
 }
 

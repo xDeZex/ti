@@ -30,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.AppState
+import orrery.app.Archive
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Picker
@@ -267,9 +268,21 @@ class ArchiveScreenTest {
     @Test
     fun `says nothing of saved games while the files are being read`() {
         val catalog = Device().start().catalog
-        compose.setContent {
-            ArchiveScreen(null, null, catalog, {}, {}, null, {}, {}, {}, {}, emptyList(), {}, {}, null, {})
-        }
+        val unread = Archive(
+            games = null,
+            statistics = null,
+            message = null,
+            deleted = null,
+            delete = {},
+            restore = {},
+            export = {},
+            exportAll = {},
+            import = {},
+            longer = emptyList(),
+            replace = {},
+            keep = {},
+        )
+        compose.setContent { ArchiveScreen(unread, catalog, onOpen = {}, onBack = {}) }
         compose.onNodeWithText("Import games").assertExists()
         compose.onNodeWithText("No saved games.").assertDoesNotExist()
     }
