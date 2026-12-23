@@ -20,6 +20,7 @@ import orrery.game.event.PhaseEntered
 import orrery.game.event.TurnEnded
 import orrery.game.round.Phase
 import orrery.testkit.ANNA
+import orrery.testkit.BEN
 import orrery.testkit.Script
 import orrery.testkit.game
 
@@ -32,7 +33,7 @@ class NowScreenTest {
     private val acts = mutableListOf<List<GameEvent>>()
 
     private fun show(play: Script) = compose.setContent {
-        OrreryTheme { Window { NowScreen(play.state, { acts += it }, agenda = { Text("agenda slot") }) } }
+        OrreryTheme { Window { NowScreen(play.state, { acts += play.state.it() }, agenda = { Text("agenda slot") }) } }
     }
 
     @Test
@@ -56,5 +57,12 @@ class NowScreenTest {
     fun `the agenda phase shows the agenda panel`() {
         show(game(seats = 3) { act { listOf(PhaseEntered(Phase.Agenda)) } })
         compose.onNodeWithText("agenda slot").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a game that is over names its winner and offers no turn or round`() {
+        show(game(seats = 3) { endGame(BEN) })
+        compose.onNodeWithText("Ben has won").assertIsDisplayed()
+        listOf("End turn", "Pass", "Next round").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
     }
 }

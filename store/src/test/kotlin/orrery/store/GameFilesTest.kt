@@ -3,14 +3,20 @@ package orrery.store
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import okio.Buffer
+import okio.IOException
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import orrery.game.GameId
 import orrery.game.log.Act
 import orrery.game.log.GameLog
+import orrery.game.log.Undo
+import orrery.game.log.plus
 import orrery.testkit.BEN
+import orrery.testkit.FlakyFileSystem
 import orrery.testkit.game
 import orrery.testkit.randomGame
 
@@ -33,7 +39,7 @@ class GameFilesTest {
     }
 
     private fun append(text: String) = fileSystem.appendingSink(path).use { sink ->
-        okio.Buffer().writeUtf8(text).let { sink.write(it, it.size) }
+        Buffer().writeUtf8(text).let { sink.write(it, it.size) }
     }
 
     @Test
@@ -67,6 +73,16 @@ class GameFilesTest {
     }
 
     @Test
+    fun `a rewind is one line that carries its count`() {
+        play.undo(2)
+        save()
+        val lines = fileSystem.read(path) { readUtf8() }.trimEnd().lines()
+        assertEquals("""{"t":"undo","at":1005000,"acts":2}""", lines.last())
+        assertEquals(play.log, files.load(id).log)
+        assertEquals(1, files.load(id).log.liveActs.size)
+    }
+
+    @Test
     fun `a torn last line is dropped, and the next record takes its place`() {
         save()
         append("""{"t":"act","at":10""")
@@ -80,6 +96,42 @@ class GameFilesTest {
         assertEquals(SavedGame(id, play.log, torn = false, unreadableLine = null), files.load(id))
     }
 
+    private val flaky = FlakyFileSystem(fileSystem)
+    private val flakyFiles = GameFiles(flaky, "/games".toPath())
+
+    /** Saves the game, then fails to add one more record, under the fault that [break_] switches on. */
+    private fun assertNotAdded(break_: FlakyFileSystem.() -> Unit) {
+        save()
+        val before = files.load(id)
+        flaky.break_()
+        assertFailsWith<IOException> { flakyFiles.append(id, Undo(1)) }
+        assertEquals(before, files.load(id))
+        flakyFiles.append(id, Undo(2))
+        assertEquals(before.log + Undo(2), files.load(id).log)
+    }
+
+    @Test
+    fun `a record that could not be flushed is taken out again`() = assertNotAdded { failingFlushes = 1 }
+
+    @Test
+    fun `a half written record is taken out again`() = assertNotAdded { failNextWrite = true }
+
+    @Test
+    fun `when a failed record cannot be taken out that is told apart`() {
+        save()
+        flaky.failingFlushes = 1
+        flaky.failResizes = true
+        assertFailsWith<UncertainAppendException> { flakyFiles.append(id, Undo(1)) }
+    }
+
+    @Test
+    fun `a record flushed to the disk is saved even when closing the file then fails`() {
+        save()
+        flaky.failCloses = true
+        flakyFiles.append(id, Undo(1))
+        assertEquals(play.log + Undo(1), files.load(id).log)
+    }
+
     @Test
     fun `a line from a newer app opens the game read-only up to it`() {
         save()
@@ -91,6 +143,51 @@ class GameFilesTest {
         assertEquals(7, saved.unreadableLine)
         assertTrue(saved.readOnly)
         assertEquals(play.log, saved.log)
+    }
+
+    @Test
+    fun `a field this app does not know, at any depth, is not read over`() {
+        save()
+        val whole = fileSystem.read(path) { readUtf8() }
+        val lines = listOf(
+            """{"t":"act","at":1,"events":[],"by":"tablet"}""",
+            """{"t":"undo","at":1,"by":"tablet"}""",
+            """{"t":"act","at":1,"events":[{"t":"turnEnded","seat":0,"forced":true}]}""",
+            """{"t":"act","at":1,"events":[{"t":"vpGranted","grant":2,"seat":1,"source":{"t":"manual","by":"x"},"points":1}]}""",
+            """{"t":"act","at":1,"events":[{"t":"vpGranted","grant":2,"seat":1,"source":{"t":"custodians","by":"x"},"points":1}]}""",
+        )
+        for (line in lines) {
+            fileSystem.write(path) { writeUtf8(whole + line + "\n") }
+            val saved = files.load(id)
+            assertEquals(7, saved.unreadableLine, line)
+            assertEquals(play.log, saved.log, line)
+        }
+    }
+
+    @Test
+    fun `a header with a field this app does not know is unreadable`() {
+        fileSystem.createDirectories("/games".toPath())
+        fileSystem.write(path) { writeUtf8("""{"schema":1,"gameId":"one","app":"later"}""" + "\n") }
+        assertEquals(1, files.load(id).unreadableLine)
+    }
+
+    @Test
+    fun `no malformed line can throw`() {
+        save()
+        val whole = fileSystem.read(path) { readUtf8() }
+        val lines = listOf(
+            "null",
+            "[]",
+            "{}",
+            "{\"t\":1}",
+            "{\"t\":\"act\",\"at\":1e999,\"events\":[]}",
+            "{\"t\":\"act\",\"at\":1,\"events\":[{\"t\":\"turnEnded\",\"seat\":99999999999}]}",
+            "\u0000\u0000",
+        )
+        for (line in lines) {
+            fileSystem.write(path) { writeUtf8(whole + line + "\n") }
+            assertEquals(7, files.load(id).unreadableLine, line)
+        }
     }
 
     @Test
@@ -113,6 +210,93 @@ class GameFilesTest {
 
     @Test
     fun `no games yet`() {
+        assertEquals(emptyList(), files.ids())
+    }
+
+    private fun text(name: String) = fileSystem.read("/games/$name.jsonl".toPath()) { readUtf8() }
+
+    private fun exported(vararg names: String) = Buffer().also { files.export(names.map(::GameId), it) }.readUtf8()
+
+    private fun imported(text: String) = files.import(Buffer().writeUtf8(text)).map { it.value }
+
+    private fun put(name: String, text: String) {
+        fileSystem.createDirectories("/games".toPath())
+        fileSystem.write("/games/$name.jsonl".toPath()) { writeUtf8(text) }
+    }
+
+    private fun header(name: String) = "{\"schema\":1,\"gameId\":\"$name\"}\n"
+
+    @Test
+    fun `a deleted game is gone, and deleting it again is no fault`() {
+        save()
+        files.delete(id)
+        files.delete(id)
+        assertEquals(emptyList(), files.ids())
+    }
+
+    @Test
+    fun `an export is the logs one after the other, byte for byte`() {
+        put("a", header("a") + "{\"t\":\"from the future\"}\n")
+        put("b", header("b"))
+        assertEquals(text("a") + text("b"), exported("a", "b"))
+    }
+
+    @Test
+    fun `a torn last line is left out of an export, so the next log keeps its header`() {
+        put("a", header("a") + "{\"t\":\"ac")
+        put("b", header("b"))
+        assertEquals(header("a") + header("b"), exported("a", "b"))
+    }
+
+    @Test
+    fun `a game without a header cannot be exported`() {
+        put("a", "junk\n")
+        assertFailsWith<IOException> { exported("a") }
+    }
+
+    @Test
+    fun `what was exported is imported as it was, unreadable lines and all`() {
+        save()
+        put("b", header("b") + "{\"t\":\"from the future\"}\n")
+        val whole = exported("one", "b")
+        val (one, b) = text("one") to text("b")
+        files.delete(id)
+        files.delete(GameId("b"))
+
+        assertEquals(listOf("one", "b"), imported(whole))
+        assertEquals(one, text("one"))
+        assertEquals(b, text("b"))
+        assertEquals(play.log, files.load(id).log)
+    }
+
+    @Test
+    fun `an import never overwrites a game`() {
+        put("a", header("a"))
+        val other = header("a") + "{\"t\":\"redo\",\"at\":1}\n"
+        assertEquals(listOf("b"), imported(other + header("b") + header("b") + "{}\n"))
+        assertEquals(header("a"), text("a"))
+        assertEquals(header("b"), text("b"))
+    }
+
+    @Test
+    fun `a file of another format imports nothing and says so`() {
+        val bad = listOf("", "junk\n", "{\"t\":\"redo\",\"at\":1}\n" + header("a"), header("a").trimEnd())
+        for (text in bad) assertFailsWith<IOException>(text) { imported(text) }
+        assertEquals(emptyList(), files.ids())
+    }
+
+    @Test
+    fun `an id that could not have been made here imports nothing`() {
+        for (name in listOf("../up", "a/b", "a.b", "", "A", "a".repeat(65))) {
+            assertFailsWith<IOException>(name) { imported(header("fine") + header(name)) }
+        }
+        assertEquals(emptyList(), files.ids())
+    }
+
+    @Test
+    fun `a file too large to be games is refused before it is read whole`() {
+        val huge = Buffer().writeUtf8(header("a")).write(ByteArray(33 * 1024 * 1024))
+        assertFailsWith<IOException> { files.import(huge) }
         assertEquals(emptyList(), files.ids())
     }
 }

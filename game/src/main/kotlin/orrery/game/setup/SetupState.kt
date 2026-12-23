@@ -31,7 +31,8 @@ internal fun reduce(state: GameState, event: SetupEvent, at: Long): SetupState =
 private fun created(setup: SetupState, event: GameCreated) = SetupState(
     seats = event.seats.mapIndexed { index, seat -> seat.copy(id = SeatId(index)) },
     firstSpeaker = event.speaker.takeIf { it.index in event.seats.indices } ?: SeatId(0),
-    ruleset = setup.ruleset.with(event.ruleset),
+    // A damaged file may hold a target no score can be kept to.
+    ruleset = setup.ruleset.with(event.ruleset.copy(vpTarget = event.ruleset.vpTarget.coerceAtLeast(1))),
 )
 
 internal fun advise(state: GameState, ruleset: Ruleset, event: SetupEvent): List<Advice> = emptyList()

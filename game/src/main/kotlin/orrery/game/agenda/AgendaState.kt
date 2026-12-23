@@ -5,7 +5,8 @@ import orrery.game.event.AgendaEvent
 import orrery.game.log.Advice
 import orrery.game.log.GameState
 
-data object AgendaState
+/** Empty until its package fills it; [placeholder] only makes this a data class. */
+data class AgendaState(val placeholder: Unit = Unit)
 
 internal fun reduce(state: GameState, event: AgendaEvent, at: Long): AgendaState = state.agenda
 

@@ -7,13 +7,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Destinations
 import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.Problem
 import orrery.app.ui.design.UndoBar
 import orrery.app.ui.design.Window
 
@@ -40,14 +39,7 @@ fun GameFrame(
         Row(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (expanded) destinations()
             Column(Modifier.weight(1f)) {
-                session.problem?.let {
-                    Text(
-                        it,
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
+                session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp)) }
                 Box(Modifier.weight(1f)) { content() }
                 UndoBar(session.undo, session.redo, onUndo, onRedo)
                 if (!expanded) destinations()

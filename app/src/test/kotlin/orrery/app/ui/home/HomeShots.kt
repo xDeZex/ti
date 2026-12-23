@@ -1,6 +1,7 @@
 package orrery.app.ui.home
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import okio.Path.Companion.toPath
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +40,7 @@ class HomeShots {
                 points(BEN, 4)
             },
         ).navigator.home()
+        device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
         val app = device.start()
         compose.setContent { Shell(app, UpdateState.Available(release(57))) }
         compose.shoot(name)

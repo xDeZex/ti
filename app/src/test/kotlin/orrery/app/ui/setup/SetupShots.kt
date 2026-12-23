@@ -2,6 +2,7 @@ package orrery.app.ui.setup
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
@@ -15,6 +16,7 @@ import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.shoot
+import orrery.app.ui.design.OrreryTheme
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -29,6 +31,19 @@ class SetupShots {
     @Test
     @Config(qualifiers = TABLET)
     fun tablet() = shoot("setup-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun notSaved() {
+        val catalog = Device().start().catalog
+        compose.setContent {
+            OrreryTheme {
+                SetupScreen(catalog, emptyList(), onStart = { "The game was not saved: no space left." }, onBack = {})
+            }
+        }
+        compose.onNodeWithText("Start").performClick()
+        compose.shoot("setup-not-saved-phone")
+    }
 
     private fun shoot(name: String) {
         val app = Device().start()

@@ -10,6 +10,7 @@ import orrery.game.event.RoundEvent
 import orrery.game.event.TurnEnded
 import orrery.game.log.Advice
 import orrery.game.log.GameState
+import orrery.game.score.isOver
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 
@@ -26,9 +27,6 @@ enum class Phase {
 
     @SerialName("agenda")
     Agenda,
-
-    @SerialName("ended")
-    Ended,
 }
 
 /** [lastTurn] is the seat whose turn ended last in this round; whose turn it is now is the query `activeSeat()`. */
@@ -50,14 +48,16 @@ internal fun reduce(state: GameState, event: RoundEvent, at: Long): RoundState {
             round
         }
 
-        is PhaseEntered -> when (event.phase) {
-            Phase.Strategy -> RoundState(number = round.number + 1)
+        is PhaseEntered -> when {
+            state.isOver() -> round
+            event.phase == Phase.Strategy -> RoundState(number = round.number + 1)
             else -> round.copy(phase = event.phase)
         }
     }
 }
 
-private fun GameState.mayAct(seat: SeatId) = round.phase == Phase.Action && seat(seat) != null && seat !in round.passed
+private fun GameState.mayAct(seat: SeatId) =
+    !isOver() && round.phase == Phase.Action && seat(seat) != null && seat !in round.passed
 
 internal fun advise(state: GameState, ruleset: Ruleset, event: RoundEvent): List<Advice> = emptyList()
 
@@ -75,7 +75,5 @@ internal fun summarize(state: GameState, event: RoundEvent): String = when (even
         Phase.Status -> "Status phase"
 
         Phase.Agenda -> "Agenda phase"
-
-        Phase.Ended -> "Game ended"
     }
 }

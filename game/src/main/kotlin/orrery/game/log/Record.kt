@@ -15,10 +15,13 @@ sealed interface Record {
 @SerialName("act")
 data class Act(override val at: Long, val events: List<GameEvent>) : Record
 
-/** Withdraws the latest live act. */
+/**
+ * Withdraws the latest [acts] live acts, as many single undos would. One record, so that a rewind is saved whole or
+ * not at all. A count below 1 withdraws nothing, and the first act stays however high it is.
+ */
 @Serializable
 @SerialName("undo")
-data class Undo(override val at: Long) : Record
+data class Undo(override val at: Long, val acts: Int = 1) : Record
 
 /** Restores the latest withdrawn act. */
 @Serializable

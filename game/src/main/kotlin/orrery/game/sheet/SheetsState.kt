@@ -5,7 +5,8 @@ import orrery.game.event.SheetEvent
 import orrery.game.log.Advice
 import orrery.game.log.GameState
 
-data object SheetsState
+/** Empty until its package fills it; [placeholder] only makes this a data class. */
+data class SheetsState(val placeholder: Unit = Unit)
 
 internal fun reduce(state: GameState, event: SheetEvent, at: Long): SheetsState = state.sheets
 

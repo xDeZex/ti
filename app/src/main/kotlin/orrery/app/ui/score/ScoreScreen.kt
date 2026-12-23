@@ -13,14 +13,14 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.SeatTile
-import orrery.game.event.GameEvent
+import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
 import orrery.game.score.adjustPoints
 import orrery.game.score.points
 
 @Composable
-fun ScoreScreen(state: GameState, onAct: (List<GameEvent>) -> Unit) = ScrollingPane {
+fun ScoreScreen(state: GameState, onAct: (Command) -> Unit) = ScrollingPane {
     state.setup.seats.forEach { seat ->
         val points = state.points(seat.id)
         SeatTile(
@@ -31,7 +31,7 @@ fun ScoreScreen(state: GameState, onAct: (List<GameEvent>) -> Unit) = ScrollingP
         ) {
             QuietButton(
                 "−",
-                { onAct(state.adjustPoints(seat.id, -1)) },
+                { onAct { adjustPoints(seat.id, -1) } },
                 Modifier.semantics { contentDescription = "${seat.name} minus 1" },
             )
             Text(
@@ -42,7 +42,7 @@ fun ScoreScreen(state: GameState, onAct: (List<GameEvent>) -> Unit) = ScrollingP
             )
             QuietButton(
                 "+",
-                { onAct(state.adjustPoints(seat.id, 1)) },
+                { onAct { adjustPoints(seat.id, 1) } },
                 Modifier.semantics { contentDescription = "${seat.name} plus 1" },
             )
         }

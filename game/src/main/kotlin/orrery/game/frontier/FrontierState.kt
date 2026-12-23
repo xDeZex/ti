@@ -5,7 +5,8 @@ import orrery.game.event.FrontierEvent
 import orrery.game.log.Advice
 import orrery.game.log.GameState
 
-data object FrontierState
+/** Empty until its package fills it; [placeholder] only makes this a data class. */
+data class FrontierState(val placeholder: Unit = Unit)
 
 internal fun reduce(state: GameState, event: FrontierEvent, at: Long): FrontierState = state.frontier
 

@@ -24,6 +24,19 @@ class SettingsFileTest {
     }
 
     @Test
+    fun `a theme this app does not know loses none of the other settings`() {
+        fileSystem.createDirectories("/data".toPath())
+        fileSystem.write(path) { writeUtf8("{\"lastUpdateCheck\":42,\"theme\":\"sepia\"}") }
+        assertEquals(Settings(lastUpdateCheck = 42, theme = Theme.Night), file.read())
+    }
+
+    @Test
+    fun `the theme is saved by name`() {
+        file.write(Settings(theme = Theme.Day))
+        assertEquals("{\"theme\":\"day\"}", fileSystem.read(path) { readUtf8() })
+    }
+
+    @Test
     fun `a damaged file falls back to the defaults`() {
         fileSystem.createDirectories("/data".toPath())
         fileSystem.write(path) { writeUtf8("{\"lastUpd") }
@@ -33,6 +46,13 @@ class SettingsFileTest {
     @Test
     fun `a file that cannot be read falls back to the defaults`() {
         fileSystem.createDirectories(path)
+        assertEquals(Settings(), file.read())
+    }
+
+    @Test
+    fun `a change that cannot be saved is dropped, not thrown`() {
+        fileSystem.createDirectories(path)
+        file.update { it.copy(lastUpdateCheck = 1) }
         assertEquals(Settings(), file.read())
     }
 }

@@ -13,6 +13,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import orrery.testkit.BASE_GAME
+import orrery.testkit.game
 
 /** The whole road: taps, the log, the file, and a new process. */
 @RunWith(RobolectricTestRunner::class)
@@ -54,14 +56,25 @@ class PlayTest {
 
     @Test
     fun `every tool opens and leads back`() {
-        app = device.start(orrery.testkit.game(seats = 3))
+        app = device.start(game(seats = 3))
         compose.setContent { Shell(app) }
-        for (tool in listOf("Table view", "Combat odds", "Reference", "Laws", "Timeline", "Expedition")) {
+        for (tool in listOf("Table view", "Combat odds", "Reference", "Laws", "Timeline", "Seats")) {
             tap("Tools")
             tap(tool)
             compose.onNodeWithText("All games").assertDoesNotExist()
             compose.runOnIdle { app.navigator.back() }
             compose.onNodeWithText("All games").assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun `the expedition is a tool only with Thunder's Edge`() {
+        app = device.start(game(seats = 3), Screen.Tools)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Expedition").assertDoesNotExist()
+
+        app = device.start(game(seats = 3, ruleset = BASE_GAME.copy(thundersEdge = true)), Screen.Tools)
+        tap("Expedition")
+        compose.onNodeWithText("All games").assertDoesNotExist()
     }
 }

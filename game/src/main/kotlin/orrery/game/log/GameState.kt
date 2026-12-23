@@ -25,10 +25,10 @@ data class GameState(
             setup = SetupState.initial(catalog),
             round = RoundState(),
             score = ScoreState(),
-            agenda = AgendaState,
-            sheets = SheetsState,
-            frontier = FrontierState,
-            clock = ClockState,
+            agenda = AgendaState(),
+            sheets = SheetsState(),
+            frontier = FrontierState(),
+            clock = ClockState(),
         )
     }
 }

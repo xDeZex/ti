@@ -1,9 +1,11 @@
 package orrery.app.ui.home
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import okio.Path.Companion.toPath
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +42,18 @@ class HomeScreenTest {
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").performClick()
         compose.onNodeWithText("End turn").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an unreadable game is listed and cannot be opened`() {
+        val device = Device()
+        device.start(game(seats = 3) { points(BEN, 4) }).navigator.home()
+        device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
+        val app = device.start()
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Ben 4, Anna 0, Cleo 0").assertIsDisplayed()
+        compose.onNodeWithText("Unreadable game").assertIsNotEnabled().performClick()
+        compose.onNodeWithText("New game").assertIsDisplayed()
     }
 
     @Test

@@ -18,12 +18,12 @@ import orrery.app.ui.combat.CombatScreen
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.frontier.FrontierScreen
 import orrery.app.ui.galaxy.GalaxyScreen
-import orrery.app.ui.home.GameEntry
 import orrery.app.ui.home.HomeScreen
 import orrery.app.ui.now.NowScreen
 import orrery.app.ui.players.PlayersScreen
 import orrery.app.ui.reference.ReferenceScreen
 import orrery.app.ui.score.ScoreScreen
+import orrery.app.ui.setup.SeatsScreen
 import orrery.app.ui.setup.SetupScreen
 import orrery.app.ui.table.TableScreen
 import orrery.app.ui.timeline.TimelineScreen
@@ -31,6 +31,7 @@ import orrery.app.ui.tools.Tool
 import orrery.app.ui.tools.ToolsScreen
 import orrery.app.update.UpdateState
 import orrery.combat.Matchup
+import orrery.game.log.Command
 
 /** The whole app below the theme, and the only place where features meet. */
 @Composable
@@ -77,9 +78,24 @@ fun OrreryApp(
             onBack = navigator::back,
         )
 
-        Screen.Setup -> SetupScreen(onStart = app::startGame, onBack = navigator::back)
+        Screen.Setup -> SetupScreen(
+            catalog = app.catalog,
+            lastGroup = app.lastGroup,
+            onStart = app::startGame,
+            onBack = navigator::back,
+        )
 
-        Screen.Archive -> ArchiveScreen(onBack = navigator::back)
+        Screen.Archive -> ArchiveRoute(app, io) { archive ->
+            ArchiveScreen(
+                games = archive.games,
+                onOpen = app::openGame,
+                onDelete = archive.delete,
+                onExport = archive.export,
+                onImport = archive.import,
+                message = archive.message,
+                onBack = navigator::back,
+            )
+        }
 
         Screen.Galaxy -> GalaxyScreen(app.catalog, onBack = navigator::back)
 
@@ -101,12 +117,36 @@ private fun InGame(
     onMatchup: (Matchup) -> Unit,
 ) {
     val navigator = app.navigator
-    val game = session.game
-    val act = app.session::perform
-    if (screen == Screen.Table) {
-        TableScreen(game, act, navigator::back)
-        return
+    AdviceGate(app.session, screen) { act ->
+        if (screen == Screen.Table) {
+            TableScreen(
+                session = session,
+                onAct = act,
+                onUndo = app.session::undo,
+                onRedo = app.session::redo,
+                clock = app.clock,
+                theme = app.theme,
+                onTheme = app::chooseTheme,
+                onBack = navigator::back,
+            )
+        } else {
+            Framed(screen, session, act, app, matchup, onMatchup)
+        }
     }
+}
+
+/** Every screen of a game but the table view. */
+@Composable
+private fun Framed(
+    screen: Screen.InGame,
+    session: SessionState,
+    act: (Command) -> Unit,
+    app: AppState,
+    matchup: Matchup,
+    onMatchup: (Matchup) -> Unit,
+) {
+    val navigator = app.navigator
+    val game = session.game
     GameFrame(session, screen, navigator::switchTo, app.session::undo, app.session::redo) {
         when (screen) {
             Screen.Now -> NowScreen(
@@ -120,14 +160,17 @@ private fun InGame(
 
             Screen.Players -> PlayersScreen(game, act)
 
+            Screen.Seats -> SeatsScreen(game, act)
+
             Screen.Tools -> ToolsScreen(
-                listOf(
+                listOfNotNull(
                     Tool("Table view") { navigator.open(Screen.Table) },
                     Tool("Combat odds") { navigator.open(Screen.Combat) },
                     Tool("Reference") { navigator.open(Screen.Reference) },
                     Tool("Laws") { navigator.open(Screen.Laws) },
+                    Tool("Seats") { navigator.open(Screen.Seats) },
                     Tool("Timeline") { navigator.open(Screen.Timeline) },
-                    Tool("Expedition") { navigator.open(Screen.Frontier) },
+                    Tool("Expedition") { navigator.open(Screen.Frontier) }.takeIf { session.ruleset.hasExpedition },
                     Tool("All games", navigator::home),
                 ),
             )
@@ -140,7 +183,7 @@ private fun InGame(
 
             Screen.Frontier -> FrontierScreen(game, act)
 
-            Screen.Timeline -> TimelineScreen(session.log, game, act)
+            Screen.Timeline -> TimelineScreen(session, act, app.session::undo, app.session::redo)
 
             Screen.Table -> Unit
         }

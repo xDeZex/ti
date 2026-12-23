@@ -63,6 +63,36 @@ class GameLogTest {
     }
 
     @Test
+    fun `one rewind is as many single undos, and redo walks back an act at a time`() {
+        val play = game(seats = 3) {
+            endTurn()
+            points(BEN, 1)
+            pass()
+        }
+        val acts = play.log.liveActs
+        val rewound = GameLog(play.log.records + Undo(0, acts = 2))
+        val stepped = GameLog(play.log.records + Undo(0) + Undo(0))
+        assertEquals(acts.take(2), rewound.liveActs)
+        assertEquals(acts[2], rewound.redoable)
+        assertEquals(stepped.liveActs, rewound.liveActs)
+        assertEquals(acts.take(3), (rewound + Redo(0)).liveActs)
+        assertEquals(acts, (rewound + Redo(0) + Redo(0)).liveActs)
+    }
+
+    @Test
+    fun `a rewind stops at the first act, and a count that makes no sense withdraws nothing`() {
+        val log = game(seats = 3) {
+            endTurn()
+            pass()
+        }.log
+        assertEquals(log.liveActs.take(1), (log + Undo(0, acts = Int.MAX_VALUE)).liveActs)
+        for (acts in listOf(0, -1, Int.MIN_VALUE)) {
+            assertEquals(log.liveActs, (log + Undo(0, acts)).liveActs)
+            assertFalse((log + Undo(0, acts)).canRedo)
+        }
+    }
+
+    @Test
     fun `without acts there is a state too`() {
         assertEquals(null, fold(CATALOG, emptyList()).activeSeat())
     }

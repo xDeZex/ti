@@ -60,6 +60,10 @@ sealed interface Screen {
     data object Tools : InGame
 
     @Serializable
+    @SerialName("seats")
+    data object Seats : InGame
+
+    @Serializable
     @SerialName("table")
     data object Table : InGame
 

@@ -19,11 +19,15 @@ data class Limits(val publicsPerStatus: Int?, val secretsPerStatus: Int, val sec
  *
  * A game uses the newest printing its boxes bring. Codex content is free and always in, except the
  * Council Keleres line of Codex III, which needs one of the two expansions.
+ *
+ * The lists hold what a game may use. The lookups by id look through every box and printing, for the name and values of
+ * something the table recorded all the same; they are null only for an id the catalog does not have.
  */
 class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
     val hasLeaders: Boolean get() = config.pok
     val hasMechs: Boolean get() = config.pok
     val hasBreakthroughs: Boolean get() = config.thundersEdge
+    val hasExpedition: Boolean get() = config.thundersEdge
 
     fun with(config: RulesetConfig): Ruleset = Ruleset(config, catalog)
 
@@ -155,6 +159,28 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
         }
         return Limits(publicsPerStatus = if (unlimited) null else 1, secretsPerStatus = 1, secretCap = 3)
     }
+
+    fun strategyCard(id: StrategyCardId): StrategyCard? = catalog.strategyCards.find { it.id == id }
+
+    fun faction(id: FactionId): Faction? = catalog.factions.find { it.id == id }
+
+    fun technology(id: TechId): Technology? = catalog.technologies.find { it.id == id }
+
+    fun unit(id: UnitId): UnitProfile? = catalog.units.find { it.id == id }
+
+    fun objective(id: ObjectiveId): Objective? = catalog.objectives.find { it.id == id }
+
+    fun planet(id: PlanetId): Planet? = catalog.planets.find { it.id == id }
+
+    fun agenda(id: AgendaId): Agenda? = catalog.agendas.find { it.id == id }
+
+    fun relic(id: RelicId): Relic? = catalog.relics.find { it.id == id }
+
+    fun breakthrough(id: BreakthroughId): Breakthrough? = catalog.breakthroughs.find { it.id == id }
+
+    fun galacticEvent(id: GalacticEventId): GalacticEvent? = catalog.galacticEvents.find { it.id == id }
+
+    fun vpSource(id: VpSourceId): VpSourceEntry? = catalog.vpSources.find { it.id == id }
 
     override fun equals(other: Any?): Boolean = other is Ruleset && other.config == config
 

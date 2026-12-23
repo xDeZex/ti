@@ -127,4 +127,28 @@ class RulesetTest {
     fun `rulesets with the same config are equal`() {
         assertEquals(both, base.with(both.config))
     }
+
+    @Test
+    fun `an id is found whatever boxes the game has`() {
+        val all = catalog
+        all.strategyCards.forEach { assertEquals(it, base.strategyCard(it.id)) }
+        all.factions.forEach { assertEquals(it, base.faction(it.id)) }
+        all.technologies.forEach { assertEquals(it, base.technology(it.id)) }
+        all.units.forEach { assertEquals(it, base.unit(it.id)) }
+        all.objectives.forEach { assertEquals(it, base.objective(it.id)) }
+        all.planets.forEach { assertEquals(it, base.planet(it.id)) }
+        all.agendas.forEach { assertEquals(it, base.agenda(it.id)) }
+        all.relics.forEach { assertEquals(it, base.relic(it.id)) }
+        all.breakthroughs.forEach { assertEquals(it, base.breakthrough(it.id)) }
+        all.galacticEvents.forEach { assertEquals(it, base.galacticEvent(it.id)) }
+        all.vpSources.forEach { assertEquals(it, base.vpSource(it.id)) }
+        assertNull(both.objective(ObjectiveId("none")))
+    }
+
+    @Test
+    fun `a card outside the boxes is found by id and still not on offer`() {
+        val outside = catalog.objectives.first { it.box == Box.ProphecyOfKings }
+        assertFalse(outside in base.objectives())
+        assertEquals(outside, base.objective(outside.id))
+    }
 }

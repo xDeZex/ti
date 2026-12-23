@@ -9,6 +9,7 @@ import orrery.catalog.Ruleset
 import orrery.game.GameId
 import orrery.game.event.GameEvent
 import orrery.game.log.Act
+import orrery.game.log.Command
 import orrery.game.log.GameLog
 import orrery.game.log.GameState
 import orrery.game.log.Record
@@ -19,13 +20,14 @@ import orrery.game.log.plus
 import orrery.game.log.summary
 import orrery.store.Clock
 import orrery.store.GameFiles
+import orrery.store.UncertainAppendException
 
 /**
  * The open game.
  *
  * @property undo what undo would take back, in words; null when there is nothing
  * @property redo what redo would bring back, in words; null when there is nothing
- * @property readOnly this app cannot read the whole file, so nothing may be added to it
+ * @property readOnly nothing may be added to the file: this app cannot read all of it, or does not know how it ends
  * @property problem what the players must know about the file
  */
 data class SessionState(
@@ -58,13 +60,14 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
         _state.value = stateOf(id, GameLog(listOf(first)))
     }
 
-    /** False when there is no such game. */
+    /** False when there is no such game, or not one act of it can be read. */
     fun open(id: GameId): Boolean {
         val saved = try {
             files.load(id)
         } catch (_: IOException) {
             return false
         }
+        if (saved.log.liveActs.isEmpty()) return false
         _state.value = stateOf(id, saved.log).copy(
             readOnly = saved.readOnly,
             problem = when {
@@ -84,13 +87,17 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
         _state.value = null
     }
 
-    /** One tap. A command that found nothing to do gives no events and leaves no act. */
-    fun perform(events: List<GameEvent>) {
+    /** One tap, asked of the state as it is now. A command that found nothing to do leaves no act. */
+    fun perform(command: Command) {
+        val events = _state.value?.game?.command() ?: return
         if (events.isNotEmpty()) record(Act(clock.now(), events))
     }
 
-    fun undo() {
-        if (_state.value?.log?.canUndo == true) record(Undo(clock.now()))
+    /** Withdraws the latest [steps] acts, or as many as there are, in one record: a rewind is never saved in part. */
+    fun undo(steps: Int = 1) {
+        val log = _state.value?.log ?: return
+        val acts = minOf(steps, log.liveActs.size - 1)
+        if (acts > 0) record(Undo(clock.now(), acts))
     }
 
     fun redo() {
@@ -102,6 +109,13 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
         if (before.readOnly) return
         try {
             files.append(before.id, record)
+        } catch (_: UncertainAppendException) {
+            _state.value = before.copy(
+                readOnly = true,
+                problem = "The last tap may or may not have been saved, so the game cannot be changed now. Open it " +
+                    "again to see what was saved.",
+            )
+            return
         } catch (e: IOException) {
             _state.value = before.copy(problem = "That was not saved: ${e.message ?: "the file cannot be written"}.")
             return

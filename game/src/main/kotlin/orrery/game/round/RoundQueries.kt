@@ -2,6 +2,7 @@ package orrery.game.round
 
 import orrery.game.SeatId
 import orrery.game.log.GameState
+import orrery.game.score.isOver
 
 /** The seat that holds the speaker token. */
 fun GameState.speaker(): SeatId = setup.firstSpeaker
@@ -10,8 +11,9 @@ fun GameState.speaker(): SeatId = setup.firstSpeaker
 fun GameState.initiativeOrder(): List<SeatId> =
     generateSequence(speaker()) { it.clockwise(setup.seats.size) }.take(setup.seats.size).toList()
 
-/** Whose turn it is. Null outside the action phase and once everyone has passed. */
-fun GameState.activeSeat(): SeatId? = if (round.phase == Phase.Action) following(round.lastTurn).firstOrNull() else null
+/** Whose turn it is. Null outside the action phase, once everyone has passed and once the game is over. */
+fun GameState.activeSeat(): SeatId? =
+    if (round.phase == Phase.Action && !isOver()) following(round.lastTurn).firstOrNull() else null
 
 /** Who comes after the active seat. Null when that is nobody else. */
 fun GameState.nextSeat(): SeatId? = activeSeat()?.let { active -> following(active).firstOrNull { it != active } }

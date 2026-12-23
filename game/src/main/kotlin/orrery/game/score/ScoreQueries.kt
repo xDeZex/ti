@@ -10,6 +10,9 @@ data class Standing(val seat: Seat, val points: Int)
 /** The sum of the seat's live grants, not below 0 and not above the target. */
 fun GameState.points(seat: SeatId): Int = granted(seat).coerceIn(0, setup.ruleset.config.vpTarget)
 
+/** Whether a winner has been declared and the game not reopened since. */
+fun GameState.isOver(): Boolean = score.winner != null
+
 /** Best first; equal scores in table order. */
 fun GameState.standings(): List<Standing> =
     setup.seats.map { Standing(it, points(it.id)) }.sortedByDescending { it.points }

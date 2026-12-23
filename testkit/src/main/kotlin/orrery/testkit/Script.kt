@@ -5,6 +5,7 @@ import orrery.catalog.RulesetConfig
 import orrery.game.SeatId
 import orrery.game.event.GameEvent
 import orrery.game.log.Act
+import orrery.game.log.Command
 import orrery.game.log.GameLog
 import orrery.game.log.GameState
 import orrery.game.log.Record
@@ -12,8 +13,11 @@ import orrery.game.log.Redo
 import orrery.game.log.Undo
 import orrery.game.log.fold
 import orrery.game.round.endTurn
+import orrery.game.round.nextRound
 import orrery.game.round.pass
 import orrery.game.score.adjustPoints
+import orrery.game.score.endGame
+import orrery.game.score.reopenGame
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 
@@ -62,12 +66,16 @@ class Script(first: List<GameEvent>) {
     }
 
     /** One tap; like in the app, one that does nothing leaves no act. */
-    fun act(command: GameState.() -> List<GameEvent>) {
+    fun act(command: Command) {
         val events = state.command()
         if (events.isNotEmpty()) record(Act(now, events))
     }
 
-    fun undo() = record(Undo(now))
+    /** Like the session: one record for as many acts as can be withdrawn, none when that is nothing. */
+    fun undo(acts: Int = 1) {
+        val count = minOf(acts, log.liveActs.size - 1)
+        if (count > 0) record(Undo(now, count))
+    }
 
     fun redo() = record(Redo(now))
 
@@ -75,9 +83,13 @@ class Script(first: List<GameEvent>) {
 
     fun pass() = act { pass() }
 
-    fun nextRound() = act { orrery.game.round.nextRound() }
+    fun nextRound() = act { nextRound() }
 
     fun points(seat: SeatId, change: Int) = act { adjustPoints(seat, change) }
+
+    fun endGame(seat: SeatId) = act { endGame(seat) }
+
+    fun reopen() = act { reopenGame() }
 
     private fun record(record: Record) {
         log += record

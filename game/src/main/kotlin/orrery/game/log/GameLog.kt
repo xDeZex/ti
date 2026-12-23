@@ -24,7 +24,7 @@ class GameLog(val records: List<Record> = emptyList()) {
                     withdrawn.clear()
                 }
 
-                is Undo -> if (live.size > 1) withdrawn += live.removeAt(live.lastIndex)
+                is Undo -> repeat(minOf(record.acts, live.size - 1)) { withdrawn += live.removeAt(live.lastIndex) }
 
                 is Redo -> if (withdrawn.isNotEmpty()) live += withdrawn.removeAt(withdrawn.lastIndex)
             }

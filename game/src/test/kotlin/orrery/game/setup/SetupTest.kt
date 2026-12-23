@@ -9,6 +9,8 @@ import orrery.game.event.GameCreated
 import orrery.game.log.Act
 import orrery.game.log.fold
 import orrery.game.round.speaker
+import orrery.game.score.adjustPoints
+import orrery.game.score.points
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
@@ -45,5 +47,13 @@ class SetupTest {
         val play = game(seats = 3, speaker = CLEO) { act { createGame(defaultSeats(8), BASE_GAME) } }
         assertEquals(3, play.state.setup.seats.size)
         assertEquals(CLEO, play.state.speaker())
+    }
+
+    @Test
+    fun `a target below one from a damaged file is read as one`() = listOf(0, -4).forEach { target ->
+        val created = Act(0, listOf(GameCreated(defaultSeats(3), BASE_GAME.copy(vpTarget = target), ANNA)))
+        val state = fold(CATALOG, listOf(created))
+        assertEquals(0, state.points(BEN))
+        assertEquals(1, fold(CATALOG, listOf(created, Act(1, state.adjustPoints(BEN, 3)))).points(BEN))
     }
 }

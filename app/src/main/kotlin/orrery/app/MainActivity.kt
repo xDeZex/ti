@@ -7,6 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import orrery.app.ui.design.OrreryTheme
+import orrery.store.Theme
 
 class MainActivity : ComponentActivity() {
     private val graph get() = (application as App).graph
@@ -27,15 +29,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bars = SystemBarStyle.dark(Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         showInstallConfirmations()
 
         val appName = applicationInfo.loadLabel(packageManager).toString()
         setContent {
             val app by produceState<AppState?>(null) { value = graph.app.await() }
             val update by graph.updater.state.collectAsState()
-            OrreryTheme {
+            val day = app?.theme == Theme.Day
+            LaunchedEffect(day) { drawBehindSystemBars(day) }
+            OrreryTheme(day = day) {
                 // Until then the launch window's ink stays, for a moment.
                 app?.let {
                     OrreryApp(
@@ -50,6 +52,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** The system's icons are light on the night theme and dark on the day theme. */
+    private fun drawBehindSystemBars(day: Boolean) {
+        val bars = if (day) {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
     }
 
     override fun onStart() {

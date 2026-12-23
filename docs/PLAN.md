@@ -146,8 +146,8 @@ S0.2 implements this exactly; later packages extend it only by adding members in
 // orrery.game.log
 @Serializable sealed interface Record { val at: Long }                       // epoch ms from the injected clock
 @Serializable @SerialName("act")  data class Act(override val at: Long, val events: List<GameEvent>) : Record
-@Serializable @SerialName("undo") data class Undo(override val at: Long) : Record   // withdraws the latest live act
-@Serializable @SerialName("redo") data class Redo(override val at: Long) : Record   // restores the latest withdrawn act
+@Serializable @SerialName("undo") data class Undo(override val at: Long, val acts: Int = 1) : Record   // withdraws the latest `acts` live acts
+@Serializable @SerialName("redo") data class Redo(override val at: Long) : Record   // restores the latest withdrawn act, one at a time
 
 class GameLog(val records: List<Record>) {
     val liveActs: List<Act>            // records with undo and redo applied
@@ -157,7 +157,7 @@ class GameLog(val records: List<Record>) {
 fun fold(catalog: Catalog, acts: List<Act>): GameState    // total: never throws, for any act list
 ```
 
-- Undo is linear. "Rewind to here" in the timeline is N undo records. An old mistake is fixed by a **correction event** (`VpGranted` with source `Manual`, `SpeakerSet`, `ActiveSeatSet`, `PassedSet`, `CounterSet`), never by removing a record from the middle.
+- Undo is linear. "Rewind to here" in the timeline is one undo record with a count, so it is saved whole or not at all; it never withdraws the first act. Redo then restores one act at a time, the oldest first, as after that many single undos. An old mistake is fixed by a **correction event** (`VpGranted` with source `Manual`, `SpeakerSet`, `ActiveSeatSet`, `PassedSet`, `CounterSet`), never by removing a record from the middle.
 - The file only grows. Undone acts stay in it.
 - The first act of every game holds exactly one `GameCreated`.
 
@@ -194,13 +194,15 @@ data class Advice(val code: String, val text: String)        // text is ours, on
 fun summary(state: GameState, act: Act): String              // "Ben ended turn", for undo bar and timeline
 ```
 
+`AdviceGate` in `:app` stands where `Nav` hands out the way to act: an act that `advise` speaks against waits under one sheet for "Anyway" or "Cancel". A screen calls `onAct` and never asks for advice itself.
+
 ### Types
 
 - Value classes for every id: `SeatId(Int)`, `GameId(String)`, `FactionId`, `StrategyCardId`, `ObjectiveId`, `TechId`, `PlanetId`, `UnitId`, `AgendaId`, `GrantId`.
 - `Seat(id, name, color: PlayerColor, faction: FactionId?)`. `PlayerColor` has eight values (red, blue, green, yellow, purple, black, orange, pink), each with a fixed glyph.
-- `Phase { Strategy, Action, Status, Agenda, Ended }`.
+- `Phase { Strategy, Action, Status, Agenda }`.
 - VP: `VpGranted(grant: GrantId, seat, source: VpSource, points: Int)` and `VpRevoked(grant)`. `VpSource` is sealed: `Objective(id)`, `Custodians`, `Imperial`, `Named(vpSourceId)` for the entries of `vp-sources.json`, `Manual(note)`. A point that moves is a revoke and a grant in one act. A seat's score is the sum of its live grants, not below 0 and not above the target.
-- The game never ends by itself: the query `winner(state)` reports who would win and why; the UI asks; `GameEnded(seat)` records it. `GameReopened` continues play.
+- The game never ends by itself: the query `contender()` reports who would win; the UI asks; `GameEnded(seat)` records it in the score and `isOver()` asks for it. Once over nobody is active and the round stands still; the phase is kept, so `GameReopened` simply continues play.
 - Secrets on a shared screen are a count per seat (`SecretCountSet`); a secret is named only when scored.
 - Time: no ticking state. Time per seat and phase is computed from act timestamps and `Paused`/`Resumed`, given "now".
 
@@ -213,6 +215,7 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
     fun strategyCards(): List<StrategyCard>      // the right Construction and Warfare for the boxes
     fun picksPerSeat(seats: Int): Int
     fun factions(): List<Faction>; fun objectives(): List<Objective>; fun technologies(): List<Technology>  // and so on
+    fun faction(id): Faction?; fun objective(id): Objective?; ...   // by id through every box, for names and values of what was recorded
     val hasLeaders: Boolean; val hasBreakthroughs: Boolean
     fun limits(...): Limits                      // publics and secrets per status phase, secret cap; galactic events adjust them
 }
@@ -226,9 +229,9 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
 ### Persistence (`:store`)
 
 - `games/<gameId>.jsonl`. Line 1 is the header `{"schema":1,"gameId":"..."}`; each further line is one `Record`. A record is appended and flushed before the session publishes the new state.
-- `Json { ignoreUnknownKeys = true; encodeDefaults = false; classDiscriminator = "t" }`. Every event has an explicit `@SerialName`.
-- **Once an event has been in a release its name and meaning never change.** New optional fields with a default are allowed; a default never changes; a different meaning is a new event.
-- Loading: a torn last line is dropped and reported. A line that cannot be decoded (a newer app's event) opens the game **read-only up to that line** with a notice; nothing is skipped silently.
+- `Json { encodeDefaults = false; classDiscriminator = "t" }`, strict: an unknown field in the header or in a record, at any depth, makes its line unreadable. Settings alone are read with unknown keys ignored. Every event has an explicit `@SerialName`.
+- **Once an event has been in a release its name and meaning never change.** New optional fields with a default are allowed (an app from before the field opens a game that uses it read-only); a default never changes; a different meaning is a new event.
+- Loading: a torn last line is dropped and reported. A line that cannot be decoded (a newer app's event or field) opens the game **read-only up to that line** with a notice; nothing is skipped silently.
 - At the end of each wave the coordinator saves one real log from the emulator run to `store/src/test/resources/logs/` with its expected standings; a test folds every saved log forever.
 - `settings.json` holds theme, table view, last open game and screen, last update check, last group.
 - Export is the log itself: a `.orrery` file is one or more logs one after the other, each starting with its header line. Import reads the same.
@@ -236,7 +239,7 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
 
 ### Session (`:app`)
 
-`GameSession` holds `StateFlow<SessionState>` (log, `GameState`, catalog, ruleset, read-only flag). `perform(events)` appends an `Act`, `undo()` and `redo()` append their records; a new act is folded onto the current state, an undo or redo refolds the log. Screens never touch the store.
+`GameSession` holds `StateFlow<SessionState>` (log, `GameState`, catalog, ruleset, read-only flag). `perform(command: Command)` runs the command on the current state and appends what it gives as an `Act`, nothing for an empty list. `typealias Command = GameState.() -> List<GameEvent>` (`orrery.game.log`): screens hand over the command and not the events, or two quick taps would both act on the state last drawn; a command that must not repeat for the next player names what the screen showed (`endTurn(seat)`). `undo(steps = 1)` appends one record for as many acts as can be withdrawn and `redo()` one; a new act is folded onto the current state, an undo or redo refolds the log. Screens never touch the store.
 
 ## 6. UI and design rules
 

@@ -17,3 +17,12 @@ data class VpGranted(val grant: GrantId, val seat: SeatId, val source: VpSource,
 @Serializable
 @SerialName("vpRevoked")
 data class VpRevoked(val grant: GrantId) : ScoreEvent
+
+/** [seat] has won. */
+@Serializable
+@SerialName("gameEnded")
+data class GameEnded(val seat: SeatId) : ScoreEvent
+
+@Serializable
+@SerialName("gameReopened")
+data object GameReopened : ScoreEvent

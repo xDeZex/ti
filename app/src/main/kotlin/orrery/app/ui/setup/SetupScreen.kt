@@ -20,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,14 +31,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import kotlinx.serialization.json.Json
 import orrery.app.ui.design.Page
 import orrery.app.ui.design.PrimaryButton
+import orrery.app.ui.design.Problem
 import orrery.app.ui.design.QuietButton
 import orrery.app.ui.design.SeatGlyph
+import orrery.catalog.Catalog
 import orrery.catalog.RulesetConfig
 import orrery.game.PlayerColor
 import orrery.game.Seat
-import orrery.game.SeatId
 import orrery.game.event.GameEvent
 import orrery.game.setup.SEAT_COUNTS
 import orrery.game.setup.createGame
@@ -45,20 +49,27 @@ import orrery.game.setup.recolored
 
 private val TARGETS = listOf(10, 14)
 
-/** [onStart] gets the first act of the new game. */
+private val SEATS = Saver<List<Seat>, String>({ Json.encodeToString(it) }, { Json.decodeFromString(it) })
+
+/**
+ * [onStart] gets the first act of the new game and answers with null, or with why the game did not start. [lastGroup]
+ * holds the seats of the game started last, empty before the first.
+ */
 @Composable
-fun SetupScreen(onStart: (List<GameEvent>) -> Unit, onBack: () -> Unit) {
-    var count by remember { mutableIntStateOf(6) }
-    var target by remember { mutableIntStateOf(TARGETS.first()) }
+fun SetupScreen(catalog: Catalog, lastGroup: List<Seat>, onStart: (List<GameEvent>) -> String?, onBack: () -> Unit) {
+    // Saveable: what was typed must not go when Android kills the process behind another app.
+    var count by rememberSaveable { mutableIntStateOf(6) }
+    var target by rememberSaveable { mutableIntStateOf(TARGETS.first()) }
     // All eight, so that a name survives a lower count chosen by mistake.
-    var seats by remember { mutableStateOf(defaultSeats(SEAT_COUNTS.last)) }
-    var coloring by remember { mutableStateOf<SeatId?>(null) }
+    var seats by rememberSaveable(stateSaver = SEATS) { mutableStateOf(defaultSeats(SEAT_COUNTS.last)) }
+    var coloring by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
+    var failure by remember { mutableStateOf<String?>(null) }
 
     fun start() {
         val names = defaultSeats(count).map { it.name }
         val players = seats.take(count).zip(names) { seat, name -> seat.copy(name = seat.name.trim().ifEmpty { name }) }
         val rules = RulesetConfig(pok = false, thundersEdge = false, vpTarget = target, galacticEvents = emptySet())
-        onStart(createGame(players, rules))
+        failure = onStart(createGame(players, rules))
     }
 
     val options: @Composable ColumnScope.() -> Unit = {
@@ -72,9 +83,9 @@ fun SetupScreen(onStart: (List<GameEvent>) -> Unit, onBack: () -> Unit) {
         seats.take(count).forEach { seat ->
             Player(
                 seat = seat,
-                coloring = coloring == seat.id,
+                coloring = coloring == seat.id.index,
                 onName = { name -> seats = seats.map { if (it.id == seat.id) it.copy(name = name) else it } },
-                onColoring = { coloring = if (coloring == seat.id) null else seat.id },
+                onColoring = { coloring = seat.id.index.takeIf { it != coloring } },
                 onColor = {
                     seats = seats.recolored(seat.id, it)
                     coloring = null
@@ -88,6 +99,7 @@ fun SetupScreen(onStart: (List<GameEvent>) -> Unit, onBack: () -> Unit) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) {
                     options()
                     PrimaryButton("Start", ::start)
+                    failure?.let { Problem(it) }
                 }
                 Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { players() }
             }
@@ -95,6 +107,7 @@ fun SetupScreen(onStart: (List<GameEvent>) -> Unit, onBack: () -> Unit) {
             options()
             // Above the names: with the defaults nobody has to scroll.
             PrimaryButton("Start", ::start, Modifier.fillMaxWidth())
+            failure?.let { Problem(it) }
             players()
         }
     }

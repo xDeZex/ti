@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import orrery.app.GameEntry
 import orrery.app.ui.design.Page
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.QuietButton
@@ -66,22 +67,25 @@ fun HomeScreen(
 private fun Games(games: List<GameEntry>, onOpen: (GameId) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, Arrangement.spacedBy(8.dp)) {
         games.forEach { entry ->
+            val game = entry.game
             Surface(
                 onClick = { onOpen(entry.id) },
                 Modifier.fillMaxWidth(),
+                enabled = game != null,
                 shape = MaterialTheme.shapes.small,
                 color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
-                    val standings = entry.game.standings()
                     Text(
-                        if (standings.isEmpty()) "Unreadable game" else "Round ${entry.game.round.number}",
+                        if (game == null) "Unreadable game" else "Round ${game.round.number}",
                         style = MaterialTheme.typography.titleLarge,
                     )
-                    Text(
-                        standings.joinToString(", ") { "${it.seat.name} ${it.points}" },
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
+                    if (game != null) {
+                        Text(
+                            game.standings().joinToString(", ") { "${it.seat.name} ${it.points}" },
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
                 }
             }
         }

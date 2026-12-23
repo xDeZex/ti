@@ -23,6 +23,22 @@ class InvariantsTest {
     }
 
     @Test
+    fun `a rewind is the same as that many undos, all the way back`() = games.forEach { play ->
+        val acts = play.log.liveActs.size - 1
+        val single = (1..acts).runningFold(play.log) { log, _ -> log + Undo(0) }
+        (0..acts).forEach { steps ->
+            var rewound = play.log + Undo(0, steps)
+            var stepped = single[steps]
+            repeat(steps + 1) {
+                assertEquals(stepped.liveActs, rewound.liveActs)
+                assertEquals(stepped.redoable, rewound.redoable)
+                rewound += Redo(0)
+                stepped += Redo(0)
+            }
+        }
+    }
+
+    @Test
     fun `a score is the clamped sum of its live grants`() = games.forEach { play ->
         val state = play.state
         state.setup.seats.forEach { seat ->
