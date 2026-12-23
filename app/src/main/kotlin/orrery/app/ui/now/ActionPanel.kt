@@ -35,6 +35,7 @@ private fun TurnPanel(state: GameState, onAct: (Command) -> Unit) = PinnedPane({
         above = "Round ${state.round.number} · Action",
         title = if (active == null) "Everyone has passed" else state.nameOf(active),
         below = active?.let { state.nextSeat()?.let { "Next: ${state.nameOf(it)}" } ?: "Last player" },
+        seat = active,
     )
     SeatOrder(state)
 }

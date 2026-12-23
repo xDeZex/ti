@@ -50,6 +50,9 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
         Box.Codex3 -> config.pok || config.thundersEdge
     }
 
+    /** 7 and 8 seats need Prophecy of Kings. */
+    fun maxSeats(): Int = if (config.pok) 8 else 6
+
     fun picksPerSeat(seats: Int): Int {
         require(seats in 3..8) { "a game seats 3 to 8, not $seats" }
         return if (seats <= 4) 2 else 1

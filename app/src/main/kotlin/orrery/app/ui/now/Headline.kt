@@ -14,15 +14,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.InitiativeRing
 import orrery.app.ui.design.LocalExpanded
+import orrery.game.SeatId
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
 import orrery.game.round.initiativeOrder
 import orrery.game.round.nextSeat
+import orrery.game.setup.factionName
 import orrery.game.setup.seat
 
-/** [title] to be read from across the table, a line above and below it, and the ring of seats beside it. */
+/**
+ * [title] to be read from across the table, a line above and below it, and the ring of seats beside it. The faction
+ * of the [seat] the title names stands under it.
+ */
 @Composable
-internal fun Headline(state: GameState, above: String, title: String, below: String? = null) {
+internal fun Headline(state: GameState, above: String, title: String, below: String? = null, seat: SeatId? = null) {
     val expanded = LocalExpanded.current
     val type = MaterialTheme.typography
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -38,6 +43,9 @@ internal fun Headline(state: GameState, above: String, title: String, below: Str
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            seat?.let(state::factionName)?.let {
+                Text(it, style = if (expanded) type.headlineMedium else type.titleMedium)
+            }
             if (below != null) Text(below, style = if (expanded) type.headlineLarge else type.titleLarge)
         }
         InitiativeRing(

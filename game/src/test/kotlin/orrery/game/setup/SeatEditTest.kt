@@ -1,0 +1,70 @@
+package orrery.game.setup
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import orrery.catalog.FactionId
+import orrery.game.PlayerColor
+import orrery.game.log.Act
+import orrery.game.log.fold
+import orrery.game.log.summary
+import orrery.game.score.standings
+import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
+import orrery.testkit.BEN
+import orrery.testkit.CATALOG
+import orrery.testkit.HUGO
+import orrery.testkit.Script
+import orrery.testkit.game
+
+class SeatEditTest {
+    private fun Script.lastSummary() = summary(fold(CATALOG, log.liveActs.dropLast(1)), log.liveActs.last())
+
+    @Test
+    fun `a rename shows in queries and summaries`() {
+        val play = game(seats = 3) { act { renameSeat(BEN, "  Benny ") } }
+        assertEquals("Benny", play.state.nameOf(BEN))
+        assertEquals("Benny", play.state.standings()[1].seat.name)
+        assertEquals("Ben is now Benny", play.lastSummary())
+        play.points(BEN, 1)
+        assertEquals("Benny +1 VP", play.lastSummary())
+    }
+
+    @Test
+    fun `colour and faction are set and can be undone`() {
+        val play = game(seats = 3)
+        play.act { recolorSeat(ANNA, PlayerColor.Pink) }
+        assertEquals("Anna is now pink", play.lastSummary())
+        play.act { setFaction(ANNA, FactionId("sol")) }
+        assertEquals("Anna plays The Federation of Sol", play.lastSummary())
+        play.act { setFaction(ANNA, null) }
+        assertEquals("Anna has no faction", play.lastSummary())
+        play.undo()
+        assertEquals(FactionId("sol"), play.state.seat(ANNA)?.faction)
+        assertEquals(PlayerColor.Pink, play.state.seat(ANNA)?.color)
+    }
+
+    @Test
+    fun `an edit that changes nothing leaves no act`() {
+        val play = game(seats = 3) {
+            act { renameSeat(ANNA, "Anna") }
+            act { renameSeat(ANNA, "  ") }
+            act { renameSeat(HUGO, "Zoe") }
+            act { editRuleset(BASE_GAME) }
+        }
+        assertEquals(1, play.log.liveActs.size)
+    }
+
+    @Test
+    fun `the ruleset is edited during a game`() {
+        val play = game { act { editRuleset(BASE_GAME.copy(pok = true, vpTarget = 14)) } }
+        assertEquals(true, play.state.setup.ruleset.config.pok)
+        assertEquals(14, play.state.setup.ruleset.config.vpTarget)
+        assertEquals("Prophecy of Kings added, Playing to 14 VP", play.lastSummary())
+    }
+
+    @Test
+    fun `there is no ruleset to edit before a game`() {
+        val state = fold(CATALOG, emptyList<Act>())
+        assertEquals(emptyList(), state.editRuleset(BASE_GAME.copy(vpTarget = 14)))
+    }
+}

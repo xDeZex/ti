@@ -1,13 +1,15 @@
 package orrery.game.setup
 
+import orrery.catalog.Box
 import orrery.catalog.Catalog
 import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.event.GameCreated
+import orrery.game.event.RulesetEdited
+import orrery.game.event.SeatEdited
 import orrery.game.event.SetupEvent
-import orrery.game.log.Advice
 import orrery.game.log.GameState
 
 /**
@@ -26,17 +28,64 @@ data class SetupState(val seats: List<Seat>, val firstSpeaker: SeatId, val rules
 
 internal fun reduce(state: GameState, event: SetupEvent, at: Long): SetupState = when (event) {
     is GameCreated -> if (state.setup.seats.isEmpty()) created(state.setup, event) else state.setup
+
+    is SeatEdited -> state.setup.copy(
+        seats = state.setup.seats.map {
+            if (it.id ==
+                event.seat
+            ) {
+                event.applied()
+            } else {
+                it
+            }
+        },
+    )
+
+    is RulesetEdited -> if (state.setup.seats.isEmpty()) {
+        state.setup
+    } else {
+        state.setup.copy(ruleset = state.setup.ruleset.playing(event.ruleset))
+    }
 }
+
+private fun SeatEdited.applied() = Seat(seat, name, color, faction)
+
+/** This ruleset changed to [config]. A damaged file may hold a target no score can be kept to. */
+internal fun Ruleset.playing(config: RulesetConfig): Ruleset =
+    with(config.copy(vpTarget = config.vpTarget.coerceAtLeast(1)))
 
 private fun created(setup: SetupState, event: GameCreated) = SetupState(
     seats = event.seats.mapIndexed { index, seat -> seat.copy(id = SeatId(index)) },
     firstSpeaker = event.speaker.takeIf { it.index in event.seats.indices } ?: SeatId(0),
-    // A damaged file may hold a target no score can be kept to.
-    ruleset = setup.ruleset.with(event.ruleset.copy(vpTarget = event.ruleset.vpTarget.coerceAtLeast(1))),
+    ruleset = setup.ruleset.playing(event.ruleset),
 )
-
-internal fun advise(state: GameState, ruleset: Ruleset, event: SetupEvent): List<Advice> = emptyList()
 
 internal fun summarize(state: GameState, event: SetupEvent): String = when (event) {
     is GameCreated -> "Game started"
+    is SeatEdited -> state.seatChange(event)
+    is RulesetEdited -> state.rulesetChange(event)
+}
+
+private fun GameState.seatChange(event: SeatEdited): String {
+    val before = seat(event.seat) ?: return ""
+    val faction = event.faction?.let { setup.ruleset.faction(it)?.name ?: it.value }
+    return listOfNotNull(
+        "${before.name} is now ${event.name}".takeIf { event.name != before.name },
+        "${event.name} is now ${event.color.name.lowercase()}".takeIf { event.color != before.color },
+        (faction?.let { "${event.name} plays $it" } ?: "${event.name} has no faction")
+            .takeIf { event.faction != before.faction },
+    ).joinToString()
+}
+
+private fun GameState.rulesetChange(event: RulesetEdited): String {
+    val old = setup.ruleset.config
+    val new = event.ruleset
+    fun box(box: Box, had: Boolean, has: Boolean) =
+        "${box.label} ${if (has) "added" else "removed"}".takeIf { had != has }
+    return listOfNotNull(
+        box(Box.ProphecyOfKings, old.pok, new.pok),
+        box(Box.ThundersEdge, old.thundersEdge, new.thundersEdge),
+        "Playing to ${new.vpTarget} VP".takeIf { old.vpTarget != new.vpTarget },
+        "Galactic events changed".takeIf { old.galacticEvents != new.galacticEvents },
+    ).joinToString()
 }

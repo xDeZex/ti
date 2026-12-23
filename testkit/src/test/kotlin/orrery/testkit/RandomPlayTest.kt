@@ -18,7 +18,8 @@ class RandomPlayTest {
                 setOf("GameEnded", "GameReopened", "ObjectiveRevealed", "ObjectiveRemoved", "SecretCountSet") +
                 setOf("AgendaOpened", "VoteCast", "AgendaResolved", "RiderPlayed", "LawEnacted", "LawRemoved") +
                 setOf("CounterSet", "TechGained", "TechLost", "LeaderSet", "NoteSet") +
-                setOf("PlanetGained", "PlanetLost", "PlanetExhaustedSet", "RelicGained", "RelicLost"),
+                setOf("PlanetGained", "PlanetLost", "PlanetExhaustedSet", "RelicGained", "RelicLost") +
+                setOf("SeatEdited", "RulesetEdited"),
             drawn,
         )
     }

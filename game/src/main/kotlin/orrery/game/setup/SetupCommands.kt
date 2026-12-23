@@ -1,11 +1,16 @@
 package orrery.game.setup
 
+import orrery.catalog.FactionId
+import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
 import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.event.GameCreated
 import orrery.game.event.GameEvent
+import orrery.game.event.RulesetEdited
+import orrery.game.event.SeatEdited
+import orrery.game.log.GameState
 
 val SEAT_COUNTS = 3..8
 
@@ -26,6 +31,48 @@ fun List<Seat>.recolored(seat: SeatId, color: PlayerColor): List<Seat> {
     }
 }
 
+/**
+ * These seats without the factions that cannot be played together under [ruleset]: one its boxes leave out, or one
+ * another seat rules out. Earlier seats keep theirs, [first] before all.
+ */
+fun List<Seat>.playable(ruleset: Ruleset, first: SeatId? = null): List<Seat> {
+    val taken = mutableSetOf<FactionId>()
+    val lost = sortedBy { it.id != first }
+        .filterNot { seat ->
+            val faction = seat.faction ?: return@filterNot true
+            ruleset.factions(taken).any { it.id == faction }.also { if (it) taken += faction }
+        }.map { it.id }
+        .toSet()
+    return map { if (it.id in lost) it.copy(faction = null) else it }
+}
+
+/** Gives [seat] the faction [faction], or none, before there is a game; the latest choice wins over the others. */
+fun List<Seat>.withFaction(seat: SeatId, faction: FactionId?, ruleset: Ruleset): List<Seat> =
+    map { if (it.id == seat) it.copy(faction = faction) else it }.playable(ruleset, first = seat)
+
 /** The first act of a game, which then waits for the first strategy card to be picked. */
 fun createGame(seats: List<Seat>, ruleset: RulesetConfig, speaker: SeatId = SeatId(0)): List<GameEvent> =
     listOf(GameCreated(seats, ruleset, speaker))
+
+/** Nothing for a blank name. */
+fun GameState.renameSeat(seat: SeatId, name: String): List<GameEvent> =
+    editSeat(seat) { if (name.isBlank()) it else it.copy(name = name.trim()) }
+
+/** A colour another seat has is allowed; `advise` speaks against it. */
+fun GameState.recolorSeat(seat: SeatId, color: PlayerColor): List<GameEvent> = editSeat(seat) { it.copy(color = color) }
+
+/** Null takes the faction away. */
+fun GameState.setFaction(seat: SeatId, faction: FactionId?): List<GameEvent> =
+    editSeat(seat) { it.copy(faction = faction) }
+
+/** Nothing before there is a game, or when nothing changes. */
+fun GameState.editRuleset(config: RulesetConfig): List<GameEvent> {
+    val wanted = config.copy(vpTarget = config.vpTarget.coerceAtLeast(1))
+    return if (setup.seats.isEmpty() || wanted == setup.ruleset.config) emptyList() else listOf(RulesetEdited(wanted))
+}
+
+private fun GameState.editSeat(id: SeatId, change: (Seat) -> Seat): List<GameEvent> {
+    val before = seat(id) ?: return emptyList()
+    val after = change(before)
+    return if (after == before) emptyList() else listOf(SeatEdited(id, after.name, after.color, after.faction))
+}

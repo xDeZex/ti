@@ -2,6 +2,9 @@ package orrery.game.setup
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import orrery.catalog.FactionId
+import orrery.catalog.Ruleset
 import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.SeatId
@@ -32,6 +35,24 @@ class SetupTest {
         val swapped = seats.recolored(ANNA, seats[2].color)
         assertEquals(listOf(seats[2].color, seats[1].color, seats[0].color), swapped.map { it.color })
         assertEquals(PlayerColor.Pink, seats.recolored(BEN, PlayerColor.Pink)[1].color)
+    }
+
+    @Test
+    fun `a chosen faction is kept with the game and can be named`() {
+        val sol = FactionId("sol")
+        val seats = defaultSeats(3).withFaction(BEN, sol, Ruleset(BASE_GAME, CATALOG))
+        val state = fold(CATALOG, listOf(Act(0, createGame(seats, BASE_GAME))))
+        assertEquals(CATALOG.factions.first { it.id == sol }.name, state.factionName(BEN))
+        assertNull(state.factionName(ANNA))
+    }
+
+    @Test
+    fun `a faction chosen again leaves the seat that had it`() {
+        val ruleset = Ruleset(BASE_GAME, CATALOG)
+        val sol = FactionId("sol")
+        val seats = defaultSeats(3).withFaction(ANNA, sol, ruleset).withFaction(BEN, sol, ruleset)
+        assertEquals(listOf(null, sol, null), seats.map { it.faction })
+        assertEquals(listOf(null, null, null), seats.withFaction(BEN, null, ruleset).map { it.faction })
     }
 
     @Test

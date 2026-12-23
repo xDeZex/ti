@@ -3,167 +3,200 @@ package orrery.app.ui.setup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import kotlinx.serialization.json.Json
+import kotlin.random.Random
 import orrery.app.ui.design.Page
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.Problem
 import orrery.app.ui.design.QuietButton
-import orrery.app.ui.design.SeatGlyph
 import orrery.catalog.Catalog
+import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
-import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.event.GameEvent
+import orrery.game.log.Advice
 import orrery.game.setup.SEAT_COUNTS
-import orrery.game.setup.createGame
-import orrery.game.setup.defaultSeats
+import orrery.game.setup.checklist
+import orrery.game.setup.randomSpeaker
 import orrery.game.setup.recolored
+import orrery.game.setup.tableAdvice
 
-private val TARGETS = listOf(10, 14)
-
-private val SEATS = Saver<List<Seat>, String>({ Json.encodeToString(it) }, { Json.decodeFromString(it) })
+private val OFFERS = listOf(2, 3)
 
 /**
  * [onStart] gets the first act of the new game and answers with null, or with why the game did not start. [lastGroup]
  * holds the seats of the game started last, empty before the first.
  */
 @Composable
-fun SetupScreen(catalog: Catalog, lastGroup: List<Seat>, onStart: (List<GameEvent>) -> String?, onBack: () -> Unit) {
-    // Saveable: what was typed must not go when Android kills the process behind another app.
-    var count by rememberSaveable { mutableIntStateOf(6) }
-    var target by rememberSaveable { mutableIntStateOf(TARGETS.first()) }
-    // All eight, so that a name survives a lower count chosen by mistake.
-    var seats by rememberSaveable(stateSaver = SEATS) { mutableStateOf(defaultSeats(SEAT_COUNTS.last)) }
+fun SetupScreen(
+    catalog: Catalog,
+    lastGroup: List<Seat>,
+    onStart: (List<GameEvent>) -> String?,
+    onBack: () -> Unit,
+    random: Random = Random.Default,
+) {
+    // Saveable: what was entered must not go when Android kills the process behind another app.
+    var draft by rememberSaveable(stateSaver = Draft.Saver) { mutableStateOf(Draft()) }
     var coloring by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
+    var picking by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
+    var listing by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
+    var choosingEvents by rememberSaveable { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
+    val ruleset = Ruleset(draft.config, catalog)
+    // The form keeps its scroll position while a faction is picked.
+    val pages = rememberSaveableStateHolder()
+    val drag = remember { SeatDrag() }
 
-    fun start() {
-        val names = defaultSeats(count).map { it.name }
-        val players = seats.take(count).zip(names) { seat, name -> seat.copy(name = seat.name.trim().ifEmpty { name }) }
-        val rules = RulesetConfig(pok = false, thundersEdge = false, vpTarget = target, galacticEvents = emptySet())
-        failure = onStart(createGame(players, rules))
+    fun move(from: Int, to: Int) {
+        draft = draft.moved(from, to)
+        coloring = null
+    }
+
+    fun play(config: RulesetConfig) {
+        draft = draft.playing(config, catalog)
     }
 
     val options: @Composable ColumnScope.() -> Unit = {
         QuietButton("Back", onBack)
         Text("New game", style = MaterialTheme.typography.displaySmall)
-        Choice(SEAT_COUNTS.toList(), count, { "$it players" }) { count = it }
-        Choice(TARGETS, target, { "$it points" }) { target = it }
+        if (lastGroup.isNotEmpty()) {
+            QuietButton("Same group as last time", {
+                draft = draft.seating(lastGroup)
+                coloring = null
+            })
+        }
+        Chips {
+            SEAT_COUNTS.forEach { Chip("$it players", it == draft.count) { draft = draft.copy(count = it) } }
+        }
+        GameOptions(ruleset, onChange = { play(it(draft.config)) }, onEvents = { choosingEvents = true })
     }
     val players: @Composable ColumnScope.() -> Unit = {
-        Text("Clockwise around the table, speaker first", style = MaterialTheme.typography.bodyLarge)
-        seats.take(count).forEach { seat ->
-            Player(
+        Text("Clockwise around the table", style = MaterialTheme.typography.bodyLarge)
+        Chips {
+            QuietButton("Random speaker", { draft = draft.copy(speaker = randomSpeaker(draft.count, random)) })
+            QuietButton("Random factions", { draft = draft.randomRest(ruleset, random) })
+            OFFERS.forEach { QuietButton("Pick from $it", { draft = draft.offer(it, ruleset, random) }) }
+        }
+        draft.table.forEach { seat ->
+            SeatRow(
                 seat = seat,
+                faction = seat.faction?.let { ruleset.faction(it)?.name },
                 coloring = coloring == seat.id.index,
-                onName = { name -> seats = seats.map { if (it.id == seat.id) it.copy(name = name) else it } },
+                name = {
+                    NameInput(seat.name, seat, onName = { name ->
+                        draft =
+                            draft.copy(seats = draft.seats.map { if (it.id == seat.id) it.copy(name = name) else it })
+                    })
+                },
                 onColoring = { coloring = seat.id.index.takeIf { it != coloring } },
                 onColor = {
-                    seats = seats.recolored(seat.id, it)
+                    draft = draft.copy(seats = draft.seats.recolored(seat.id, it))
                     coloring = null
                 },
-            )
+                onFaction = { picking = seat.id.index },
+                onChecklist = { listing = seat.id.index },
+                modifier = drag.row(seat.id.index),
+            ) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    val speaker = seat.id == draft.firstSpeaker
+                    Chip("Speaker", speaker, "Speaker: player ${seat.id.index + 1}") {
+                        draft = draft.copy(speaker = seat.id)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    MoveControls(seat.id.index, draft.count, drag, ::move)
+                }
+                val offered = draft.offered(seat, ruleset)
+                if (offered.isNotEmpty()) {
+                    Chips {
+                        offered.forEach { faction ->
+                            Chip(faction.name, false) { draft = draft.choose(seat.id, faction.id, ruleset) }
+                        }
+                    }
+                }
+            }
         }
     }
+    val seat = picking?.let { draft.seats[it] }
+    if (choosingEvents) {
+        EventPicker(
+            events = ruleset.galacticEvents(),
+            chosen = draft.config.galacticEvents,
+            // Not through play(): what was dealt stays.
+            onChoose = { draft = draft.copy(config = draft.config.copy(galacticEvents = it)) },
+            onBack = { choosingEvents = false },
+        )
+    } else if (seat == null) {
+        pages.SaveableStateProvider("form") {
+            SetupForm(options, players, tableAdvice(draft.players, ruleset), failure) {
+                failure =
+                    onStart(draft.create())
+            }
+        }
+    } else {
+        val taken = draft.table.filter { it.id != seat.id }.mapNotNull { it.faction }.toSet()
+        FactionPicker(
+            player = seat.name.trim().ifEmpty { "Player ${seat.id.index + 1}" },
+            factions = ruleset.factions(taken),
+            chosen = seat.faction,
+            onChoose = {
+                draft = draft.choose(seat.id, it, ruleset)
+                picking = null
+            },
+            onBack = { picking = null },
+            onRandom = {
+                draft = draft.random(seat.id, ruleset, random)
+                picking = null
+            },
+        )
+    }
+    listing?.let { draft.seats[it].faction }?.let(ruleset::checklist)?.let { ChecklistDialog(it) { listing = null } }
+}
+
+/** Below Start: what the table may want to know never stands in its way. */
+@Composable
+private fun Notes(advice: List<Advice>, failure: String?) {
+    failure?.let { Problem(it) }
+    advice.forEach { Text(it.text, style = MaterialTheme.typography.bodyLarge) }
+}
+
+@Composable
+private fun SetupForm(
+    options: @Composable ColumnScope.() -> Unit,
+    players: @Composable ColumnScope.() -> Unit,
+    advice: List<Advice>,
+    failure: String?,
+    onStart: () -> Unit,
+) {
     Page { expanded ->
         if (expanded) {
             Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) {
                     options()
-                    PrimaryButton("Start", ::start)
-                    failure?.let { Problem(it) }
+                    PrimaryButton("Start", onStart)
+                    Notes(advice, failure)
                 }
                 Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { players() }
             }
         } else {
             options()
             // Above the names: with the defaults nobody has to scroll.
-            PrimaryButton("Start", ::start, Modifier.fillMaxWidth())
-            failure?.let { Problem(it) }
+            PrimaryButton("Start", onStart, Modifier.fillMaxWidth())
+            Notes(advice, failure)
             players()
-        }
-    }
-}
-
-@Composable
-private fun Choice(values: List<Int>, chosen: Int, label: (Int) -> String, onChoose: (Int) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        values.forEach { value ->
-            FilterChip(value == chosen, { onChoose(value) }, { Text(label(value)) }, Modifier.heightIn(min = 48.dp))
-        }
-    }
-}
-
-@Composable
-private fun Player(
-    seat: Seat,
-    coloring: Boolean,
-    onName: (String) -> Unit,
-    onColoring: () -> Unit,
-    onColor: (PlayerColor) -> Unit,
-) {
-    val number = seat.id.index + 1
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        ColorButton(seat.color, "Colour of player $number: ${seat.color.name}", coloring, onColoring)
-        OutlinedTextField(
-            seat.name,
-            onName,
-            Modifier.weight(1f).semantics { contentDescription = "Name of player $number" },
-            singleLine = true,
-            keyboardOptions =
-                KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-        )
-    }
-    if (coloring) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlayerColor.entries.forEach { color ->
-                ColorButton(color, color.name, color == seat.color) { onColor(color) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ColorButton(color: PlayerColor, description: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        Modifier
-            .size(64.dp)
-            .selectable(selected, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        shape = MaterialTheme.shapes.small,
-        color = if (selected) colors.surfaceContainerHighest else colors.surfaceContainer,
-    ) {
-        Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            SeatGlyph(color, Modifier.size(32.dp))
         }
     }
 }

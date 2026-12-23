@@ -131,7 +131,9 @@ fetch_previous() {
 # The next release's expect_resumed looks for this game: three players, Player 2 on 1 point, Player 3 next.
 play() {
     tap "New game"
+    scroll_to "3 players"
     tap "3 players"
+    scroll_to "Start"
     tap "Start"
     for card in "1 Leadership" "2 Diplomacy" "3 Politics" "4 Construction" "5 Trade" "6 Warfare"; do
         scroll_to "$card"

@@ -61,7 +61,7 @@ private fun PhasePanel(
 /** Nothing to tap: whoever wants to play on takes the end back. */
 @Composable
 private fun WinnerPanel(state: GameState, winner: SeatId) = ScrollingPane {
-    Headline(state, above = "Round ${state.round.number}", title = "${state.nameOf(winner)} has won")
+    Headline(state, above = "Round ${state.round.number}", title = "${state.nameOf(winner)} has won", seat = winner)
 }
 
 /** The way out of the agenda phase stands below its panel, and is the thing to tap once the agendas are done. */

@@ -1,0 +1,115 @@
+package orrery.app.ui.setup
+
+import androidx.compose.runtime.saveable.Saver
+import kotlin.random.Random
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import orrery.catalog.Catalog
+import orrery.catalog.Faction
+import orrery.catalog.FactionId
+import orrery.catalog.Ruleset
+import orrery.catalog.RulesetConfig
+import orrery.game.PlayerColor
+import orrery.game.Seat
+import orrery.game.SeatId
+import orrery.game.event.GameEvent
+import orrery.game.setup.SEAT_COUNTS
+import orrery.game.setup.afterMove
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
+import orrery.game.setup.factionOffers
+import orrery.game.setup.movedTo
+import orrery.game.setup.playable
+import orrery.game.setup.randomFaction
+import orrery.game.setup.randomFactions
+import orrery.game.setup.sameGroup
+import orrery.game.setup.withFaction
+
+/** The game being set up, as far as it has been entered. */
+@Serializable
+internal data class Draft(
+    val count: Int = 6,
+    val config: RulesetConfig = RulesetConfig(false, false, vpTarget = 10, galacticEvents = emptySet()),
+    /** All eight, so that a name survives a lower count chosen by mistake. */
+    val seats: List<Seat> = defaultSeats(SEAT_COUNTS.last),
+    val speaker: SeatId = SeatId(0),
+    /** "Pick from N": what was dealt to a seat that has not chosen yet. */
+    val offers: Map<SeatId, List<FactionId>> = emptyMap(),
+) {
+    /** The seats of the players at the table. */
+    val table: List<Seat> get() = seats.take(count)
+
+    /** [table] as the game gets it: an emptied name is the default one again. */
+    val players: List<Seat>
+        get() = table.zip(defaultSeats(count)) { seat, unnamed ->
+            seat.copy(name = seat.name.trim().ifEmpty { unnamed.name })
+        }
+
+    /** Who starts with the token; the first seat when the chosen one is not at the table. */
+    val firstSpeaker: SeatId get() = speaker.takeIf { it.index < count } ?: SeatId(0)
+
+    fun withTable(table: List<Seat>): Draft = copy(seats = table + seats.drop(table.size))
+
+    /** The players of [group] in their places again, without factions; places beyond them get the colours left. */
+    fun seating(group: List<Seat>): Draft {
+        val again = group.sameGroup()
+        val colors = PlayerColor.entries - again.map { it.color }.toSet()
+        val rest = defaultSeats(SEAT_COUNTS.last).drop(again.size)
+        return copy(
+            count = again.size.coerceIn(SEAT_COUNTS),
+            seats = again + rest.zip(colors) { seat, color -> seat.copy(color = color) } +
+                rest.drop(colors.size),
+            speaker = SeatId(0),
+            offers = emptyMap(),
+        )
+    }
+
+    /** The player at the place [from] sits at [to] instead; the speaker and what was dealt go along. */
+    fun moved(from: Int, to: Int): Draft {
+        fun SeatId.moved() = afterMove(SeatId(from), to, count)
+        return withTable(table.movedTo(SeatId(from), to))
+            .copy(speaker = firstSpeaker.moved(), offers = offers.mapKeys { it.key.moved() })
+    }
+
+    /** Under other rules; a faction or galactic event they do not have is given up. */
+    fun playing(config: RulesetConfig, catalog: Catalog): Draft {
+        val ruleset = Ruleset(config, catalog)
+        val events = ruleset.galacticEvents().map { it.id }.toSet()
+        return copy(
+            config = config.copy(galacticEvents = config.galacticEvents intersect events),
+            seats = seats.playable(ruleset),
+            offers = emptyMap(),
+        )
+    }
+
+    /** What [seat] may still take of what it was dealt: nothing once it has a faction. */
+    fun offered(seat: Seat, ruleset: Ruleset): List<Faction> {
+        if (seat.faction != null) return emptyList()
+        val open = ruleset.factions(table.mapNotNull { it.faction }.toSet()).associateBy { it.id }
+        return offers[seat.id].orEmpty().mapNotNull { open[it] }
+    }
+
+    fun choose(seat: SeatId, faction: FactionId?, ruleset: Ruleset): Draft =
+        copy(seats = seats.withFaction(seat, faction, ruleset), offers = offers - seat)
+
+    fun random(seat: SeatId, ruleset: Ruleset, random: Random): Draft =
+        dealt(table.randomFaction(seat, ruleset, random), ruleset).copy(offers = offers - seat)
+
+    /** A random faction for every player without one. */
+    fun randomRest(ruleset: Ruleset, random: Random): Draft =
+        dealt(table.randomFactions(ruleset, random), ruleset).copy(offers = emptyMap())
+
+    fun offer(perSeat: Int, ruleset: Ruleset, random: Random): Draft =
+        copy(offers = table.factionOffers(perSeat, ruleset, random))
+
+    /** The seats away from the table give up what [table] now holds. */
+    private fun dealt(table: List<Seat>, ruleset: Ruleset): Draft = withTable(table).let {
+        it.copy(seats = it.seats.playable(ruleset))
+    }
+
+    fun create(): List<GameEvent> = createGame(players, config, firstSpeaker)
+
+    companion object {
+        val Saver = Saver<Draft, String>({ Json.encodeToString(it) }, { Json.decodeFromString(it) })
+    }
+}

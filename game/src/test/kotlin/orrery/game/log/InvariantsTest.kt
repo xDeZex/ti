@@ -43,7 +43,7 @@ class InvariantsTest {
         val state = play.state
         state.setup.seats.forEach { seat ->
             val sum = state.score.grants.filter { it.seat == seat.id }.sumOf { it.points }
-            assertEquals(sum.coerceIn(0, 10), state.points(seat.id))
+            assertEquals(sum.coerceIn(0, state.setup.ruleset.config.vpTarget), state.points(seat.id))
         }
     }
 
