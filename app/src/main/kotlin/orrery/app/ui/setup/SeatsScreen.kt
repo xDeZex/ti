@@ -16,11 +16,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.SwitchRow
 import orrery.app.ui.design.TwoPanes
+import orrery.app.ui.design.unlessReadOnly
+import orrery.catalog.RulesetConfig
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -52,6 +55,7 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
         action()
     }
 
+    val readOnly = LocalReadOnly.current
     val players: @Composable () -> Unit = {
         Section("Players") {
             seats.forEach { seat ->
@@ -66,11 +70,16 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
                         open = open == index,
                         onToggle = { then { open = index.takeIf { it != open } } },
                     ) {
-                        NameAndColor(seat, onColor = { then { onAct { recolorSeat(seat.id, it) } } }) {
-                            NameField(seat) { name -> onAct { renameSeat(seat.id, name) } }
+                        // Name and colour stand in the row above.
+                        if (!readOnly) {
+                            NameAndColor(seat, onColor = { then { onAct { recolorSeat(seat.id, it) } } }) {
+                                NameField(seat) { name -> onAct { renameSeat(seat.id, name) } }
+                            }
                         }
-                        FactionRow(index + 1, faction) { then { picking = index } }
-                        Eliminated(out, over = state.isOver()) { then { onAct { setEliminated(seat.id, it) } } }
+                        FactionRow(index + 1, faction, unlessReadOnly { then { picking = index } })
+                        Eliminated(out, fixed = readOnly || state.isOver()) {
+                            then { onAct { setEliminated(seat.id, it) } }
+                        }
                         if (faction != null) ChecklistRow(index + 1) { then { listing = index } }
                     }
                 }
@@ -81,8 +90,10 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
         Section("Game") {
             GameOptions(
                 ruleset,
-                onChange = { change -> then { onAct { editRuleset(change(setup.ruleset.config)) } } },
-                onEvents = { then { choosingEvents = true } },
+                onChange = unlessReadOnly { change: (RulesetConfig) -> RulesetConfig ->
+                    then { onAct { editRuleset(change(setup.ruleset.config)) } }
+                },
+                onEvents = unlessReadOnly { then { choosingEvents = true } },
             )
         }
     }
@@ -126,10 +137,10 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
     }
 }
 
-/** Out of the game, and back with a second tap; once the game is over it only says so. */
+/** Out of the game, and back with a second tap; once that is [fixed], as when the game is over, it only says so. */
 @Composable
-private fun Eliminated(out: Boolean, over: Boolean, onChange: (Boolean) -> Unit) {
-    if (over) {
+private fun Eliminated(out: Boolean, fixed: Boolean, onChange: (Boolean) -> Unit) {
+    if (fixed) {
         ListRow("Eliminated", onClick = null, support = if (out) "Yes" else "No")
     } else {
         SwitchRow("Eliminated", out, onChange)

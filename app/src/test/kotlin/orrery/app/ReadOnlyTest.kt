@@ -4,13 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -155,16 +154,33 @@ class ReadOnlyTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun `no advice is given on an act that would be dropped`() {
+    fun `who is not asked to vote is told why, and cannot be voted for`() {
         val app = damaged(ballot.apply { act { playRider(BEN, Choice.For, bars = true) } })
         compose.setContent { Shell(app) }
-        fun inSheet(text: String) = compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(isDialog()))
 
-        compose.onNodeWithText("Ben votes anyway").performScrollTo().performClick()
-        inSheet("For").performScrollTo().performClick()
-        inSheet("4").performScrollTo().performClick()
-        inSheet("Cast").performClick()
+        compose.onNodeWithText("Ben played a rider", substring = true).performScrollTo().assertIsDisplayed()
+            .assertHasNoClickAction()
+        compose.onNodeWithText("Ben votes anyway").assertDoesNotExist()
+    }
 
-        compose.onAllNodes(hasText("Anyway") and hasClickAction()).assertCountEquals(0)
+    /** On a tablet the whole ballot stands in the dock, which such a game does not have. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `a ballot on a tablet still says what was predicted`() {
+        val app = damaged(ballot.apply { act { playRider(BEN, Choice.For, bars = true) } })
+        compose.setContent { Shell(app) }
+
+        compose.onNodeWithText("Ben predicts For", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `a card that was taken still says by whom`() {
+        val app = damaged(game(seats = 3, startIn = Phase.Strategy) { pick(1, 2) })
+        compose.setContent { Shell(app) }
+
+        compose.onNodeWithContentDescription("1 Leadership, taken by Anna").assertIsDisplayed()
+            .assertHasNoClickAction()
+        compose.onNodeWithContentDescription("3 Politics").assertIsDisplayed().assertHasNoClickAction()
     }
 }

@@ -33,24 +33,31 @@ internal fun Setting(label: String, segments: @Composable () -> Unit) = FlowRow(
 
 /**
  * The target, the boxes and the way to the galactic events, before a game and during it; rows of a section. [onChange]
- * gets how the config of the moment is to be changed.
+ * gets how the config of the moment is to be changed. Without the two the rows only say how things stand.
  */
 @Composable
-internal fun GameOptions(ruleset: Ruleset, onChange: ((RulesetConfig) -> RulesetConfig) -> Unit, onEvents: () -> Unit) {
+internal fun GameOptions(
+    ruleset: Ruleset,
+    onChange: (((RulesetConfig) -> RulesetConfig) -> Unit)?,
+    onEvents: (() -> Unit)?,
+) {
     val config = ruleset.config
     Setting("Points") {
         Segments(
             options = (TARGETS + config.vpTarget).distinct().sorted(),
             selected = config.vpTarget,
             label = { "$it" },
-            onSelect = { target -> onChange { it.copy(vpTarget = target) } },
+            onSelect = onChange?.let { change -> { target -> change { it.copy(vpTarget = target) } } },
             description = { "$it points" },
         )
     }
-    SwitchRow(Box.ProphecyOfKings.label, config.pok, { on -> onChange { it.copy(pok = on) } })
-    SwitchRow(Box.ThundersEdge.label, config.thundersEdge, { on -> onChange { it.copy(thundersEdge = on) } })
+    val pok: ((Boolean) -> Unit)? = onChange?.let { change -> { on -> change { it.copy(pok = on) } } }
+    val edge: ((Boolean) -> Unit)? = onChange?.let { change -> { on -> change { it.copy(thundersEdge = on) } } }
+    SwitchRow(Box.ProphecyOfKings.label, config.pok, pok)
+    SwitchRow(Box.ThundersEdge.label, config.thundersEdge, edge)
     if (config.thundersEdge) {
         val chosen = ruleset.galacticEventsInPlay().size
-        ListRow("Galactic events: ${if (chosen == 0) "none" else chosen}", onEvents, trailing = { Chevron() })
+        val label = "Galactic events: ${if (chosen == 0) "none" else chosen}"
+        ListRow(label, onEvents, trailing = onEvents?.let { { Chevron() } })
     }
 }

@@ -40,6 +40,13 @@ import androidx.compose.ui.unit.dp
  */
 val LocalReadOnly = compositionLocalOf { false }
 
+/**
+ * [act], or nothing where the game is only looked at. A row, tile, chip, segment, switch or stepper given nothing shows
+ * what it shows and takes no tap; what would be left saying nothing is not put up at all.
+ */
+@Composable
+fun <T> unlessReadOnly(act: T): T? = act.takeUnless { LocalReadOnly.current }
+
 /** What the dock is built of: things to play above, and the act that moves the evening on below. */
 interface DockScope {
     /** Equally wide tiles on one line, or on two where one would be too narrow to read. */

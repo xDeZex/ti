@@ -10,6 +10,7 @@ import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.RowMenu
 import orrery.app.ui.design.Section
+import orrery.app.ui.design.unlessReadOnly
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -36,17 +37,18 @@ private fun Leader(seat: Seat, entry: SeatLeader, onAct: (Command) -> Unit) {
     val verb = entry.verb(entry.next)
     val purges = entry.next == LeaderStatus.Purged
     val inMenu = listOfNotNull(entry.next.takeIf { purges }, entry.back)
+    val tap = unlessReadOnly { take(entry.next) }?.takeUnless { purges }
     ListRow(
         name,
-        if (purges) null else ({ take(entry.next) }),
-        if (purges) Modifier else Modifier.semantics { contentDescription = "$verb $name" },
+        tap,
+        if (tap == null) Modifier else Modifier.semantics { contentDescription = "$verb $name" },
         support = listOfNotNull(
             "${entry.kind.name} · ${entry.word()}",
             entry.leader.summary,
             "To unlock: ${entry.leader.unlock}".takeIf { entry.status == LeaderStatus.Locked },
         ).joinToString("\n"),
         trailing = {
-            if (!purges) Text(verb, style = MaterialTheme.typography.titleMedium)
+            if (tap != null) Text(verb, style = MaterialTheme.typography.titleMedium)
             if (inMenu.isNotEmpty()) RowMenu(name, inMenu.map { to -> MenuAct(entry.verb(to)) { take(to) } })
         },
     )

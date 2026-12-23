@@ -33,6 +33,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -176,15 +178,23 @@ fun SeatRow(
     }
 }
 
-/** A setting that is on or off, switched anywhere on the row. */
+/** A setting that is on or off, switched anywhere on the row. Without an [onChange] it only says which. */
 @Composable
-fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, support: String? = null) {
+fun SwitchRow(title: String, checked: Boolean, onChange: ((Boolean) -> Unit)?, support: String? = null) {
     val colors = MaterialTheme.colorScheme
+    val tap = if (onChange == null) {
+        Modifier.semantics(mergeDescendants = true) { toggleableState = ToggleableState(checked) }
+    } else {
+        Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange)
+    }
     Line(
         Modifier
             .fillMaxWidth()
-            .rowGround(colors.surfaceContainer, itemLine())
-            .toggleable(checked, role = Role.Switch, onValueChange = onChange),
+            .rowGround(
+                if (onChange == null) colors.surfaceContainerLow else colors.surfaceContainer,
+                itemLine().takeIf { onChange != null },
+            )
+            .then(tap),
         leading = null,
         trailing = {
             Switch(
@@ -210,9 +220,12 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, supp
 /** One act of a menu, or of a bar. In a menu it has the glyph of the [seat] it names. */
 data class MenuAct(val text: String, val icon: ImageVector? = null, val seat: Seat? = null, val run: () -> Unit)
 
-/** What is rarely done to one [item], or undoes it: out of the way of the taps that count. */
+/**
+ * What is rarely done to one [item], or undoes it: out of the way of the taps that count. All of it acts, so a game that
+ * is only looked at has no such menu.
+ */
 @Composable
-fun RowMenu(item: String, acts: List<MenuAct>) = Menu("More: $item", acts)
+fun RowMenu(item: String, acts: List<MenuAct>) = Menu("More: $item", if (LocalReadOnly.current) emptyList() else acts)
 
 @Composable
 internal fun Menu(description: String, acts: List<MenuAct>) {

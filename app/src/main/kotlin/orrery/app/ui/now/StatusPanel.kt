@@ -15,10 +15,12 @@ import androidx.compose.ui.semantics.stateDescription
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageTitle
+import orrery.app.ui.design.unlessReadOnly
 import orrery.catalog.Objective
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -165,16 +167,19 @@ private fun TableSteps(state: GameState, onAct: (Command) -> Unit, busy: Boolean
         },
         busy = busy,
     ) {
-        StageTitle("At the table", "Tick off, or finish them together")
+        val readOnly = LocalReadOnly.current
+        StageTitle("At the table", "Tick off, or finish them together".takeUnless { readOnly })
         Section(null) {
             AT_THE_TABLE.forEach { step ->
                 val done = step !in toDo
-                StepRow(step, done, if (done) "Done" else "To do", { onAct { finishStep(step) } })
+                StepRow(step, done, if (done) "Done" else "To do", unlessReadOnly { onAct { finishStep(step) } })
             }
         }
-        Section("Leave differently") {
-            val without = if (other == Phase.Strategy) " without agendas" else ""
-            ListRow(state.destination(other) + without, { onAct { finishStatus(other) } }, trailing = { Chevron() })
+        if (!readOnly) {
+            Section("Leave differently") {
+                val without = if (other == Phase.Strategy) " without agendas" else ""
+                ListRow(state.destination(other) + without, { onAct { finishStatus(other) } }, trailing = { Chevron() })
+            }
         }
     }
 }
@@ -232,13 +237,15 @@ private fun Then(state: GameState, step: StatusStep) {
 
 /** Both ways on with steps still to do, the expected one first; [more] is what else goes past this step. */
 @Composable
-private fun LeaveEarly(state: GameState, onAct: (Command) -> Unit, more: @Composable () -> Unit = {}) =
+private fun LeaveEarly(state: GameState, onAct: (Command) -> Unit, more: @Composable () -> Unit = {}) {
+    if (LocalReadOnly.current) return
     Section("Leave early") {
         more()
         val other = state.otherWay()
         ListRow(state.destination(state.phaseAfterStatus()), { onAct { finishStatus() } }, trailing = { Chevron() })
         ListRow(state.destination(other), { onAct { finishStatus(other) } }, trailing = { Chevron() })
     }
+}
 
 /** For a table that sees it differently. */
 private fun GameState.otherWay() = if (phaseAfterStatus() == Phase.Agenda) Phase.Strategy else Phase.Agenda

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.RowMenu
@@ -16,8 +17,10 @@ import orrery.game.Seat
 
 /** The Add at a group's heading; [what] tells a screen reader, and a test, which one it is. */
 @Composable
-internal fun AddAction(what: String, onClick: () -> Unit) =
+internal fun AddAction(what: String, onClick: () -> Unit) {
+    if (LocalReadOnly.current) return
     TextAction("Add", onClick, Modifier.semantics { contentDescription = what })
+}
 
 /** The sheet that [seat] takes things from: it stays open for more, until its cross or back. */
 @Composable

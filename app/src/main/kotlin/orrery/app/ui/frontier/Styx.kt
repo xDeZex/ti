@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.RowMenu
@@ -35,7 +36,7 @@ internal fun Styx(state: GameState, onAct: (Command) -> Unit) {
                 trailing = { RowMenu("Styx", listOf(MenuAct("Lose point") { onAct { loseStyx() } })) },
             )
         }
-        Padded {
+        if (!LocalReadOnly.current) Padded {
             Text("A point for as long as it is held. Tap who takes it.", style = MaterialTheme.typography.bodyMedium)
             SeatChips(
                 state.seatsPlaying().filter { it != holder },

@@ -31,6 +31,7 @@ import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.DockScope
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalLow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.RowMenu
@@ -40,6 +41,7 @@ import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageHead
+import orrery.app.ui.design.unlessReadOnly
 import orrery.app.ui.design.rememberHandover
 import orrery.app.ui.design.rememberTick
 import orrery.game.Seat
@@ -71,12 +73,13 @@ private val LowWidthInThrees = 800.dp
 @Composable
 internal fun NonVoters(state: GameState, onAnyway: (SeatId) -> Unit) {
     state.nonVoters().mapNotNull(state::seat).forEach { seat ->
+        val vote = unlessReadOnly { onAnyway(seat.id) }
         ListRow(
-            "${seat.name} votes anyway",
-            { onAnyway(seat.id) },
+            if (vote == null) seat.name else "${seat.name} votes anyway",
+            vote,
             support = state.voteBar(seat.id)?.text,
             leading = { SeatGlyph(seat.color) },
-            trailing = { Chevron() },
+            trailing = vote?.let { { Chevron() } },
         )
     }
 }
@@ -114,6 +117,10 @@ internal fun Ballot(
     beside: Boolean,
 ) = BoxWithConstraints {
     val seat = state.seat(voter) ?: return@BoxWithConstraints
+    if (LocalReadOnly.current) {
+        ReadBallot(state, open, seat, onOpenBallot, beside)
+        return@BoxWithConstraints
+    }
     val draft = rememberBallotDraft(state, open, voter, cast = null)
     val typing = WindowInsets.isImeVisible
     // Names to vote for grow in number and have a field, so they scroll.
@@ -130,14 +137,7 @@ internal fun Ballot(
         else -> 2
     }
 
-    val soFar = @Composable {
-        if (!beside) {
-            if (open.votes.isNotEmpty()) {
-                Section("Votes so far") { CastVotes(state, open) { onOpenBallot(it.seat) } }
-            }
-            Waiting(state, open, voter)
-        }
-    }
+    val soFar = @Composable { if (!beside) SoFar(state, open, voter, onOpenBallot) }
     val head = remember { BringIntoViewRequester() }
     val pad = remember { BringIntoViewRequester() }
     LaunchedEffect(draft, draft.choice != null, typing) {
@@ -207,9 +207,7 @@ internal fun Ballot(
                             if (low) {
                                 RoomyHead(state, open, seat)
                             } else {
-                                Standing(state, open)
-                                val speaker = "Speaker".takeIf { voter == state.speaker() }
-                                StageHead(seat.copy(name = "${seat.name} votes"), support = speaker, next = null)
+                                StandingAndVoter(state, open, seat)
                             }
                         }
                     }
@@ -245,6 +243,35 @@ internal fun Ballot(
         }
         if (low && !typing) LowPad(draft)
     }
+}
+
+/** The ballot of a game that is only looked at: what is voted on, by whom and how it stands, with nothing to choose. */
+@Composable
+private fun ReadBallot(state: GameState, open: OpenAgenda, voter: Seat, onOpenBallot: (SeatId) -> Unit, beside: Boolean) =
+    ActionPane(dock = null) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            StandingAndVoter(state, open, voter)
+            Summary(state, open)
+            Riders(state, open)
+        }
+        if (!beside) SoFar(state, open, voter.id, onOpenBallot)
+        if (state.nonVoters().isNotEmpty()) Section("Not asked to vote") { NonVoters(state, onOpenBallot) }
+    }
+
+@Composable
+private fun StandingAndVoter(state: GameState, open: OpenAgenda, voter: Seat) {
+    Standing(state, open)
+    val speaker = "Speaker".takeIf { voter.id == state.speaker() }
+    StageHead(voter.copy(name = "${voter.name} votes"), support = speaker, next = null)
+}
+
+/** The votes cast so far and who is next. */
+@Composable
+private fun SoFar(state: GameState, open: OpenAgenda, voter: SeatId, onOpenBallot: (SeatId) -> Unit) {
+    if (open.votes.isNotEmpty()) {
+        Section("Votes so far") { CastVotes(state, open) { onOpenBallot(it.seat) } }
+    }
+    Waiting(state, open, voter)
 }
 
 /** On what, and who votes. An election needs the height for its choices, so there the two stand side by side. */

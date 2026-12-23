@@ -20,6 +20,7 @@ import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.IconAction
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
@@ -100,6 +101,8 @@ internal fun BetweenAgendas(state: GameState, onAct: (Command) -> Unit, busy: Bo
         return
     }
 
+    // What is decided is read; nothing is looked for, as nothing can be opened.
+    val readOnly = LocalReadOnly.current
     val typing = WindowInsets.isImeVisible
     val keyboard = LocalSoftwareKeyboardController.current
     val found = if (typedName.isEmpty()) emptyList() else state.agendaCards(typedName)
@@ -148,31 +151,33 @@ internal fun BetweenAgendas(state: GameState, onAct: (Command) -> Unit, busy: Bo
             DecidedCard(state, resolution, number)
         }
         if (searching) {
-            Section(null) {
-                Padded { SearchField("Card or name", name) { name = it } }
-                offered.forEach { card ->
-                    ListRow(card.name, { onAct { openAgenda(card) } }, trailing = { Chevron() })
+            if (!readOnly) {
+                Section(null) {
+                    Padded { SearchField("Card or name", name) { name = it } }
+                    offered.forEach { card ->
+                        ListRow(card.name, { onAct { openAgenda(card) } }, trailing = { Chevron() })
+                    }
+                    ListRow(
+                        "Agenda not listed",
+                        {
+                            keyboard?.hide()
+                            unlisted = true
+                        },
+                        support = typedName.takeIf { it.isNotEmpty() }?.let { "Open “$it” without a card" },
+                        trailing = { Chevron() },
+                    )
                 }
-                ListRow(
-                    "Agenda not listed",
-                    {
-                        keyboard?.hide()
-                        unlisted = true
-                    },
-                    support = typedName.takeIf { it.isNotEmpty() }?.let { "Open “$it” without a card" },
-                    trailing = { Chevron() },
-                )
             }
             if (cards.size > 1) {
                 Section("Decided this round") {
                     cards.drop(1).forEach { (resolution, number) -> DecidedRow(state, resolution, number) }
                 }
             }
-        } else {
+        } else if (!readOnly) {
             Section(null) { ListRow("Another agenda", { another = true }, trailing = { Chevron() }) }
         }
         // Under what is typed a slip would end the phase.
-        if (!over && !typing) {
+        if (!over && !typing && !readOnly) {
             Section("Leave early") {
                 ListRow(startText, start, trailing = { Chevron() })
             }

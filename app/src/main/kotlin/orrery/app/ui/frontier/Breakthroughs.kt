@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.RowMenu
 import orrery.app.ui.design.SeatGlyph
@@ -32,7 +33,7 @@ internal fun Breakthroughs(state: GameState, onAct: (Command) -> Unit) {
             val name = card?.name ?: "Breakthrough"
             val has = if (owned) "$name ✓" else "$name, not gained yet"
             val status = listOfNotNull("Eliminated".takeIf { out }, has).joinToString(" · ")
-            val gains = !owned && !out
+            val gains = !owned && !out && !LocalReadOnly.current
             val gain: (() -> Unit)? = if (gains) ({ onAct { setBreakthrough(seat.id, true) } }) else null
             ListRow(
                 seat.name,

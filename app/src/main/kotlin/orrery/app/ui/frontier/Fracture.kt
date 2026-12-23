@@ -8,11 +8,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import kotlin.random.Random
 import orrery.app.ui.design.DockScope
 import orrery.app.ui.design.IconAction
 import orrery.app.ui.design.Key
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SecondaryButton
@@ -28,6 +28,7 @@ import orrery.game.frontier.styxHolder
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.setup.nameOf
+import kotlin.random.Random
 
 /** Whether the Fracture is in play, with the way to correct it, and Styx once it is. */
 @Composable
@@ -39,10 +40,13 @@ internal fun Fracture(state: GameState, onAct: (Command) -> Unit) {
             onClick = null,
             support = state.frontier.lastRoll?.let { state.outcome(it) },
         )
-        if (state.fractureRoller() != null) {
-            ListRow("No roll", { onAct { setFractureOpen(false) } }, support = "Go on without the roll that is due")
+        if (!LocalReadOnly.current) {
+            if (state.fractureRoller() != null) {
+                val without = "Go on without the roll that is due"
+                ListRow("No roll", { onAct { setFractureOpen(false) } }, support = without)
+            }
+            ListRow(if (open) "Close Fracture" else "Open Fracture", { onAct { setFractureOpen(!open) } })
         }
-        ListRow(if (open) "Close Fracture" else "Open Fracture", { onAct { setFractureOpen(!open) } })
     }
     if (open || state.styxHolder() != null) Styx(state, onAct)
 }

@@ -24,6 +24,7 @@ import orrery.app.ui.design.Padded
 import orrery.app.ui.design.SeatChips
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Section
+import orrery.app.ui.design.unlessReadOnly
 import orrery.game.Seat
 import orrery.game.frontier.claimSlice
 import orrery.game.frontier.expedition
@@ -48,13 +49,14 @@ internal fun Expedition(state: GameState, onAct: (Command) -> Unit) {
     Section("Slices") {
         slices.forEach { (slice, claimant) ->
             val id = slice.id
+            val ask = unlessReadOnly { asking = if (asking == id.value) null else id.value }
             ListRow(
                 slice.name,
-                onClick = { asking = if (asking == id.value) null else id.value },
+                onClick = ask,
                 support = slice.cost,
                 trailing = {
                     Holder(claimant, claimant != null && state.isEliminated(claimant.id))
-                    Icon(OrreryIcons.ChevronDown, contentDescription = null, Modifier.size(20.dp))
+                    if (ask != null) Icon(OrreryIcons.ChevronDown, contentDescription = null, Modifier.size(20.dp))
                 },
                 selected = asking == id.value,
             )

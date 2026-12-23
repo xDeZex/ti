@@ -15,12 +15,14 @@ import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ChoiceTile
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SeatChips
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageHead
 import orrery.app.ui.design.StageTitle
+import orrery.app.ui.design.unlessReadOnly
 import orrery.app.ui.design.rememberTick
 import orrery.catalog.StrategyCard
 import orrery.game.Seat
@@ -68,24 +70,27 @@ private fun Picking(state: GameState, picker: Seat, onAct: (Command) -> Unit, bu
                     state.setup.ruleset.strategyCards().chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                             pair.forEach { card ->
-                                CardChoice(state, card, Modifier.weight(1f)) {
+                                val take = unlessReadOnly {
                                     tick()
                                     onAct { pick(card.id) }
                                 }
+                                CardChoice(state, card, Modifier.weight(1f), take)
                             }
                         }
                     }
                 }
             }
         }
-        Section("Leave early") {
-            ListRow("Start action phase", { onAct { startActionPhase() } }, trailing = { Chevron() })
+        if (!LocalReadOnly.current) {
+            Section("Leave early") {
+                ListRow("Start action phase", { onAct { startActionPhase() } }, trailing = { Chevron() })
+            }
         }
     }
 
 /** A strategy card with who took it, or with the trade goods that come with taking it. */
 @Composable
-private fun CardChoice(state: GameState, card: StrategyCard, modifier: Modifier, onPick: () -> Unit) {
+private fun CardChoice(state: GameState, card: StrategyCard, modifier: Modifier, onPick: (() -> Unit)?) {
     val holder = state.round.picks[card.id]?.let(state::seat)
     val goods = state.round.tradeGoods[card.id] ?: 0
     val spoken = listOfNotNull(
@@ -130,7 +135,8 @@ private fun Picked(
             }
             if (!moving) {
                 val holder = state.zeroToken()?.let(state::nameOf) ?: "nobody"
-                ListRow("0 token: $holder", { moving = true }, trailing = { Chevron() })
+                val move = unlessReadOnly { moving = true }
+                ListRow("0 token: $holder", move, trailing = move?.let { { Chevron() } })
             }
         }
     }

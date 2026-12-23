@@ -2,6 +2,7 @@ package orrery.app.ui.score
 
 import androidx.compose.runtime.Composable
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.RowMenu
 import orrery.app.ui.design.SeatGlyph
@@ -38,7 +39,7 @@ internal fun SecretSheet(state: GameState, seat: Seat, onAct: (Command) -> Unit,
                 }
             }
         }
-        if (!state.isEliminated(seat.id)) {
+        if (!state.isEliminated(seat.id) && !LocalReadOnly.current) {
             CardRows("Search secrets", state.secretsToScore(seat.id), { it.name }) { card ->
                 onAct { toggleScore(seat.id, card.id) }
                 onClose()

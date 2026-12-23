@@ -16,11 +16,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.SeatChips
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.TextAction
+import orrery.app.ui.design.unlessReadOnly
 import orrery.catalog.Objective
 import orrery.game.Seat
 import orrery.game.SeatId
@@ -63,7 +65,8 @@ private fun PublicSection(state: GameState, onAct: (Command) -> Unit, order: Lis
     var revealing by rememberSaveable { mutableStateOf(false) }
     val cards = state.revealedObjectives()
     // Removing is rare and takes points with it, so its buttons stay off the cards until asked for.
-    val editable = !scoringOnly && state.score.revealed.isNotEmpty()
+    val readOnly = LocalReadOnly.current
+    val editable = !readOnly && !scoringOnly && state.score.revealed.isNotEmpty()
     Section(
         "Public objectives",
         action = if (editable) ({ TextAction(if (editing) "Done" else "Edit", { editing = !editing }) }) else null,
@@ -76,7 +79,7 @@ private fun PublicSection(state: GameState, onAct: (Command) -> Unit, order: Lis
             }
             ObjectiveCard(state, card, order, onAct, remove.takeIf { editable && editing })
         }
-        if (scoringOnly) {
+        if (scoringOnly || readOnly) {
             if (cards.isEmpty()) Padded { Text("None face up yet", style = MaterialTheme.typography.bodyMedium) }
         } else {
             ListRow(
@@ -118,7 +121,7 @@ private fun ObjectiveCard(
         val scored = order.map { it.id }.filter { state.hasScored(it, objective.id) }.toSet()
         SeatChips(
             order,
-            onChoose = { seat -> onAct { toggleScore(seat.id, objective.id) } },
+            onChoose = unlessReadOnly { seat: Seat -> onAct { toggleScore(seat.id, objective.id) } },
             chosen = scored,
             // An eliminated seat can only take back what it has scored.
             enabled = { it.id in scored || !state.isEliminated(it.id) },
@@ -142,15 +145,18 @@ private fun ObjectiveCard(
 /** A secret is read out only when it is scored, so the seat is asked first and the card second. */
 @Composable
 private fun SecretSection(state: GameState, order: List<Seat>, onChoose: (Seat) -> Unit) {
+    // Where the game is only looked at, a tap leads to what a seat has scored, and nowhere for one with nothing.
+    val readOnly = LocalReadOnly.current
     Section("Secret objectives") {
         Padded {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Who scores a secret?", style = MaterialTheme.typography.titleMedium)
+                val title = if (readOnly) "Scored this round" else "Who scores a secret?"
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 SeatChips(
                     order,
                     onChoose = onChoose,
                     chosen = order.map { it.id }.filter { state.scoredSecretThisRound(it) }.toSet(),
-                    enabled = { !state.isEliminated(it.id) || state.scoredSecrets(it.id).isNotEmpty() },
+                    enabled = { !(readOnly || state.isEliminated(it.id)) || state.scoredSecrets(it.id).isNotEmpty() },
                     hint = { seat -> "eliminated".takeIf { state.isEliminated(seat.id) } },
                     description = { "${it.name}: secret objective" },
                 )

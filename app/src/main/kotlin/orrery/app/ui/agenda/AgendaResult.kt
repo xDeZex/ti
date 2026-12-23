@@ -19,6 +19,7 @@ import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.IconAction
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
@@ -75,6 +76,7 @@ internal fun Voted(
         onRide?.let { RiderButton(it) }
         NonVoters(state, onOpenBallot)
     }
+    val readOnly = LocalReadOnly.current
     ActionPane(
         dock = if (winner != null && elected == null) {
             {
@@ -98,13 +100,13 @@ internal fun Voted(
             elected != null ->
                 WhoControls(state, elected, { seat -> onAct { resolveAgenda(elected, seat) } }) { pending = null }
 
-            winner != null -> Section(null) {
+            winner != null && !readOnly -> Section(null) {
                 rows()
                 OtherOutcomes(state, open, listOf(winner), record)
             }
 
             else -> {
-                SpeakerDecides(state, open, leading, record)
+                if (!readOnly) SpeakerDecides(state, open, leading, record)
                 val titled = !beside && open.votes.isNotEmpty()
                 if (titled || onRide != null || state.nonVoters().isNotEmpty()) {
                     Section("Votes".takeIf { titled }) { rows() }

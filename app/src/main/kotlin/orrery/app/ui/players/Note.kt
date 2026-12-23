@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.TextAction
@@ -29,6 +30,11 @@ import orrery.game.sheet.sheet
 @Composable
 internal fun NoteField(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
     val saved = state.sheet(seat.id).note
+    // A field is for typing; where nothing can be kept, the note is only read.
+    if (LocalReadOnly.current) {
+        if (saved.isNotBlank()) Section("Note") { Line(saved) }
+        return
+    }
     // Keyed on the saved note: undo and redo replace what is in the field.
     var draft by rememberSaveable(seat.id.index, saved) { mutableStateOf(saved) }
     val save by rememberUpdatedState {

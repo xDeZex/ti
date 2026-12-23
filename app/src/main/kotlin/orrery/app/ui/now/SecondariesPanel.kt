@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SeatChips
@@ -23,6 +24,7 @@ import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Segments
+import orrery.app.ui.design.unlessReadOnly
 import orrery.app.ui.design.touchTarget
 import orrery.catalog.SecondaryCost
 import orrery.game.log.Command
@@ -76,7 +78,7 @@ internal fun SecondariesPanel(
                 Section(card.name) { ListRow("Score objectives", onScore, trailing = { Chevron() }) }
             }
         }
-        if (owed) {
+        if (owed && !LocalReadOnly.current) {
             Section("New speaker") {
                 Padded {
                     val others = state.seatsPlaying().filter { it.id != state.speaker() }
@@ -96,27 +98,30 @@ internal fun SecondariesPanel(
 private fun Followers(state: GameState, action: StrategicAction, onAct: (Command) -> Unit) = BoxWithConstraints {
     val seats = state.followers().mapNotNull(state::seat)
     val beside = namesFitBesideAnswers(seats.map { it.name }, constraints.maxWidth)
+    val readOnly = LocalReadOnly.current
     Section("Who follows?") {
         seats.forEach { seat ->
             val standing = if (seat.id in state.round.passed) SeatState.Passed else SeatState.Waiting
+            val answer = action.answers[seat.id]
+            // Where nothing can be answered, an open question shows no answers to tap.
+            val asked = answer != null || !readOnly
             val answers: @Composable (Modifier) -> Unit = { modifier ->
-                val answer = action.answers[seat.id]
                 Segments(
                     listOf(true, false),
                     selected = answer,
                     label = ::answerWord,
-                    onSelect = { used -> onAct { answerSecondary(seat.id, used) } },
+                    onSelect = unlessReadOnly { used: Boolean -> onAct { answerSecondary(seat.id, used) } },
                     modifier = modifier,
                     enabled = answer == null,
                     description = { "${seat.name}: ${answerWord(it)}" },
                 )
             }
             if (beside) {
-                SeatRow(seat, standing, trailing = { answers(Modifier) })
+                SeatRow(seat, standing, trailing = { if (asked) answers(Modifier) })
             } else {
                 Column {
                     SeatRow(seat, standing)
-                    answers(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                    if (asked) answers(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 }
             }
         }

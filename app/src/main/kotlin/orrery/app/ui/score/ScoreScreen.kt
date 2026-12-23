@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.NoAction
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.ScrollingPane
@@ -117,7 +118,7 @@ private fun OpenStandings(state: GameState, open: Seat?, onAct: (Command) -> Uni
         row.bringIntoView(size.run { Rect(0f, 0f, width.toFloat(), height * LEDGER_IN_SIGHT) })
     }
     // As high as "Edit" beside it, so that the two headings stand on one line.
-    val beside: (@Composable () -> Unit)? = if (state.score.revealed.isEmpty()) null else ({ NoAction() })
+    val beside: (@Composable () -> Unit)? = if (state.score.revealed.isEmpty() || LocalReadOnly.current) null else ({ NoAction() })
     Section("Standings", note = state.target(), action = beside) {
         standings.take(upTo + 1).forEachIndexed { index, standing ->
             if (standing.seat.id == open?.id) {
@@ -182,6 +183,8 @@ private fun OpenRow(state: GameState, index: Int, standing: Standing, modifier: 
  */
 @Composable
 private fun GameSection(state: GameState, onAct: (Command) -> Unit) {
+    // All of it acts; who has won stands in the standings.
+    if (LocalReadOnly.current) return
     val winner = state.score.winner
     if (winner != null) {
         Section("Game") {

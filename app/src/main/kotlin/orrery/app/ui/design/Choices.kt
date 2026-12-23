@@ -55,7 +55,7 @@ private fun chipText(chosen: Boolean): TextStyle =
 @Composable
 fun ChoiceTile(
     title: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     number: Int? = null,
     support: String? = null,
@@ -79,10 +79,20 @@ fun ChoiceTile(
             .heightIn(min = rowHeight())
             .tile(
                 selected,
-                ground = if (taken) colors.background else colors.surfaceContainer,
-                line = itemLine().takeIf { !taken },
+                ground = when {
+                    taken -> colors.background
+                    onClick == null -> colors.surfaceContainerLow
+                    else -> colors.surfaceContainer
+                },
+                line = itemLine().takeIf { !taken && onClick != null },
             )
-            .clickable(enabled, role = Role.Button, onClick = onClick)
+            .then(
+                if (onClick == null) {
+                    Modifier.semantics(mergeDescendants = true) {}
+                } else {
+                    Modifier.clickable(enabled, role = Role.Button, onClick = onClick)
+                },
+            )
             .semantics { if (selected) this.selected = true }
             .described(description)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -111,7 +121,7 @@ fun ChoiceTile(
 private fun Chip(
     text: String,
     chosen: Boolean,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     enabled: Boolean = true,
     hint: String? = null,
     description: String? = null,
@@ -121,10 +131,18 @@ private fun Chip(
         // As wide as it needs, also in a row that scrolls: that gives a weight no width to share out.
         .width(IntrinsicSize.Max)
         .tappable()
-        .tile(chosen)
-        .selectable(chosen, enabled = enabled, role = Role.Checkbox, onClick = onClick)
+        .then(
+            if (onClick == null) {
+                Modifier
+                    .tile(chosen, ground = MaterialTheme.colorScheme.surfaceContainerLow, line = null)
+                    .semantics(mergeDescendants = true) { selected = chosen }
+            } else {
+                Modifier.tile(chosen).selectable(chosen, enabled = enabled, role = Role.Checkbox, onClick = onClick)
+            },
+        )
         .described(description)
-        .alpha(if (enabled) 1f else FAINT)
+        // What only informs is read, whether or not it could be chosen.
+        .alpha(if (enabled || onClick == null) 1f else FAINT)
         .padding(horizontal = 12.dp, vertical = 8.dp),
     Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     Alignment.CenterVertically,
@@ -139,7 +157,7 @@ private fun Chip(
 @Composable
 fun SeatChips(
     seats: List<Seat>,
-    onChoose: (Seat) -> Unit,
+    onChoose: ((Seat) -> Unit)?,
     modifier: Modifier = Modifier,
     chosen: Set<SeatId> = emptySet(),
     enabled: (Seat) -> Boolean = { true },
@@ -151,7 +169,8 @@ fun SeatChips(
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     seats.forEach { seat ->
-        Chip(seat.name, seat.id in chosen, { onChoose(seat) }, enabled(seat), hint(seat), description(seat)) {
+        val tap: (() -> Unit)? = onChoose?.let { choose -> { choose(seat) } }
+        Chip(seat.name, seat.id in chosen, tap, enabled(seat), hint(seat), description(seat)) {
             SeatGlyph(seat.color)
         }
     }
@@ -166,7 +185,7 @@ fun <T> Segments(
     options: List<T>,
     selected: T?,
     label: (T) -> String,
-    onSelect: (T) -> Unit,
+    onSelect: ((T) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     description: (T) -> String = label,
@@ -186,9 +205,15 @@ fun <T> Segments(
                 .tappable()
                 .drawBehind { if (parted) divider(line) }
                 .tile(on, ground = Color.Transparent, line = null)
-                .selectable(on, enabled, Role.RadioButton) { onSelect(option) }
+                .then(
+                    if (onSelect == null) {
+                        Modifier.semantics(mergeDescendants = true) { this.selected = on }
+                    } else {
+                        Modifier.selectable(on, enabled, Role.RadioButton) { onSelect(option) }
+                    },
+                )
                 .described(description(option))
-                .alpha(if (enabled || on) 1f else FAINT)
+                .alpha(if (enabled || on || onSelect == null) 1f else FAINT)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {

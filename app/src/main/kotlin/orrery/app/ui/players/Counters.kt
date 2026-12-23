@@ -7,6 +7,7 @@ import orrery.app.ui.design.NoAction
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Stepper
+import orrery.app.ui.design.unlessReadOnly
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -23,7 +24,8 @@ internal fun Counters(state: GameState, seat: Seat, onAct: (Command) -> Unit, be
     @Composable
     fun counter(label: String, counter: Counter) {
         val value = state.count(seat.id, counter)
-        Stepper(label, value, { onAct { adjustCounter(seat.id, counter, it - value) } }, 0..Int.MAX_VALUE)
+        val change = unlessReadOnly { to: Int -> onAct { adjustCounter(seat.id, counter, to - value) } }
+        Stepper(label, value, change, 0..Int.MAX_VALUE)
     }
 
     Section("Trade goods and tokens", action = if (beside) ({ NoAction() }) else null) {

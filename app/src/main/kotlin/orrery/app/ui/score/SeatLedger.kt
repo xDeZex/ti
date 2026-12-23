@@ -26,6 +26,7 @@ import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.IconAction
 import orrery.app.ui.design.Key
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Padded
@@ -35,6 +36,7 @@ import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Stepper
 import orrery.app.ui.design.grouped
+import orrery.app.ui.design.unlessReadOnly
 import orrery.app.ui.design.touchTarget
 import orrery.catalog.VpSourceEntry
 import orrery.catalog.VpValue
@@ -94,6 +96,8 @@ internal fun Ledger(state: GameState, seat: Seat, onAct: (Command) -> Unit, onCl
     }
     if (state.isEliminated(seat.id)) return
     Secrets(state, seat, onAct)
+    // The ways to a point only act, and the total stands above.
+    if (LocalReadOnly.current) return
     Section("Add points") {
         state.addableSources().forEach { AddableSource(it, state.sumFrom(it, seat), seat, onAct) }
     }
@@ -130,10 +134,10 @@ private fun Secrets(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
         Stepper(
             "Held or scored",
             state.secretCount(seat.id),
-            { onAct { setSecretCount(seat.id, it) } },
+            unlessReadOnly { count: Int -> onAct { setSecretCount(seat.id, count) } },
             scored.size..MOST_SECRETS,
         )
-        ListRow("Score a secret", { choosing = true }, trailing = { Chevron() })
+        if (!LocalReadOnly.current) ListRow("Score a secret", { choosing = true }, trailing = { Chevron() })
     }
     if (choosing) SecretSheet(state, seat, onAct) { choosing = false }
 }

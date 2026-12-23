@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.unlessReadOnly
 import orrery.app.ui.design.rememberHandover
 import orrery.game.SeatId
 import orrery.game.agenda.OpenAgenda
@@ -53,7 +54,7 @@ private fun OnTheTable(
     var inSheet by balloting
     val voter = state.voter()
     // Riders come before the first vote.
-    val onRide = { riding = true }.takeIf { open.votes.isEmpty() }
+    val onRide = unlessReadOnly { riding = true }?.takeIf { open.votes.isEmpty() }
     val onOpenBallot = { seat: SeatId -> inSheet = seat }
     if (voter == null) {
         Voted(state, open, onAct, busy, onRide, onOpenBallot, beside)

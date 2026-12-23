@@ -86,12 +86,12 @@ internal fun NameAndColor(seat: Seat, onColor: (PlayerColor) -> Unit, name: @Com
 
 /** The faction of an open seat, with its checklist once there is one. */
 @Composable
-internal fun FactionRow(number: Int, faction: String?, onFaction: () -> Unit) = ListRow(
+internal fun FactionRow(number: Int, faction: String?, onFaction: (() -> Unit)?) = ListRow(
     "Faction",
     onFaction,
     Modifier.semantics { contentDescription = "Faction of player $number: ${faction ?: "none"}" },
     support = faction ?: "none",
-    trailing = { Chevron() },
+    trailing = onFaction?.let { { Chevron() } },
 )
 
 @Composable
