@@ -29,6 +29,10 @@ enum class Aftermath {
     /** A ship was destroyed that takes all others with it. */
     @SerialName("explosion")
     Explosion,
+
+    /** Fighters and ground forces that nothing can carry are removed: they are not destroyed. */
+    @SerialName("capacity")
+    Capacity,
 }
 
 internal val CombatEffect.takesEveryShip get() = this is CombatEffect.DestroyUnit && target == EffectTarget.Both
@@ -43,10 +47,13 @@ fun Fight.choosable(): List<Ship> = (step as? FightStep.Choose)?.let { eligible(
 fun Fight.suggestedChoice(): Set<Int> =
     (step as? FightStep.Choose)?.let { due -> choosable().take(due.ships).map { it.id }.toSet() }.orEmpty()
 
-/** Whether [ships] is a full answer to the [FightStep.Choose] that is due. */
+/** Whether [ships] is a full answer to the [FightStep.Choose] that is due. A space dock spares fighters only. */
 fun Fight.acceptsChoice(ships: Set<Int>): Boolean {
     val due = step as? FightStep.Choose ?: return false
-    return ships.size == due.ships && choosable().map { it.id }.containsAll(ships)
+    val fits = due.effect != Aftermath.Capacity ||
+        units(due.on).filter { it.card.type != UnitType.Fighter }.flatMap { it.ships }
+            .count { it.id in ships } >= hold(due.on).groundForcesOver
+    return ships.size == due.ships && fits && choosable().map { it.id }.containsAll(ships)
 }
 
 /** The ships of side [on] that [effect] can work on, the best first. */
@@ -60,13 +67,15 @@ private fun Fight.eligible(on: Side, effect: Aftermath): List<Ship> {
             .filter { squad -> powers(on).of(squad.card).any { it is CombatEffect.Repair } }
             .flatMap { it.ships }.filter { it.state == ShipState.Damaged }
 
-        Aftermath.Explosion -> squads(on).flatMap { it.ships }.filter { it.state != ShipState.Lost }
+        Aftermath.Explosion -> squads(on).flatMap { it.ships }.filter { it.stands }
 
         Aftermath.Barrage -> squads(on).filter { it.card.type == UnitType.Fighter }.flatMap { it.ships }
-            .filter { it.state != ShipState.Lost }
+            .filter { it.stands }
 
         Aftermath.Raid -> squads(on).filter { it.card.abilities.sustainDamage }.flatMap { it.ships }
             .filter { it.state == ShipState.Whole }
+
+        Aftermath.Capacity -> tooMany(on)
     }
 }
 
@@ -85,20 +94,41 @@ private fun Fight.reach(on: Side, effect: Aftermath): Int = when (effect) {
             .filter { it.side == on && it.effect == Aftermath.Barrage }.sumOf { it.ships.size }
         barrageOn(on) - fighters
     }
+
+    // Nothing is removed that may have had its place for all the battle knows.
+    Aftermath.Capacity -> hold(on).run {
+        when {
+            !isKnown -> 0
+            groundForcesFirst -> groundForcesOver
+            else -> over
+        }
+    }
 }
 
 /** The [due] effect works, or waits for its owner where there are more ships than it reaches. */
-internal fun Fight.settle(due: FightStep.Settle): Fight {
-    val passed = copy(steps = steps.drop(1))
+internal fun Fight.settle(due: FightStep.Settle): Fight = settle(due, then = steps.drop(1))
+
+private fun Fight.settle(due: FightStep.Settle, then: List<FightStep>): Fight {
+    val passed = copy(steps = then)
     val ships = eligible(due.on, due.effect)
     val count = minOf(ships.size, reach(due.on, due.effect))
-    val oneWay = count == 0 || count == ships.size || due.effect == Aftermath.Barrage
+    val oneWay = count == 0 || count == ships.size || due.effect == Aftermath.Barrage ||
+        (due.effect == Aftermath.Capacity && areAlike(due.on, ships))
     return if (oneWay) {
-        passed.followed(due.on, due.effect, ships.take(count))
+        val after = passed.followed(due.on, due.effect, ships.take(count))
+        // With the ground forces that have to go in any case, fighters may.
+        val more = due.effect == Aftermath.Capacity && count > 0
+        if (more) after.settle(due, after.steps) else after
     } else {
         val chooser = if (due.effect == Aftermath.Raid) due.on.enemy else due.on
         passed.copy(steps = listOf(FightStep.Choose(chooser, due.effect, due.on, count)) + passed.steps)
     }
+}
+
+private fun Fight.areAlike(side: Side, ships: List<Ship>): Boolean {
+    val ids = ships.map { it.id }.toSet()
+    return units(side).count { squad -> squad.ships.any { it.id in ids } } == 1 &&
+        ships.distinctBy { it.state }.size == 1
 }
 
 /** Changes nothing unless it [acceptsChoice]. */
@@ -137,4 +167,5 @@ internal fun List<Squad>.after(effect: Aftermath, ships: Set<Int>): List<Squad> 
     Aftermath.SelfRepair, Aftermath.Repair -> repaired(ships)
     Aftermath.Explosion, Aftermath.Barrage -> map { it.after(Losses(destroyed = ships)) }
     Aftermath.Raid -> map { it.after(Losses(sustained = ships)) }
+    Aftermath.Capacity -> map { it.without(ships) }
 }

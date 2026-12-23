@@ -211,7 +211,7 @@ private fun Battle(
 
             is Moment.Choose -> Acts({ SecondaryButton("Suggest", { chosen = fight.suggestedChoice() }) }) {
                 PrimaryButton(
-                    "${moment.due.effect.verb()} ${shipsText(moment.due.ships)}".capital(),
+                    moment.due.said(),
                     { onCourse(course.act(fight.choosing(moment.due, chosen))) },
                     enabled = fight.acceptsChoice(chosen),
                 )
@@ -307,7 +307,7 @@ private fun hint(course: Course, moment: Moment, losing: Losing, chosen: Set<Int
             }
     }
 
-    is Moment.Choose -> moment.due.asks(chosen)
+    is Moment.Choose -> course.now.asks(moment.due, chosen)
 
     is Moment.Over -> null
 }
@@ -357,6 +357,8 @@ private fun BothFleets(
             faction = party.faction?.let(names::get),
             player = game?.playerOf(party),
             tiles = tiles.takeIf { taking },
+            // What they carry matters only then.
+            cargo = fight.ending != null,
             modifier = modifier.intoView(taking),
             // The hint above says whose they are, unless another side chooses.
             title = side.label.takeUnless { sideways && taking && moment.asked == side },

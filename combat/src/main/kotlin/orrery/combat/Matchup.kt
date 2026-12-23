@@ -21,11 +21,20 @@ data class Party(
     val reroll: Boolean = false,
     /** How many of a kind come in damaged. A battle that is played out starts with them; the odds take them as whole. */
     val damaged: Map<UnitType, Int> = emptyMap(),
+    /** What must be known to say who loses fighters and ground forces for want of room. Null until somebody says. */
+    val cargo: Cargo? = null,
 ) {
     fun count(type: UnitType): Int = counts[type] ?: 0
 
     fun with(type: UnitType, count: Int): Party = copy(counts = counts + (type to count))
 }
+
+/**
+ * What a side has in the space area beside its ships: ground forces that they carry, and whether an own space dock is
+ * in the system. Mechs need a faction, as flagships do. Only a battle that is played out asks; the odds do not count it.
+ */
+@Serializable
+data class Cargo(val infantry: Int = 0, val mechs: Int = 0, val spaceDock: Boolean = false)
 
 /** Two sides about to fight. The attacker is the active player. [rounds] stops the fight after that many. */
 @Serializable

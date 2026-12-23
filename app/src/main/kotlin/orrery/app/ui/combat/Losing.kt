@@ -66,7 +66,7 @@ internal data class Losing(val losses: Losses, val left: Int) {
 /** What becomes of each ship by the word of its owner, and how many hits it takes. */
 internal fun Fight.losses(losing: Losing, onLosing: (Losing) -> Unit): ShipTiles = tiles@{ ship ->
     val due = step as? FightStep.TakeHits
-    if (due == null || ship.state == ShipState.Lost) return@tiles null
+    if (due == null || !ship.stands) return@tiles null
     val fate = losing.fate(ship)
     val next = losing.next(this, ship)
     val able = canSustain(ship)

@@ -26,6 +26,7 @@ The code uses these words.
 | Salvo | The dice one side rolled in one round |
 | Exchange | The last roll of a fight and all that came of it. Until somebody rolls again, all of it can still change |
 | Aftermath | What the cards in play do to ships in a fight without anyone playing them: a barrage's losses, a repair, an explosion. Only which ship is ever asked for |
+| Hold | What one side has in space that something must carry, and what can: fighters, ground forces, the room of ships and of an own space dock. It matters only when the fighting is over |
 | Play | What a card or an ability does to a fight, entered by hand; every one is kept in the fight |
 | Losses | Which ships their owner lets sustain a hit or be destroyed |
 | Course | A fight's start and the acts since, from which every state it has been through follows, so that a step can be taken back. Kept until the battle is done |

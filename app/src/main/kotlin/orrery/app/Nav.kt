@@ -173,7 +173,7 @@ fun OrreryApp(
 private fun Odds(app: AppState, fight: Screen, onBack: (() -> Unit)? = null, session: SessionState? = null) {
     val combat = app.combat
     val matchup = combat.matchup(session?.id)
-    val running = combat.battle(session?.id)?.now?.takeIf { it.matchup == matchup && it.ending == null }
+    val running = combat.battle(session?.id)?.now?.takeIf { it.matchup == matchup && it.step != null }
     CombatScreen(
         catalog = app.catalog,
         matchup = matchup,

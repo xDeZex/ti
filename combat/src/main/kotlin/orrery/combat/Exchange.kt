@@ -39,7 +39,7 @@ sealed interface Reply {
  */
 @Serializable
 data class Exchange(
-    /** The ships when it began. */
+    /** The ships when it began, and what they carry. */
     val attacker: List<Squad>,
     val defender: List<Squad>,
     /** The place in [Fight.salvos] of its first one. */
@@ -48,7 +48,10 @@ data class Exchange(
     /** Null until the hits are handed out. */
     val handedOut: HandedOut? = null,
 ) {
-    internal fun began(side: Side): List<Squad> = if (side == Side.Attacker) attacker else defender
+    /** The ships [side] began it with. */
+    internal fun began(side: Side): List<Squad> = units(side).filter { it.card.isShip }
+
+    internal fun units(side: Side): List<Squad> = if (side == Side.Attacker) attacker else defender
 }
 
 /** Where the battle stood when hits were handed out, and so where a later change to them leads back to. */
@@ -71,7 +74,7 @@ internal fun Fight.lying(side: Side): Salvo? = changeable(side)?.takeIf { it.rou
 
 /** The [replies] on [side] played again from the start. */
 internal fun Exchange.shipsNow(side: Side): List<Squad> =
-    replies.filter { it.side == side }.fold(began(side)) { squads, reply ->
+    replies.filter { it.side == side }.fold(units(side)) { squads, reply ->
         when (reply) {
             is Reply.Took -> squads.map { it.after(reply.losses) }
             is Reply.Played -> squads.after(reply.play, reply.arrival)

@@ -11,7 +11,6 @@ import orrery.combat.Play
 import orrery.combat.Reply
 import orrery.combat.Rollers
 import orrery.combat.Ship
-import orrery.combat.ShipState
 import orrery.combat.Side
 import orrery.combat.Squad
 import orrery.combat.changeable
@@ -91,7 +90,8 @@ private fun Fight.following(): List<String> {
             when (reply.effect) {
                 Aftermath.Repair -> "${reply.side.label} repairs $ships"
                 Aftermath.SelfRepair -> "$ships of ${reply.side.the} repairs itself"
-                Aftermath.Barrage, Aftermath.Raid, Aftermath.Explosion -> null
+                // The last stands with how it ended.
+                Aftermath.Barrage, Aftermath.Raid, Aftermath.Explosion, Aftermath.Capacity -> null
             }
         } +
         listOfNotNull(
@@ -254,4 +254,4 @@ internal val FightAdvice.text: String
 
 /** The ships of [side] that are left, by kind. */
 internal fun Fight.standingSquads(side: Side): List<Squad> =
-    squads(side).filter { squad -> squad.ships.any { it.state != ShipState.Lost } }
+    squads(side).filter { squad -> squad.standing > 0 }

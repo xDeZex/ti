@@ -136,16 +136,19 @@ data class Course internal constructor(
     /** [rolling] says whose dice still tumble. */
     internal fun moment(rolling: Side?): Moment {
         val ending = now.ending
+        val choice = now.step as? FightStep.Choose
         return when {
             rolling != null -> Moment.Rolling(rolling)
+
+            // At the end there may still be something to choose.
+            choice != null -> Moment.Choose(choice)
 
             ending != null -> Moment.Over(ending)
 
             else -> when (val step = checkNotNull(now.step)) {
                 is FightStep.TakeHits -> Moment.Hit(step)
                 is FightStep.Roll -> Moment.Ready(step)
-                is FightStep.Choose -> Moment.Choose(step)
-                is FightStep.Settle -> error("What follows by itself is never waited for: ${step.effect}")
+                is FightStep.Choose, is FightStep.Settle -> error("Never waited for here: $step")
                 is FightStep.Window -> error("A window is never waited for: ${step.window}")
             }
         }

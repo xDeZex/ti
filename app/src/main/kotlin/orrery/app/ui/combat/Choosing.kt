@@ -6,13 +6,16 @@ import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Ship
 import orrery.combat.ShipState
+import orrery.combat.acceptsChoice
 import orrery.combat.choosable
+import orrery.combat.hold
 
 /** What the owner of the choice does to the ships. */
 internal fun Aftermath.verb(): String = when (this) {
     Aftermath.Repair, Aftermath.SelfRepair -> "repair"
     Aftermath.Raid -> "damage"
     Aftermath.Explosion, Aftermath.Barrage -> "destroy"
+    Aftermath.Capacity -> "remove"
 }
 
 /** What a ship is then. */
@@ -20,12 +23,14 @@ private fun Aftermath.done(): String = when (this) {
     Aftermath.Repair, Aftermath.SelfRepair -> "repaired"
     Aftermath.Raid -> "damaged"
     Aftermath.Explosion, Aftermath.Barrage -> "lost"
+    Aftermath.Capacity -> "removed"
 }
 
 private fun Aftermath.state(): ShipState = when (this) {
     Aftermath.Repair, Aftermath.SelfRepair -> ShipState.Whole
     Aftermath.Raid -> ShipState.Damaged
     Aftermath.Explosion, Aftermath.Barrage -> ShipState.Lost
+    Aftermath.Capacity -> ShipState.Removed
 }
 
 /** The kind of roll that is due, or else the one whose dice lie there and what comes of them. */
@@ -34,11 +39,28 @@ internal val Fight.rollType: RollType
 
 internal fun shipsText(ships: Int) = if (ships == 1) "1 ship" else "$ships ships"
 
-/** What [due] waits for. */
-internal fun FightStep.Choose.asks(chosen: Set<Int>): String {
-    val left = ships - chosen.size
-    val whose = if (side == on) "" else " of ${on.the}"
-    return "${side.label}: " + if (left > 0) "${shipsText(left)}$whose to ${effect.verb()}" else "all chosen"
+/** So many of what the choice is about. */
+private fun FightStep.Choose.counted(count: Int): String = when {
+    effect != Aftermath.Capacity -> shipsText(count)
+    count == 1 -> "1 unit without room"
+    else -> "$count units without room"
+}
+
+/** What the owner of the choice does in the end. */
+internal fun FightStep.Choose.said(): String = "${effect.verb()} ${counted(ships)}".capital()
+
+/** What [due] waits for, when so many are [chosen] by now. */
+internal fun Fight.asks(due: FightStep.Choose, chosen: Set<Int>): String {
+    val left = due.ships - chosen.size
+    val whose = if (due.side == due.on) "" else " of ${due.on.the}"
+    return "${due.side.label}: " + when {
+        left > 0 -> "${due.counted(left)}$whose to ${due.effect.verb()}"
+
+        acceptsChoice(chosen) -> "all chosen"
+
+        // A space dock makes room for fighters only.
+        else -> "${hold(due.on).groundForcesOver} or more of them have to be ground forces"
+    }
 }
 
 /**

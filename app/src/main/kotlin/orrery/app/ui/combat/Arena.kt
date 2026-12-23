@@ -34,6 +34,7 @@ import orrery.combat.Fight
 import orrery.combat.Salvo
 import orrery.combat.Side
 import orrery.combat.Squad
+import orrery.combat.holdsToCheck
 
 /**
  * The round or how it all ended, what the last act led to as [told], and what was rolled: the dice in their [lanes], or
@@ -155,13 +156,27 @@ internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = Stag
     },
     listOfNotNull("The attacker has to retreat".takeIf { ending == Ending.Stalemate })
         .plus(
-            Side.entries.filter {
-                keeps
-            }.mapNotNull { side -> left(fight.squads(side))?.let { "${side.label} keeps $it" } },
+            Side.entries.filter { keeps }.mapNotNull { side ->
+                left(fight.squads(side) + fight.cargo(side))?.let { "${side.label} keeps $it" }
+            },
         )
+        .plus(Side.entries.mapNotNull { fight.withoutRoom(it) })
         .plus("Over in round ${fight.round}")
         .joinToString("\n"),
 )
+
+/** What was removed for want of room, or that the players have to see to it. */
+private fun Fight.withoutRoom(side: Side): String? {
+    val removed = (squads(side) + cargo(side)).filter { it.removed > 0 }
+    return when {
+        removed.isNotEmpty() ->
+            "${side.label} has no room for " + removed.joinToString { "${it.removed} ${it.card.name}" }
+
+        side in holdsToCheck() -> "${side.label}: see what the ships left can carry"
+
+        else -> null
+    }
+}
 
 private fun left(squads: List<Squad>): String? = squads.filter { it.standing > 0 }
     .joinToString { squad ->

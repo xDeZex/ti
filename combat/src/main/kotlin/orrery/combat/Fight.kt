@@ -34,6 +34,7 @@ data class DueDie(
 @Serializable
 data class Fight(
     val matchup: Matchup,
+    /** The ships of a side, and the ground forces they carry. */
     val attacker: List<Squad>,
     val defender: List<Squad>,
     val seed: Long,
@@ -54,10 +55,18 @@ data class Fight(
     val joined: Int = 0,
     /** What the cards of each side do. */
     val powers: Map<Side, Powers> = emptyMap(),
+    /** Own space docks in the system. */
+    val docks: Map<Side, UnitProfile> = emptyMap(),
 ) {
     val step: FightStep? get() = steps.firstOrNull()
 
-    fun squads(side: Side): List<Squad> = if (side == Side.Attacker) attacker else defender
+    /** The ships of [side]. */
+    fun squads(side: Side): List<Squad> = units(side).filter { it.card.isShip }
+
+    /** The ground forces that the ships of [side] carry. */
+    fun cargo(side: Side): List<Squad> = units(side).filterNot { it.card.isShip }
+
+    internal fun units(side: Side): List<Squad> = if (side == Side.Attacker) attacker else defender
 
     /** What [side] has rolled in this round, or null while it has not. */
     fun salvo(side: Side, roll: RollType = RollType.Combat): Salvo? =
@@ -76,7 +85,7 @@ data class Fight(
         val extra = played<Play.ExtraDie>(side).filter { it.roll == roll }.groupingBy { it.ship }.eachCount()
         val each = squads(side).flatMap { squad ->
             val shot = shot(side, squad.card, roll) ?: return@flatMap emptyList()
-            squad.ships.filter { it.state != ShipState.Lost }.flatMap { ship ->
+            squad.ships.filter { it.stands }.flatMap { ship ->
                 List(shot.dice + (extra[ship.id] ?: 0)) { die(side, shot, squad.card, ship.id, roll) }
             }
         }
@@ -141,7 +150,7 @@ data class Fight(
         command is FightCommand.Play ->
             if (command.seen == plays.size && fits(command.play)) play(command) else this
 
-        ending != null -> this
+        ending != null && step !is FightStep.Choose -> this
 
         else -> when (command) {
             is FightCommand.Announce -> when {
@@ -253,7 +262,7 @@ data class Fight(
 
         // Of one kind the damaged go first, those that sustain now included.
         fun lost(from: List<Squad>) = from.flatMap { squad ->
-            squad.ships.filter { it.state != ShipState.Lost }
+            squad.ships.filter { it.stands }
                 .sortedBy { it.state == ShipState.Whole && it.id !in sustained }.map { it.id }
         }
         val restricted = lost(cheapestFirst.filter { it.card.type != UnitType.Fighter })
@@ -281,7 +290,7 @@ data class Fight(
         val before = answers(side).sumOf { absorbed(side, it.losses) + it.wasted }
         val left = hitsOn(side).total - before - absorbed(side, losses)
         val wasted = if (takesAll(side, losses)) maxOf(left, 0) else 0
-        val after = squads(side).map { it.after(losses) }
+        val after = units(side).map { it.after(losses) }
         val answers = listOfNotNull(
             CombatWindow.AfterSustain.takeIf { losses.sustained.isNotEmpty() },
             CombatWindow.AfterShipDestroyed.takeIf { losses.destroyed.isNotEmpty() },
@@ -329,13 +338,13 @@ data class Fight(
 
             is Play.Destroy, is Play.Damage, is Play.Repair, is Play.Remove, is Play.Add -> {
                 val arrival = ARRIVALS + joined
-                with(play.on, squads(play.on).after(play, arrival)).with(Reply.Played(play.on, play, arrival))
+                with(play.on, units(play.on).after(play, arrival)).with(Reply.Played(play.on, play, arrival))
                     .copy(joined = joined + ((play as? Play.Add)?.count ?: 0))
             }
 
             is Play.Retreat -> leaving(play.on.takeIf { play.leaves })
 
-            is Play.Draw -> copy(ending = Ending.Draw, steps = emptyList(), open = emptyList())
+            is Play.Draw -> copy(open = emptyList()).over(Ending.Draw)
         }
         return done.copy(plays = plays + command).run { if (canPlay) resettled() else this }
     }
@@ -415,7 +424,8 @@ data class Fight(
 
     /** A battle that ended before hits were handed out goes on with what was left of its round. */
     private fun resumed(): Fight {
-        val going = copy(ending = null)
+        val before = exchange.replies.filterNot { it is Reply.Followed && it.effect == Aftermath.Capacity }
+        val going = replying(before).copy(ending = null)
         val last = salvos.lastOrNull { it.round == round } ?: return going.begin()
         return going.copy(steps = roundSteps().dropWhile { it != FightStep.Roll(last.side, last.roll) }.drop(1))
     }
@@ -453,8 +463,12 @@ data class Fight(
             leaver != null -> Ending.Retreated(leaver)
             else -> return copy(round = round + 1, retreating = null).begin()
         }
-        return copy(ending = ending, steps = emptyList())
+        return over(ending)
     }
+
+    /** Only now do the fighters and ground forces of both sides need something to carry them. */
+    private fun over(ending: Ending): Fight =
+        copy(ending = ending, steps = Side.entries.map { FightStep.Settle(it, Aftermath.Capacity) }).proceed()
 
     /** Queues the steps of a round, unless no die could ever hit. */
     internal fun begin(): Fight {

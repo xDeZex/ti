@@ -45,9 +45,9 @@ fun Fight.next(): Fight = when (val due = step) {
 }
 
 /** To the next round or the end. */
-fun Fight.playOneRound(): Fight = generateSequence(next()) { it.next() }.first { it.ending != null || it.round > round }
+fun Fight.playOneRound(): Fight = generateSequence(next()) { it.next() }.first { it.step == null || it.round > round }
 
-fun Fight.playOut(): Fight = generateSequence(this) { it.next() }.first { it.ending != null }
+fun Fight.playOut(): Fight = generateSequence(this) { it.next() }.first { it.step == null }
 
 /** Plays [matchup] many times and compares how it ends with the odds. */
 fun assertAgrees(name: String, matchup: Matchup, trials: Int = 6000) {

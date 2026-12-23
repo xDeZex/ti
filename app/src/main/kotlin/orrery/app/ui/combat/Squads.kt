@@ -60,6 +60,7 @@ private const val LARGE = 1.15f
 /**
  * The ships of one [side]. Those that have one of the [tiles] are things to tap, and show what would become of them.
  *
+ * @param cargo whether the ground forces that the ships carry stand with them
  * @param title null where the height is short, and what stands above has said whose they are
  */
 @Composable
@@ -71,13 +72,15 @@ internal fun Squads(
     tiles: ShipTiles?,
     modifier: Modifier = Modifier,
     title: String? = side.label,
+    cargo: Boolean = false,
 ) = Section(title, modifier) {
     if (title != null && faction != null) Owner(faction, player)
     val dice = fight.toRoll(side)
     val low = LocalLow.current
     val beside = if (LocalDensity.current.fontScale > LARGE) BESIDE_LARGE else BESIDE
     // Where the height is short, only what can be chosen has a place in it.
-    val shown = fight.squads(side).filter { !low || tiles == null || it.ships.any { ship -> tiles(ship) != null } }
+    val shown = (fight.squads(side) + if (cargo) fight.cargo(side) else emptyList())
+        .filter { !low || tiles == null || it.ships.any { ship -> tiles(ship) != null } }
     shown.forEach { squad ->
         val needs = dice.filter { it.card == squad.card }.map { it.needs }
         val row = Modifier.fillMaxWidth().heightIn(min = rowHeight()).padding(horizontal = 16.dp, vertical = 8.dp)
@@ -154,6 +157,7 @@ private fun Pips(squad: Squad) {
         "${squad.whole} whole",
         "${squad.damaged} damaged".takeIf { squad.damaged > 0 },
         "${squad.lost} lost".takeIf { squad.lost > 0 },
+        "${squad.removed} removed".takeIf { squad.removed > 0 },
     ).joinToString()
     FlowRow(
         Modifier.semantics { contentDescription = "${squad.card.name}: $said" },
@@ -231,16 +235,17 @@ private fun Pip(state: ShipState, modifier: Modifier) {
     val left = when (state) {
         ShipState.Whole -> 1f
         ShipState.Damaged -> 0.5f
-        ShipState.Lost -> 0f
+        ShipState.Lost, ShipState.Removed -> 0f
     }
     val fill by animateFloatAsState(left, label = "ship")
     val colors = MaterialTheme.colorScheme
-    val line = if (state == ShipState.Lost) colors.dim else colors.onSurface
+    val gone = left == 0f
+    val line = if (gone) colors.dim else colors.onSurface
     Canvas(modifier) {
         val width = size.width / PIP_LINE
         clipRect(right = size.width * fill) { drawCircle(colors.onSurface) }
         drawCircle(line, (size.width - width) / 2, style = Stroke(width))
-        if (state == ShipState.Lost) {
+        if (gone) {
             val near = size.width * CROSS
             val far = size.width - near
             drawLine(line, Offset(near, near), Offset(far, far), width)

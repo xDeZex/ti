@@ -2,6 +2,7 @@ package orrery.combat
 
 import orrery.catalog.Catalog
 import orrery.catalog.UnitProfile
+import orrery.catalog.UnitType
 
 /** The units put on [side], as the cards they are played with. */
 private fun Catalog.cards(matchup: Matchup, side: Side): Map<UnitProfile, Int> {
@@ -14,20 +15,32 @@ private fun Catalog.cards(matchup: Matchup, side: Side): Map<UnitProfile, Int> {
 /** Null until this is a space battle with a ship on each side. */
 fun Matchup.fight(catalog: Catalog, seed: Long): Fight? {
     if (field != Battlefield.Space) return null
-    fun squads(side: Side): List<Squad> {
+    fun units(side: Side): List<Squad> {
         val cards = catalog.cards(this, side).filterKeys { it.isShip }.toList()
             .sortedWith(compareBy(lossOrder.reversed()) { it.first })
         var next = 0
-        return cards.map { (card, count) ->
+        val ships = cards.map { (card, count) ->
             val hurt = minOf(party(side).damaged[card.type] ?: 0, catalog.mostDamaged(party(side), card.type, field))
             Squad(card, List(count) { Ship(next++, if (it < hurt) ShipState.Damaged else ShipState.Whole) })
         }
+        val carried = catalog.carried(party(side)).map { (card, count) -> Squad(card, List(count) { Ship(next++) }) }
+        return if (ships.isEmpty()) ships else ships + carried
     }
-    val attackers = squads(Side.Attacker)
-    val defenders = squads(Side.Defender)
+    val attackers = units(Side.Attacker)
+    val defenders = units(Side.Defender)
     if (attackers.isEmpty() || defenders.isEmpty()) return null
     val powers = Side.entries.associateWith { catalog.powers(this, it, catalog.shipsOf(party(it))) }
-    return Fight(this, attackers, defenders, seed, powers = powers).begin()
+    val docks = Side.entries.filter { party(it).cargo?.spaceDock == true }.mapNotNull { side ->
+        catalog.card(party(side), UnitType.SpaceDock, field)?.let { side to it }
+    }.toMap()
+    return Fight(this, attackers, defenders, seed, powers = powers, docks = docks).begin()
+}
+
+/** The ground forces on board, as they are when they do not fight as ships. */
+private fun Catalog.carried(party: Party): List<Pair<UnitProfile, Int>> {
+    val cargo = party.cargo ?: return emptyList()
+    return listOf(UnitType.Mech to cargo.mechs, UnitType.Infantry to cargo.infantry).filter { it.second > 0 }
+        .mapNotNull { (type, count) -> card(party, type, Battlefield.Ground)?.let { it to count } }
 }
 
 /** Every ship that [party] can have, also one that joins later. */

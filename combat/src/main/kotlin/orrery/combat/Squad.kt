@@ -4,18 +4,28 @@ import kotlinx.serialization.Serializable
 import orrery.catalog.UnitProfile
 
 @Serializable
-enum class ShipState { Whole, Damaged, Lost }
+enum class ShipState {
+    Whole,
+    Damaged,
+    Lost,
+
+    /** Taken off the table without being destroyed, since nothing can carry it. */
+    Removed,
+}
 
 /** One ship of a [Fight]. What happens to it, happens to it alone. [id] is its own within its side. */
 @Serializable
-data class Ship(val id: Int, val state: ShipState = ShipState.Whole)
+data class Ship(val id: Int, val state: ShipState = ShipState.Whole) {
+    val stands: Boolean get() = state == ShipState.Whole || state == ShipState.Damaged
+}
 
-/** The ships of one kind on one side of a [Fight], the lost ones too. */
+/** The ships of one kind on one side of a [Fight], or what they carry of it: the lost ones too. */
 @Serializable
 data class Squad(val card: UnitProfile, val ships: List<Ship>) {
     val whole: Int get() = count(ShipState.Whole)
     val damaged: Int get() = count(ShipState.Damaged)
     val lost: Int get() = count(ShipState.Lost)
+    val removed: Int get() = count(ShipState.Removed)
     val standing: Int get() = whole + damaged
 
     /** The most hits it can take before nothing of it is left. */
@@ -37,6 +47,10 @@ data class Squad(val card: UnitProfile, val ships: List<Ship>) {
         },
     )
 }
+
+/** Without the ships of these [ids], which nothing can carry. */
+internal fun Squad.without(ids: Set<Int>): Squad =
+    copy(ships = ships.map { if (it.id in ids) it.copy(state = ShipState.Removed) else it })
 
 /**
  * How the owner of a side takes its hits, by [Ship.id]. A ship in both sustains one hit and is lost to another.

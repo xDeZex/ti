@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import orrery.catalog.CombatWindow
 import orrery.catalog.RollType
 
-/** What a fight waits for. New kinds of step (space cannon) join the queue in [Fight.steps]. */
+/** What a fight waits for. New kinds of step join the queue in [Fight.steps]. */
 @Serializable
 sealed interface FightStep {
     /** [side] rolls for its ships: in the first round for a barrage, where it has one, before the combat rolls. */
@@ -34,7 +34,10 @@ sealed interface FightStep {
     @SerialName("settle")
     data class Settle(val on: Side, val effect: Aftermath) : FightStep
 
-    /** [side] says which [ships] of side [on], this many, [effect] works on. */
+    /**
+     * [side] says which [ships] of side [on], this many, [effect] works on. With [Aftermath.Capacity] these can be
+     * ground forces too, and the fight has its [Fight.ending] already.
+     */
     @Serializable
     @SerialName("choose")
     data class Choose(val side: Side, val effect: Aftermath, val on: Side, val ships: Int) : FightStep

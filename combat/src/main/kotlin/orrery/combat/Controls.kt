@@ -34,7 +34,7 @@ fun Fight.extraDieFor(side: Side, roll: RollType = RollType.Combat): List<Ship> 
     // A barrage comes once.
     if (roll != RollType.Combat && !lies && FightStep.Roll(side, roll) !in steps) return emptyList()
     val rolling = if (lies) exchange.began(side) else squads(side)
-    return rolling.filter { it.card.rolls(roll) }.flatMap { it.ships }.filter { it.state != ShipState.Lost }
+    return rolling.filter { it.card.rolls(roll) }.flatMap { it.ships }.filter { it.stands }
 }
 
 private fun UnitProfile.rolls(roll: RollType) = if (roll == RollType.Combat) combat != null else ability(roll) != null
@@ -47,14 +47,14 @@ fun Fight.directHitOn(side: Side): List<DirectHitTarget> {
     val last = answers(side).lastOrNull()?.takeIf { canPlay && !it.directHit } ?: return emptyList()
     return squads(side).flatMap { squad ->
         squad.ships.filter {
-            it.id in last.losses.sustained && (it.state != ShipState.Lost || it.id in last.losses.destroyed)
+            it.id in last.losses.sustained && (it.stands || it.id in last.losses.destroyed)
         }.map { DirectHitTarget(squad.card, it, squad.card.immuneToDirectHit) }
     }
 }
 
 /** The ships of [side] that can be destroyed or removed. */
 fun Fight.standing(side: Side): List<Ship> =
-    if (canPlay) squads(side).flatMap { it.ships }.filter { it.state != ShipState.Lost } else emptyList()
+    if (canPlay) squads(side).flatMap { it.ships }.filter { it.stands } else emptyList()
 
 fun Fight.damageable(side: Side): List<Ship> = if (canPlay) {
     squads(side).filter { it.card.abilities.sustainDamage }.flatMap { it.ships }.filter { it.state == ShipState.Whole }

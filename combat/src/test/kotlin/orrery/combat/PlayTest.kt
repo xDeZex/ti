@@ -418,8 +418,10 @@ class PlayTest {
     fun `whatever is played, the battle stays sound and ends`() {
         for (seed in 1..300) {
             val random = kotlin.random.Random(seed)
-            val fleet = party(Dreadnought to 2, Cruiser to 1, Fighter to 3).copy(damaged = mapOf(Dreadnought to 1))
+            val fleet = party(Dreadnought to 2, Cruiser to 1, Fighter to 3)
+                .copy(damaged = mapOf(Dreadnought to 1), cargo = Cargo(infantry = 2, mechs = 1))
             val foe = party(Dreadnought to 1, Carrier to 2, Fighter to 4)
+                .copy(cargo = Cargo(infantry = 4, spaceDock = true))
             val (attacker, defender) = when (seed % 3) {
                 0 -> fleet.with(Destroyer, 3).of("argent") to foe.with(Destroyer, 1)
                 1 -> fleet.with(Flagship, 1).of("letnev").using("nes", "da") to foe.with(Flagship, 1).of("yin")
@@ -431,7 +433,7 @@ class PlayTest {
                 val play = if (acts < 60) now.anyPlay(random) else null
                 now = when {
                     play != null && now.fits(play) && random.nextInt(3) == 0 -> now.play(play)
-                    now.ending != null -> if (acts < 60) now else break
+                    now.step == null -> if (acts < 60) now else break
                     else -> now.next().also { assertNotEquals(now, it, "seed $seed") }
                 }
                 now.assertSound("seed $seed, act $acts, $play")
@@ -481,14 +483,17 @@ private fun Fight.anyPlay(random: kotlin.random.Random): Play {
 }
 
 private fun Fight.assertSound(where: String) {
-    assertEquals(ending == null, steps.isNotEmpty(), where)
+    if (ending == null) assertTrue(steps.isNotEmpty(), where) else assertTrue(step is FightStep.Choose?, where)
     assertEquals(exchange.shipsNow(Attacker), attacker, where)
     assertEquals(exchange.shipsNow(Defender), defender, where)
     if (exchange.handedOut != null && ending == null) assertEquals(owed(), due(), where)
     val step = step
     if (step is FightStep.TakeHits) assertTrue(accepts(suggestion()), where)
     if (step is FightStep.Roll) assertTrue(Side.entries.all { standing(it).isNotEmpty() }, where)
-    if (ending is Ending.Won) assertEquals(1, Side.entries.count { standing(it).isNotEmpty() }, where)
+    if (ending is Ending.Won) assertTrue(Side.entries.count { standing(it).isNotEmpty() } <= 1, where)
+    if (step == null && ending != Ending.Stalemate) {
+        assertTrue(Side.entries.none { hold(it).isKnown && hold(it).over > 0 }, where)
+    }
 }
 
 private fun Fight.playRound(): Fight {

@@ -21,10 +21,15 @@ import orrery.app.PHONE
 import orrery.app.StillTheme
 import orrery.catalog.CombatModifierId
 import orrery.catalog.UnitType
+import orrery.combat.Cargo
+import orrery.combat.FightCommand
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.Play
 import orrery.combat.ShipState
+import orrery.combat.Side
 import orrery.combat.fight
+import orrery.combat.standing
 import orrery.testkit.CATALOG
 
 @RunWith(RobolectricTestRunner::class)
@@ -60,6 +65,27 @@ class ChoosingTest {
             listOf(ShipState.Damaged, ShipState.Whole, ShipState.Damaged),
             now.attacker.single().ships.map { it.state },
         )
+    }
+
+    @Test
+    fun `after the end the owner says what is left without room`() {
+        val fleets = Matchup(
+            attacker = Party(
+                counts = mapOf(UnitType.Dreadnought to 1, UnitType.Fighter to 1),
+                cargo = Cargo(infantry = 1),
+            ),
+            defender = Party(counts = mapOf(UnitType.Cruiser to 1, UnitType.Fighter to 1)),
+        )
+        val start = checkNotNull(fleets.fight(CATALOG, seed = 1))
+        val gone = Play.Destroy(Side.Defender, start.standing(Side.Defender).map { it.id }.toSet())
+        var course by mutableStateOf(Course(start.perform(FightCommand.Play(1, 0, Side.Attacker, gone))))
+        compose.setContent {
+            StillTheme { FightScreen(CATALOG, course, { course = it }, seed = { 99 }, onDone = {}, onBack = {}) }
+        }
+        compose.onNodeWithContentDescription("Attacker Infantry I").performScrollTo().performClick()
+        compose.onNode(hasText("Remove 1 unit without room") and hasClickAction()).performClick()
+        compose.onNodeWithText("Attacker wins").assertExists()
+        compose.onNodeWithText("Attacker has no room for 1 Infantry I", substring = true).assertExists()
     }
 
     private fun isRepairButton() = hasText("Repair 1 ship") and hasClickAction()
