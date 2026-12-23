@@ -291,8 +291,7 @@ private fun Framed(
 
                 Screen.Frontier -> FrontierScreen(game, act)
 
-                Screen.Timeline ->
-                    TimelineScreen(session, act, app.session::undo, app.session::redo, rememberImageShare())
+                Screen.Timeline -> TimelineScreen(session, act, app.session::undo, rememberImageShare())
 
                 Screen.Table -> Unit
             }

@@ -68,7 +68,7 @@ internal const val ACT = "act"
  * read-only.
  */
 @Composable
-internal fun ActList(session: SessionState, onUndo: (steps: Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun ActList(session: SessionState, onUndo: (steps: Int) -> Unit) {
     val entries = remember(session.log) { timeline(session.catalog, session.log.liveActs) }
     val rounds = remember(entries) { entries.groupBy { it.round } }
     // Both are counts of acts, which any change to the log makes meaningless: the act opened, and the rewind asked for.
@@ -76,7 +76,7 @@ internal fun ActList(session: SessionState, onUndo: (steps: Int) -> Unit, modifi
     var rewind by remember(session.log) { mutableStateOf<Int?>(null) }
     BackHandler(enabled = open != null) { open = null }
     LazyColumn(
-        modifier
+        Modifier
             .padding(horizontal = sideMargin())
             .widthIn(max = 640.dp)
             .fillMaxSize()

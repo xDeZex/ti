@@ -53,7 +53,7 @@ internal const val SUMMARY = "summary"
  * bar above. [onShare] gets a picture of all of it, also of what is scrolled out of sight.
  */
 @Composable
-fun SummarySection(session: SessionState, onShare: (Bitmap) -> Unit, modifier: Modifier = Modifier) {
+fun SummarySection(session: SessionState, onShare: (Bitmap) -> Unit) {
     val summary = remember(session.log) { gameSummary(session.catalog, session.log) }
     // The winner first, then by points.
     val standings = session.game.standings().sortedByDescending { it.seat.id == session.game.score.winner }
@@ -64,7 +64,7 @@ fun SummarySection(session: SessionState, onShare: (Bitmap) -> Unit, modifier: M
     }
     ActsInBar(listOf(share))
     val expanded = LocalExpanded.current
-    Column(modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .weight(1f)

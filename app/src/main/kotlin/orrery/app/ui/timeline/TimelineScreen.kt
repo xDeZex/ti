@@ -33,7 +33,6 @@ fun TimelineScreen(
     session: SessionState,
     onAct: (Command) -> Unit,
     onUndo: (steps: Int) -> Unit,
-    onRedo: () -> Unit,
     onShare: (Bitmap) -> Unit,
 ) {
     val over = session.game.isOver()
