@@ -199,7 +199,7 @@ Each release runs the `smoke.sh` of the **previous tag** to start the old versio
 
 The screenshot tests are the `*Shots.kt` files (and a few other tests) in `app/src/test`. How their goldens work:
 
-- Goldens are PNGs in `app/src/test/screens/`, phones at half their pixels. The README shows some of them.
+- Goldens are PNGs in `app/src/test/screens/`, phones at half their pixels. The README shows copies of some, kept in `docs/images/`; when a screen has changed much, copy its golden there again.
 - CI verifies them. The artifact `screens` holds every picture as that run rendered it, and `screens-changed` golden, difference and new picture side by side for each one that differs. A new picture without a golden, and a golden without a test, fail too.
 - A golden is always a picture rendered by CI, never by a local machine, because fonts rasterise differently.
 

@@ -1,79 +1,95 @@
 # Orrery
 
-Unofficial table companion: a free Android app that is a companion for Twilight Imperium 4th edition.
+Orrery is a free Android app that keeps track of your game night: a companion for Twilight Imperium 4th edition. Put a tablet in the middle of the table, or use one phone, and everyone can see whose turn it is, who is ahead and why, and what comes next.
 
-Orrery is an unofficial, fan-made, free tool. It is not affiliated with, endorsed or sponsored by Fantasy Flight Games or Asmodee. Twilight Imperium is a trademark of Fantasy Flight Games.
+You still play with the board, the cards and the plastic. The app remembers things for you. It does not play the game, and it does not enforce the rules.
 
-## What it does
+> Orrery is an unofficial, fan-made, free tool. It is not affiliated with, endorsed or sponsored by Fantasy Flight Games or Asmodee. Twilight Imperium is a trademark of Fantasy Flight Games.
 
-A tablet on the table, or one phone, keeps track of your game evening and works offline.
+**[Download the latest version](https://github.com/xDeZex/ti/releases/latest)** (Android 12 or newer) · [How to install](#install) · [Your first game](#your-first-game)
 
-- **Set up** 3 to 8 players, with factions, expansions and the points target.
-- **Run the rounds:** strategy picks, turns, secondaries, passing, status and agenda phases, and the Thunder's Edge expedition board. Every tap can be undone.
-- **Keep score:** objectives, other victory points, and who wins.
-- **Table view:** large, with a clock per player. It can turn each player's tile towards their seat.
-- **Player sheets:** tokens, technologies, planets, leaders, relics and notes.
-- **Look things up:** combat odds, and a reference for factions, technologies, units, planets and cards.
-- **Afterwards:** a timeline, corrections, a summary to share as a picture, and an archive of games with statistics.
-- **Before:** a galaxy map from a map string, and a draft of factions, seats and map slices.
+![Table view on a tablet lying flat: each player's name and points face their own seat, and the player whose turn it is has the End turn button](docs/images/table-view-tablet.png)
 
-It records and advises. It never stops you: what looks against the rules gets a reason and an "Anyway" button.
+*A tablet flat on the table. Each player's tile faces their seat, and the one whose turn it is has the buttons.*
+
+## What it helps with
+
+**Before the game**
+- Set up 3 to 8 players, to 10 or 14 points, with or without Prophecy of Kings and Thunder's Edge.
+- Pick factions yourselves, draw them at random, or deal each player 2 or 3 to choose from. Each faction has a checklist of what to take and place.
+- With 6 players, draft map slices, factions and seats, and get the finished map with a list of the tiles to take out of the box.
+- Already have a map string? Paste it to see the galaxy.
+
+**During the game**
+- **Turns:** who picks a strategy card, whose turn it is, who is next, who has passed.
+- **Secondaries:** who has followed the strategy card and who has not answered yet.
+- **Points:** public and secret objectives, the custodians, Imperial and the rest, with a list of where each player's points came from.
+- **Status phase:** every step in order, so nobody forgets to ready their cards.
+- **Agenda phase:** voting order, votes, the result, and the laws in play.
+- **Combat odds:** put in both fleets or ground forces and see who is likely to win.
+- **Looking things up:** factions, technologies, units, objectives, planets, agendas, relics and more, in short summaries of our own.
+- **If you want it:** each player's command tokens, trade goods, technologies, planets, leaders and relics. Skip this and the rest still works.
+
+**After the game**
+- A summary with points by round and time per player, which you can share as a picture.
+- An archive of your games, with wins by player and by faction.
+
+Everything you record during a game can be undone. If something looks against the rules, the app says why, and you can do it **Anyway**.
 
 ## Screenshots
 
-Rendered by the app's own tests, with made-up players.
+The action phase, and the summary you can share (here from a game that was ended early):
 
-<img src="app/src/test/screens/table-flat-6-tablet.png" alt="Table view, seats turned towards the players" width="420">
-<img src="app/src/test/screens/table-stand-6-tablet.png" alt="Table view, standing" width="420">
-<img src="app/src/test/screens/score-tablet.png" alt="Scoring" width="420">
-<img src="app/src/test/screens/summary-tablet.png" alt="End-of-game summary" width="420">
+<p><img src="docs/images/action-phase-tablet.png" alt="Action phase on a tablet: Cleo has the turn, Dan is next, and the turn order of six players is listed with their strategy cards" width="380"> <img src="docs/images/summary-tablet.png" alt="Summary: final standings, points by source, a chart of points by round, and time per player" width="380"></p>
 
-<img src="app/src/test/screens/now-phone.png" alt="The action phase on a phone" width="200">
-<img src="app/src/test/screens/secondaries-phone.png" alt="Secondaries after a strategy card" width="200">
-<img src="app/src/test/screens/combat-phone.png" alt="Combat odds" width="200">
-<img src="app/src/test/screens/galaxy-homes-phone.png" alt="Galaxy map" width="200">
+On a phone: who follows a strategy card, the score, combat odds, and a drafted map:
+
+<p><img src="docs/images/secondaries-phone.png" alt="Anna plays Politics; two players have answered, the others not yet" width="150"> <img src="docs/images/score-phone.png" alt="Standings of six players above a public objective and who has scored it" width="150"> <img src="docs/images/combat-phone.png" alt="Space combat with a 92 % chance for the attacker, above the units of both sides" width="150"> <img src="docs/images/draft-phone.png" alt="A finished draft: the galaxy map, and each player's seat, faction and slice" width="150"></p>
 
 ## Install
 
-Needs Android 12 or newer. Orrery is not in an app store.
+Orrery is not in an app store, so you install it from a file. You need a phone or tablet with Android 12 or newer.
 
-1. On the device, open the [latest release](https://github.com/xDeZex/ti/releases/latest) and download `orrery.apk`.
-2. Open the file. Android may say that your browser is not allowed to install apps. Follow it to the settings, allow it, and go back.
-3. Tap **Install**. Play Protect may warn about an app it does not know, or offer to scan it.
+1. On that device, open the [latest release](https://github.com/xDeZex/ti/releases/latest) and download **`orrery.apk`** (under *Assets*). You do not need the other files.
+2. Open the downloaded file. Android may say that your browser is not allowed to install apps. Allow it in the settings it shows you, then go back.
+3. Tap **Install**. Google Play Protect may warn about an app it does not know, or offer to scan it.
 
 ### Updates
 
-Orrery looks for a newer release when it starts, at most once a day. **About** has **Check for updates**. It never offers an update inside a game.
+Orrery looks for a new version when you start it, at most once a day. If there is one, the home screen shows **Update available**. Tap that, then **Update to** the new version. The first time, Android asks you to allow Orrery to install apps: allow it, go back and tap **Try again**. Android may also ask you to confirm. The app closes to update, so open it again afterwards.
 
-When there is one, the home screen shows **Update available**. Tap it, then **Update to** the new version. The first time, Android needs you to allow Orrery to install apps. Android may also ask you to confirm the update. The app closes to install it; open it again.
+It never installs anything unless you tap, and it never asks during a game. Your saved games stay. If a game is open, **Tools** and then **All games** takes you to the home screen.
 
-### Your games
+## Your first game
 
-Games are saved on the device only. There is no account and no cloud backup, and uninstalling the app deletes them. The network is used only to look for and download updates.
+One device is enough. Whoever sits closest can do the tapping, or pass it around.
 
-To keep a copy or move games to another device, tap **All in the archive** on the home screen. Choose **Export** in a game's menu, or tap **Export all games**, and save the file. On the other device, tap **All in the archive** and then **Import games**.
+1. Tap **New game**. Choose the number of players, the points and your expansions.
+2. Tap each player to enter a name, colour and faction, clockwise around the table. Mark who is **Speaker**, then tap **Start**. Open **Score** and use **Reveal an objective** for each public objective that lies face up.
+3. **Strategy phase:** the app says who picks. Tap the card they take. When everyone has picked, tap **Start action phase**.
+4. **Action phase:** tap **End turn** or **Pass**, or play a strategy card. For a strategy card, mark who follows, tap **Everyone's done**, and then **End turn**.
+5. **Status phase:** tap who scored what, then **Scoring done**, and follow the steps.
+6. **Agenda phase:** comes in once someone has the custodians token. When that happens, open **Score**, tap the player, and choose **Custodians token** under **Add points**.
+7. When someone reaches the target, the app asks whether to end the game. After that, open **Game summary**.
 
-## Build
+**Table view** puts the turn in large type for the whole table. Open it from **Tools**. It starts upright, for a device that is propped up. If yours lies on the table, tap **Flat**, then **Shift** until each tile is in front of the right player.
 
-Needs JDK 21 and the Android SDK ([docs/dev-environment.md](docs/dev-environment.md)).
+Tapped the wrong thing? **Undo** is at the bottom of the screen. For older mistakes, open **Tools**, then **Timeline**.
 
-```sh
-./gradlew :app:assembleDebug
-```
+## Good to know
 
-This builds "Orrery dev", which installs beside the released app. A release build also needs a signing key.
+- **It works offline.** The app uses the internet only to look for and download updates, from GitHub.
+- **No account, ads or tracking.** Games are saved only on your device. Nothing leaves it unless you share or export it.
+- **Uninstalling deletes your games.** To keep a copy or move to another device, tap **All in the archive** on the home screen, then **Export all games**. On the other device, use **Import games** in the same place.
+- **Combat odds are a guide.** The app lists the effects it does not count.
+- **It is in English**, and only for Android.
 
-On the project's dev machine, builds go through `tools/dev/gradle.sh` instead, which limits memory and needs Linux with systemd.
+Found a mistake, or is something missing? [Open an issue](https://github.com/xDeZex/ti/issues).
 
-## Docs
+## For developers
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): product rules, architecture and the promises to saved games
-- [docs/UX.md](docs/UX.md): the rules and the flow of the screens
-- [CONTEXT.md](CONTEXT.md): glossary
-- [docs/dev-environment.md](docs/dev-environment.md): tools, workflows and screenshots
-- [docs/on-real-devices.md](docs/on-real-devices.md): the checks that need a real phone and tablet
-- [docs/rules/](docs/rules/README.md): rules reference, in our own words
+Building the app, the architecture and the rules for changes are in [docs/](docs/README.md).
 
 ## Licence
 
-[MIT](LICENSE), covering our code and wording only.
+[MIT](LICENSE). It covers our own code and wording only, not Twilight Imperium itself. Orrery contains no official art, logos, or card or rulebook text.
