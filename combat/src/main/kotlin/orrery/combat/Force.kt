@@ -1,10 +1,13 @@
 package orrery.combat
 
+import kotlinx.serialization.Serializable
 import orrery.catalog.CombatEffect
 import orrery.catalog.UnitProfile
 
+@Serializable
 enum class Battlefield(val label: String) { Space("Space"), Ground("Ground") }
 
+@Serializable
 enum class Side(val label: String) { Attacker("Attacker"), Defender("Defender") }
 
 /** An effect in play. [firstRound]: a card or leader spent when the fighting starts. */

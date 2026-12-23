@@ -181,33 +181,32 @@ class FightTest {
     }
 
     @Test
-    fun `the fight stops at the windows it is asked to and at no other`() {
-        val start = fight(party(Dreadnought to 2).sure(), party(Dreadnought to 2).sure())
-        val asked = start.copy(stopsAt = CombatWindow.entries.toSet()).begin()
-        val met = mutableListOf<Any>()
-        var now = asked
-        while (now.round == 1) {
-            val step = checkNotNull(now.step)
-            met += (step as? FightStep.Window)?.window ?: step
-            now = when (step) {
-                is FightStep.Window -> now.pass()
-                is FightStep.Roll -> now.roll()
-                is FightStep.TakeHits -> now.take(now.suggestion())
-            }
-        }
+    fun `the moments for a card open without being waited for and close with the next act`() {
+        val start = fight(party(Dreadnought to 1, Fighter to 1).sure(), party(Dreadnought to 2).sure())
+        assertEquals(FightStep.Roll(Attacker), start.step)
+        assertEquals(
+            listOf(CombatWindow.StartOfSpaceCombat, CombatWindow.AnnounceRetreats, CombatWindow.BeforeSpaceRoll),
+            start.open,
+        )
+        assertEquals(emptyList(), start.roll().open)
+        val rolled = start.rollBoth()
+        assertEquals(FightStep.TakeHits(Attacker, 2), rolled.step)
+        assertEquals(listOf(CombatWindow.AfterSpaceRoll), rolled.open)
+        val hurt = rolled.take(rolled.suggestion())
+        assertEquals(FightStep.TakeHits(Defender, 2), hurt.step)
+        assertEquals(listOf(CombatWindow.AfterSustain, CombatWindow.AfterShipDestroyed), hurt.open)
+        val next = hurt.take(hurt.suggestion())
+        assertEquals(FightStep.Roll(Attacker), next.step)
         assertEquals(
             listOf(
-                CombatWindow.StartOfSpaceCombat, CombatWindow.AnnounceRetreats, CombatWindow.BeforeSpaceRoll,
-                FightStep.Roll(Attacker), FightStep.Roll(Defender), CombatWindow.AfterSpaceRoll,
-                FightStep.TakeHits(Attacker, 2), CombatWindow.AfterSustain,
-                FightStep.TakeHits(Defender, 2), CombatWindow.AfterSustain,
+                CombatWindow.AfterSustain,
                 CombatWindow.EndOfSpaceRound,
+                CombatWindow.StartOfSpaceRound,
+                CombatWindow.AnnounceRetreats,
+                CombatWindow.BeforeSpaceRoll,
             ),
-            met,
+            next.open,
         )
-        assertEquals(FightStep.Roll(Attacker), start.step)
-        assertEquals(start, start.pass())
-        assertEquals(start.playOneRound().squads(Attacker), now.squads(Attacker))
     }
 
     @Test

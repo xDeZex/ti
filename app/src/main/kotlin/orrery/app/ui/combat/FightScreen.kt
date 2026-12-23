@@ -38,6 +38,7 @@ import orrery.app.ui.design.dim
 import orrery.app.ui.design.rememberHandover
 import orrery.catalog.Catalog
 import orrery.combat.Fight
+import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Losses
 import orrery.combat.Side
@@ -121,7 +122,7 @@ private fun Battle(
                     Acts(null) {
                         PrimaryButton(
                             "${moment.side.label} rolls ${dice(fight.dice(moment.side).size)}",
-                            { onCourse(course.act(fight.roll())) },
+                            { onCourse(course.act(FightCommand.Roll(fight.round, moment.side))) },
                             interactionSource = press,
                         )
                     }
@@ -137,7 +138,7 @@ private fun Battle(
                 ) {
                     PrimaryButton(
                         "Take ${hitsText(moment.hits)}",
-                        { onCourse(course.act(fight.take(losing.losses))) },
+                        { onCourse(course.act(FightCommand.Take(fight.round, moment.side, losing.losses))) },
                         enabled = fight.accepts(losing.losses),
                     )
                 }
@@ -191,7 +192,11 @@ private fun Battle(
         }
         if (moment is Moment.Ready && fight.canAnnounce) {
             // One answer in place of the other: a defender who stays bars nobody.
-            Retreat(fight.retreating) { onCourse(course.act(fight.announce(null).announce(it))) }
+            Retreat(fight.retreating) { leaver ->
+                val answers = Side.entries.sortedBy { it == leaver }
+                    .map { FightCommand.Announce(fight.round, it, leaves = it == leaver) }
+                onCourse(course.act(*answers.toTypedArray()))
+            }
         }
         val leftOut = remember(catalog, fight.matchup) {
             catalog.notPlayed(fight.matchup) + listOfNotNull(fight.matchup.rounds?.let { "Stop after round $it" })

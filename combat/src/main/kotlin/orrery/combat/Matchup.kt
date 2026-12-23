@@ -1,5 +1,6 @@
 package orrery.combat
 
+import kotlinx.serialization.Serializable
 import orrery.catalog.Catalog
 import orrery.catalog.CombatEffect
 import orrery.catalog.CombatModifierId
@@ -10,6 +11,7 @@ import orrery.catalog.UnitProfile
 import orrery.catalog.UnitType
 
 /** What a person has put on one side. [bonus] and [reroll] are for combat rolls. */
+@Serializable
 data class Party(
     val faction: FactionId? = null,
     val counts: Map<UnitType, Int> = emptyMap(),
@@ -24,6 +26,7 @@ data class Party(
 }
 
 /** Two sides about to fight. The attacker is the active player. [rounds] stops the fight after that many. */
+@Serializable
 data class Matchup(
     val field: Battlefield = Battlefield.Space,
     val attacker: Party = Party(),

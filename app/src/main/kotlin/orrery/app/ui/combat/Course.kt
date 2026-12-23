@@ -2,6 +2,7 @@ package orrery.app.ui.combat
 
 import orrery.combat.Ending
 import orrery.combat.Fight
+import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Salvo
 import orrery.combat.Side
@@ -31,19 +32,18 @@ data class Course(private val states: List<Fight>, val fast: Boolean = false, in
 
     val canStepBack: Boolean get() = states.size > 1
 
-    fun act(next: Fight): Course = if (next == now) this else copy(states = states + next, forward = true)
+    /** [commands] as one act, which one step back undoes. */
+    fun act(vararg commands: FightCommand): Course = to(commands.fold(now, Fight::perform))
+
+    private fun to(next: Fight): Course = if (next == now) this else copy(states = states + next, forward = true)
 
     /** What is left of the round's rolls, as one act. */
-    fun rollRound(): Course {
-        var next = now
-        while (next.step is FightStep.Roll && next.round == now.round) next = next.roll()
-        return act(next)
-    }
+    fun rollRound(): Course = act(*Side.entries.map { FightCommand.Roll(now.round, it) }.toTypedArray())
 
     fun stepBack(): Course = if (canStepBack) copy(states = states.dropLast(1), forward = false) else this
 
     /** The same fleets again. What was fought is a step back away. */
-    fun again(seed: Long): Course = act(states.first().copy(seed = seed))
+    fun again(seed: Long): Course = to(states.first().copy(seed = seed))
 
     /** The dice of [side] on the table. They lie there until the next round's first roll. */
     fun salvo(side: Side): Salvo? {
@@ -62,7 +62,7 @@ data class Course(private val states: List<Fight>, val fast: Boolean = false, in
             else -> when (val step = checkNotNull(now.step)) {
                 is FightStep.TakeHits -> Moment.Hit(step.side, step.hits)
                 is FightStep.Roll -> Moment.Ready(step.side)
-                is FightStep.Window -> error("Nobody asked to be stopped at ${step.window}")
+                is FightStep.Window -> error("A window is never waited for: ${step.window}")
             }
         }
     }

@@ -1,6 +1,8 @@
 package orrery.combat
 
 import kotlin.random.Random
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import orrery.catalog.Catalog
 import orrery.catalog.CombatWindow
 import orrery.catalog.Dice
@@ -9,12 +11,15 @@ import orrery.catalog.UnitType
 
 private const val FACES = 10
 
+@Serializable
 enum class ShipState { Whole, Damaged, Lost }
 
 /** One ship of a [Fight]. What happens to it, happens to it alone. [id] is its own within its side. */
+@Serializable
 data class Ship(val id: Int, val state: ShipState = ShipState.Whole)
 
 /** The ships of one kind on one side of a [Fight], the lost ones too. */
+@Serializable
 data class Squad(val card: UnitProfile, val ships: List<Ship>) {
     val whole: Int get() = count(ShipState.Whole)
     val damaged: Int get() = count(ShipState.Damaged)
@@ -44,11 +49,13 @@ data class Squad(val card: UnitProfile, val ships: List<Ship>) {
 /**
  * How the owner of a side takes its hits, by [Ship.id]. A ship in both sustains one hit and is lost to another.
  */
+@Serializable
 data class Losses(val sustained: Set<Int> = emptySet(), val destroyed: Set<Int> = emptySet()) {
     val hits: Int get() = sustained.size + destroyed.size
 }
 
 /** One die on the table. It hits when [face] is at least [needs], which has the modifiers in it already. */
+@Serializable
 data class RolledDie(
     val card: UnitProfile,
     val face: Int,
@@ -60,37 +67,59 @@ data class RolledDie(
 }
 
 /** What [side] rolled in [round]. */
+@Serializable
 data class Salvo(val round: Int, val side: Side, val dice: List<RolledDie>) {
     val hits: Int get() = dice.count { it.hits }
 }
 
 /** What a fight waits for. New kinds of step (space cannon, barrage) join the queue in [Fight.steps]. */
+@Serializable
 sealed interface FightStep {
     /** [side] rolls for its ships. */
+    @Serializable
+    @SerialName("roll")
     data class Roll(val side: Side) : FightStep
 
     /** The owner of [side]'s ships says which of them take the [hits]. */
+    @Serializable
+    @SerialName("takeHits")
     data class TakeHits(val side: Side, val hits: Int) : FightStep
 
-    /** Either side may play something that fits [window]. Only the windows in [Fight.stopsAt] are waited for. */
+    /**
+     * A moment at which a card may be played. It is never waited for, since nobody can know who holds what: it joins
+     * [Fight.open] when the battle comes to it.
+     */
+    @Serializable
+    @SerialName("window")
     data class Window(val window: CombatWindow) : FightStep
 }
 
+@Serializable
 sealed interface Ending {
+    @Serializable
+    @SerialName("won")
     data class Won(val side: Side) : Ending
 
+    @Serializable
+    @SerialName("retreated")
     data class Retreated(val side: Side) : Ending
 
+    @Serializable
+    @SerialName("bothGone")
     data object BothGone : Ending
 
     /** Neither side can ever hit. */
+    @Serializable
+    @SerialName("stalemate")
     data object Stalemate : Ending
 }
 
 /**
- * A space battle on the table, one step at a time. Every act gives the next state. The dice come from [seed], which is
- * part of the state: the same state always rolls the same, so taking a step back never buys a better roll.
+ * A space battle on the table, one step at a time. It is plain data, dice included, and changes only by [perform]: the
+ * same commands on the same start give the same battle on every device. The dice come from [seed], which is part of
+ * the state, so taking a step back never buys a better roll.
  */
+@Serializable
 data class Fight(
     val matchup: Matchup,
     val attacker: List<Squad>,
@@ -103,8 +132,8 @@ data class Fight(
     val retreating: Side? = null,
     val salvos: List<Salvo> = emptyList(),
     val ending: Ending? = null,
-    /** The windows the players want to be asked at. The others pass by themselves: nobody taps through empty ones. */
-    val stopsAt: Set<CombatWindow> = emptySet(),
+    /** The moments for a card since the last roll or loss. They close by themselves with the next one. */
+    val open: List<CombatWindow> = emptyList(),
 ) {
     val step: FightStep? get() = steps.firstOrNull()
 
@@ -130,15 +159,38 @@ data class Fight(
     /** Retreats are announced before the first roll of a round. */
     val canAnnounce: Boolean get() = ending == null && salvos.none { it.round == round }
 
+    /** The state after [command]; the same state when it does not fit, such as one that comes too late. */
+    fun perform(command: FightCommand): Fight = when {
+        command.round != round || ending != null -> this
+
+        else -> when (command) {
+            is FightCommand.Announce -> when {
+                command.leaves -> announce(command.side)
+                retreating == command.side -> announce(null)
+                else -> this
+            }
+
+            is FightCommand.Roll -> if (step == FightStep.Roll(command.side)) roll() else this
+
+            is FightCommand.Take -> if ((step as? FightStep.TakeHits)?.side ==
+                command.side
+            ) {
+                take(command.losses)
+            } else {
+                this
+            }
+        }
+    }
+
     /** [side] will leave after this round; null takes it back. Changes nothing once the round has begun. */
-    fun announce(side: Side?): Fight {
+    internal fun announce(side: Side?): Fight {
         // The defender goes first and bars the attacker.
         val barred = side == Side.Attacker && retreating == Side.Defender
         return if (canAnnounce && !barred) copy(retreating = side) else this
     }
 
     /** The [FightStep.Roll] that is due; changes nothing at another step. */
-    fun roll(): Fight {
+    internal fun roll(): Fight {
         val side = (step as? FightStep.Roll)?.side ?: return this
         val random = Random(seed)
         fun face() = random.nextInt(1, FACES + 1)
@@ -155,17 +207,17 @@ data class Fight(
             seed = random.nextLong(),
             steps = steps.drop(1),
             salvos = salvos + Salvo(round, side, rolled),
+            open = emptyList(),
         ).proceed()
     }
 
-    /** Leaves the [FightStep.Window] that is open; changes nothing at another step. */
-    fun pass(): Fight = if (step is FightStep.Window) leaveWindow().proceed() else this
-
-    private fun leaveWindow(): Fight {
+    /** The window that is due opens, and the battle goes on. */
+    private fun openWindow(window: CombatWindow): Fight {
         val rest = steps.drop(1)
-        // What was rolled counts only now: until here dice may still be rolled again.
-        val counted = step == FightStep.Window(CombatWindow.AfterSpaceRoll)
-        return copy(steps = if (counted) assignments() + rest else rest)
+        return copy(
+            steps = if (window == CombatWindow.AfterSpaceRoll) assignments() + rest else rest,
+            open = open + window,
+        ).proceed()
     }
 
     /** The steps that hand this round's hits to their owners, the attacker's first. */
@@ -200,7 +252,7 @@ data class Fight(
     }
 
     /** Changes nothing unless it [accepts] them. */
-    fun take(losses: Losses): Fight {
+    internal fun take(losses: Losses): Fight {
         if (!accepts(losses)) return this
         val side = (step as FightStep.TakeHits).side
         val after = squads(side).map { it.after(losses) }
@@ -209,13 +261,13 @@ data class Fight(
             CombatWindow.AfterSustain.takeIf { losses.sustained.isNotEmpty() },
             CombatWindow.AfterShipDestroyed.takeIf { losses.destroyed.isNotEmpty() },
         )
-        return next.copy(steps = answers.map(FightStep::Window) + steps.drop(1)).proceed()
+        return next.copy(steps = answers.map(FightStep::Window) + steps.drop(1), open = emptyList()).proceed()
     }
 
     /** Goes on to the next step that is waited for, and ends the round once none is left of it. */
     private fun proceed(): Fight {
         val next = step
-        if (next is FightStep.Window && next.window !in stopsAt) return leaveWindow().proceed()
+        if (next is FightStep.Window) return openWindow(next.window)
         if (next != null) return this
         val standing = Side.entries.filter { side -> squads(side).any { it.standing > 0 } }
         val leaver = retreating

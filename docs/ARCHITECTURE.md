@@ -13,7 +13,7 @@ Orrery is the shared memory of a game evening: a tablet lying on the table, or o
 5. **Offline always.** The network is used only to check for and download an update.
 6. **Never interrupt a game.** No update prompt, no sound, and the screen stays on.
 
-Out, and not prepared for: joined phones, guest web pages or any network play (it doubles the UI and cannot be checked with one emulator); Twilight's Fall; the Alliance team variant; units and fleets on the map; hands of action cards and promissory notes; enforcing rules; automating faction abilities, except in a battle that is played out (Combat odds, Fight it out); homebrew; iOS; translation.
+Out, and not prepared for: joined phones, guest web pages or any network play (it doubles the UI and cannot be checked with one emulator); Twilight's Fall; the Alliance team variant; units and fleets on the map; hands of action cards and promissory notes (in a battle a card is named only when it is played); enforcing rules; automating faction abilities, except in a battle that is played out (Combat odds, Fight it out); homebrew; iOS; translation.
 
 ## Modules
 
