@@ -48,13 +48,10 @@ import orrery.game.SeatId
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.score.Standing
-import orrery.game.score.contender
-import orrery.game.score.deckSpent
 import orrery.game.score.endGame
-import orrery.game.score.leader
-import orrery.game.score.levelAtEnd
 import orrery.game.score.reopenGame
 import orrery.game.score.standings
+import orrery.game.score.winnerChoices
 import orrery.game.setup.isEliminated
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
@@ -197,10 +194,7 @@ private fun GameSection(state: GameState, onAct: (Command) -> Unit) {
         }
         return
     }
-    // Several where they are level on points: the table may not keep the sheets the tie break is read from.
-    val contenders = state.levelAtEnd().map { it.seat }.ifEmpty { listOfNotNull(state.contender()) }
-    val spent = contenders.isEmpty() && state.deckSpent()
-    val winners = if (spent) listOf(state.leader()) else contenders
+    val (winners, spent) = state.winnerChoices()
     if (winners.isEmpty()) return
     Section("Game") {
         winners.mapNotNull(state::seat).forEach { seat ->
