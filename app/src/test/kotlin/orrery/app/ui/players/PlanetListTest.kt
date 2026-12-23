@@ -73,9 +73,9 @@ class PlanetListTest {
         press("Add planet to Ben")
         compose.onNodeWithText("Planet name").performScrollTo().performTextInput("jord")
         press("Add Jord to Ben · held by Anna")
-        see("Exhaust Jord for Ben")
+        see("Ready Jord for Ben") // gained planets arrive exhausted
 
         press("Remove Jord from Ben")
-        compose.onNodeWithContentDescription("Exhaust Jord for Ben").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Ready Jord for Ben").assertDoesNotExist()
     }
 }

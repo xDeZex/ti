@@ -74,6 +74,16 @@ class PlanetsTest {
     }
 
     @Test
+    fun `a planet gained arrives exhausted, also one that was ready elsewhere`() {
+        val play = play()
+        play.act { gainPlanet(ANNA, BEREG) }
+        assertEquals(listOf(false, true), play.state.planetsOf(ANNA).map { it.exhausted })
+        play.act { setPlanetExhausted(ANNA, BEREG, false) }
+        play.act { gainPlanet(BEN, BEREG) }
+        assertTrue(play.state.planetsOf(BEN).last().exhausted)
+    }
+
+    @Test
     fun `what changes nothing is no act`() {
         val state = play().state
         assertEquals(emptyList(), state.gainPlanet(ANNA, JORD))
