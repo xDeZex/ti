@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * What a player does in a [Fight]. It names the round and the step the player saw, so that a second tap, or a command
- * that comes late from elsewhere, does nothing to the next one.
+ * that comes late from elsewhere, does nothing to the next one. A play can bring a step back, so where that matters the
+ * command also says how many plays the player had seen.
  */
 @Serializable
 sealed interface FightCommand {
@@ -22,5 +23,16 @@ sealed interface FightCommand {
 
     @Serializable
     @SerialName("take")
-    data class Take(override val round: Int, val side: Side, val losses: Losses) : FightCommand
+    data class Take(override val round: Int, val side: Side, val losses: Losses, val seen: Int) : FightCommand
+
+    /** [side] plays [card], when it has a name to go by, or uses an ability: [play] is what it does. */
+    @Serializable
+    @SerialName("play")
+    data class Play(
+        override val round: Int,
+        val seen: Int,
+        val side: Side,
+        val play: orrery.combat.Play,
+        val card: String? = null,
+    ) : FightCommand
 }

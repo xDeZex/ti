@@ -12,10 +12,13 @@ sealed interface FightStep {
     @SerialName("roll")
     data class Roll(val side: Side) : FightStep
 
-    /** The owner of [side]'s ships says which of them take the [hits]. */
+    /**
+     * The owner of [side]'s ships says which of them take the [hits]. [nonFighter] of these go to fighters only when no
+     * other ship is left.
+     */
     @Serializable
     @SerialName("takeHits")
-    data class TakeHits(val side: Side, val hits: Int) : FightStep
+    data class TakeHits(val side: Side, val hits: Int, val nonFighter: Int = 0) : FightStep
 
     /**
      * A moment at which a card may be played. It is never waited for, since nobody can know who holds what: it joins
@@ -39,6 +42,11 @@ sealed interface Ending {
     @Serializable
     @SerialName("bothGone")
     data object BothGone : Ending
+
+    /** The players ended it, and nobody has won. */
+    @Serializable
+    @SerialName("draw")
+    data object Draw : Ending
 
     /** Neither side can ever hit. */
     @Serializable

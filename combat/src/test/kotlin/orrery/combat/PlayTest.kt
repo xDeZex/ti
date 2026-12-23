@@ -1,0 +1,483 @@
+package orrery.combat
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import orrery.catalog.RollType
+import orrery.catalog.UnitType
+import orrery.catalog.UnitType.Carrier
+import orrery.catalog.UnitType.Cruiser
+import orrery.catalog.UnitType.Destroyer
+import orrery.catalog.UnitType.Dreadnought
+import orrery.catalog.UnitType.Fighter
+import orrery.combat.Side.Attacker
+import orrery.combat.Side.Defender
+
+/** A bonus this large makes every die hit, or none. */
+private fun Party.sure() = copy(bonus = 10)
+private fun Party.hopeless() = copy(bonus = -10)
+
+private fun fight(attacker: Party, defender: Party, seed: Long = 1) =
+    checkNotNull(Matchup(attacker = attacker, defender = defender).fight(catalog, seed))
+
+/** Plays it, and checks that the state survives being saved. */
+private fun Fight.play(play: Play, by: Side = play.on.enemy): Fight {
+    assertTrue(fits(play), "$play fits")
+    val command = FightCommand.Play(round, plays.size, by, play)
+    val after = perform(command)
+    assertNotEquals(this, after)
+    assertEquals(after, perform(Json.decodeFromString<FightCommand>(Json.encodeToString<FightCommand>(command))))
+    assertEquals(after, after.perform(command), "a second tap")
+    assertEquals(after, Json.decodeFromString(Json.encodeToString(after)))
+    return after
+}
+
+private fun Fight.ids(side: Side, type: UnitType) =
+    squads(side).filter { it.card.type == type }.flatMap { it.ships }.map { it.id }
+
+private fun Fight.count(side: Side, type: UnitType) = squads(side).filter { it.card.type == type }.sumOf { it.standing }
+
+private fun Fight.due() = steps.filterIsInstance<FightStep.TakeHits>()
+
+private fun Fight.rollBoth() = roll().roll()
+
+private fun Fight.lose(vararg ships: Int) = take(Losses(destroyed = ships.toSet())).also { assertNotEquals(this, it) }
+
+private fun Fight.onlyHit(type: UnitType, side: Side) = ids(side, type).first()
+
+class PlayTest {
+    // Rolls
+
+    @Test
+    fun `a bonus counts for its ships and its round`() {
+        val start = fight(party(Dreadnought to 1, Fighter to 2).sure(), party(Dreadnought to 9).hopeless())
+        val plain = start.dice(Attacker).map { it.second }
+        val up = start.play(Play.Bonus(Attacker, 2, ships = Rollers.OfType(Fighter)))
+        assertEquals(listOf(plain[0], plain[1] - 2, plain[2] - 2), up.dice(Attacker).map { it.second })
+        val one = up.play(Play.Bonus(Attacker, -1, ships = Rollers.One(start.ids(Attacker, Fighter).last())))
+        assertEquals(listOf(plain[0], plain[1] - 2, plain[2] - 1), one.dice(Attacker).map { it.second })
+        val whole = one.play(Play.Bonus(Attacker, 1, wholeBattle = true))
+        val next = whole.playRound()
+        assertEquals(2, next.round)
+        assertTrue(next.dice(Attacker).all { (card, needs) -> needs == checkNotNull(card.combat).hitsOn - 11 })
+    }
+
+    @Test
+    fun `a bonus for another kind of roll leaves the combat dice alone`() {
+        val start = fight(party(Cruiser to 1), party(Cruiser to 1))
+        val after = start.play(Play.Bonus(Attacker, 1, rolls = setOf(RollType.SpaceCannon)))
+        assertEquals(start.dice(Attacker), after.dice(Attacker))
+    }
+
+    @Test
+    fun `a bonus changes dice of its round that lie already, and what is owed`() {
+        val start = fight(party(Cruiser to 1).sure(), party(Cruiser to 2).hopeless()).rollBoth()
+        assertEquals(listOf(FightStep.TakeHits(Defender, 1)), start.due())
+        val less = start.play(Play.Bonus(Attacker, -20))
+        assertEquals(emptyList(), less.due())
+        assertEquals(2, less.round)
+    }
+
+    @Test
+    fun `chosen dice are rolled again, also by the opponent, and the same ones after a step back`() {
+        val start = fight(party(Cruiser to 6), party(Cruiser to 6))
+        val rolled = start.roll()
+        val before = checkNotNull(rolled.changeable(Attacker)).dice
+        val after = rolled.play(Play.Reroll(Attacker, setOf(1, 4)), by = Defender)
+        val dice = checkNotNull(after.changeable(Attacker)).dice
+        assertEquals(before[0], dice[0])
+        assertEquals(listOf(before[1].face, before[4].face), listOf(dice[1].rerolled, dice[4].rerolled))
+        assertEquals(after, rolled.play(Play.Reroll(Attacker, setOf(1, 4)), by = Defender))
+        assertNotEquals(rolled.seed, after.seed)
+        assertFalse(rolled.fits(Play.Reroll(Attacker, setOf(6))))
+        assertFalse(rolled.fits(Play.Reroll(Defender, setOf(0))), "nothing rolled yet")
+    }
+
+    @Test
+    fun `one die can be changed and its face stays`() {
+        val rolled = fight(party(Cruiser to 1).hopeless(), party(Cruiser to 2).sure()).roll()
+        val die = checkNotNull(rolled.changeable(Attacker)).dice.single()
+        val after = rolled.play(Play.ChangeDie(Attacker, 0, die.needs - die.face))
+        val changed = checkNotNull(after.changeable(Attacker)).dice.single()
+        assertEquals(die.face, changed.face)
+        assertTrue(changed.hits)
+    }
+
+    @Test
+    fun `every die knows its ship, and one ship can have a die more, before or after the roll`() {
+        val start = fight(party(Dreadnought to 2).sure(), party(Fighter to 9).hopeless())
+        val ship = start.ids(Attacker, Dreadnought).last()
+        val before = start.play(Play.ExtraDie(Attacker, ship)).roll()
+        assertEquals(listOf(0, 1, 1), checkNotNull(before.salvo(Attacker)).dice.map { it.ship })
+        val after = start.rollBoth().play(Play.ExtraDie(Attacker, ship))
+        assertEquals(listOf(0, 1, 1), checkNotNull(after.salvo(Attacker)).dice.map { it.ship })
+        assertEquals(3, after.due().single().hits)
+        val next = after.take(after.suggestion())
+        assertEquals(2, next.dice(Attacker).size, "for one round")
+    }
+
+    // Hits
+
+    @Test
+    fun `hits are cancelled before and after they are taken`() {
+        val rolled = fight(party(Cruiser to 3).sure(), party(Cruiser to 4).hopeless()).rollBoth()
+        assertEquals(3, rolled.cancellable(Defender))
+        assertEquals(1, rolled.play(Play.CancelHits(Defender, 2)).due().single().hits)
+        assertEquals(2, rolled.play(Play.CancelHits(Defender, 5)).round)
+        val (one, two, three) = rolled.ids(Defender, Cruiser)
+        val closed = rolled.lose(one, two, three)
+        assertEquals(2, closed.round)
+        val back = closed.play(Play.CancelHits(Defender, 2))
+        assertEquals(1, back.round)
+        assertEquals(4, back.count(Defender, Cruiser))
+        assertEquals(listOf(FightStep.TakeHits(Defender, 1)), back.due())
+        assertEquals(3, back.lose(two).count(Defender, Cruiser))
+    }
+
+    @Test
+    fun `a cancelled hit does not swallow one that comes later`() {
+        val rolled = fight(party(Cruiser to 1).sure(), party(Cruiser to 4).hopeless()).rollBoth()
+        val more = rolled.play(Play.CancelHits(Defender, 2)).play(Play.AddHits(Defender, 2))
+        assertEquals(2, more.due().single().hits)
+    }
+
+    @Test
+    fun `hits can be added before any roll and are not cancelled by the next one`() {
+        val start = fight(party(Cruiser to 1).sure(), party(Fighter to 3).hopeless())
+        val added = start.play(Play.AddHits(Defender, 1))
+        assertEquals(FightStep.TakeHits(Defender, 1), added.step)
+        val taken = added.lose(added.onlyHit(Fighter, Defender))
+        assertEquals(FightStep.Roll(Attacker), taken.step)
+        assertEquals(1, taken.round)
+        val rolled = taken.rollBoth()
+        assertEquals(2, rolled.count(Defender, Fighter))
+        assertEquals(1, rolled.cancellable(Defender))
+    }
+
+    @Test
+    fun `hits for other ships first may not go to a fighter while one is left`() {
+        val rolled = fight(party(Fighter to 1).sure(), party(Carrier to 1, Fighter to 3).hopeless()).rollBoth()
+        val due = rolled.play(Play.AddHits(Defender, 2, nonFighterFirst = true))
+        assertEquals(FightStep.TakeHits(Defender, 3, nonFighter = 2), due.step)
+        val fighters = due.ids(Defender, Fighter)
+        val carrier = due.onlyHit(Carrier, Defender)
+        assertEquals(listOf(FightAdvice.FighterTakesShipHit), due.advice(Losses(destroyed = fighters.toSet())))
+        assertTrue(due.accepts(Losses(destroyed = fighters.toSet())), "advised against, not blocked")
+        assertEquals(Losses(destroyed = setOf(carrier) + fighters.take(2)), due.suggestion())
+        assertEquals(emptyList(), due.advice(due.suggestion()))
+    }
+
+    // Direct Hit
+
+    @Test
+    fun `Direct Hit destroys the ship and leaves the other hit to assign`() {
+        val rolled = fight(party(Cruiser to 2).sure(), party(Dreadnought to 1, Fighter to 2).hopeless()).rollBoth()
+        val ship = rolled.onlyHit(Dreadnought, Defender)
+        val fighter = rolled.onlyHit(Fighter, Defender)
+        val taken = rolled.take(Losses(setOf(ship), setOf(fighter)))
+        assertEquals(2, taken.round)
+        assertEquals(listOf(ship), taken.directHitOn(Defender).map { it.ship.id })
+        val hit = taken.play(Play.DirectHit(Defender, ship))
+        assertEquals(1, hit.round)
+        assertEquals(0, hit.count(Defender, Dreadnought))
+        assertEquals(2, hit.count(Defender, Fighter))
+        assertEquals(listOf(FightStep.TakeHits(Defender, 1)), hit.due())
+        assertEquals(emptyList(), hit.directHitOn(Defender), "one for each sustain")
+        val after = hit.lose(fighter)
+        assertEquals(1, after.count(Defender, Fighter))
+        assertEquals(2, after.round)
+    }
+
+    @Test
+    fun `Direct Hit answers a side after the other side has answered too`() {
+        val fleet = party(Dreadnought to 2, Fighter to 2).sure()
+        val rolled = fight(fleet, fleet).rollBoth()
+        val (one, two) = rolled.ids(Attacker, Dreadnought)
+        val fighters = rolled.ids(Attacker, Fighter)
+        val first = rolled.take(Losses(setOf(one, two), fighters.toSet()))
+        val hit = first.take(first.suggestion()).play(Play.DirectHit(Attacker, one))
+        assertEquals(listOf(FightStep.TakeHits(Attacker, 3)), hit.due(), "the defender's answer stands")
+        assertEquals(1, hit.count(Attacker, Dreadnought))
+        assertEquals(2, hit.count(Attacker, Fighter))
+        // The owner lets the other sustain again and it is answered as well.
+        val again = hit.take(Losses(setOf(two), fighters.toSet())).play(Play.DirectHit(Attacker, two))
+        assertEquals(listOf(FightStep.TakeHits(Attacker, 2)), again.due())
+        assertEquals(Ending.Won(Defender), again.take(again.suggestion()).ending)
+    }
+
+    @Test
+    fun `Direct Hit and a cancelled hit together leave the right rest`() {
+        val rolled = fight(party(Cruiser to 3).sure(), party(Dreadnought to 1, Fighter to 4).hopeless()).rollBoth()
+        val ship = rolled.onlyHit(Dreadnought, Defender)
+        val (one, two) = rolled.ids(Defender, Fighter)
+        val hit = rolled.take(Losses(setOf(ship), setOf(one, two))).play(Play.DirectHit(Defender, ship))
+        assertEquals(2, hit.due().single().hits)
+        assertEquals(1, hit.play(Play.CancelHits(Defender, 1)).due().single().hits)
+        assertEquals(2, hit.play(Play.CancelHits(Defender, 9)).round)
+        assertEquals(2, hit.cancellable(Defender))
+    }
+
+    @Test
+    fun `Direct Hit after the battle was won gives the ship to the other side`() {
+        val rolled = fight(party(Dreadnought to 1).sure(), party(Fighter to 1).sure()).rollBoth()
+        val won = rolled.take(rolled.suggestion()).let { it.take(it.suggestion()) }
+        assertEquals(Ending.Won(Attacker), won.ending)
+        val hit = won.play(Play.DirectHit(Attacker, won.onlyHit(Dreadnought, Attacker)))
+        assertEquals(Ending.BothGone, hit.ending)
+    }
+
+    @Test
+    fun `an upgraded dreadnought is immune, which is said and not enforced`() {
+        val fleet = party(Dreadnought to 1).hopeless().copy(upgraded = setOf(Dreadnought))
+        val rolled = fight(party(Cruiser to 1).sure(), fleet).rollBoth()
+        val taken = rolled.take(rolled.suggestion())
+        val target = taken.directHitOn(Defender).single()
+        assertTrue(target.immune)
+        val play = Play.DirectHit(Defender, target.ship.id)
+        val command = FightCommand.Play(taken.round, taken.plays.size, Attacker, play)
+        assertEquals(listOf(FightAdvice.ImmuneToDirectHit), taken.advice(command))
+        assertEquals(Ending.Won(Attacker), taken.play(play).ending)
+    }
+
+    // Reaching back
+
+    @Test
+    fun `a reroll after the round has closed brings it back, until somebody rolls`() {
+        val rolled = fight(party(Cruiser to 1).sure(), party(Cruiser to 3).hopeless()).rollBoth()
+        val closed = rolled.lose(rolled.onlyHit(Cruiser, Defender))
+        assertEquals(1, checkNotNull(closed.changeable(Attacker)).round)
+        val again = closed.play(Play.Reroll(Attacker, setOf(0)))
+        assertEquals(2, again.round, "it hits once more, so nothing is new")
+        val missed = closed.play(Play.ChangeDie(Attacker, 0, -20))
+        assertEquals(3, missed.count(Defender, Cruiser))
+        assertNull(closed.roll().changeable(Defender))
+        assertEquals(2, checkNotNull(closed.roll().changeable(Attacker)).round)
+    }
+
+    @Test
+    fun `an ending without a hit can still be changed, and the retreat stays announced`() {
+        val start = fight(party(Dreadnought to 1).sure(), party(Cruiser to 1).hopeless())
+            .play(Play.Bonus(Attacker, -20)).announce(Defender)
+        val left = start.rollBoth()
+        assertEquals(Ending.Retreated(Defender), left.ending)
+        val back = left.play(Play.ChangeDie(Attacker, 0, 30))
+        assertNull(back.ending)
+        assertEquals(Defender, back.retreating)
+        assertEquals(FightStep.TakeHits(Defender, 1), back.step)
+        assertEquals(Ending.Won(Attacker), back.take(back.suggestion()).ending)
+    }
+
+    @Test
+    fun `a stalemate ends when a card lets a side hit`() {
+        val stuck = fight(party(Cruiser to 1).hopeless(), party(Cruiser to 1).hopeless())
+        assertEquals(Ending.Stalemate, stuck.ending)
+        val after = stuck.play(Play.Bonus(Attacker, 10))
+        assertNull(after.ending)
+        assertEquals(FightStep.Roll(Attacker), after.step)
+    }
+
+    // Ships
+
+    @Test
+    fun `ships are destroyed, damaged and repaired`() {
+        val start = fight(party(Dreadnought to 2), party(Cruiser to 1))
+        val (one, two) = start.ids(Attacker, Dreadnought)
+        val hurt = start.play(Play.Damage(Attacker, setOf(one, two)))
+        assertEquals(listOf(one, two), hurt.repairable(Attacker).map { it.id })
+        assertEquals(emptyList(), hurt.directHitOn(Attacker), "no hit was sustained")
+        assertEquals(start.attacker, hurt.play(Play.Repair(Attacker, setOf(one, two))).attacker)
+        val lost = hurt.play(Play.Destroy(Attacker, setOf(one)))
+        assertEquals(1, lost.count(Attacker, Dreadnought))
+        assertEquals(Ending.Won(Defender), lost.play(Play.Destroy(Attacker, setOf(two))).ending)
+        assertEquals(emptyList(), start.damageable(Defender))
+        assertFalse(lost.fits(Play.Destroy(Attacker, setOf(one))))
+    }
+
+    @Test
+    fun `a ship repaired in between is advised not to sustain twice`() {
+        val rolled = fight(party(Cruiser to 1).sure(), party(Dreadnought to 2).hopeless()).rollBoth()
+        val ship = rolled.onlyHit(Dreadnought, Defender)
+        val mended = rolled.take(Losses(setOf(ship))).play(Play.Repair(Defender, setOf(ship)))
+        assertEquals(2, mended.round)
+        val more = mended.play(Play.AddHits(Defender, 1))
+        assertEquals(3, more.room(Defender))
+        assertEquals(listOf(FightAdvice.SustainsAgain), more.advice(Losses(setOf(ship))))
+        assertFalse(ship in more.suggestion().sustained)
+        val next = mended.roll()
+        assertEquals(4, next.room(Defender), "a new exchange")
+    }
+
+    @Test
+    fun `a removed unit is no loss, may end the battle and can come back`() {
+        val start = fight(party(Cruiser to 2), party(Destroyer to 1))
+        val alone = start.play(Play.Remove(Attacker, setOf(start.onlyHit(Cruiser, Attacker))))
+        assertEquals(1, alone.attacker.single().ships.size)
+        val half = alone.roll()
+        val won = half.play(Play.Remove(Defender, half.ids(Defender, Destroyer).toSet()))
+        assertEquals(Ending.Won(Attacker), won.ending)
+        val cruiser = catalog.arrivals(won, Defender).single { it.type == Cruiser }
+        val back = won.play(Play.Add(Defender, cruiser))
+        assertEquals(FightStep.Roll(Defender), back.step, "the attacker has rolled")
+        assertEquals(half.salvos, back.salvos)
+    }
+
+    @Test
+    fun `a unit that joins takes a hit there was no ship for, unless those are gone`() {
+        val rolled = fight(party(Cruiser to 3).sure(), party(Fighter to 1).hopeless()).rollBoth()
+        assertEquals(1, rolled.due().single().hits)
+        val fighter = catalog.arrivals(rolled, Defender).single { it.type == Fighter }
+        val more = rolled.play(Play.Add(Defender, fighter, count = 4))
+        assertEquals(3, more.due().single().hits)
+        assertEquals(5, more.ids(Defender, Fighter).distinct().size)
+        val won = rolled.take(rolled.suggestion())
+        assertEquals(Ending.Won(Attacker), won.ending)
+        val late = won.play(Play.Add(Defender, fighter, count = 2))
+        assertEquals(2, late.round)
+        assertEquals(2, late.count(Defender, Fighter))
+    }
+
+    @Test
+    fun `ids are never used twice`() {
+        val start = fight(party(Cruiser to 1), party(Cruiser to 1))
+        val cruiser = catalog.arrivals(start, Attacker).single { it.type == Cruiser }
+        val first = start.play(Play.Add(Attacker, cruiser))
+        val id = first.ids(Attacker, Cruiser).last()
+        val second = first.play(Play.Remove(Attacker, setOf(id))).play(Play.Add(Attacker, cruiser))
+        assertNotEquals(id, second.ids(Attacker, Cruiser).last())
+    }
+
+    // Retreat and end
+
+    @Test
+    fun `a retreat is forced or stopped, at the latest when it has just happened`() {
+        val start = fight(party(Dreadnought to 1).sure(), party(Dreadnought to 1).sure())
+        val forced = start.roll().play(Play.Retreat(Attacker, leaves = true))
+        assertEquals(Attacker, forced.retreating)
+        val left = forced.playRound()
+        assertEquals(Ending.Retreated(Attacker), left.ending)
+        val held = left.play(Play.Retreat(Attacker, leaves = false))
+        assertNull(held.ending)
+        assertEquals(2, held.round)
+        val blocked = start.announce(Defender).play(Play.Retreat(Defender, leaves = false))
+        val command = FightCommand.Announce(1, Defender, leaves = true)
+        assertEquals(listOf(FightAdvice.RetreatBlocked), blocked.advice(command))
+        assertEquals(Defender, blocked.perform(command).retreating)
+    }
+
+    @Test
+    fun `the battle can be called off, and nothing more fits`() {
+        val draw = fight(party(Cruiser to 1), party(Cruiser to 1)).roll().play(Play.Draw(Attacker))
+        assertEquals(Ending.Draw, draw.ending)
+        assertFalse(draw.canPlay)
+        assertNull(draw.changeable(Attacker))
+        assertFalse(draw.fits(Play.Bonus(Attacker, 1)))
+    }
+
+    // The log
+
+    @Test
+    fun `two cards alike are two commands and one that comes late is none`() {
+        val start = fight(party(Cruiser to 1), party(Cruiser to 1))
+        fun card(seen: Int) = FightCommand.Play(1, seen, Attacker, Play.Bonus(Attacker, 1), "Morale Boost")
+        val two = start.perform(card(0)).perform(card(0)).perform(card(1))
+        assertEquals(listOf(card(0), card(1)), two.plays)
+        assertEquals(checkNotNull(start.dice(Attacker).single().second) - 2, two.dice(Attacker).single().second)
+        assertEquals(two, two.perform(card(2).copy(round = 2)))
+    }
+
+    @Test
+    fun `an answer from before a play does nothing after it`() {
+        val rolled = fight(party(Cruiser to 1).sure(), party(Cruiser to 3).hopeless()).rollBoth()
+        val answer = FightCommand.Take(1, Defender, rolled.suggestion(), seen = 0)
+        val played = rolled.play(Play.CancelHits(Defender, 1)).play(Play.AddHits(Defender, 1))
+        assertEquals(played, played.perform(answer))
+        assertNotEquals(played, played.perform(answer.copy(seen = 2)))
+    }
+
+    @Test
+    fun `whatever is played, the battle stays sound and ends`() {
+        for (seed in 1..300) {
+            val random = kotlin.random.Random(seed)
+            var now = fight(
+                party(Dreadnought to 2, Cruiser to 1, Fighter to 3).copy(damaged = mapOf(Dreadnought to 1)),
+                party(Dreadnought to 1, Carrier to 2, Fighter to 4),
+                seed.toLong(),
+            )
+            var acts = 0
+            while (now.ending != Ending.Draw && acts++ < 400) {
+                val play = if (acts < 60) now.anyPlay(random) else null
+                now = when {
+                    play != null && now.fits(play) && random.nextInt(3) == 0 -> now.play(play)
+                    now.ending != null -> if (acts < 60) now else break
+                    now.step is FightStep.Roll -> now.roll()
+                    else -> now.take(now.suggestion()).also { assertNotEquals(now, it, "seed $seed") }
+                }
+                now.assertSound("seed $seed, act $acts, $play")
+            }
+            assertNotNull(now.ending, "seed $seed ends")
+        }
+    }
+}
+
+private fun Fight.anyPlay(random: kotlin.random.Random): Play {
+    val side = Side.entries[random.nextInt(2)]
+    fun some(ships: List<Ship>) = ships.filter { random.nextInt(3) == 0 }.map { it.id }.toSet()
+    fun die() = random.nextInt(6)
+    return when (random.nextInt(12)) {
+        0 -> Play.Bonus(side, random.nextInt(-2, 3), wholeBattle = random.nextBoolean())
+
+        1 -> Play.Reroll(side, setOf(die(), die()))
+
+        2 -> Play.ChangeDie(side, die(), random.nextInt(-5, 6))
+
+        3 -> Play.ExtraDie(side, some(standing(side)).firstOrNull() ?: 0)
+
+        4 -> Play.CancelHits(side, random.nextInt(1, 4))
+
+        5 -> Play.AddHits(side, random.nextInt(1, 4), random.nextBoolean())
+
+        6 -> Play.DirectHit(side, directHitOn(side).firstOrNull()?.ship?.id ?: 0)
+
+        7 -> Play.Destroy(side, some(standing(side)))
+
+        8 -> Play.Damage(side, some(damageable(side)))
+
+        9 -> Play.Repair(side, some(repairable(side)))
+
+        10 -> Play.Add(side, catalog.arrivals(this, side)[random.nextInt(6)])
+
+        else -> if (random.nextBoolean()) {
+            Play.Remove(
+                side,
+                some(standing(side)),
+            )
+        } else {
+            Play.Retreat(side, random.nextBoolean())
+        }
+    }
+}
+
+private fun Fight.assertSound(where: String) {
+    assertEquals(ending == null, steps.isNotEmpty(), where)
+    assertEquals(exchange.shipsNow(Attacker), attacker, where)
+    assertEquals(exchange.shipsNow(Defender), defender, where)
+    if (exchange.handedOut != null && ending == null) assertEquals(owed(), due(), where)
+    val step = step
+    if (step is FightStep.TakeHits) assertTrue(accepts(suggestion()), where)
+    if (step is FightStep.Roll) assertTrue(Side.entries.all { standing(it).isNotEmpty() }, where)
+    if (ending is Ending.Won) assertEquals(1, Side.entries.count { standing(it).isNotEmpty() }, where)
+}
+
+private fun Fight.playRound(): Fight {
+    val started = round
+    var now = this
+    while (now.round == started && now.ending == null) {
+        now = if (now.step is FightStep.Roll) now.roll() else now.take(now.suggestion())
+    }
+    return now
+}

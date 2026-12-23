@@ -11,6 +11,6 @@ import orrery.combat.Side
 internal fun Fight.roll(): Fight = perform(FightCommand.Roll(round, (step as FightStep.Roll).side))
 
 internal fun Fight.take(losses: Losses): Fight =
-    perform(FightCommand.Take(round, (step as FightStep.TakeHits).side, losses))
+    perform(FightCommand.Take(round, (step as FightStep.TakeHits).side, losses, plays.size))
 
 internal fun Fight.announce(side: Side): Fight = perform(FightCommand.Announce(round, side, leaves = true))

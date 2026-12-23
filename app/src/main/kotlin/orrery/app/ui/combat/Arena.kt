@@ -110,6 +110,7 @@ internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = Stag
         is Ending.Won -> "${ending.side.label} wins"
         is Ending.Retreated -> "${ending.side.label} retreats"
         Ending.BothGone -> "Nobody is left"
+        Ending.Draw -> "A draw"
         Ending.Stalemate -> "Neither side can hit"
     },
     listOfNotNull("The attacker has to retreat".takeIf { ending == Ending.Stalemate })

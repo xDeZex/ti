@@ -21,5 +21,7 @@ The code uses these words.
 | Fight | A space battle being played out, one step at a time; the screen calls it "Battle" |
 | Squad | The ships of one kind on one side of a fight, each with its own state |
 | Salvo | The dice one side rolled in one round |
+| Exchange | The last roll of a fight and all that came of it. Until somebody rolls again, all of it can still change |
+| Play | What a card or an ability does to a fight, entered by hand; every one is kept in the fight |
 | Losses | Which ships their owner lets sustain a hit or be destroyed |
 | Course | A fight's start and the acts since, from which every state it has been through follows, so that a step can be taken back. Kept until the battle is done |

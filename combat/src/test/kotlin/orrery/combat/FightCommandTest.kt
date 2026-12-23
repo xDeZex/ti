@@ -20,7 +20,7 @@ class FightCommandTest {
 
     private fun Fight.fitting(): FightCommand = when (val due = checkNotNull(step)) {
         is FightStep.Roll -> FightCommand.Roll(round, due.side)
-        is FightStep.TakeHits -> FightCommand.Take(round, due.side, suggestion())
+        is FightStep.TakeHits -> FightCommand.Take(round, due.side, suggestion(), plays.size)
         is FightStep.Window -> error("a window is never waited for")
     }
 
@@ -47,7 +47,7 @@ class FightCommandTest {
         assertEquals(rolled, rolled.perform(roll))
         assertEquals(start, start.perform(FightCommand.Roll(1, Defender)))
         assertEquals(start, start.perform(FightCommand.Roll(2, Attacker)))
-        assertEquals(start, start.perform(FightCommand.Take(1, Attacker, Losses())))
+        assertEquals(start, start.perform(FightCommand.Take(1, Attacker, Losses(), seen = 0)))
     }
 
     @Test

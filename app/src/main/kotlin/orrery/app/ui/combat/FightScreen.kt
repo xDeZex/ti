@@ -158,7 +158,11 @@ private fun Battle(
             ) {
                 PrimaryButton(
                     "Take ${hitsText(moment.hits)}",
-                    { onCourse(course.act(FightCommand.Take(fight.round, moment.side, losing.losses))) },
+                    {
+                        onCourse(
+                            course.act(FightCommand.Take(fight.round, moment.side, losing.losses, fight.plays.size)),
+                        )
+                    },
                     enabled = fight.accepts(losing.losses),
                 )
             }

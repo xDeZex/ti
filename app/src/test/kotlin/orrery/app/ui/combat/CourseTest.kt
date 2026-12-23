@@ -29,7 +29,7 @@ class CourseTest {
 
     private fun Course.next(): Course = when (val step = checkNotNull(now.step)) {
         is FightStep.Roll -> act(FightCommand.Roll(now.round, step.side))
-        is FightStep.TakeHits -> act(FightCommand.Take(now.round, step.side, now.suggestion()))
+        is FightStep.TakeHits -> act(FightCommand.Take(now.round, step.side, now.suggestion(), now.plays.size))
         is FightStep.Window -> error("a window is never waited for")
     }
 
