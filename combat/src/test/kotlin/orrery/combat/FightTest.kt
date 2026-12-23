@@ -6,7 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import orrery.catalog.UnitProfile
+import orrery.catalog.CombatWindow
 import orrery.catalog.UnitType
 import orrery.catalog.UnitType.Carrier
 import orrery.catalog.UnitType.Cruiser
@@ -27,16 +27,9 @@ private fun Party.hopeless() = copy(bonus = -10)
 private fun fight(attacker: Party, defender: Party, seed: Long = 1) =
     checkNotNull(Matchup(attacker = attacker, defender = defender).fight(catalog, seed))
 
-private val Squad.counts get() = listOf(whole, damaged, lost)
-
 private fun Fight.rollBoth() = roll().roll()
 
 private fun Fight.squad(side: Side, type: UnitType) = squads(side).single { it.card.type == type }
-
-private fun Fight.hits(vararg hits: Pair<UnitType, Int>): Map<UnitProfile, Int> {
-    val side = (step as FightStep.TakeHits).side
-    return hits.associate { (type, count) -> squad(side, type).card to count }
-}
 
 class FightTest {
     @Test
@@ -65,14 +58,14 @@ class FightTest {
         val both = half.roll()
         assertEquals(
             listOf(FightStep.TakeHits(Attacker, 1), FightStep.TakeHits(Defender, 1)),
-            both.steps,
+            both.steps.filterIsInstance<FightStep.TakeHits>(),
         )
     }
 
     @Test
     fun `hits are capped at what the side can take and a side without hits has no step`() {
         val fight = fight(party(Cruiser to 5).sure(), party(Dreadnought to 1).hopeless()).rollBoth()
-        assertEquals(listOf(FightStep.TakeHits(Defender, 2)), fight.steps)
+        assertEquals(listOf(FightStep.TakeHits(Defender, 2)), fight.steps.filterIsInstance<FightStep.TakeHits>())
     }
 
     @Test
@@ -131,54 +124,90 @@ class FightTest {
         assertEquals(0, fight(party(Flagship to 1).of("winnu"), party(Fighter to 4)).dice(Attacker).size)
     }
 
-    @Test
-    fun `whole ships sustain before any is lost and damaged ones are lost first`() {
-        val card = fight(party(Dreadnought to 1), party(Cruiser to 1)).attacker.single().card
-        val squad = Squad(card, List(3) { Ship(it) }).taking(1)
-        assertEquals(5, squad.room)
-        assertEquals(listOf(1, 2, 0), squad.taking(1).counts)
-        assertEquals(listOf(0, 3, 0), squad.taking(2).counts)
-        assertEquals(listOf(0, 2, 1), squad.taking(3).counts)
-        assertEquals(listOf(0, 0, 3), squad.taking(5).counts)
-    }
+    /** What [side] is to take, with nothing before it. */
+    private fun Fight.due(side: Side, hits: Int) = copy(steps = listOf(FightStep.TakeHits(side, hits)))
 
-    @Test
-    fun `the same ship that sustained is the one lost next`() {
-        val squad = Squad(checkNotNull(catalog.card(Party(), Dreadnought, Battlefield.Space)), List(2) { Ship(it) })
-        val damaged = squad.taking(1)
-        assertEquals(listOf(Ship(0, ShipState.Damaged), Ship(1)), damaged.ships)
-        assertEquals(listOf(ShipState.Lost, ShipState.Damaged), damaged.taking(2).ships.map { it.state })
-    }
+    private fun Fight.ids(side: Side, type: UnitType) = squad(side, type).ships.map { it.id }
 
     @Test
     fun `the suggestion sustains with the best ships and then loses the cheapest`() {
         val units = party(Fighter to 2, Cruiser to 1, Dreadnought to 1, WarSun to 1)
-        val fight = fight(units, party(Cruiser to 6).sure()).rollBoth()
-        val due = fight.copy(steps = listOf(FightStep.TakeHits(Attacker, 1)))
-        assertEquals(due.hits(WarSun to 1), due.suggestion())
-        val more = fight.copy(steps = listOf(FightStep.TakeHits(Attacker, 5)))
-        assertEquals(more.hits(WarSun to 1, Dreadnought to 1, Fighter to 2, Cruiser to 1), more.suggestion())
+        val fight = fight(units, party(Cruiser to 6))
+        val (sun, dreadnought) = listOf(WarSun, Dreadnought).map { fight.ids(Attacker, it).single() }
+        assertEquals(Losses(setOf(sun)), fight.due(Attacker, 1).suggestion())
+        assertEquals(
+            Losses(setOf(sun, dreadnought), (fight.ids(Attacker, Fighter) + fight.ids(Attacker, Cruiser)).toSet()),
+            fight.due(Attacker, 5).suggestion(),
+        )
         for (hits in 1..7) {
-            val step = fight.copy(steps = listOf(FightStep.TakeHits(Attacker, hits)))
+            val step = fight.due(Attacker, hits)
             assertTrue(step.accepts(step.suggestion()), "$hits hits")
         }
     }
 
     @Test
+    fun `the owner may lose a fighter to keep a ship whole`() {
+        val fight = fight(party(Dreadnought to 1, Fighter to 1), party(Cruiser to 1)).due(Attacker, 1)
+        val fighter = fight.ids(Attacker, Fighter).single()
+        val after = fight.take(Losses(destroyed = setOf(fighter)))
+        assertEquals(1, after.squad(Attacker, Dreadnought).whole)
+        assertEquals(1, after.squad(Attacker, Fighter).lost)
+    }
+
+    @Test
     fun `an answer gives every hit to a ship that can take it`() {
-        val fight = fight(party(Cruiser to 1, Carrier to 2), party(Cruiser to 2).sure()).rollBoth()
-        assertEquals(FightStep.TakeHits(Attacker, 2), fight.step)
-        assertTrue(fight.accepts(fight.hits(Carrier to 2)))
-        assertTrue(fight.accepts(fight.hits(Cruiser to 1, Carrier to 1)))
-        assertFalse(fight.accepts(fight.hits(Carrier to 1)))
-        assertFalse(fight.accepts(fight.hits(Cruiser to 2)))
-        assertFalse(fight.accepts(fight.hits(Cruiser to -1, Carrier to 3)))
-        val foreign = fight(party(Dreadnought to 1), party(Cruiser to 1)).attacker.single().card
-        assertFalse(fight.accepts(mapOf(foreign to 2)))
-        assertEquals(fight, fight.take(fight.hits(Carrier to 1)))
-        val after = fight.take(fight.hits(Cruiser to 1, Carrier to 1))
-        assertEquals(1, after.squad(Attacker, Carrier).standing)
-        assertEquals(1, after.squad(Attacker, Cruiser).lost)
+        val fight = fight(party(Dreadnought to 1, Carrier to 2), party(Cruiser to 1)).due(Attacker, 2)
+        val dreadnought = fight.ids(Attacker, Dreadnought).single()
+        val (one, two) = fight.ids(Attacker, Carrier)
+        assertTrue(fight.accepts(Losses(destroyed = setOf(one, two))))
+        assertTrue(fight.accepts(Losses(setOf(dreadnought), setOf(one))))
+        assertTrue(fight.accepts(Losses(setOf(dreadnought), setOf(dreadnought))))
+        assertFalse(fight.accepts(Losses(destroyed = setOf(one))), "a hit is left")
+        assertFalse(fight.accepts(Losses(setOf(dreadnought), setOf(one, two))), "a hit too many")
+        assertFalse(fight.accepts(Losses(setOf(one), setOf(two))), "a carrier cannot sustain")
+        assertFalse(fight.accepts(Losses(destroyed = setOf(one, 99))), "no such ship")
+        val same = fight.take(Losses(destroyed = setOf(one)))
+        assertEquals(fight, same)
+        val damaged = fight.take(Losses(setOf(dreadnought), setOf(one))).due(Attacker, 1)
+        assertFalse(damaged.accepts(Losses(setOf(dreadnought))), "it has sustained already")
+        assertFalse(damaged.accepts(Losses(destroyed = setOf(one))), "it is gone already")
+    }
+
+    @Test
+    fun `hits are left over when all is lost without sustaining`() {
+        val fight = fight(party(Dreadnought to 1), party(Cruiser to 1)).due(Attacker, 2)
+        val after = fight.take(Losses(destroyed = fight.ids(Attacker, Dreadnought).toSet()))
+        assertEquals(1, after.squad(Attacker, Dreadnought).lost)
+    }
+
+    @Test
+    fun `the fight stops at the windows it is asked to and at no other`() {
+        val start = fight(party(Dreadnought to 2).sure(), party(Dreadnought to 2).sure())
+        val asked = start.copy(stopsAt = CombatWindow.entries.toSet()).begin()
+        val met = mutableListOf<Any>()
+        var now = asked
+        while (now.round == 1) {
+            val step = checkNotNull(now.step)
+            met += (step as? FightStep.Window)?.window ?: step
+            now = when (step) {
+                is FightStep.Window -> now.pass()
+                is FightStep.Roll -> now.roll()
+                is FightStep.TakeHits -> now.take(now.suggestion())
+            }
+        }
+        assertEquals(
+            listOf(
+                CombatWindow.StartOfSpaceCombat, CombatWindow.AnnounceRetreats, CombatWindow.BeforeSpaceRoll,
+                FightStep.Roll(Attacker), FightStep.Roll(Defender), CombatWindow.AfterSpaceRoll,
+                FightStep.TakeHits(Attacker, 2), CombatWindow.AfterSustain,
+                FightStep.TakeHits(Defender, 2), CombatWindow.AfterSustain,
+                CombatWindow.EndOfSpaceRound,
+            ),
+            met,
+        )
+        assertEquals(FightStep.Roll(Attacker), start.step)
+        assertEquals(start, start.pass())
+        assertEquals(start.playOneRound().squads(Attacker), now.squads(Attacker))
     }
 
     @Test
@@ -295,5 +324,11 @@ class FightTest {
 private fun Fight.playOneRound(): Fight {
     var now = rollBoth()
     while (now.ending == null && now.step is FightStep.TakeHits) now = now.take(now.suggestion())
+    return now
+}
+
+private fun Fight.playOut(): Fight {
+    var now = this
+    while (now.ending == null) now = if (now.step is FightStep.Roll) now.roll() else now.take(now.suggestion())
     return now
 }
