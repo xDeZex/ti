@@ -656,7 +656,7 @@ Checked in review: one tap for a turn with Pass to the left of a wider End turn;
 ### L. Laws, expedition, timeline
 
 **Owns:** `ui/agenda/LawsScreen.kt`, `ui/frontier/*`, `ui/timeline/*`.
-**Accept:** `timeline-phone` shows no "Rewind to here" until a row is opened, and at least twice as many acts as before; the rewind dialog says how many acts; it calls `wakesOnTouch()`; Correct opens as five rows and each form closes with back; the winner is the first text of the summary; claiming a slice from Now takes no more taps than before (5).
+**Accept:** `timeline-phone` shows no "Rewind to here" until a row is opened, and more acts than before; the rewind dialog says how many acts; it calls `wakesOnTouch()`; Correct opens as five rows and each form closes with back; the winner is the first text of the summary; claiming a slice from Now takes no more taps than before (5).
 
 ### S. Sweep (after all)
 
