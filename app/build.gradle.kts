@@ -59,6 +59,11 @@ kotlin {
     compilerOptions { allWarningsAsErrors = true }
 }
 
+// Roborazzi does not name the goldens as an input, so a kept result would pass for goldens that changed since.
+tasks.withType<Test>().configureEach {
+    inputs.dir("src/test/screens").withPropertyName("goldens").withPathSensitivity(PathSensitivity.NAME_ONLY)
+}
+
 roborazzi { outputDir = layout.buildDirectory.dir("outputs/roborazzi") }
 
 dependencies {

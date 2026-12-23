@@ -24,6 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 import orrery.app.PHONE
 import orrery.app.SessionState
 import orrery.app.StillTheme
+import orrery.app.failAtEnd
 import orrery.app.golden
 import orrery.app.shoot
 import orrery.app.ui.design.Window
@@ -97,6 +98,6 @@ class SummarySectionTest {
         compose.onNodeWithText("Share as image").performClick()
         compose.waitUntil { shared != null }
         assertTrue(shared!!.height > shared!!.width)
-        shared!!.captureRoboImage(golden("summary-shared"))
+        failAtEnd { shared!!.captureRoboImage(golden("summary-shared")) }
     }
 }

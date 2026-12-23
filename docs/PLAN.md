@@ -307,7 +307,7 @@ An earlier candidate set (Kotlin 2.5.0, AGP 9.5.3, Gradle 9.9.4, compile SDK 37.
 | Robolectric / Roborazzi | 4.18.1 / 1.82.0 | Roborazzi works with built-in Kotlin |
 | JUnit | 4.13.2 | |
 | ktlint | 1.8.0, the stand-alone CLI | not 2.0.0 (two weeks old). No Spotless, no Gradle run to format |
-| Actions | checkout v7, setup-java v6, gradle/actions/setup-gradle v6, upload-artifact v7, reactivecircus/android-emulator-runner v2.38.0 | pinned by commit SHA; release is made with `gh` |
+| Actions | checkout v7, setup-java v6, cache v6, upload-artifact v7, reactivecircus/android-emulator-runner v2.38.0 | pinned by commit SHA; release is made with `gh` |
 
 S0.1 proved this set: it builds, tests under Robolectric, minifies, and the minified app starts on the runner's emulator. The version catalog changes only through the coordinator. The JVM modules compile against Java 17 (`-Xjdk-release`), because they also run on Android 12, which lacks newer methods.
 
@@ -338,26 +338,30 @@ Memory on the dev machine is limited. So:
 4. The **coordinator alone** merges: rebase on `origin/main`, fast-forward `main`, push. A rebase with conflicts goes back to the implementer and through CI again.
 5. `release.yml` on `main` is the final gate. A red `main` publishes nothing and is fixed before the next merge.
 
+**From a pushed change to a release the devices can fetch: 15 minutes at most**, both workflows together, when no other release is running (they go one at a time). What is required of a change is `ci.yml` green on its branch (only `*.md` needs none) and the gates in `release.yml`, nothing else. The whole-game playthrough (`play.yml`, about 45 minutes) is **not a gate for a change**: no merge and no release waits for it. It runs beside the work, on a `wp/play*` branch or by hand, after a redesign, a change to navigation or to the texts it taps, and now and then on `main`; what it finds becomes a new change. Whoever adds a step to the way to `main` or to a release says what it costs in minutes, and puts it after publishing or beside the rest unless it must hold a release back.
+
 `main` is linear and never force-pushed (the version code depends on it).
 
 ### Workflows
 
 - **`ci.yml`**, on push to `wp/**`, newer pushes cancel older runs. No secrets.
-  1. `tools/ci/arch.sh` and ktlint.
-  2. `./gradlew test testDebugUnitTest lintDebug` with screenshots verified; upload `screens`, `screens-changed` and test reports.
+  Three jobs side by side; a push of only `*.md` starts none.
+  1. `./gradlew test testDebugUnitTest` with screenshots verified; upload `screens`, `screens-changed` and test reports.
+  2. `tools/ci/arch.sh`, ktlint and `./gradlew lintDebug lintVitalRelease`.
   3. `./gradlew assembleRelease` signed with a key generated in the job, so R8 runs on every branch.
 - **`release.yml`**, on push to `main`, one at a time, a running release is never cancelled. Default permissions read; only the publish and withdraw jobs have `contents: write`. Only the build job, which signs, runs in the environment `release`.
-  1. The same checks as `ci.yml` (a reusable workflow).
+  A push of only `*.md` releases nothing.
+  1. The same checks as `ci.yml` (a reusable workflow), unless `ci.yml` already passed on exactly these files (`tools/ci/tested.sh` compares the git tree) and the dependencies did not change.
   2. Decode the keystore to `$RUNNER_TEMP`, build the signed release APK with `-PversionCode=$(git rev-list --count HEAD)` (checkout with full history).
   3. `apksigner verify`, and compare the certificate SHA-256 with `signing/cert-sha256.txt`.
   4. **Smoke on the runner's emulator** (API 36, KVM): `tools/ci/smoke.sh`. Install the previous release if one exists, start a game, give a point, force-stop, install the new APK over it, start, and find the same score. The script drives `adb` and taps by text from `uiautomator dump`; its screenshots are uploaded as an artifact. The same script can run against `emu.sh` on the dev machine (**DEFERRED**).
-     Beside it, the same code built as version 1 updates itself in the app to the release now published, so a broken updater is never released.
+     Beside it: the APK on its own plays a game and shows the reference and the share sheet, and the same code built as version 1 updates itself in the app to the release now published, so a broken updater is never released. These emulators start while the APK is built. Whether the screen dims is reported in a job no release waits for.
   5. Publish release `v<versionCode>`, marked latest, with `orrery.apk`, `update.json` and `mapping.txt`. Notes are the commit subjects since the previous release that was not withdrawn.
   6. **After publishing**, on a fresh emulator: the previous release, installed from GitHub, updates itself in the app to the new one. Screenshots are the artifact `smoke-update`. The new release is latest while this runs, because the app asks for `releases/latest`.
   7. **Withdraw** (`tools/ci/withdraw.sh`) if step 5 started and step 6 did not pass, failure, cancellation and timeout included: the new release is marked a prerelease and the one before it latest again (with none before it, there is no latest). A forced cancellation or a lost runner can skip this; then it is done by hand.
      - A withdrawn release is not updated from and does not start a notes range, but its version code stays taken.
      - Devices that already installed it keep it (Android takes no downgrade). The repair is a newer release; if its updater is what broke, the newer APK is installed by hand over it.
-     - To check the same release again, for a failure that was not its fault: re-run the **publish** job, which marks it latest and runs the check and the withdrawal after it. "Re-run failed jobs" leaves it withdrawn, so its check fails.
+     - To check the same release again, for a failure that was not its fault: re-run the **publish** job, which marks it latest and runs the check and the withdrawal after it. "Re-run failed jobs" leaves it withdrawn, so its check fails. Never re-run a build job alone: the smokes would not try the new file, and `publish` refuses it.
 - Lint: errors fail, no baseline file.
 
 ### Versioning

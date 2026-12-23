@@ -52,7 +52,7 @@ class AdviceGateShots {
         compose.onNodeWithText("Pass").performClick()
         val screen = compose.onRoot()
         val record = RoborazziOptions.RecordOptions(resizeScale = scale)
-        screen.captureRoboImage(golden(name), roborazziOptions = RoborazziOptions(recordOptions = record))
+        failAtEnd { screen.captureRoboImage(golden(name), roborazziOptions = RoborazziOptions(recordOptions = record)) }
         val sheet = listOf(HELD_BACK, "Cancel", "Anyway").map { "\"$it\"" }
         val faint = screen.faintTexts().filter { fault -> sheet.any { it in fault } }
         assertEquals(emptyList(), screen.smallTargets() + faint)

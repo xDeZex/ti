@@ -142,21 +142,19 @@ private fun SemanticsNodeInteraction.pictured(): RoborazziOptions {
 /**
  * The picture of [node] against its golden, and what every screen must hold: targets large enough, and text that reads
  * in both themes. [covered] is a text that something floats over, so that its pixels say nothing. A cursor's handle is a
- * root of its own, after the screen's.
+ * root of its own, after the screen's. What is wrong fails the test at its end ([failAtEnd]).
  */
 fun ComposeContentTestRule.shoot(
     name: String,
     node: SemanticsNodeInteraction = onAllNodes(isRoot()).onFirst(),
     covered: String? = null,
 ) {
-    val picture = runCatching { node.captureRoboImage(golden(name), roborazziOptions = node.pictured()) }
-    val faults = (node.smallTargets() + node.faintTexts(covered)).map { "$name: $it" }.toMutableList()
+    failAtEnd { node.captureRoboImage(golden(name), roborazziOptions = node.pictured()) }
+    failAtEnd((node.smallTargets() + node.faintTexts(covered)).map { "$name: $it" })
     runOnIdle { auditDay = true }
     waitForIdle()
-    faults += node.faintTexts(covered).map { "$name by day: $it" }
+    failAtEnd(node.faintTexts(covered).map { "$name by day: $it" })
     runOnIdle { auditDay = false }
-    assertTrue(faults.isEmpty(), faults.distinct().joinToString("\n", prefix = "\n"))
-    picture.getOrThrow()
 }
 
 /** All of it, whichever way it is turned: [assertIsDisplayed] is content with one row of pixels. */

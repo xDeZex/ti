@@ -22,15 +22,9 @@ jobs:
         with:
           fetch-depth: 0 # the version code is the commit count, so no update is on offer
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: ./.github/actions/gradle
         with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-provider: basic
-      - name: Build plugins
-        run: tools/ci/fetch-plugins.sh
+          job: release
       - name: Build the release with a throwaway key
         env:
           SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/throwaway.p12
@@ -41,7 +35,7 @@ jobs:
           keytool -genkeypair -storetype PKCS12 -keystore "$SIGNING_KEYSTORE_FILE" \
             -storepass "$SIGNING_STORE_PASSWORD" -keypass "$SIGNING_KEY_PASSWORD" -alias "$SIGNING_KEY_ALIAS" \
             -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
-          ./gradlew assembleRelease "-PversionCode=$(git rev-list --count HEAD)"
+          ./gradlew assembleRelease -x lintVitalRelease "-PversionCode=$(git rev-list --count HEAD)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: play-apk

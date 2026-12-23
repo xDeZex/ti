@@ -2,6 +2,7 @@ name: Release
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md'] # words alone make no release; the next one lists them in its notes
 
 permissions:
   contents: read
@@ -12,14 +13,52 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Whether the branch's CI already passed on exactly these files.
+  tested:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.tested.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # to see what the push changed
+          persist-credentials: false
+      - id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # A branch starts from the downloads kept by main, and only checks that run on main keep them. So new
+          # dependencies are checked here again.
+          git diff --quiet "$BEFORE" HEAD -- gradle '*.gradle.kts' .github/actions/gradle || exit 0
+          for job in tests lint; do # GitHub drops a cache that is not used for a week, or when space runs out
+            kept=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?ref=$GITHUB_REF&key=gradle-$job-" --jq .total_count) || exit 0
+            [ "$kept" -gt 0 ] || exit 0
+          done
+          run=$(tools/ci/tested.sh)
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          if [ -n "$run" ]; then
+            echo "::notice title=Checks::Passed on the same files in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+          fi
+
   checks:
+    needs: tested
+    if: needs.tested.outputs.run == ''
     uses: ./.github/workflows/checks.yml
 
   # The only job with the signing secrets, so the only one in the environment `release`, which only main may use.
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     environment: release
+    strategy:
+      matrix:
+        # `updater` is the same code as an old version, to try its updater before it is published.
+        apk: [release, updater]
     outputs:
       code: ${{ steps.version.outputs.code }}
     steps:
@@ -29,18 +68,12 @@ jobs:
           persist-credentials: false
       - id: version
         run: echo "code=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: ./.github/actions/gradle
         with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-provider: basic
-      - name: Build plugins
-        run: tools/ci/fetch-plugins.sh
+          job: release
       - name: Build and sign
         env:
-          CODE: ${{ steps.version.outputs.code }}
+          CODE: ${{ matrix.apk == 'updater' && 1 || steps.version.outputs.code }}
           SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/release.p12
           SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
@@ -52,63 +85,113 @@ jobs:
           unset SIGNING_KEYSTORE_B64
           mkdir "$RUNNER_TEMP/release"
           out=app/build/outputs
-          # The same code as an old version, to try its updater before it is published.
-          ./gradlew assembleRelease -PversionCode=1
-          mv $out/apk/release/app-release.apk "$RUNNER_TEMP/release/updater.apk"
-          ./gradlew assembleRelease "-PversionCode=$CODE"
+          ./gradlew assembleRelease -x lintVitalRelease "-PversionCode=$CODE"
           cp $out/apk/release/app-release.apk $out/mapping/release/mapping.txt "$RUNNER_TEMP/release"
       - name: Verify certificate and version
         env:
-          CODE: ${{ steps.version.outputs.code }}
-        run: |
-          tools/ci/verify-apk.sh "$RUNNER_TEMP/release/app-release.apk" "$CODE"
-          tools/ci/verify-apk.sh "$RUNNER_TEMP/release/updater.apk" 1
+          CODE: ${{ matrix.apk == 'updater' && 1 || steps.version.outputs.code }}
+        run: tools/ci/verify-apk.sh "$RUNNER_TEMP/release/app-release.apk" "$CODE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release
+          name: ${{ matrix.apk }}
           path: ${{ runner.temp }}/release
           if-no-files-found: error
           overwrite: true
 
+  # The next jobs start beside the build: the emulator boots, and the previous release plays its game, while the APK is
+  # made. smoke.sh waits for it.
+
+  # Installs over the previous release and finds its game.
   smoke:
-    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the version code is the commit count
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release
-          path: build/release
+      - id: version
+        run: echo "code=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/emulator-smoke
         with:
-          args: install ${{ needs.build.outputs.code }} build/release/app-release.apk
+          args: install ${{ steps.version.outputs.code }} build/release/app-release.apk
+          image: google_atd
           artifact: smoke
+          token: ${{ github.token }}
+
+  features:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the version code is the commit count
+          persist-credentials: false
+      - id: version
+        run: echo "code=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/emulator-smoke
+        with:
+          args: features ${{ steps.version.outputs.code }} build/release/app-release.apk
+          image: google_atd
+          artifact: smoke-features
           token: ${{ github.token }}
 
   # The update job below runs the previous version's updater; this runs the new one's, while it can still be held back.
   updater:
-    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the version code is the commit count
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release
-          path: build/release
+      - id: version
+        run: echo "code=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/emulator-smoke
         with:
-          args: updater ${{ needs.build.outputs.code }} build/release/updater.apk
+          args: updater ${{ steps.version.outputs.code }} build/updater/app-release.apk
+          image: google_apis
           artifact: smoke-updater
           token: ${{ github.token }}
 
+  # Takes minutes to watch a screen go dim, so no release waits for it: when it fails, the run is red and the release stays.
+  dim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the version code is the commit count
+          persist-credentials: false
+      - id: version
+        run: echo "code=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/emulator-smoke
+        with:
+          args: dim ${{ steps.version.outputs.code }} build/release/app-release.apk
+          image: google_apis
+          artifact: smoke-dim
+          token: ${{ github.token }}
+
   publish:
-    needs: [checks, build, smoke, updater]
+    needs: [tested, checks, build, smoke, features, updater]
+    # Skipped checks have passed on the branch; every other result but success holds the release back.
+    if: >-
+      !cancelled()
+      && (needs.checks.result == 'success' || (needs.checks.result == 'skipped' && needs.tested.outputs.run != ''))
+      && needs.build.result == 'success' && needs.smoke.result == 'success'
+      && needs.features.result == 'success' && needs.updater.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -122,6 +205,20 @@ jobs:
         with:
           name: release
           path: build/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: smoke* # one directory each
+          path: build/smokes
+      # A re-run of the build alone makes a new file that no emulator has seen.
+      - name: The APK that was tried
+        run: |
+          sha=$(sha256sum build/release/app-release.apk | cut -d' ' -f1)
+          for job in smoke smoke-features; do
+            [ "$(cat "build/smokes/$job/apk.sha256")" = "$sha" ] || {
+              echo "::error::$job tried another APK than the one to publish; re-run it"
+              exit 1
+            }
+          done
       - env:
           GH_TOKEN: ${{ github.token }}
           CODE: ${{ needs.build.outputs.code }}
@@ -131,6 +228,7 @@ jobs:
   # the app asks for releases/latest; `withdraw` takes that back if this does not pass.
   update:
     needs: [build, publish]
+    if: "!cancelled() && needs.publish.result == 'success'" # said outright, or skipped checks would skip this too
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

@@ -1,0 +1,34 @@
+name: Gradle
+description: JDK, Gradle, the build plugins and every download of an earlier run, so that a warm run asks Maven Central for nothing.
+inputs:
+  job:
+    description: Names the cache. Jobs that download different things need different names, or the first one's is all they get.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: 21
+    # Robolectric fetches its Android jar itself, into ~/.m2, while the tests run.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+          ~/.m2/repository/org/robolectric
+        key: gradle-${{ inputs.job }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+        restore-keys: gradle-${{ inputs.job }}-
+    # The runner has 16 GB; the project's own settings are for a small machine.
+    - name: Room for Gradle, and a mirror
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle/init.d
+        cp tools/ci/mirror.init.gradle.kts ~/.gradle/init.d
+        echo 'org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' > ~/.gradle/gradle.properties
+        # Robolectric's own download.
+        echo 'JAVA_TOOL_OPTIONS=-Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2' >> "$GITHUB_ENV"
+    - name: Build plugins
+      shell: bash
+      run: tools/ci/fetch-plugins.sh

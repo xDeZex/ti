@@ -6,31 +6,21 @@ permissions:
   contents: read
 
 jobs:
-  checks:
+  tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: ./.github/actions/gradle
         with:
-          distribution: temurin
-          java-version: 21
-      - name: Module rules
-        run: tools/ci/arch.sh
-      - name: Format
-        run: tools/dev/ktlint.sh
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-provider: basic # the open-source one
-      - name: Build plugins
-        run: tools/ci/fetch-plugins.sh
+          job: tests
       # A picture that differs from its golden fails its test, and is then written over the golden for the upload below.
-      - name: Tests, screenshots, lint
+      - name: Tests, screenshots
         id: tests
         run: >-
-          ./gradlew test testDebugUnitTest lintDebug --continue
+          ./gradlew test testDebugUnitTest --continue
           -Proborazzi.test.verify=true -Proborazzi.test.record=true
       - name: Goldens without a test
         if: always() && steps.tests.outcome != 'skipped'
@@ -63,4 +53,30 @@ jobs:
             */build/reports
             */build/test-results
           if-no-files-found: warn
+          overwrite: true
+
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Module rules
+        run: tools/ci/arch.sh
+      - name: Format
+        run: tools/dev/ktlint.sh
+      - uses: ./.github/actions/gradle
+        with:
+          job: lint
+      # lintVitalRelease is what assembleRelease would run; the builds leave it out because it runs here.
+      - name: Lint
+        run: ./gradlew lintDebug lintVitalRelease --continue
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-lint
+          path: '*/build/reports'
+          if-no-files-found: ignore
           overwrite: true

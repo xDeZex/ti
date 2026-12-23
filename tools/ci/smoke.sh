@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # The release on a booted emulator, driven through the screen.
-#   smoke.sh install CODE APK   before publishing: APK over the previous release, starts and shows its version
+#   smoke.sh install CODE APK   before publishing: APK over the previous release, finds its game, shows its version
+#   smoke.sh features CODE APK  before publishing: APK on its own: a game, the reference, the summary's share sheet
+#   smoke.sh dim CODE APK       reports whether a game left alone dims the screen; takes over two minutes, fails nothing
+#                               over what it reads
 #   smoke.sh updater CODE APK   before publishing: APK, the new code built as version 1, updates itself to the release
 #                               now published, so a broken updater is never released
 #   smoke.sh update CODE        after publishing: the previous release updates itself to CODE from GitHub
 #   smoke.sh play CODE          CODE is installed and shows its home screen: starts a game and leaves it as `play` says.
 #                               `install` calls this on the script of the previous release, which knows its own screens
+# An APK that is not there yet is awaited: for build/NAME/app-release.apk the job `build (NAME)` of this run uploads it in
+# the artifact NAME. So a job may start beside the build; its token then needs `actions: read`.
 # Needs adb with one device, gh logged in, GITHUB_REPOSITORY. Screenshots, logcat and result.txt go to
 # $SMOKE_OUT (default build/smoke), also on failure.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-usage="usage: smoke.sh install CODE APK | updater CODE APK | update CODE | play CODE"
+usage="usage: smoke.sh install CODE APK | features CODE APK | dim CODE APK | updater CODE APK | update CODE | play CODE"
 mode=${1:?$usage} code=${2:?$usage}
 pkg=io.github.xdezex.orrery
 activity=orrery.app.MainActivity
@@ -63,11 +68,28 @@ on_screen() {
     echo "${texts:-(no text)}" | paste -sd '|' | sed 's/|/ | /g'
 }
 
+# answer_stall: taps "Wait" when Android says that something other than the app is not responding. The launcher of an
+# emulator that has only just booted does that, and its dialog covers the app.
+answer_stall() {
+    local texts at
+    texts=$(python3 "$here/ui.py" texts "$ui" 2> /dev/null) || return 0
+    if ! grep -q "isn't responding" <<<"$texts" || grep -q "^Orrery.* isn't responding" <<<"$texts"; then return 0; fi
+    at=$(python3 "$here/ui.py" find "$ui" "Wait") || return 0
+    say "answering: $(on_screen)"
+    # shellcheck disable=SC2086 # two numbers
+    adb shell input tap $at
+}
+
 # seen TEXT [SECONDS]: wait for the exact text; its centre is then in $at.
+scrolled_to=''
 seen() {
+    scrolled_to=''
     local deadline=$((SECONDS + ${2:-60}))
     while :; do
-        if dump && at=$(python3 "$here/ui.py" find "$ui" "$1"); then return 0; fi
+        if dump; then
+            if at=$(python3 "$here/ui.py" find "$ui" "$1"); then return 0; fi
+            answer_stall
+        fi
         [ "$SECONDS" -lt "$deadline" ] || return 1
         sleep 1
     done
@@ -76,8 +98,10 @@ expect() {
     seen "$@" || die "expected \"$1\" within ${2:-60} s; on screen: $(on_screen)"
     say "saw \"$1\""
 }
+# A dump takes two seconds, so the text that scroll_to has just found is not looked for again.
 tap() {
-    expect "$@"
+    if [ "$scrolled_to" = "$1" ]; then say "found \"$1\""; else expect "$@"; fi
+    scrolled_to=''
     # shellcheck disable=SC2086 # two numbers
     adb shell input tap $at
 }
@@ -89,10 +113,14 @@ swipe() {
     adb shell input swipe $((width / 2)) $((height * $1 / 100)) $((width / 2)) $((height * $2 / 100)) 600
 }
 scroll_to() {
+    look_along "$1" || die "\"$1\" is nowhere on the page; on screen: $(on_screen)"
+    scrolled_to=$1
+}
+look_along() {
     seen "$1" 5 && return
     for _ in {1..10}; do swipe 65 35; if seen "$1" 1; then return; fi; done
     for _ in {1..20}; do swipe 35 65; if seen "$1" 1; then return; fi; done
-    die "\"$1\" is nowhere on the page; on screen: $(on_screen)"
+    return 1
 }
 
 version_code() {
@@ -228,6 +256,65 @@ play_previous() {
     SMOKE_OUT=$out/$1 "$source/tools/ci/smoke.sh" play "${1#v}" || die "$1 could not be played; see $1/result.txt"
 }
 
+# await_apk DIR/NAME/FILE: until the job `build (NAME)` has uploaded the artifact NAME, which holds FILE.
+await_apk() {
+    local apk=$1 deadline=$((SECONDS + 1200)) run=repos/$repo/actions/runs/${GITHUB_RUN_ID:-} built name
+    name=$(basename "$(dirname "$apk")")
+    [ ! -f "$apk" ] || return 0
+    [ -n "${GITHUB_RUN_ID:-}" ] || die "$apk does not exist"
+    say "waiting for the build"
+    until [ -f "$apk" ]; do
+        built=$(gh api "$run/jobs?per_page=100" --jq ".jobs[] | select(.name == \"build ($name)\") | .conclusion // \"\"") || built=''
+        case $built in
+            '') ;;
+            # Not before: in a re-run the artifact of the attempt before is still there, and that is not what is published.
+            success)
+                rm -rf "$work/release"
+                if gh run download "$GITHUB_RUN_ID" --repo "$repo" --name "$name" --dir "$work/release"; then
+                    mkdir -p "$(dirname "$apk")"
+                    mv "$work/release/$(basename "$apk")" "$apk"
+                    break
+                fi
+                ;;
+            *) die "the build ended with: $built" ;;
+        esac
+        [ "$SECONDS" -lt "$deadline" ] || die "no build within 20 minutes"
+        sleep 15 # four jobs wait like this, and the token has 1000 requests an hour
+    done
+    say "the build is here"
+    sha256sum "$apk" | cut -d' ' -f1 > "$out/apk.sha256" # publish releases no other file
+}
+
+# fresh_game APK: on a device without the app, a game played with this version's own script.
+fresh_game() {
+    await_apk "$1"
+    adb install "$1"
+    expect_code "$code"
+    start
+    expect "Version 0.$code"
+    play
+    expect_alive
+}
+
+features() {
+    fresh_game "$1"
+    tap "Tools"
+    scroll_to "Reference"
+    tap "Reference"
+    # From the catalog: the data files survived R8 and packaging.
+    expect "Leadership"
+    share_summary
+    record "v$code plays a game, opens the reference and shares the summary."
+}
+
+dim() {
+    fresh_game "$1"
+    tap "Now"
+    expect "Next: Player 3"
+    check_dim
+    expect_alive
+}
+
 install_over_previous() {
     local apk=$1 previous played=no
     previous=$("$here/previous-release.sh" "$code")
@@ -249,6 +336,7 @@ install_over_previous() {
         record "No previous release: v$code is installed fresh, not over an older one."
     fi
 
+    await_apk "$apk"
     adb install -r "$apk"
     expect_code "$code"
     start
@@ -264,13 +352,6 @@ install_over_previous() {
         expect_resumed "resumed-over-$previous"
         record "v$code found the game of $previous again."
     fi
-    check_dim
-    tap "Tools"
-    scroll_to "Reference"
-    tap "Reference"
-    # From the catalog: the data files survived R8 and packaging.
-    expect "Leadership"
-    share_summary
     tap "Tools"
     # The last row of Tools, which a phone may have below the fold.
     scroll_to "All games"
@@ -348,6 +429,7 @@ update_to_published() {
 # update_itself APK FROM TO: installs APK, whose version code is FROM, and lets it fetch and install TO.
 update_itself() {
     local apk=$1 from=$2 to=$3 old_pid new_pid
+    await_apk "$apk"
     expect_published "$to"
     adb install "$apk"
     # On a real device its user allows this once by hand, in Settings: "Install unknown apps", Orrery.
@@ -387,9 +469,13 @@ adb wait-for-device
 adb logcat -G 16M
 # A slow runner makes System UI "not respond"; that dialog would cover the app.
 adb shell settings put global hide_error_dialogs 1
+# The images made for automated tests (*_atd) draw nothing unless told to; the others draw anyway.
+adb shell setprop debug.hwui.drawing_enabled 1
 
 case $mode in
     install) install_over_previous "${3:?$usage}" ;;
+    features) features "${3:?$usage}" ;;
+    dim) dim "${3:?$usage}" ;;
     updater) update_to_published "${3:?$usage}" ;;
     update) update_from_previous ;;
     play) play ;;

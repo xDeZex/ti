@@ -10,6 +10,9 @@ inputs:
   profile:
     description: The device to emulate
     default: pixel_6 # 1080x2400 at 420 dpi; the runner's tools know no later one of that size
+  image:
+    description: The system image, a target of the emulator runner
+    default: google_apis
   artifact:
     description: Name of the uploaded artifact
     required: true
@@ -34,7 +37,7 @@ runs:
         PLAY_OUT: ${{ runner.temp }}/smoke
       with:
         api-level: 36
-        target: google_apis
+        target: ${{ inputs.image }}
         arch: x86_64
         profile: ${{ inputs.profile }}
         cores: 4
