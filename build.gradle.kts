@@ -10,15 +10,20 @@ plugins {
     alias(libs.plugins.roborazzi) apply false
 }
 
+val jdk = libs.versions.jdk.get().toInt()
+
 // The JVM modules run on Android too. Against JDK 21 they could call what older Android versions lack.
 subprojects {
     pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
         extensions.configure<KotlinJvmProjectExtension> {
+            jvmToolchain(jdk)
             compilerOptions {
+                allWarningsAsErrors = true
                 jvmTarget = JvmTarget.JVM_17
                 freeCompilerArgs.add("-Xjdk-release=17")
             }
         }
         tasks.withType<JavaCompile>().configureEach { options.release = 17 }
+        tasks.withType<Test>().configureEach { maxHeapSize = "1g" }
     }
 }
