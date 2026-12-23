@@ -1,0 +1,122 @@
+package orrery.app.ui.combat
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import kotlin.test.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import orrery.app.Device
+import orrery.app.PHONE
+import orrery.app.Screen
+import orrery.app.Shell
+import orrery.catalog.FactionId
+import orrery.catalog.UnitType
+import orrery.combat.Matchup
+import orrery.combat.Party
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
+import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
+import orrery.testkit.BEN
+import orrery.testkit.CATALOG
+import orrery.testkit.CLEO
+import orrery.testkit.Script
+import orrery.testkit.tech
+
+/** Anna plays Sol, Ben L1Z1X, and Cleo has chosen no faction. */
+private fun table(): Script {
+    val players = listOf("Anna" to "sol", "Ben" to "l1z1x", "Cleo" to null)
+    val seats = defaultSeats(3).map { seat ->
+        val (name, faction) = players[seat.id.index]
+        seat.copy(name = name, faction = faction?.let(::FactionId))
+    }
+    return Script(createGame(seats, BASE_GAME))
+}
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = PHONE)
+class CombatSeatsTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val chosen = Party(counts = mapOf(UnitType.Cruiser to 2), upgraded = setOf(UnitType.Cruiser), bonus = 1)
+
+    @Test
+    fun `an untracked seat sets its faction and keeps what was chosen by hand`() {
+        val party = chosen.playedBy(table().state, ANNA)
+
+        assertEquals(chosen.copy(faction = FactionId("sol")), party)
+    }
+
+    @Test
+    fun `a tracked seat sets exactly its upgrades and keeps the units`() {
+        val play = table()
+        play.tech(BEN, "dn2")
+
+        val party = chosen.playedBy(play.state, BEN)
+
+        assertEquals(chosen.copy(faction = FactionId("l1z1x"), upgraded = setOf(UnitType.Dreadnought)), party)
+    }
+
+    @Test
+    fun `upgrades chosen for another faction do not carry over`() {
+        val party = chosen.copy(faction = FactionId("l1z1x")).playedBy(table().state, ANNA)
+
+        assertEquals(emptySet(), party.upgraded)
+    }
+
+    @Test
+    fun `a seat without a faction leaves the faction`() {
+        val before = chosen.copy(faction = FactionId("sol"))
+
+        assertEquals(before, before.playedBy(table().state, CLEO))
+    }
+
+    @Test
+    fun `one tap chooses who attacks and who defends`() {
+        val play = table()
+        play.tech(BEN, "dn2")
+        var matchup by mutableStateOf(Matchup(attacker = chosen))
+        compose.setContent { CombatScreen(CATALOG, matchup, onChange = { matchup = it }, game = play.state) }
+
+        tap("Attacker is Anna")
+        tap("Defender is Ben")
+
+        assertEquals(chosen.copy(faction = FactionId("sol")), matchup.attacker)
+        assertEquals(FactionId("l1z1x"), matchup.defender.faction)
+        assertEquals(setOf(UnitType.Dreadnought), matchup.defender.upgraded)
+        compose.onNodeWithContentDescription("Attacker is Anna").assertIsSelected()
+    }
+
+    @Test
+    fun `a game offers its seats`() {
+        compose.setContent { Shell(Device().start(table(), Screen.Combat)) }
+
+        tap("Attacker is Anna")
+
+        compose.onNodeWithContentDescription("Attacker is Anna").assertIsSelected()
+    }
+
+    @Test
+    fun `outside a game there are no seats to choose`() {
+        compose.setContent { Shell(Device().start()) }
+        compose.onNodeWithText("Combat odds").performClick()
+
+        compose.onNodeWithContentDescription("Attacker is", substring = true).assertDoesNotExist()
+    }
+
+    private fun tap(description: String) =
+        compose.onNodeWithContentDescription(description).performScrollTo().performClick()
+}

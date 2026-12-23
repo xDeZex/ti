@@ -209,7 +209,7 @@ private fun Framed(
                 ),
             )
 
-            Screen.Combat -> CombatScreen(session.catalog, matchup, onMatchup)
+            Screen.Combat -> CombatScreen(session.catalog, matchup, onMatchup, game = game)
 
             Screen.Reference -> ReferenceScreen(session.catalog, ruleset = game.setup.ruleset)
 

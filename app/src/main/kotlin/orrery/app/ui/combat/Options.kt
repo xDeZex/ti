@@ -41,6 +41,7 @@ import orrery.combat.combatFactions
 import orrery.combat.isSpentInFirstRound
 import orrery.combat.notModelled
 import orrery.combat.takesPart
+import orrery.game.log.GameState
 
 @Composable
 internal fun Rounds(matchup: Matchup, targets: Dp, onChange: (Matchup) -> Unit) {
@@ -68,6 +69,7 @@ internal fun SideOptions(
     targets: Dp,
     onChange: (Matchup) -> Unit,
     modifier: Modifier = Modifier,
+    game: GameState? = null,
 ) {
     val party = matchup.party(side)
     val change = { it: Party -> onChange(matchup.with(side, it)) }
@@ -78,6 +80,7 @@ internal fun SideOptions(
     ) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
             Text(side.label, style = MaterialTheme.typography.titleLarge)
+            if (game != null) SeatPicker(game, side, party, targets, change)
             FactionPicker(catalog, side, party.faction, targets) { change(party.copy(faction = it)) }
             // In a game on a tablet the two do not fit side by side.
             FlowRow(
@@ -138,6 +141,7 @@ internal fun Choice(
     description: String,
     on: Boolean,
     modifier: Modifier = Modifier,
+    icon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -145,6 +149,7 @@ internal fun Choice(
         selected = on,
         onClick = onClick,
         label = { Text(label) },
+        leadingIcon = icon,
         modifier = modifier.semantics { contentDescription = description },
         colors = FilterChipDefaults.filterChipColors(
             labelColor = colors.onSurface,

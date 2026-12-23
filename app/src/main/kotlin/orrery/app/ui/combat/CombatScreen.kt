@@ -23,15 +23,25 @@ import orrery.catalog.Catalog
 import orrery.combat.Matchup
 import orrery.combat.Odds
 import orrery.combat.Side
+import orrery.game.log.GameState
 
 /** One calculation at a time. One that is overtaken before it starts never runs. */
 private val oneAtATime = Dispatchers.Default.limitedParallelism(1)
 
 private val ExpandedWidth = 840.dp
 
-/** The odds stay in view; the fleets and what modifies them scroll. Without [onBack] the shell leads away. */
+/**
+ * The odds stay in view; the fleets and what modifies them scroll. Without [onBack] the shell leads away.
+ * With a [game], a side can be given to one of its seats.
+ */
 @Composable
-fun CombatScreen(catalog: Catalog, matchup: Matchup, onChange: (Matchup) -> Unit, onBack: (() -> Unit)? = null) {
+fun CombatScreen(
+    catalog: Catalog,
+    matchup: Matchup,
+    onChange: (Matchup) -> Unit,
+    onBack: (() -> Unit)? = null,
+    game: GameState? = null,
+) {
     val odds by produceState<Odds?>(null, catalog, matchup) {
         value = withContext(oneAtATime) { matchup.odds(catalog) }
     }
@@ -49,7 +59,15 @@ fun CombatScreen(catalog: Catalog, matchup: Matchup, onChange: (Matchup) -> Unit
                             Rounds(matchup, targets = 64.dp, onChange)
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Side.entries.forEach {
-                                    SideOptions(catalog, matchup, it, targets = 64.dp, onChange, Modifier.weight(1f))
+                                    SideOptions(
+                                        catalog,
+                                        matchup,
+                                        it,
+                                        targets = 64.dp,
+                                        onChange,
+                                        Modifier.weight(1f),
+                                        game,
+                                    )
                                 }
                             }
                             NotCounted(catalog, matchup)
@@ -63,7 +81,9 @@ fun CombatScreen(catalog: Catalog, matchup: Matchup, onChange: (Matchup) -> Unit
                     Scrolling {
                         Fleets(catalog, matchup, targets = 48.dp, onChange)
                         Rounds(matchup, targets = 48.dp, onChange)
-                        Side.entries.forEach { SideOptions(catalog, matchup, it, targets = 48.dp, onChange) }
+                        Side.entries.forEach {
+                            SideOptions(catalog, matchup, it, targets = 48.dp, onChange, game = game)
+                        }
                         NotCounted(catalog, matchup)
                     }
                 }
