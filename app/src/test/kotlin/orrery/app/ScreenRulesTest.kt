@@ -51,12 +51,15 @@ import orrery.app.ui.galaxy.tapped
 import orrery.app.ui.table.midRound
 import orrery.app.ui.timeline.ACT
 import orrery.app.ui.timeline.summaryGame
+import orrery.app.ui.timer.following
+import orrery.app.ui.timer.timed
 import orrery.app.update.UpdateState
 import orrery.app.update.release
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
 import orrery.game.agenda.Choice
 import orrery.game.clock.AWAY_AFTER
+import orrery.game.clock.TimerRules
 import orrery.game.clock.pauseClock
 import orrery.game.log.setPassed
 import orrery.game.round.Phase
@@ -146,25 +149,47 @@ private fun everyScreen(): List<Screen> = Screen.serializer().descriptor.getElem
 /** Without an `else`, so that a new screen does not compile until it says what it can show. */
 private fun sights(screen: Screen): List<Sight> = when (screen) {
     Screen.Home -> home()
+
     Screen.About -> about()
+
     Screen.Setup -> setup()
+
     Screen.Archive -> archive().map { it.copy(lookedUp = true) }
+
     Screen.Galaxy -> maps().map { it.copy(lookedUp = true) } + drafts()
+
     Screen.Library -> reference(outside(screen)).map { it.copy(lookedUp = true) }
+
     Screen.Battle -> combat(outside(screen)).map { it.copy(lookedUp = true) }
+
     Screen.Skirmish -> fight(outside(Screen.Battle))
-    Screen.Now -> strategy() + turns() + secondaries() + status() + agenda() + ballots() + results() + overNow()
-    Screen.Score -> score().map { it.copy(lookedUp = true) }
+
+    Screen.Now -> strategy() + turns() + secondaries() + status() + agenda() + ballots() + results() + overNow() +
+        timed(Screen.Now)
+
+    Screen.Score -> (score() + timed(Screen.Score)).map { it.copy(lookedUp = true) }
+
     Screen.Players -> players().map { it.copy(lookedUp = true) }
+
     Screen.Tools -> tools().map { it.copy(lookedUp = true) }
+
     Screen.Seats -> seats()
-    Screen.Table -> table()
+
+    Screen.Table -> table() + timed(Screen.Table)
+
     Screen.Combat -> combat(inGame(Screen.Combat)).map { it.copy(lookedUp = true) }
+
     Screen.Fight -> fight(inGame(Screen.Combat))
+
     Screen.Reference -> reference(inGame(Screen.Reference)).map { it.copy(lookedUp = true) }
+
     Screen.Laws -> laws().map { it.copy(lookedUp = true) }
+
     Screen.Frontier -> expedition()
+
     Screen.Timeline -> timeline().map { it.copy(lookedUp = true) }
+
+    Screen.Timer -> timer().map { it.copy(lookedUp = true) }
 }
 
 // How a screen is reached.
@@ -256,6 +281,11 @@ private fun setup(): List<Sight> {
             press("Galactic events: none")
         },
         Sight("advice against eight players", new) { pressDescribed("8 players") },
+        Sight("the timer on", new) { press("Turn timer") },
+        Sight("every time of the timer", new) {
+            press("Turn timer")
+            press("More times")
+        },
         Sight("filled in by a draft", { homeWith() }) {
             openDraft()
             finishDraft()
@@ -395,6 +425,10 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
         at("one side has rolled") { press("Attacker rolls 2 dice") },
         at("both have rolled") {
             press("Attacker rolls 2 dice")
+            // The button comes once the dice lie still.
+            waitUntil(timeoutMillis = 10_000) {
+                onAllNodesWithText("Defender rolls 2 dice").fetchSemanticsNodes().isNotEmpty()
+            }
             press("Defender rolls 2 dice")
         },
         at("ships chosen to be lost") {
@@ -718,6 +752,36 @@ private fun table(): List<Sight> {
     } + Sight("only to be looked at", readOnly(Screen.Table))
 }
 
+/** On the clock: a turn, the answers to a strategy card, and a pause. */
+private fun timed(screen: Screen.InGame) = listOf(TableLook(), TableLook(flat = true)).take(
+    if (screen ==
+        Screen.Table
+    ) {
+        2
+    } else {
+        1
+    },
+)
+    .flatMap { look ->
+        fun sight(name: String, play: Script, then: AppState.() -> Unit = {}) = Sight("on the clock, $name, $look", {
+            Device().start(play, screen, TimerRules.Default).apply {
+                chooseTable(look)
+                then()
+            }
+        })
+        listOf(
+            sight("a turn", midRound(6)),
+            sight(
+                "answers",
+                midRound(8).apply {
+                    endTurn()
+                    play(4)
+                },
+            ),
+            sight("a pause", midRound(6)) { session.perform { pauseClock() } },
+        )
+    }
+
 private fun laws(): List<Sight> {
     val some = inGame(Screen.Laws) {
         inAgenda {
@@ -748,6 +812,27 @@ private fun expedition(): List<Sight> {
         Sight("without the box", inGame(Screen.Frontier)),
     )
 }
+
+private fun timer(): List<Sight> = listOf(
+    Sight("off", inGame(Screen.Timer)),
+    Sight("on", inGame(Screen.Timer) { timed() }),
+    Sight("following a strategy card", inGame(Screen.Timer) { following() }),
+    Sight("only to be looked at", {
+        val device = Device()
+        device.start(timed(), Screen.Timer)
+        device.damageOpenGame()
+        device.start()
+    }),
+    Sight(
+        "a game that is over",
+        inGame(Screen.Timer) {
+            timed {
+                points(BEN, 10)
+                endGame(BEN)
+            }
+        },
+    ),
+)
 
 private fun timeline(): List<Sight> {
     fun timeline(name: String, play: () -> Script = { midRound(6) }, then: ComposeContentTestRule.() -> Unit = {}) =
