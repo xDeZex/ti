@@ -2,13 +2,14 @@ package orrery.app.ui.galaxy
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -37,6 +38,9 @@ import orrery.testkit.CATALOG
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
 class GalaxyScreenTest {
+    /** A hex that is not marked says nothing of it: "not selected" on every one would be noise. */
+    private val unmarked = SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected)
+
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -75,10 +79,19 @@ class GalaxyScreenTest {
     }
 
     @Test
+    fun `a hex says its back, its anomaly and its wormhole`() {
+        compose.setContent { Shell(app) }
+        compose.openGalaxy("18,39,42")
+
+        hex("tile 39").assert(hasContentDescription("Red back, alpha wormhole", substring = true))
+        hex("tile 42").assert(hasContentDescription("Red back, Nebula", substring = true))
+    }
+
+    @Test
     fun `tapping a hex shows its system and marks it, and Close hides it`() {
         compose.setContent { Shell(app) }
         compose.openGalaxy("18,92")
-        hex("tile 92").assertHasClickAction().assertIsNotSelected().performClick()
+        hex("tile 92").assertHasClickAction().assert(unmarked).performClick()
 
         hex("tile 92").assertIsSelected().assertIsDisplayed()
         compose.onNodeWithText("Tile 92").assertIsDisplayed()
@@ -92,7 +105,7 @@ class GalaxyScreenTest {
 
         compose.onNodeWithContentDescription("Close").performClick()
         compose.onNodeWithText("Tile 92").assertDoesNotExist()
-        hex("tile 92").assertIsNotSelected()
+        hex("tile 92").assert(unmarked)
     }
 
     @Test

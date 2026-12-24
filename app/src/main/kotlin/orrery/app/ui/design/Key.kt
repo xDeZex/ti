@@ -3,12 +3,14 @@ package orrery.app.ui.design
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -32,6 +34,7 @@ internal fun Key(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     description: String? = null,
+    icon: ImageVector? = null,
 ) {
     OutlinedButton(
         onClick,
@@ -46,6 +49,10 @@ internal fun Key(
         border = itemLine(),
         contentPadding = PaddingValues(0.dp),
     ) {
-        Text(text, maxLines = 1, style = MaterialTheme.typography.headlineSmall)
+        if (icon == null) {
+            Text(text, maxLines = 1, style = MaterialTheme.typography.headlineSmall)
+        } else {
+            Icon(icon, contentDescription = null)
+        }
     }
 }

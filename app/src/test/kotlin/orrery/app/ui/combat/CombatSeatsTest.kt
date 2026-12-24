@@ -95,7 +95,30 @@ class CombatSeatsTest {
     fun `a seat without a faction leaves the faction`() {
         val before = chosen.copy(faction = FactionId("sol"))
 
-        assertEquals(before, before.playedBy(table().state, CLEO))
+        assertEquals(before.copy(player = CLEO.index), before.playedBy(table().state, CLEO))
+    }
+
+    @Test
+    fun `a seat without a faction shows as chosen and names its side`() {
+        val state = table().state
+        var matchup by mutableStateOf(Matchup())
+        compose.setContent { CombatScreen(CATALOG, matchup, onChange = { matchup = it }, game = state) }
+
+        compose.choose(Side.Attacker, "Cleo")
+        compose.attackedBy("Cleo, Any faction")
+        assertEquals("Cleo", state.playerOf(matchup.attacker)?.name)
+
+        compose.choose(Side.Attacker, "Anna")
+        compose.attackedBy("Anna, Federation of Sol")
+    }
+
+    @Test
+    fun `a faction chosen by hand stays with the seat, unless another seat plays it`() {
+        val state = table().state
+        val cleo = Party().playedBy(state, CLEO)
+
+        assertEquals("Cleo", state.playerOf(cleo.fielding(state, FactionId("hacan")))?.name)
+        assertEquals("Ben", state.playerOf(cleo.fielding(state, FactionId("l1z1x")))?.name)
     }
 
     @Test
@@ -140,23 +163,12 @@ class CombatSeatsTest {
     }
 
     @Test
-    fun `a seat without a faction is not preset, since nothing would show it`() {
+    fun `a seat without a faction is not preset`() {
         val play = table()
         play.act { listOf(PhaseEntered(Phase.Action), ActiveSeatSet(CLEO)) }
         play.tech(CLEO, "dn2")
 
         assertEquals(Matchup(), play.state.untouchedSides())
-    }
-
-    @Test
-    fun `a game offers its players, but none that would not show`() {
-        compose.setContent { Shell(Device().start(table(), Screen.Combat)) }
-
-        compose.tapDescribed("Attacker faction")
-        compose.onNodeWithContentDescription("Attacker is Cleo").assertDoesNotExist()
-        compose.tapDescribed("Attacker is Anna")
-
-        compose.attackedBy("Anna, Federation of Sol")
     }
 
     @Test

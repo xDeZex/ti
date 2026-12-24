@@ -121,11 +121,19 @@ private fun Waiting() = Text(
  */
 @Composable
 private fun Steps(session: SessionState, screen: Screen.InGame, bar: BarActs, onUndo: () -> Unit, onRedo: () -> Unit) {
+    val names = session.game.setup.seats.map { it.name }
     if (screen == Screen.Fight) {
         val step = bar.steps
-        UndoBar(step?.undo, redo = null, onUndo = { step?.onUndo?.invoke() }, onRedo = {}, theirs = false)
+        UndoBar(
+            step?.undo,
+            redo = null,
+            onUndo = { step?.onUndo?.invoke() },
+            onRedo = {},
+            names = names,
+            theirs = false,
+        )
     } else if (!session.readOnly) {
-        UndoBar(session.undo, session.redo, onUndo, onRedo)
+        UndoBar(session.undo, session.redo, onUndo, onRedo, names = names)
     }
 }
 

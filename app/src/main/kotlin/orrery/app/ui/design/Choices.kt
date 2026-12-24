@@ -32,10 +32,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import orrery.game.Seat
 import orrery.game.SeatId
@@ -166,10 +168,29 @@ private fun Chip(
     Alignment.CenterVertically,
 ) {
     leading?.invoke()
-    WholeName(text, chipText(chosen), Modifier.weight(1f, fill = false))
-    if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium)
+    val said = @Composable { if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium) }
+    if (hint != null && isTextLarge()) {
+        // Under the name, which then has the whole width.
+        Column(Modifier.weight(1f, fill = false)) {
+            WholeName(text, chipText(chosen))
+            said()
+        }
+    } else {
+        WholeName(text, chipText(chosen), Modifier.weight(1f, fill = false))
+        said()
+    }
     if (chosen) Icon(OrreryIcons.Tick, contentDescription = null, Modifier.size(18.dp))
 }
+
+/**
+ * Whether [name] has its words whole on two lines of [width] pixels in [style]; a hyphenated one may break after its
+ * hyphen.
+ */
+fun TextMeasurer.holdsName(name: String, style: TextStyle, width: Int): Boolean = width > 0 &&
+    name.split(Breaks).all { measure(it, style, softWrap = false).size.width <= width } &&
+    measure(name, style, constraints = Constraints(maxWidth = width)).lineCount <= 2
+
+private val Breaks = Regex(" |(?<=-)")
 
 /** One or more players to choose, always glyph and name. [hint] is what to know before the tap, such as "3/4". */
 @Composable

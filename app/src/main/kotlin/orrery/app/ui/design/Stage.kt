@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -144,11 +146,7 @@ fun StageBar(
     val start = sideMargin()
     val end = if (LocalExpanded.current) 12.dp else 4.dp
     val least = with(LocalDensity.current) {
-        val dots = phases.size - 1
-        val gaps = PhaseGap.roundToPx() + dots * (Dot + DotGap).roundToPx() + NoteGap.roundToPx()
-        val words = measurer.width("Round $round", type.titleLarge) +
-            measurer.width(phases.getOrNull(current).orEmpty(), type.bodyLarge.heavy())
-        words + gaps
+        dotted(measurer, "Round $round", phases, current, type) + NoteGap.roundToPx()
     }
     val noted = least + (note?.let { measurer.width(it, type.titleMedium) } ?: 0)
     val room = constraints.maxWidth - with(LocalDensity.current) { (start + end).roundToPx() }
@@ -165,25 +163,42 @@ fun StageBar(
     }
 }
 
-private fun TextStyle.heavy() = copy(fontWeight = FontWeight.SemiBold)
-
 /** How wide this one line is, in pixels. */
 private fun TextMeasurer.width(text: String, style: TextStyle): Int =
     measure(text, style, softWrap = false, maxLines = 1).size.width
 
+private fun TextStyle.heavy() = copy(fontWeight = FontWeight.SemiBold)
+
+/** How wide the round is with the current phase in its word and the others as dots, in pixels. */
+private fun Density.dotted(
+    measurer: TextMeasurer,
+    round: String,
+    phases: List<String>,
+    current: Int,
+    type: Typography,
+): Int {
+    val word = phases.getOrNull(current)?.let { measurer.width(it, type.bodyLarge.heavy()) } ?: 0
+    return measurer.width(round, type.titleLarge) + PhaseGap.roundToPx() + word +
+        (phases.size - 1) * (Dot.roundToPx() + DotGap.roundToPx())
+}
+
 /**
  * The round and the phases on one line. Where the measured words do not all fit, as with a large font, only the current
- * phase is written, and the others are dots.
+ * phase is written, and the others are dots, or left out where even those have no room.
  */
 @Composable
-private fun Evening(round: String, phases: List<String>, current: Int, modifier: Modifier) {
-    val now = phases.getOrNull(current)?.let { ", $it phase" }.orEmpty()
+private fun Evening(round: String, all: List<String>, at: Int, modifier: Modifier) {
+    val now = all.getOrNull(at)?.let { ", $it phase" }.orEmpty()
     BoxWithConstraints(modifier.clearAndSetSemantics { contentDescription = round + now }) {
         val type = MaterialTheme.typography
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
         val gap = with(density) { PhaseGap.roundToPx() }
         val room = constraints.maxWidth - measurer.width(round, type.titleLarge) - gap
+
+        val dots = with(density) { dotted(measurer, round, all, at, type) } <= constraints.maxWidth
+        val phases = if (dots) all else listOfNotNull(all.getOrNull(at))
+        val current = if (dots) at else 0
 
         // Measured as heavy as the current one, so that no word moves when the phase does.
         fun words(style: TextStyle) = phases.map { measurer.width(it, style.heavy()) }
@@ -343,7 +358,9 @@ private fun StageName(seat: Seat) = BoxWithConstraints {
             Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = style(size),
+            // A word too long for the smallest of the sizes, as with the largest text, shrinks further.
+            autoSize = NameSize(size.sp).takeUnless { fits(size) },
+            style = style(size).forName(),
         )
     }
 }

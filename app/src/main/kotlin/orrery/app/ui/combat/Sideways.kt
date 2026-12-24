@@ -119,6 +119,7 @@ private fun OpenDice(
             tumbles.getValue(open),
             shaken == open,
             Modifier.fillMaxSize(),
+            owner = open.label,
             fitted = true,
         )
     }

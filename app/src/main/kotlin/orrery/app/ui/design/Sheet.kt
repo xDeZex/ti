@@ -34,7 +34,7 @@ import orrery.app.wakesOnTouch
  * opens it sits inside a scrolling column, and it takes the insets itself so that the keyboard does not cover it.
  * It is turned like what opened it, to face the same player. The [act] stays in reach below what scrolls, under a line
  * and a chevron while there is more to scroll to. A [long] sheet shows these without an act too. The [head] stays in
- * sight above what scrolls. With the keyboard up in a low window, title, cross and act make room for what is typed.
+ * sight above what scrolls. Where the keyboard is up in a low window ([isCrowded]) all but what scrolls makes room.
  */
 @Composable
 fun Sheet(
@@ -56,13 +56,14 @@ fun Sheet(
             // The window fills the screen, so the platform sees no tap outside it.
             Box(Modifier.matchParentSize().pointerInput(onClose) { detectTapGestures { onClose() } })
             // The insets are the screen's sides, so they stay outside the turn.
-            TurnedAsOpener(Modifier.safeDrawingPadding().padding(if (crowded) 4.dp else 16.dp)) {
+            val edge = if (crowded) 4.dp else 16.dp
+            TurnedAsOpener(Modifier.safeDrawingPadding().padding(edge)) {
                 Surface(
                     Modifier.widthIn(max = 640.dp).fillMaxWidth().grouped(),
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    Column(Modifier.padding(if (crowded) 8.dp else 16.dp), Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = edge), Arrangement.spacedBy(8.dp)) {
                         if (!crowded) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -72,12 +73,12 @@ fun Sheet(
                                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                                 IconAction(OrreryIcons.Close, "Close", onClose)
                             }
+                            head?.invoke()
                         }
-                        head?.invoke()
                         val scroll = rememberScrollState()
                         Column(
                             Modifier.weight(1f, fill = false).verticalScroll(scroll),
-                            Arrangement.spacedBy(16.dp),
+                            Arrangement.spacedBy(if (crowded) 8.dp else 16.dp),
                             content = content,
                         )
                         if (long && !crowded) {

@@ -22,17 +22,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.DockScope
+import orrery.app.ui.design.EnteredNumber
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.MenuAct
+import orrery.app.ui.design.NameSize
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.RowMenu
 import orrery.app.ui.design.SeatGlyph
@@ -42,6 +48,7 @@ import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageHead
 import orrery.app.ui.design.concerns
+import orrery.app.ui.design.forName
 import orrery.app.ui.design.rememberHandover
 import orrery.app.ui.design.rememberTick
 import orrery.app.ui.design.tilesPerRow
@@ -56,6 +63,7 @@ import orrery.game.agenda.castVote
 import orrery.game.agenda.choices
 import orrery.game.agenda.nonVoters
 import orrery.game.agenda.onTable
+import orrery.game.agenda.tally
 import orrery.game.agenda.voteBar
 import orrery.game.agenda.votingOrder
 import orrery.game.log.Command
@@ -71,6 +79,18 @@ private const val MOST_IN_THREES = 6
 
 /** The least a low pane needs for three to choose from on a line beside the number pad. */
 private val LowWidthInThrees = 800.dp
+
+/** With text larger than this a tablet has no room to hold a ballot still either. */
+private const val ROOMY_TEXT = 1.3f
+
+/** The least that is left beside the voter for the tally in a low window. */
+private val TallyWidth = 120.dp
+
+/** How many of an election's tally a head holds; more stand beside the number pad. */
+private const val HEAD_HOLDS = 2
+
+/** What the number pad takes of a low window, with the margins beside it. */
+private val PadWidth = 312.dp
 
 /** Rows of a group: the seats that are not asked for a vote, and why, that have not voted all the same. */
 @Composable
@@ -130,9 +150,14 @@ internal fun Ballot(
     // Names to vote for grow in number and have a field, so they scroll.
     val named = open.isNamed()
     val count = if (named) 0 else state.choices().size
-    val roomy = !typing && maxHeight >= RoomyHeight &&
+    val scale = LocalDensity.current.fontScale
+    val roomy = !typing && maxHeight >= RoomyHeight && scale <= ROOMY_TEXT &&
         maxWidth >= if (count > MOST_IN_THREES) RoomyWidthInFours else RoomyWidth
     val low = LocalLow.current && maxWidth >= RoomyWidth
+    val election = open.question() != null
+    val many = election && state.tally().size > HEAD_HOLDS
+    // The pad keeps its number only where all of its keys fit below it.
+    val numbered = !low || numberFits(maxHeight)
     val perRow = when {
         low -> if (count > 4 && maxWidth >= LowWidthInThrees) 3 else 2
         !roomy -> tilesPerRow()
@@ -168,6 +193,8 @@ internal fun Ballot(
     }
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
+            val width = this@BoxWithConstraints.maxWidth - if (low) PadWidth else 0.dp
+            val tallyBeside = low && (!election || voterLeaves(seat, width) >= TallyWidth)
             ActionPane(
                 dock = when {
                     typing -> null
@@ -175,7 +202,8 @@ internal fun Ballot(
                     // On the line of the acts, which are too narrow here for half of it to go to the hint.
                     low -> {
                         {
-                            Awaited(draft, Modifier.widthIn(max = 88.dp))
+                            if (!numbered) SmallNumber { EnteredNumber(draft.votes) }
+                            Awaited(draft, Modifier.widthIn(max = 88.dp * scale))
                             acts()
                         }
                     }
@@ -194,6 +222,7 @@ internal fun Ballot(
                                         NonVoters(state, onOpenBallot)
                                     }
                                 }
+                                if (many) Elected(state, open)
                                 soFar()
                                 Summary(state, open)
                                 Riders(state, open)
@@ -203,7 +232,8 @@ internal fun Ballot(
                 },
                 hint = draft.awaited?.takeIf { !typing && !roomy && !low },
                 busy = busy,
-                head = if (roomy) ({ RoomyHead(state, open, seat) }) else null,
+                // A long tally has its room beside the pad, where all of it can be read.
+                head = if (roomy) ({ RoomyHead(state, open, seat, tallied = !many) }) else null,
                 scrolls = !roomy || named,
             ) {
                 // Close together, and what only informs last, to have the number pad in sight whenever it can be.
@@ -211,7 +241,12 @@ internal fun Ballot(
                     if (!roomy) {
                         Column(Modifier.bringIntoViewRequester(head), Arrangement.spacedBy(8.dp)) {
                             if (low) {
-                                RoomyHead(state, open, seat)
+                                if (tallyBeside) {
+                                    RoomyHead(state, open, seat)
+                                } else {
+                                    // Without the question, which the names below put clearly enough.
+                                    Voter(seat)
+                                }
                             } else {
                                 StandingAndVoter(state, open, seat)
                             }
@@ -236,6 +271,8 @@ internal fun Ballot(
                         }
                     }
                     if (!roomy) {
+                        // Under what there is to choose, where a low window has no room for it above.
+                        if (low && !tallyBeside) Standing(state, open)
                         Summary(state, open)
                         Riders(state, open)
                     }
@@ -252,7 +289,7 @@ internal fun Ballot(
                 }
             }
         }
-        if (low && !typing) LowPad(draft)
+        if (low && !typing) LowPad(draft, numbered)
     }
 }
 
@@ -292,7 +329,7 @@ private fun SoFar(state: GameState, open: OpenAgenda, voter: SeatId, onOpenBallo
 
 /** On what, and who votes. An election needs the height for its choices, so there the two stand side by side. */
 @Composable
-private fun RoomyHead(state: GameState, open: OpenAgenda, voter: Seat) {
+private fun RoomyHead(state: GameState, open: OpenAgenda, voter: Seat, tallied: Boolean = true) {
     val question = open.question()
     if (question == null) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -311,6 +348,7 @@ private fun RoomyHead(state: GameState, open: OpenAgenda, voter: Seat) {
             open,
             Modifier.weight(1f),
             Alignment.End,
+            tallied,
         )
     }
 }
@@ -320,12 +358,26 @@ private fun RoomyHead(state: GameState, open: OpenAgenda, voter: Seat) {
 private fun Voter(voter: Seat) = rememberHandover(voter).content {
     Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         SeatGlyph(it.color)
+        val style = MaterialTheme.typography.displaySmall
         Text(
             "${it.name} votes",
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.displaySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = NameSize(style.fontSize),
+            style = style.forName(),
         )
     }
+}
+
+/** What the line that says who votes leaves of [width]. */
+@Composable
+private fun voterLeaves(voter: Seat, width: Dp): Dp {
+    val style = MaterialTheme.typography.displaySmall
+    val measurer = rememberTextMeasurer()
+    val line = measurer.measure("${voter.name} votes", style, softWrap = false).size.width
+    // The margins, the glyph, and the gaps to it and to the tally.
+    return width - with(LocalDensity.current) { line.toDp() } - (32 + 24 + 8 + 24).dp
 }
 
 /** Who votes after [voter]. */

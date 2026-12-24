@@ -16,9 +16,17 @@ import androidx.compose.ui.unit.dp
 /** Nobody has this many of anything at the table. */
 private const val LARGEST = 9999
 
+/** The number of a [NumberPad], also where it stands apart from its keys. */
+@Composable
+fun EnteredNumber(value: Int, modifier: Modifier = Modifier) = Text(
+    "$value",
+    modifier.semantics { contentDescription = "Entered $value" },
+    style = MaterialTheme.typography.displayMedium,
+)
+
 /** Types a whole number from 0 up; a digit that would pass 9999 is ignored. */
 @Composable
-fun NumberPad(value: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun NumberPad(value: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier, showsValue: Boolean = true) {
     val target = touchTarget()
     val key = Modifier.size(target * 1.5f, target)
     val gap = Arrangement.spacedBy(8.dp)
@@ -30,18 +38,14 @@ fun NumberPad(value: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier
     }, key)
 
     Column(modifier, gap, Alignment.CenterHorizontally) {
-        Text(
-            "$value",
-            Modifier.semantics { contentDescription = "Entered $value" },
-            style = MaterialTheme.typography.displayMedium,
-        )
+        if (showsValue) EnteredNumber(value)
         for (row in listOf(1..3, 4..6, 7..9)) {
             Row(horizontalArrangement = gap) { row.forEach { Digit(it) } }
         }
         Row(horizontalArrangement = gap) {
             Key("Clear", { onChange(0) }, key)
             Digit(0)
-            Key("Delete", { onChange(value / 10) }, key)
+            Key("", { onChange(value / 10) }, key, description = "Delete", icon = OrreryIcons.Backspace)
         }
     }
 }

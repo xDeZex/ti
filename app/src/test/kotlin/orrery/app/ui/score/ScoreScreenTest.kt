@@ -1,5 +1,7 @@
 package orrery.app.ui.score
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -7,6 +9,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -197,6 +201,15 @@ class ScoreScreenTest {
 
         row.performScrollTo().performClick()
         compose.onNodeWithText("Points from").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a standing is said once, by its row`() {
+        compose.setContent { Shell(Device().start(game(seats = 3), Screen.Score)) }
+        val hidden = SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
+
+        compose.onNode(hasText("Ben") and hidden, useUnmergedTree = true).assertExists()
+        compose.onNode(hasContentDescription("Ben has 0") and hidden, useUnmergedTree = true).assertExists()
     }
 
     /** The chips of the public card, in the order they are read. */

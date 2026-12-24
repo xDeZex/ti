@@ -3,6 +3,7 @@ package orrery.app.ui.combat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -106,9 +107,15 @@ private fun Card(content: @Composable () -> Unit) = Surface(
     content = content,
 )
 
+/** As far apart as there is room, and never touching. */
+private object Apart : Arrangement.Horizontal by Arrangement.SpaceBetween {
+    override val spacing = 8.dp
+}
+
+/** In one line, or in two where large text leaves no room for that. */
 @Composable
 private fun Chances(odds: Odds, rounds: Int?, old: Boolean) = Faded(old) {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+    FlowRow(Modifier.fillMaxWidth(), Apart, Arrangement.spacedBy(8.dp)) {
         Chance("Attacker wins", odds.win, old)
         Chance("Defender wins", odds.lose, old)
         Chance("Both gone", odds.draw, old)

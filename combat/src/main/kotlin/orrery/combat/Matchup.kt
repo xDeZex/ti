@@ -23,6 +23,8 @@ data class Party(
     val damaged: Map<UnitType, Int> = emptyMap(),
     /** What must be known to say who loses fighters and ground forces for want of room. Null until somebody says. */
     val cargo: Cargo? = null,
+    /** Who plays it where [faction] does not say, by a number that means nothing to the fight. */
+    val player: Int? = null,
 ) {
     fun count(type: UnitType): Int = counts[type] ?: 0
 

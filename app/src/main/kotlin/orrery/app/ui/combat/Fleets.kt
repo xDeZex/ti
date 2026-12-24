@@ -1,6 +1,7 @@
 package orrery.app.ui.combat
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.Key
+import orrery.app.ui.design.NameSize
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.touchTarget
 import orrery.catalog.Catalog
@@ -34,6 +36,9 @@ import orrery.combat.takesPart
 
 private val CountWidth = 44.dp
 
+/** Less than this and the longest unit names can no longer be read beside the steppers. */
+private val NameWidth = 64.dp
+
 /** Narrow, so that the longest unit name keeps its size on a phone. */
 private val UnitGap = 4.dp
 
@@ -48,56 +53,54 @@ internal val UNIT_ROWS = listOf(
 internal fun Fleets(catalog: Catalog, matchup: Matchup, onChange: (Matchup) -> Unit) = Section("Units") {
     val targets = touchTarget()
     // Less in from the edges than a row: the two steppers leave the names little width.
-    Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(UnitGap)) {
-            Spacer(Modifier.weight(1f))
-            Side.entries.forEach {
-                Text(
-                    it.label,
-                    Modifier.width(targets * 2 + CountWidth),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-        }
-        UNIT_ROWS.forEach { type ->
-            val cards = Side.entries.associateWith { side ->
-                catalog.card(matchup.party(side), type, matchup.field)
-                    ?.takeIf { catalog.takesPart(it, matchup.field, side) }
-            }
-            val needsFaction = type == matchup.field.factionUnit
-            if (needsFaction || cards.values.any { it != null }) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(UnitGap),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+    BoxWithConstraints(Modifier.padding(horizontal = 4.dp, vertical = 12.dp)) {
+        // Where that is too little for a name, it stands above its steppers.
+        val narrow = maxWidth - (targets * 2 + CountWidth + UnitGap) * 2 < NameWidth
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(UnitGap)) {
+                Spacer(Modifier.weight(1f))
+                Side.entries.forEach {
                     Text(
-                        type.label,
-                        Modifier.weight(1f),
-                        // "Dreadnought" shrinks rather than breaks when the system text is large.
-                        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp),
-                        maxLines = 1,
-                        style = MaterialTheme.typography.titleSmall,
+                        it.label,
+                        Modifier.width(targets * 2 + CountWidth),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.titleMedium,
                     )
-                    cards.forEach { (side, card) ->
-                        val party = matchup.party(side)
-                        if (card != null) {
-                            CombatStepper(
-                                name = "${side.label} ${type.label}",
-                                value = "${party.count(type)}",
-                                canLower = party.count(type) > 0,
-                                canRaise = party.count(type) < type.most,
-                                onStep = { onChange(matchup.with(side, party.with(type, party.count(type) + it))) },
-                                note = card.dice(matchup.field),
-                            )
-                        } else {
-                            Text(
-                                if (needsFaction) "Choose a faction" else "",
-                                Modifier.width(targets * 2 + CountWidth),
-                                textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                }
+            }
+            UNIT_ROWS.forEach { type ->
+                val cards = Side.entries.associateWith { side ->
+                    catalog.card(matchup.party(side), type, matchup.field)
+                        ?.takeIf { catalog.takesPart(it, matchup.field, side) }
+                }
+                val needsFaction = type == matchup.field.factionUnit
+                if (needsFaction || cards.values.any { it != null }) {
+                    if (narrow) UnitName(type)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(UnitGap),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (!narrow) UnitName(type, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                        cards.forEach { (side, card) ->
+                            val party = matchup.party(side)
+                            if (card != null) {
+                                CombatStepper(
+                                    name = "${side.label} ${type.label}",
+                                    value = "${party.count(type)}",
+                                    canLower = party.count(type) > 0,
+                                    canRaise = party.count(type) < type.most,
+                                    onStep = { onChange(matchup.with(side, party.with(type, party.count(type) + it))) },
+                                    note = card.dice(matchup.field),
+                                )
+                            } else {
+                                Text(
+                                    if (needsFaction) "Choose a faction" else "",
+                                    Modifier.width(targets * 2 + CountWidth),
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                         }
                     }
                 }
@@ -105,6 +108,16 @@ internal fun Fleets(catalog: Catalog, matchup: Matchup, onChange: (Matchup) -> U
         }
     }
 }
+
+@Composable
+private fun UnitName(type: UnitType, modifier: Modifier = Modifier) = Text(
+    type.label,
+    modifier,
+    // "Dreadnought" shrinks, and "War sun" takes two lines, rather than break when the system text is large.
+    autoSize = NameSize(14.sp),
+    maxLines = 2,
+    style = MaterialTheme.typography.titleSmall,
+)
 
 /** The kind of unit that every faction has its own version of and that has no generic one. */
 private val Battlefield.factionUnit get() = if (this == Battlefield.Space) UnitType.Flagship else UnitType.Mech
@@ -141,7 +154,16 @@ internal fun CombatStepper(
         Key("−", { onStep(-1) }, key, canLower, "Fewer: $name")
         Column(Modifier.width(valueWidth), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(value, style = MaterialTheme.typography.titleLarge)
-            if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall)
+            if (note.isNotEmpty()) {
+                // "2×5+" is one thing to read, also with large text.
+                Text(
+                    note,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
+                    softWrap = false,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
         Key("+", { onStep(1) }, key, canRaise, "More: $name")
     }

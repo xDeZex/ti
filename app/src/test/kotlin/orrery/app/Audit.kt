@@ -26,6 +26,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import java.io.File
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -86,7 +87,8 @@ internal fun SemanticsNodeInteraction.unlabelledIcons(): List<String> = unmerged
         }
     }
 
-private val signs = Regex("Back|Close|Cancel|More(: .*)?|.* (plus|minus) \\d+|" + PlayerColor.entries.joinToString("|"))
+private val signs =
+    Regex("Back|Close|Cancel|More(: .*)?|Delete|.* (plus|minus) \\d+|" + PlayerColor.entries.joinToString("|"))
 
 /** See [ungrouped]. */
 fun ComposeContentTestRule.assertGrouped() = assertInEveryWindow { it.ungrouped() }
@@ -119,7 +121,7 @@ private fun ComposeContentTestRule.assertInEveryWindow(faults: (SemanticsNodeInt
 }
 
 /** Unmerged, so that what lies inside something that can be tapped as a whole is seen too. */
-private fun SemanticsNodeInteraction.unmergedRoot(): SemanticsNode =
+internal fun SemanticsNodeInteraction.unmergedRoot(): SemanticsNode =
     (fetchSemanticsNode().root as RootForTest).semanticsOwner.unmergedRootSemanticsNode
 
 private fun SemanticsNode.loose(grouped: Boolean = false): List<SemanticsNode> {
@@ -132,14 +134,21 @@ private val SemanticsNode.spoken: String
     get() = all().map { it.label }.firstOrNull { it != "unnamed" } ?: "unnamed"
 
 /** The view this is in, drawn anew: `captureToImage` waits for a frame that never comes under Robolectric. */
-internal fun RootForTest.drawn(): PixelMap {
+internal fun RootForTest.drawn(): PixelMap = bitmap().asImageBitmap().toPixelMap()
+
+private fun RootForTest.bitmap(): Bitmap {
     val view = (this as ViewRootForTest).view
-    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-    view.draw(Canvas(bitmap))
-    return bitmap.asImageBitmap().toPixelMap()
+    return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
 }
 
-private fun SemanticsNode.all(): List<SemanticsNode> = listOf(this) + children.flatMap { it.all() }
+/** A picture to look at, which no test compares. */
+internal fun SemanticsNodeInteraction.keepPicture(name: String) {
+    val file = File("build/outputs/crowded/$name.png").also { it.parentFile?.mkdirs() }
+    val drawn = (fetchSemanticsNode().root as RootForTest).bitmap()
+    file.outputStream().use { drawn.compress(Bitmap.CompressFormat.PNG, 100, it) }
+}
+
+internal fun SemanticsNode.all(): List<SemanticsNode> = listOf(this) + children.flatMap { it.all() }
 
 private val SemanticsNode.density get() = Density(layoutInfo.density.density)
 
@@ -176,11 +185,11 @@ private fun SemanticsNode.enabled(): List<SemanticsNode> =
     if (SemanticsProperties.Disabled in config) emptyList() else listOf(this) + children.flatMap { it.enabled() }
 
 /** Whether all of it is in sight; its area is the same when it is turned. */
-private val SemanticsNode.isWhole: Boolean
+internal val SemanticsNode.isWhole: Boolean
     get() = boundsInRoot.run { width * height } >= 0.98f * size.width * size.height
 
 /** Between the commonest colour in [area], its ground, and the one furthest from it; null when there is one colour. */
-private fun PixelMap.contrast(area: Rect): Float? {
+internal fun PixelMap.contrast(area: Rect): Float? {
     val counts = HashMap<Color, Int>()
     for (y in max(0, floor(area.top).toInt()) until min(height, ceil(area.bottom).toInt())) {
         for (x in max(0, floor(area.left).toInt()) until min(width, ceil(area.right).toInt())) {

@@ -46,6 +46,7 @@ import orrery.app.ui.design.SeatRow
 import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Sheet
+import orrery.app.ui.design.hidden
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.log.Command
@@ -163,6 +164,7 @@ private fun StandingRow(state: GameState, index: Int, standing: Standing, onOpen
     onClick = onOpen,
     trailing = { Chevron() },
     pointsDescription = true,
+    saidByRow = true,
 )
 
 @Composable
@@ -174,10 +176,11 @@ private fun OpenRow(state: GameState, index: Int, standing: Standing, modifier: 
         support = "Eliminated".takeIf { state.isEliminated(standing.seat.id) } ?: state.winnerWord(standing.seat),
         leading = { SeatGlyph(standing.seat.color, Modifier.size(28.dp)) },
         trailing = {
-            Text("${standing.points}", style = MaterialTheme.typography.headlineSmall)
+            Text("${standing.points}", Modifier.hidden(true), style = MaterialTheme.typography.headlineSmall)
             Icon(OrreryIcons.ChevronDown, contentDescription = null, Modifier.size(20.dp))
         },
         selected = true,
+        saidByRow = true,
     )
 
 /**

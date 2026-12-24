@@ -10,8 +10,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -45,6 +46,7 @@ import orrery.app.assertGrouped
 import orrery.app.assertInReach
 import orrery.app.assertOneBrass
 import orrery.app.assertWhole
+import orrery.app.ui.design.THEIR_TURN
 import orrery.game.clock.timeSinceLastAct
 import orrery.game.event.PassedSet
 import orrery.game.event.PhaseEntered
@@ -285,7 +287,7 @@ class TableScreenTest {
         app.chooseTable(TableLook(flat = true))
         compose.setContent { Shell(app) }
         repeat(seats) {
-            val tile = compose.onNode(isSelected()).fetchSemanticsNode().boundsInRoot
+            val tile = compose.onNode(hasStateDescription(THEIR_TURN)).fetchSemanticsNode().boundsInRoot
             val plays = compose.onAllNodes(hasText("Play ", substring = true) and hasClickAction())
             plays.assertCountEquals(if (seats <= 4) 2 else 1)
             val acts = List(plays.fetchSemanticsNodes().size) { plays[it] } + passButton() +
@@ -385,7 +387,9 @@ class TableScreenTest {
                 listOf("Leave table view", "Stand", "Shift the seats", "Turn the middle").forEach {
                     compose.onNodeWithContentDescription(it).assertInReach()
                 }
-                compose.onNodeWithText("Undo: Ben passed").assertInReach()
+                // Where the middle is narrow its bar only says what it takes back.
+                val undo = "Undo: Ben passed"
+                compose.onNode(hasText(undo) or hasContentDescription(undo)).assertInReach()
                 compose.onNodeWithText("Redo").assertInReach()
                 compose.onNodeWithContentDescription("Turn the middle").performClick()
             }
@@ -408,10 +412,10 @@ class TableScreenTest {
 
         assertFalse(compose.onAllNodesWithText("Cleo").onFirst().textLayout().hasVisualOverflow, "the name is cut")
         listOf(
-            "Leave table view",
+            "Leave",
             "Pause",
             "Day",
-            "Play Politics",
+            "Politics",
             "Pass",
             "End turn",
             "Undo: Ben passed",
@@ -422,7 +426,7 @@ class TableScreenTest {
         listOf("Flat", "Stand", "Rotate", "Seats").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithText("Pause").performClick()
         compose.onNodeWithText("Resume").assertInReach()
-        compose.onNodeWithText("Leave table view").performClick()
+        compose.onNodeWithText("Leave").performClick()
         assertEquals(Screen.Now, app.navigator.current)
         assertEquals(lying, app.table)
     }
@@ -440,7 +444,7 @@ class TableScreenTest {
     fun `the table view opens with the last seat's row in sight`() {
         val app = device.start(eightToPlay().apply { repeat(7) { endTurn() } }, Screen.Table)
         compose.setContent { Shell(app) }
-        compose.onNode(isSelected()).assertWhole()
+        compose.onNode(hasStateDescription(THEIR_TURN)).assertWhole()
     }
 
     /** Once round the largest table and on to the top again, and back by undo. */
@@ -448,12 +452,12 @@ class TableScreenTest {
         val app = device.start(eightToPlay(), Screen.Table)
         compose.setContent { Shell(app) }
         repeat(9) {
-            compose.onNode(isSelected()).assertWhole()
+            compose.onNode(hasStateDescription(THEIR_TURN)).assertWhole()
             compose.onNodeWithText("End turn").performClick()
         }
         compose.onNodeWithText("Undo: Anna ended turn").performClick()
         compose.onNodeWithText("Undo: Hugo ended turn").performClick()
-        compose.onNode(isSelected()).assertWhole()
+        compose.onNode(hasStateDescription(THEIR_TURN)).assertWhole()
     }
 
     private fun SemanticsNodeInteraction.textLayout() = mutableListOf<TextLayoutResult>().also { results ->

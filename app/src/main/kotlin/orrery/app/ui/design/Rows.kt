@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -75,6 +76,7 @@ fun ListRow(
     trailing: (@Composable () -> Unit)? = null,
     selected: Boolean = false,
     enabled: Boolean = true,
+    saidByRow: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val ground = when {
@@ -99,7 +101,7 @@ fun ListRow(
         leading,
         trailing,
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(title, Modifier.hidden(saidByRow), style = MaterialTheme.typography.titleMedium)
         if (support != null) Text(support, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -119,7 +121,9 @@ enum class SeatState(internal val word: String? = null) {
 
 /**
  * A player in a list. Within a [Section] the brass outline moves to the seat that becomes active. [pointsDescription]
- * says whose points they are where they would otherwise be a bare number: "Anna has 3".
+ * says whose points they are where they would otherwise be a bare number: "Anna has 3". Where the row is [saidByRow], a
+ * description of the whole that names the player and the points, TalkBack does not hear them a second time. [activeSays]
+ * is what it hears of the active seat where that is not whose turn it is.
  */
 @Composable
 fun SeatRow(
@@ -131,6 +135,8 @@ fun SeatRow(
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     pointsDescription: Boolean = false,
+    saidByRow: Boolean = false,
+    activeSays: String = THEIR_TURN,
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -156,8 +162,18 @@ fun SeatRow(
             .fillMaxWidth()
             .rowGround(ground, line, rounded = active, key = seat.id)
             .then(tap)
-            .semantics { selected = active },
-        leading = { SeatGlyph(seat.color, Modifier.size(28.dp).alpha(if (gone) DIM else 1f)) },
+            // Without a tap nothing would gather the row, and the turn would be a stop of its own.
+            .then(if (active && onClick == null) Modifier.semantics(mergeDescendants = true) {} else Modifier)
+            .onTurn(active, activeSays),
+        leading = {
+            SeatGlyph(
+                seat.color,
+                Modifier.size(28.dp).alpha(if (gone) DIM else 1f).semantics {
+                    contentDescription =
+                        "${seat.color.name} pieces"
+                },
+            )
+        },
         trailing = {
             if (points != null) {
                 val described = if (pointsDescription) {
@@ -165,18 +181,30 @@ fun SeatRow(
                 } else {
                     Modifier
                 }
-                Text("$points", described, color = ink, style = type.headlineSmall)
+                Text("$points", described.hidden(saidByRow), color = ink, style = type.headlineSmall)
             }
             trailing?.invoke()
         },
     ) {
-        Text(seat.name, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis, style = type.titleLarge)
+        Text(
+            seat.name,
+            Modifier.hidden(saidByRow),
+            // A list has the height for two lines, so the name only shrinks where a word would break.
+            autoSize = NameSize(type.titleLarge.fontSize, single = 1f, stacked = 1f),
+            color = ink,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = type.titleLarge.forName(),
+        )
         val under = listOfNotNull(state.word, support).joinToString(" · ")
         if (under.isNotEmpty()) {
             Text(under, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis, style = type.bodyMedium)
         }
     }
 }
+
+/** Kept from TalkBack, which has it from what stands around it. */
+fun Modifier.hidden(hidden: Boolean): Modifier = if (hidden) semantics { hideFromAccessibility() } else this
 
 /** A setting that is on or off, switched anywhere on the row. Without an [onChange] it only says which. */
 @Composable

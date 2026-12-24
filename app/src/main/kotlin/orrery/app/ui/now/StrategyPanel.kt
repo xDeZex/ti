@@ -2,9 +2,12 @@ package orrery.app.ui.now
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,11 +15,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ChoiceTile
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
@@ -24,8 +30,8 @@ import orrery.app.ui.design.SeatChips
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageHead
 import orrery.app.ui.design.StageTitle
+import orrery.app.ui.design.holdsName
 import orrery.app.ui.design.rememberTick
-import orrery.app.ui.design.tilesPerRow
 import orrery.app.ui.design.unlessReadOnly
 import orrery.catalog.Objective
 import orrery.catalog.StrategyCard
@@ -106,38 +112,56 @@ private fun Picking(
     onAct: (Command) -> Unit,
     setup: @Composable () -> Unit,
     busy: Boolean,
-) = ActionPane(dock = null, hint = state.pickHint(picker), busy = busy) {
-    val tick = rememberTick()
-    val then = state.picksToCome().drop(1).joinToString { state.nameOf(it) }
-    val follows = if (then.isEmpty()) "last pick" else "then $then"
-    StageHead(
-        picker.doing("picks"),
-        support = "Speaker: ${state.nameOf(state.speaker())} · $follows",
-        next = null,
-    )
-    Section("Strategy cards") {
-        Padded {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.setup.ruleset.strategyCards().chunked(tilesPerRow()).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { card ->
-                            val take = unlessReadOnly {
-                                tick()
-                                onAct { pick(card.id, picker.id) }
+) {
+    ActionPane(dock = null, hint = state.pickHint(picker), busy = busy) {
+        val tick = rememberTick()
+        val then = state.picksToCome().drop(1).joinToString { state.nameOf(it) }
+        val follows = if (then.isEmpty()) "last pick" else "then $then"
+        val order = "Speaker: ${state.nameOf(state.speaker())} · $follows"
+        // Where height is short the cards come first, and the order of the picks after them.
+        val short = shortOfHeight()
+        StageHead(picker.doing("picks"), support = order.takeUnless { short }, next = null)
+        Section("Strategy cards".takeUnless { LocalLow.current }) {
+            Padded {
+                BoxWithConstraints {
+                    val cards = state.setup.ruleset.strategyCards()
+                    val across = if (cardsFitInPairs(cards, constraints.maxWidth)) 2 else 1
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        cards.chunked(across).forEach { line ->
+                            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                                line.forEach { card ->
+                                    val take = unlessReadOnly {
+                                        tick()
+                                        onAct { pick(card.id, picker.id) }
+                                    }
+                                    CardChoice(state, card, Modifier.weight(1f), take)
+                                }
                             }
-                            CardChoice(state, card, Modifier.weight(1f), take)
                         }
                     }
                 }
             }
         }
-    }
-    setup()
-    if (!LocalReadOnly.current) {
-        Section("Leave early") {
-            ListRow("Start action phase", { onAct { startActionPhase() } }, trailing = { Chevron() })
+        if (short) Text(order, style = MaterialTheme.typography.bodyLarge)
+        setup()
+        if (!LocalReadOnly.current) {
+            Section("Leave early") {
+                ListRow("Start action phase", { onAct { startActionPhase() } }, trailing = { Chevron() })
+            }
         }
     }
+}
+
+/** Whether two tiles side by side have every card's name in words that need shrinking by a quarter at most. */
+@Composable
+private fun cardsFitInPairs(cards: List<StrategyCard>, width: Int): Boolean {
+    val type = MaterialTheme.typography
+    val least = type.titleMedium.copy(fontSize = type.titleMedium.fontSize * 0.75f)
+    val measurer = rememberTextMeasurer()
+    val number = measurer.measure("8", type.headlineMedium).size.width
+    // The gap between the tiles, then a tile's sides and the gap after its number.
+    val room = with(LocalDensity.current) { (width - 8.dp.roundToPx()) / 2 - number - 36.dp.roundToPx() }
+    return cards.all { measurer.holdsName(it.name, least, room) }
 }
 
 private fun GameState.pickHint(picker: Seat) = if (picksGivenAway()) {

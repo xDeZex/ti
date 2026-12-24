@@ -46,10 +46,6 @@ import orrery.store.Clock
 import orrery.store.TableLook
 import orrery.store.Theme
 
-/** The least window with room for a middle between the seats. */
-private val FlatWidth = 360.dp
-private val FlatHeight = 560.dp
-
 /**
  * Fills the window: the table view has no navigation around it, so it shows the file's problem and the undo bar
  * itself. A pause covers the game. While somebody has the turn it shows the turn; [panel], the phase's own panel,
@@ -81,7 +77,10 @@ fun TableScreen(
         Unit
     }
     // A read-only game drops every act, so it offers no way to take one back.
-    val undoBar = @Composable { if (!session.readOnly) UndoBar(session.undo, session.redo, onUndo, onRedo) }
+    val undoBar = @Composable {
+        val names = game.setup.seats.map { it.name }
+        if (!session.readOnly) UndoBar(session.undo, session.redo, onUndo, onRedo, names = names)
+    }
     // The next player's button stands where the last one's stood, so a second tap must not act for them.
     val busy = rememberGuard(game.moment())
     val onTurn = { command: Command -> if (!busy) onAct(command) }
@@ -90,10 +89,10 @@ fun TableScreen(
     val turnWhenMoved = remember(actor) { look.turn }
     val byHand = look.turn - turnWhenMoved
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val room = maxWidth >= FlatWidth && maxHeight >= FlatHeight
+        val room = hasRoomToLieFlat(maxWidth, maxHeight)
         val flat = look.flat && room
-        val controls = @Composable { way: Boolean, rest: Boolean ->
-            Controls(game, onAct, theme, onTheme, look, onLook, onBack, room, way, rest)
+        val controls = @Composable { way: Boolean, rest: Boolean, tight: Boolean ->
+            Controls(game, onAct, theme, onTheme, look, onLook, onBack, room, way, rest, tight)
         }
         val inside = Modifier.fillMaxSize().safeDrawingPadding()
         if (flat && game.isTurn() && !paused) {
@@ -117,7 +116,11 @@ fun TableScreen(
                                 }
                             }
                             // The keyboard's room is for the field and what it finds.
-                            if (!isCrowded()) TableBar(game, now, paused, strip) { controls(true, true) }
+                            if (!isCrowded()) {
+                                TableBar(game, now, paused, strip) {
+                                    controls(true, true, LocalLow.current)
+                                }
+                            }
                             problem()
                             // The turn has the points beside it, and a low window has no line to spare.
                             val between = !paused && !game.isTurn() && !game.isOver()

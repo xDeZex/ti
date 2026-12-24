@@ -26,13 +26,16 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.Json
 import orrery.app.ui.design.NumberPad
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.grouped
+import orrery.app.ui.design.line
 import orrery.app.ui.design.sideMargin
+import orrery.app.ui.design.touchTarget
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
@@ -105,7 +108,7 @@ private fun basisOf(votes: Int, added: Int) = if (added == 0 || votes == 0) {
 
 /** The number pad as high as the pane and its dock, on the dock's ground, its number small for all keys to be whole. */
 @Composable
-internal fun LowPad(draft: BallotDraft) = Column(
+internal fun LowPad(draft: BallotDraft, showsValue: Boolean) = Column(
     Modifier
         .fillMaxHeight()
         .grouped()
@@ -114,8 +117,22 @@ internal fun LowPad(draft: BallotDraft) = Column(
         .padding(horizontal = 16.dp),
     Arrangement.Center,
 ) {
+    SmallNumber { NumberPad(draft.votes, draft::type, showsValue = showsValue) }
+}
+
+/** The number as low as a heading. */
+@Composable
+internal fun SmallNumber(content: @Composable () -> Unit) {
     val type = MaterialTheme.typography
-    MaterialTheme(typography = type.copy(displayMedium = type.headlineMedium)) { NumberPad(draft.votes, draft::type) }
+    MaterialTheme(typography = type.copy(displayMedium = type.headlineMedium), content = content)
+}
+
+/** Whether a [LowPad] in [height] has room for the number above its four rows of keys. */
+@Composable
+internal fun numberFits(height: Dp): Boolean {
+    val number = MaterialTheme.typography.headlineMedium.line()
+    // The keys and the gaps between all five.
+    return height >= number + touchTarget() * 4 + 32.dp
 }
 
 /**

@@ -2,6 +2,7 @@ package orrery.app.ui.now
 
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -21,11 +22,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
@@ -33,6 +36,8 @@ import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.assertInReach
 import orrery.app.assertScreenRules
+import orrery.app.contrast
+import orrery.app.drawn
 import orrery.app.tap
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.Window
@@ -84,8 +89,8 @@ class StatusPanelTest {
     }
 
     /** The search for the next card is a button that finds [MONUMENT]. */
-    private fun show(play: Script) = compose.setContent {
-        OrreryTheme {
+    private fun show(play: Script, day: Boolean = false) = compose.setContent {
+        OrreryTheme(day) {
             Window {
                 NowScreen(
                     play.state,
@@ -222,6 +227,17 @@ class StatusPanelTest {
         step(StatusStep.RepairUnits).assert(spoken("To do"))
         assertEquals(emptyList<List<GameEvent>>(), acts)
         compose.assertScreenRules()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Draws the colours for real.
+    fun `a done step stays readable by day`() {
+        show(atTheTable { done(StatusStep.DrawActionCards) }, day = true)
+        val title = compose.onNodeWithText(StatusStep.DrawActionCards.text, useUnmergedTree = true).fetchSemanticsNode()
+
+        val ratio = (title.root as RootForTest).drawn().contrast(title.boundsInRoot)!!
+
+        assertTrue(ratio >= 4.5f, "contrast $ratio")
     }
 
     @Test

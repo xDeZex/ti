@@ -78,7 +78,7 @@ internal fun TableBar(
 
 /**
  * What changes the view and not the game. Quiet, because it is used once an evening. [way] is the way out and how the
- * view lies, [rest] everything else; without [room] to lie flat there is no choice of it.
+ * view lies, [rest] everything else; without [room] to lie flat there is no choice of it. Where it is [tight] the way out is one word.
  */
 @Composable
 internal fun Controls(
@@ -92,8 +92,9 @@ internal fun Controls(
     room: Boolean,
     way: Boolean,
     rest: Boolean,
+    tight: Boolean = LocalLow.current,
 ) = FlowRow(Modifier.grouped().padding(horizontal = 4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-    if (way) Control("Leave table view", OrreryIcons.Back, onClick = onBack)
+    if (way) Control(if (tight) "Leave" else LEAVE, OrreryIcons.Back, LEAVE, onBack)
     if (rest && !state.clock.paused && !state.isOver() && !LocalReadOnly.current) {
         Control("Pause", OrreryIcons.Pause) { onAct { pauseClock() } }
     }
@@ -115,6 +116,8 @@ internal fun Controls(
         }
     }
 }
+
+private const val LEAVE = "Leave table view"
 
 /** Divisible by every count of seats, so that going round is the same as standing still. */
 private const val SHIFTS = 840

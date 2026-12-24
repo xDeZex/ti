@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import orrery.game.clock.Countdown
 import orrery.game.clock.DecisionKind
 import orrery.game.clock.pauseClock
@@ -108,7 +107,7 @@ private fun RowScope.Reading(state: GameState, countdown: Countdown, large: Bool
         else -> if (expanded) 40.dp else 32.dp
     }
     val standing = state.standing(countdown)
-    ClockDigits(state, countdown, size)
+    ClockDigits(state, countdown, size, spoken = null)
     if (large || low) {
         val name = when {
             low -> type.titleMedium
@@ -120,13 +119,18 @@ private fun RowScope.Reading(state: GameState, countdown: Countdown, large: Bool
             expanded -> type.headlineSmall
             else -> type.titleMedium
         }
-        Column(if (low) Modifier.widthIn(max = 160.dp) else Modifier.weight(1f)) {
+        Column(if (low) Modifier.widthIn(max = 112.dp) else Modifier.weight(1f)) {
             Owner(state, countdown, opens, Modifier, name)
             if (standing != null) Text(standing, maxLines = 1, overflow = TextOverflow.Ellipsis, style = support)
         }
     } else {
-        Row(Modifier.weight(1f), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            Owner(state, countdown, opens, Modifier.weight(1f, fill = false), type.titleLarge)
+        // The bank goes under a name that needs the width, as every long one does with large text.
+        FlowRow(
+            Modifier.weight(1f),
+            Arrangement.spacedBy(16.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Owner(state, countdown, opens, Modifier, type.titleLarge)
             if (standing != null) Text(standing, maxLines = 1, style = type.titleMedium)
         }
     }
@@ -141,10 +145,10 @@ private fun Owner(state: GameState, countdown: Countdown, opens: Boolean, modifi
         Text(
             state.owner(countdown),
             Modifier.weight(1f, fill = false),
-            autoSize = TextAutoSize.StepBased(style.fontSize * 0.6f, style.fontSize, 1.sp),
-            maxLines = 1,
+            autoSize = NameSize(style.fontSize, stacked = 0.8f),
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = style,
+            style = style.forName(),
         )
         if (opens) Icon(OrreryIcons.Chevron, contentDescription = null, Modifier.size(16.dp))
     }

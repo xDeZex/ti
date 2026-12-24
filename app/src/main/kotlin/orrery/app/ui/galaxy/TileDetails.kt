@@ -65,7 +65,7 @@ private fun Cards(title: String, cards: List<Planet>) {
 }
 
 /** A tile's type, which for the three common ones is the colour of its back. */
-private fun typeName(type: SystemType): String = when (type) {
+internal fun typeName(type: SystemType): String = when (type) {
     SystemType.Blue, SystemType.Red, SystemType.Green -> "${words(type.name)} back"
     else -> "${words(type.name)} tile"
 }

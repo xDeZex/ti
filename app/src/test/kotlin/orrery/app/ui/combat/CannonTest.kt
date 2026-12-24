@@ -84,7 +84,7 @@ class CannonTest {
         shown("Space cannon")
         shown("Before round 1")
         gone("Retreat")
-        compose.onNodeWithContentDescription("To roll: 2 PDS 6+").assertIsDisplayed()
+        compose.onNodeWithContentDescription("To roll: 2 PDS 6+", substring = true).assertIsDisplayed()
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         compose.tapAsShown("Attacker rolls 2 cannon dice")

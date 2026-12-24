@@ -35,6 +35,10 @@ object OrreryIcons {
     val More = icon("More", dot(12f, 5f, 1.8f), dot(12f, 12f, 1.8f), dot(12f, 19f, 1.8f))
     val Chevron = icon("Chevron", "M9 5l7 7-7 7")
     val ChevronDown = icon("ChevronDown", "M5 9l7 7 7-7")
+
+    /** Takes the last digit back. */
+    val Backspace = icon("Backspace", "M8 5h13v14H8l-6-7z", "M11 9l6 6", "M17 9l-6 6")
+
     val Tick = icon("Tick", "M4 12.5l5.5 5.5L20 6.5")
     val Undo = icon("Undo", "M8 4L3 9l5 5", "M3 9h11a5.5 5.5 0 0 1 0 11h-4")
     val Redo = icon("Redo", "M16 4l5 5-5 5", "M21 9H10a5.5 5.5 0 0 0 0 11h4")

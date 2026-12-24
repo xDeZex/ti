@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,10 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -36,10 +33,13 @@ import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalReadOnly
+import orrery.app.ui.design.NameSize
 import orrery.app.ui.design.RunningTimer
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatTile
+import orrery.app.ui.design.forName
 import orrery.app.ui.design.grouped
+import orrery.app.ui.design.isTextLarge
 import orrery.app.ui.design.rememberHandover
 import orrery.game.Seat
 import orrery.game.clock.seatTime
@@ -66,12 +66,12 @@ internal fun StandView(state: GameState, now: Long, timer: RunningTimer?, onAct:
                     Turn(state, active, now, timer, Modifier.weight(1f))
                     TurnButtons(state, active, onAct)
                 }
-                Seats(state, now, timer, Modifier.weight(2f).fillMaxHeight())
+                Seats(state, now, timer, this@BoxWithConstraints.maxWidth * 0.4f, Modifier.weight(2f).fillMaxHeight())
             }
         } else {
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
                 Turn(state, active, now, timer, upright = true)
-                Seats(state, now, timer, Modifier.weight(1f))
+                Seats(state, now, timer, this@BoxWithConstraints.maxWidth, Modifier.weight(1f))
                 TurnButtons(state, active, onAct)
             }
         }
@@ -96,9 +96,10 @@ private fun Turn(
     val type = MaterialTheme.typography
     val tight = upright && !expanded
     val glance = if (expanded) type.displayLarge.copy(fontSize = 72.sp, lineHeight = 80.sp) else type.displaySmall
+    // Beside the seats of a low window large text has no height for what the list and the bar say as well.
+    val short = LocalLow.current && isTextLarge()
     Column(modifier) {
         Box(Modifier.weight(1f, fill = false)) {
-            val least = if (expanded) 72.sp else 40.sp
             val most = if (expanded) {
                 220.sp
             } else if (tight) {
@@ -106,7 +107,7 @@ private fun Turn(
             } else {
                 96.sp
             }
-            rememberHandover(active).content { Name(it, least, most) }
+            rememberHandover(active).content { Name(it, most) }
         }
         if (timer != null) {
             val size = if (expanded) {
@@ -117,10 +118,10 @@ private fun Turn(
                 72.dp
             }
             TurnClock(timer, size) { Next(state) }
-            if (!expanded) return@Column
         } else if (!tight) {
             Next(state)
         }
+        if (short || (timer != null && !expanded)) return@Column
         val apart = if (tight) Arrangement.spacedBy(24.dp) else Arrangement.SpaceBetween
         Row(Modifier.fillMaxWidth(), apart, Alignment.CenterVertically) {
             // A phone has no width for how far there is to go.
@@ -136,26 +137,32 @@ private fun Turn(
 internal fun Next(state: GameState, modifier: Modifier = Modifier) = Text(
     state.nextSeat()?.let { "Next: ${state.nameOf(it)}" } ?: "Last player",
     modifier,
-    maxLines = 1,
+    autoSize = NameSize(nextStyle().fontSize, stacked = 0.8f),
+    maxLines = 2,
     overflow = TextOverflow.Ellipsis,
-    style = MaterialTheme.typography.run { if (LocalExpanded.current) headlineMedium else titleLarge },
+    style = nextStyle().forName(),
 )
 
-/** As large as it fits between [least] and [most]. */
 @Composable
-private fun Name(seat: Seat, least: TextUnit, most: TextUnit) {
+private fun nextStyle() = MaterialTheme.typography.run { if (LocalExpanded.current) headlineMedium else titleLarge }
+
+/** As large as it fits, up to [most], in one line or two. */
+@Composable
+private fun Name(seat: Seat, most: TextUnit) {
     val expanded = LocalExpanded.current
     BoxWithConstraints {
         // A line is a fifth taller than its font size; a size that fills the height loses the tail of a g.
         val height = with(LocalDensity.current) { (maxHeight / 1.2f).toSp() }
+        val size = minOf(height.value, most.value)
+        val least = ((if (expanded) 43 else 24) / size).coerceAtMost(1f)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             SeatGlyph(seat.color, Modifier.size(if (expanded) 96.dp else 56.dp))
             Text(
                 seat.name,
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                Modifier.turnOf(seat),
                 color = MaterialTheme.colorScheme.primary,
-                autoSize = TextAutoSize.StepBased(least, height.value.coerceIn(least.value, most.value).sp),
-                maxLines = 1,
+                autoSize = NameSize(size.sp, single = least, stacked = maxOf(least, 0.8f), least = least, tall = true),
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.displayLarge.copy(lineHeight = 1.em),
             )
@@ -164,9 +171,11 @@ private fun Name(seat: Seat, least: TextUnit, most: TextUnit) {
 }
 
 @Composable
-private fun Seats(state: GameState, now: Long, timer: RunningTimer?, modifier: Modifier) {
+private fun Seats(state: GameState, now: Long, timer: RunningTimer?, width: Dp, modifier: Modifier) {
     val expanded = LocalExpanded.current
     val type = MaterialTheme.typography
+    // With large text or in a narrow list the bank leaves the name no width beside it, and goes under it.
+    val under = isTextLarge() || (timer != null && width < 300.dp)
     val scroll = rememberScrollState()
     val activeRow = remember { BringIntoViewRequester() }
     // Also when the list gets another height, as when the phone is turned.
@@ -175,19 +184,17 @@ private fun Seats(state: GameState, now: Long, timer: RunningTimer?, modifier: M
         state.seatsInOrder().forEach { seat ->
             val out = state.isEliminated(seat.id)
             val active = seat.id == state.activeSeat()
+            val time = timeOf(state, seat.id, now, timer)
             SeatTile(
                 seat,
                 active,
                 passed = seat.id in state.round.passed,
                 Modifier.fillMaxWidth().then(if (active) Modifier.bringIntoViewRequester(activeRow) else Modifier),
+                detail = time.takeIf { under && !out },
                 out = out,
+                spoken = spoken(state, seat, time),
             ) {
-                if (!out) {
-                    Text(
-                        timeOf(state, seat.id, now, timer),
-                        style = if (expanded) type.headlineSmall else type.titleMedium,
-                    )
-                }
+                if (!out && !under) Text(time, style = if (expanded) type.headlineSmall else type.titleMedium)
                 Text("${state.points(seat.id)}", style = if (expanded) type.displayMedium else type.headlineMedium)
             }
         }
@@ -205,8 +212,7 @@ private fun TurnButtons(state: GameState, active: Seat, onAct: (Command) -> Unit
     val turn = state.turnId()
     if (LocalLow.current) {
         Row(dock.fillMaxWidth().padding(8.dp), gap, Alignment.CenterVertically) {
-            // On one line a card's name needs the width, and beside a second card its number gives way too.
-            Plays(cards, active.id, onAct, numbers = cards.size == 1, share = 2f)
+            Plays(cards, active.id, onAct, share = 1.6f)
             TurnEnd(active, turn, onAct, Modifier, type.titleLarge)
         }
     } else {

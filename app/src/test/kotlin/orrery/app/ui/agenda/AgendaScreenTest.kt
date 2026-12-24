@@ -862,9 +862,10 @@ class AgendaScreenTest {
         compose.runOnIdle { view.cover(top = 36, bottom = 48) }
         compose.assertScreenRules()
         choices.forEach { compose.onNode(hasText(it) and isSelectable()).assertInReach() }
-        (listOf("Clear", "Delete", "Cast", "Abstain", "Rider or prediction") + (0..9).map { "$it" }).forEach {
+        (listOf("Clear", "Cast", "Abstain", "Rider or prediction") + (0..9).map { "$it" }).forEach {
             compose.pinned(it).assertInReach()
         }
+        compose.onNodeWithContentDescription("Delete").assertInReach()
     }
 
     @Test
@@ -933,8 +934,10 @@ class AgendaScreenTest {
         compose.onNodeWithText("Ben 3").assertWhole()
     }
 
-    private fun assertPadInReach() =
-        (listOf("Clear", "Delete") + (0..9).map { "$it" }).forEach { compose.pinned(it).assertInReach() }
+    private fun assertPadInReach() {
+        (listOf("Clear") + (0..9).map { "$it" }).forEach { compose.pinned(it).assertInReach() }
+        compose.onNodeWithContentDescription("Delete").assertInReach()
+    }
 
     private fun sixVoting(kind: AgendaOutcome) = game(seats = 6) {
         agendaPhase()

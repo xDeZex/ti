@@ -1,11 +1,14 @@
 package orrery.app.ui.table
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ChoiceTile
 import orrery.app.ui.design.EndTurnButton
+import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.rememberTick
 import orrery.catalog.StrategyCard
@@ -17,7 +20,10 @@ import orrery.game.round.endTurn
 import orrery.game.round.pass
 import orrery.game.round.play
 
-/** The cards as equally wide tiles, with their [numbers] where there is room, each taking [share] of the row. */
+/**
+ * The cards as equally wide tiles, each taking [share] of the row, with their [numbers] where there is room. A low
+ * window has room for the names alone.
+ */
 @Composable
 internal fun RowScope.Plays(
     cards: List<StrategyCard>,
@@ -27,11 +33,14 @@ internal fun RowScope.Plays(
     numbers: Boolean = true,
     share: Float = 1f,
 ) = cards.forEach { card ->
+    val act = "Play ${card.name}"
+    val low = LocalLow.current
     ChoiceTile(
-        "Play ${card.name}",
+        if (low) card.name else act,
         { onAct { play(card.id, seat) } },
         modifier.weight(share),
-        number = card.initiative.takeIf { numbers },
+        number = card.initiative.takeIf { numbers && !low },
+        description = act,
     )
 }
 
@@ -52,6 +61,7 @@ internal fun RowScope.TurnEnd(
             onAct { pass(seat.id, turn) }
         },
         modifier.weight(1f),
+        contentPadding = PaddingValues(8.dp),
     )
     EndTurnButton(
         seat,

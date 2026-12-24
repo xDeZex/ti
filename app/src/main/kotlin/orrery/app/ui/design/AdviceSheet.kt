@@ -10,17 +10,26 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import orrery.app.wakesOnTouch
 import orrery.game.log.Advice
 
 /**
@@ -43,7 +52,8 @@ fun AdviceSheet(advice: List<Advice>, onAnyway: () -> Unit, onCancel: () -> Unit
         TurnedAsOpener(Modifier.matchParentSize().safeDrawingPadding()) {
             Box(Modifier.fillMaxSize()) {
                 Surface(
-                    Modifier.align(Alignment.BottomCenter).then(modifier).fillMaxWidth().grouped(),
+                    Modifier.align(Alignment.BottomCenter).then(modifier).fillMaxWidth().grouped()
+                        .semantics { paneTitle = advice.joinToString(" ") { it.text } },
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
@@ -58,4 +68,18 @@ fun AdviceSheet(advice: List<Advice>, onAnyway: () -> Unit, onCancel: () -> Unit
             }
         }
     }
+}
+
+/**
+ * [AdviceSheet] in a window of its own, so that a screen reader is told of it and reaches nothing behind it. The
+ * sheet's scrim is the only one.
+ */
+@Composable
+fun AdviceWindow(advice: List<Advice>, onAnyway: () -> Unit, onCancel: () -> Unit) = Dialog(
+    onDismissRequest = onCancel,
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+) {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect { window?.setDimAmount(0f) }
+    AdviceSheet(advice, onAnyway, onCancel, Modifier.wakesOnTouch().padding(16.dp).widthIn(max = 560.dp))
 }

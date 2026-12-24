@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -234,11 +235,11 @@ class LedgerTest {
         compose.tapDescribed("Custodians token +1")
         compose.onNodeWithText("Anyway").assertIsDisplayed()
 
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        Espresso.pressBack()
         compose.onNodeWithText("Anyway").assertDoesNotExist()
         compose.onNodeWithText("Points from").assertExists()
 
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        Espresso.pressBack()
         compose.onNodeWithText("Points from").assertDoesNotExist()
         compose.runOnIdle { assertEquals(Screen.Score, app.navigator.current) }
     }

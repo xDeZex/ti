@@ -474,7 +474,10 @@ class FightScreenTest {
     @Config(qualifiers = TABLET)
     fun `a tablet has the dice of both sides open`() {
         show()
-        compose.onNodeWithContentDescription("To roll: 2 Dreadnought 5+, 2 Cruiser 7+").assertIsDisplayed()
-        compose.onNodeWithContentDescription("To roll: 3 Cruiser 7+").assertIsDisplayed()
+        compose.onNodeWithContentDescription(
+            "To roll: 2 Dreadnought 5+, 2 Cruiser 7+",
+            substring = true,
+        ).assertIsDisplayed()
+        compose.onNodeWithContentDescription("To roll: 3 Cruiser 7+", substring = true).assertIsDisplayed()
     }
 }

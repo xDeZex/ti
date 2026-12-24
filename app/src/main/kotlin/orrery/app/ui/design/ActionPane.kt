@@ -77,21 +77,24 @@ fun ActionPane(
     edge: Dp = if (LocalLow.current) 8.dp else 16.dp,
     content: @Composable ColumnScope.(expanded: Boolean) -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
-    if (head != null) {
-        Box(Modifier.padding(start = sideMargin(), end = sideMargin(), top = edge, bottom = 4.dp)) { head() }
-    }
     val scroll = rememberScrollState()
     // The space under the last group is nothing to scroll to.
     val below = with(LocalDensity.current) { edge.roundToPx() }
-    val expanded = LocalExpanded.current
-    Column(
-        Modifier
-            .weight(1f)
-            .fillMaxWidth()
-            .then(if (scrolls) Modifier.verticalScroll(scroll) else Modifier)
-            .padding(horizontal = sideMargin(), vertical = edge),
-        Arrangement.spacedBy(24.dp),
-    ) { content(expanded) }
+    // The dock is measured first: where there is not room for all, it is the head that gets less, never the button.
+    Column(Modifier.weight(1f)) {
+        if (head != null) {
+            Box(Modifier.padding(start = sideMargin(), end = sideMargin(), top = edge, bottom = 4.dp)) { head() }
+        }
+        val expanded = LocalExpanded.current
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .then(if (scrolls) Modifier.verticalScroll(scroll) else Modifier)
+                .padding(horizontal = sideMargin(), vertical = edge),
+            Arrangement.spacedBy(24.dp),
+        ) { content(expanded) }
+    }
     if ((dock != null || hint != null || aside != null) && (leads || !LocalReadOnly.current)) {
         Dock(dock, hint, aside, busy, continues = { scrolls && scroll.maxValue - scroll.value > below })
     }
@@ -132,11 +135,8 @@ private fun Dock(
         }
     } else {
         Column(around, gap) {
-            if (aside != null) {
-                HintLine(aside) { if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium) }
-            } else if (hint != null) {
-                Text(hint, style = MaterialTheme.typography.bodyMedium)
-            }
+            val said = @Composable { if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium) }
+            if (aside != null) HintOrAbove(aside, said) else said()
             if (dock != null) HighDock.dock()
         }
     }
@@ -149,6 +149,37 @@ internal fun HintLine(aside: @Composable () -> Unit, modifier: Modifier = Modifi
         Box(Modifier.weight(1f)) { hint() }
         aside()
     }
+
+/**
+ * As [HintLine], unless [aside] leaves the hint so little width that it would be higher than it and take less than
+ * half the line: then the hint has a line of its own, above.
+ */
+@Composable
+private fun HintOrAbove(aside: @Composable () -> Unit, hint: @Composable () -> Unit) = Layout(
+    contents = listOf(
+        hint,
+        {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                aside()
+            }
+        },
+    ),
+    modifier = Modifier.fillMaxWidth(),
+) { (said, acts), constraints ->
+    val width = constraints.maxWidth
+    val gap = 8.dp.roundToPx()
+    val act = acts.single().measure(Constraints(maxWidth = width))
+    val left = (width - act.width - gap).coerceAtLeast(0)
+    val words = said.singleOrNull()
+    val beside = words == null || left >= width / 2 || words.maxIntrinsicHeight(left) <= act.height
+    val text = words?.measure(Constraints(maxWidth = if (beside) left else width))
+    val above = if (beside) 0 else text!!.height
+    val line = if (beside) maxOf(text?.height ?: 0, act.height) else act.height
+    layout(width, above + line) {
+        text?.placeRelative(0, if (beside) Alignment.CenterVertically.align(text.height, line) else 0)
+        act.placeRelative(width - act.width, above + Alignment.CenterVertically.align(act.height, line))
+    }
+}
 
 private object HighDock : DockScope {
     @Composable

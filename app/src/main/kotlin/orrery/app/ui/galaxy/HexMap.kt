@@ -141,7 +141,7 @@ private fun HexSpace(
     val system = when {
         id == null -> if (home == null) "empty or home place" else null
         tile == null -> "tile $id, not in the catalog"
-        else -> (listOf("tile $id") + planets).joinToString()
+        else -> (listOfNotNull("tile $id", back(tile)) + features(tile) + planets).joinToString()
     }
     val content = listOfNotNull(home, player?.name, system).joinToString()
 
@@ -160,7 +160,9 @@ private fun HexSpace(
         Modifier.clickable(interactionSource = null, indication = null, onClick = onSelect)
     }
     val mark = if (selected) {
-        Modifier.border(max(3.dp, radius / 8), colors.onBackground, HexShape)
+        // White inside, against the tile, which by day is as dark as the outer ring.
+        val ring = max(3.dp, radius / 8)
+        Modifier.border(ring / 2, colors.onBackground, HexShape).border(ring, Color.White, HexShape)
     } else {
         Modifier.border(1.dp, colors.background, HexShape)
     }
@@ -177,7 +179,7 @@ private fun HexSpace(
                 contentDescription = "$position: $content"
                 if (tile != null) {
                     role = Role.Button
-                    this.selected = selected
+                    if (selected) this.selected = true
                     onClick {
                         onSelect()
                         true
@@ -202,6 +204,14 @@ private fun HexSpace(
         }
     }
 }
+
+/** The colour of a tile's back; the special systems are told by their planets. */
+private fun back(tile: Tile): String? =
+    typeName(tile.type).takeIf { tile.type in setOf(SystemType.Blue, SystemType.Red, SystemType.Green) }
+
+/** The anomalies and wormholes of [tile], which the map shows only by its colour and its details. */
+private fun features(tile: Tile): List<String> = tile.system.anomalies.map { words(it.name) } +
+    tile.system.wormholes.map { "${words(it.name).lowercase()} wormhole" }
 
 /** Text sized with the hex it sits in, so the system's font scale cannot push it out. */
 @Composable

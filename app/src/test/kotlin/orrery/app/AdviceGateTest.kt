@@ -8,10 +8,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.espresso.Espresso
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import org.junit.Rule
@@ -143,16 +152,28 @@ class AdviceGateTest {
     fun `a tap beside the sheet cancels and reaches nothing under it`() {
         show()
         compose.tapAsShown("End")
-        compose.tapAsShown("Point")
+        compose.onNode(isDialog()).performTouchInput { click(topLeft + Offset(1f, 1f)) }
         sheetIsGone()
         assertEquals(1, acts)
+    }
+
+    /** A screen reader stays in a window that lies over another, and says its title as it comes up. */
+    @Test
+    fun `the sheet is a window of its own, entitled with its reason`() {
+        show()
+        compose.tapAsShown("End")
+        val inSheet = hasAnyAncestor(isDialog())
+        listOf("Cancel", "Anyway").forEach { compose.onNode(hasText(it) and inSheet).assertIsDisplayed() }
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, REASON) and inSheet).assertExists()
+        compose.onNode(hasText("End") and inSheet).assertDoesNotExist()
     }
 
     @Test
     fun `the back gesture drops a waiting act`() {
         show()
         compose.tapAsShown("End")
-        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText(REASON).assertIsDisplayed()
+        Espresso.pressBack()
         sheetIsGone()
         assertEquals(1, acts)
     }

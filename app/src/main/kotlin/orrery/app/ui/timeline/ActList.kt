@@ -42,8 +42,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
@@ -202,7 +202,9 @@ private fun ActRow(act: TimelineEntry, open: Boolean, onClick: (() -> Unit)?, gr
     val tap = if (onClick == null) {
         Modifier.semantics(mergeDescendants = true) {}
     } else {
-        Modifier.clickable(role = Role.Button, onClick = onClick).semantics { selected = open }
+        // Not `selected`: every other act would be said to be "not selected".
+        Modifier.clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (open) stateDescription = "Open" }
     }
     Row(
         Modifier

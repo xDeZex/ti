@@ -3,12 +3,13 @@ package orrery.app.ui.timeline
 import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.isDialog
@@ -113,7 +114,9 @@ class TimelineScreenTest {
         compose.assertScreenRules()
 
         openAct(2)
-        compose.onAllNodesWithTag(ACT)[2].assertIsSelected()
+        compose.onAllNodesWithTag(ACT)[2]
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Open"))
+        compose.onAllNodesWithTag(ACT)[1].assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
         compose.onNodeWithContentDescription("Rewind to here: ${texts[2]}").assertIsDisplayed()
         sees("Keeps this act, takes back 2 acts after it")
         compose.assertScreenRules()

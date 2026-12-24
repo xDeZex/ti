@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -15,12 +16,10 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -52,6 +51,7 @@ import orrery.app.assertScreenRules
 import orrery.app.assertWhole
 import orrery.app.ui.design.Brass
 import orrery.app.ui.design.OrreryTheme
+import orrery.app.ui.design.THEIR_TURN
 import orrery.app.ui.design.Window
 import orrery.catalog.StrategyCardId
 import orrery.game.agenda.Choice
@@ -328,7 +328,8 @@ class NowScreenTest {
         assertInTurnOrder()
         compose.onNodeWithText("Next: Ben").assertIsDisplayed()
         compose.onNodeWithContentDescription("Ben has 5").performScrollTo().assertIsDisplayed()
-        compose.onNode(hasText("Anna") and isSelected()).assertExists()
+        val theirs = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, THEIR_TURN)
+        compose.onNode(hasText("Anna") and theirs).assertExists()
         compose.assertScreenRules()
         compose.onNodeWithContentDescription("Ben has 5").performClick()
         assertEquals(Screen.Players, app.navigator.current)
@@ -417,7 +418,7 @@ class NowScreenTest {
     /** Where each follower's row and two answers are. */
     private fun followerBounds(vararg names: String): List<DpRect> = names.flatMap { name ->
         listOf(
-            compose.onNode(isSelectable() and hasAnyDescendant(hasText(name)), useUnmergedTree = true),
+            compose.onNodeWithText(name, useUnmergedTree = true),
             compose.onNodeWithContentDescription("$name: Done"),
             compose.onNodeWithContentDescription("$name: Skip"),
         ).map { it.getUnclippedBoundsInRoot() }

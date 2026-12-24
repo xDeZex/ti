@@ -114,7 +114,7 @@ class ByHandTest {
         compose.tapDescribedAsShown("On this die: +1")
         told("+1 on one die of the attacker.")
         assertEquals(1, now.salvos.single().hits)
-        compose.onNodeWithContentDescription("Cruiser: 6 +1, 3. 1 hit").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Cruiser: 6 +1, 3. 1 hit", substring = true).assertIsDisplayed()
         gone("Show all")
         card()
         compose.onNodeWithContentDescription("Attacker Cruiser die 1: 6 +1, hit").assertExists()
@@ -221,7 +221,7 @@ class ByHandTest {
         compose.onNode(hasText("Fighter") and isSelectable()).performScrollTo().performClick()
         compose.tapDescribed("On the attacker's fighter rolls: +2")
         told("+2 on the attacker's fighter rolls in round 1.")
-        compose.onNodeWithContentDescription("To roll: 1 Cruiser 10+, 2 Fighter 10+").assertExists()
+        compose.onNodeWithContentDescription("To roll: 1 Cruiser 10+, 2 Fighter 10+", substring = true).assertExists()
     }
 
     @Test

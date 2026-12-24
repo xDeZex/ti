@@ -85,6 +85,8 @@ internal fun NameAndColor(seat: Seat, onColor: (PlayerColor) -> Unit, name: @Com
             ColorButton(color, color.name, color == seat.color) { onColor(color) }
         }
     }
+    // In words too: some of the colours look alike, and it has to match the player's plastic.
+    Text("Colour: ${seat.color.name}", style = MaterialTheme.typography.bodyLarge)
 }
 
 /** The faction of an open seat, with its checklist once there is one. */

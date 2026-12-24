@@ -1,8 +1,8 @@
 package orrery.app
 
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -50,11 +50,12 @@ class AdviceGateShots {
             }
         }
         compose.onNodeWithText("Pass").performClick()
-        val screen = compose.onRoot()
+        // The sheet is a window of its own, over the game that the picture does not hold.
+        val window = compose.onNode(isDialog())
         val record = RoborazziOptions.RecordOptions(resizeScale = scale)
-        failAtEnd { screen.captureRoboImage(golden(name), roborazziOptions = RoborazziOptions(recordOptions = record)) }
+        failAtEnd { window.captureRoboImage(golden(name), roborazziOptions = RoborazziOptions(recordOptions = record)) }
         val sheet = listOf(HELD_BACK, "Cancel", "Anyway").map { "\"$it\"" }
-        val faint = screen.faintTexts().filter { fault -> sheet.any { it in fault } }
-        assertEquals(emptyList(), screen.smallTargets() + faint)
+        val faint = window.faintTexts().filter { fault -> sheet.any { it in fault } }
+        assertEquals(emptyList(), window.smallTargets() + faint)
     }
 }

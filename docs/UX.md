@@ -134,13 +134,13 @@ Decide by what the thing **is**, top to bottom; the first that fits wins.
 - **R24.** When the turn, the picker or the voter moves: the name slides and fades to the next, the brass outline moves in the list and the arc in the ring, all in 200 ms. Haptic tick on End turn, Pass, a pick and Cast, and on a shared device when the game comes to wait for one of its own players. No sound.
 - **R25.** When the phase changes, the marker in the stage bar moves in the same 200 ms.
 - **R26.** For half a second after the dock has come to hold another act it takes no taps, so a double tap, a slow one too, cannot skip a player. This is longer than the motion, and the same with the system's animations off. On Battle it stays at 200 ms, since "Show all" stands there for a second tap. After a change that came from another device it is a whole second, and the undo bar waits as well: two people who end one turn, each on their own device, end one turn. Nothing else is locked, and quick taps on Undo all count.
-- **R27.** With the system's animations off everything switches at once, except the dice of a battle ("Battle, the suspense" below). The headline is a polite live region, so TalkBack says who is next.
+- **R27.** With the system's animations off everything switches at once, except the dice of a battle ("Battle, the suspense" below). The headline is a polite live region, so TalkBack says who is next ("Cleo's turn"). A seat's tile is one stop for it, with standing, points and time; "selected" is said of picks only, never of whose turn it is.
 
 ### How each rule is held
 
 The timer is held by `TimerStripTest`, `TableTimerTest`, the timed half of `TapBudgetTest` and the `timer-*` pictures.
 
-Tests are in `app/src/test`, pictures in `app/src/test/screens`. `ScreenRulesTest` and `ScreenRulesTabletTest` look at every screen in every state it can show; a new `Screen` does not compile there until its states are listed. A rule with pictures alone is for the eye: look at them when they change.
+Tests are in `app/src/test`, pictures in `app/src/test/screens`. `ScreenRulesTest` and `ScreenRulesTabletTest` look at every screen in every state it can show; a new `Screen` does not compile there until its states are listed. A rule with pictures alone is for the eye: look at them when they change. The `Crowded…Test` classes hold every screen that names players to small phones, sideways windows, the largest text and eight long names: no word broken, no name cut, every target whole (`assertReads`). Their pictures are in `app/build/outputs/crowded` and are compared with nothing.
 
 | Rule | Test | Picture |
 |---|---|---|
@@ -177,12 +177,14 @@ Tests are in `app/src/test`, pictures in `app/src/test/screens`. `ScreenRulesTes
 A brass instrument on deep ink. No space art and no imitation of the game's frames, icons or card colours. Night is the default; Day is for lamp glare on a flat screen.
 
 - **Signature element: the initiative ring.** Seats on a ring in turn order; the active seat is a filled arc, the next an outline, passed seats sit inward without fill. A small ring is the phone header.
-- **Player colours** stand only on things that belong to a player, always with the glyph and the name. Black is a light outline with hatching. The eight glyphs are our own.
+- **Player colours** stand only on things that belong to a player, always with the glyph and the name. Black is a light outline with hatching. The eight glyphs are our own. Where a colour is picked its name is written too, and a line of the points chart has its colour's dashes.
+- **TalkBack:** `selected` is for something that was picked. The row whose turn it is says "Their turn", and the other rows say nothing of it. A problem is announced.
+- **Undo bar, little room:** the players' names are written shorter first, then, where the text is enlarged, the words smaller, and only then is the middle left out; whose act it was stays. With large text on a narrow screen one of Undo and Redo is its icon and word alone.
 - **Type:** Barlow Condensed SemiBold for names and numerals (tabular figures), Barlow for text. Both are SIL OFL, bundled with `OFL.txt`.
 - **Never:** blur, blend modes, gradients with alpha or shadows as decoration (some tablet GPUs garble blur and blend modes), long-press or swipe as the only route, sound. One exception: a turn timer the table switched on calls when time runs low or out.
 - **Contrast:** text at least 4.5:1, player marks at least 3:1, on every ground in both themes. If a colour fails its test, change the colour, not the threshold.
 - **Windows:** the layout follows the window's width, never the device type. Compact is below 600 dp (bottom bar, one task per screen), expanded from 840 dp (left rail, two panes); between them the compact rules with wider margins. Android 16 forces edge to edge and ignores orientation locks on large screens, so every screen handles insets and both orientations.
-- **Sizes:** touch targets at least 48 dp on compact, 64 dp on expanded. In table view on expanded, what is read at a glance (active player, points, round) is at least 72 sp and seat names at least 36 sp; a name too long for its tile shrinks, to six tenths at most, rather than being cut. Nowhere does a name or a card's name break inside a word: it shrinks, or breaks between words or at a hyphen (`NameSize`), and with large text (above 1.5) game cards stand one under the other.
+- **Sizes:** touch targets at least 48 dp on compact, 64 dp on expanded. In table view on expanded, what is read at a glance (active player, points, round) is at least 72 sp and seat names at least 36 sp; a name too long for its place shrinks to six tenths, then takes two lines with every word whole, rather than being cut (`NameSize`). Nowhere does a name or a card's name break inside a word or before a hyphen. With text at more than one and a half times its size, what stands beside a name goes under it, and game cards stand one under the other where two are too narrow for their names.
 - **Awake:** in a game the screen stays on. After 2 minutes without a touch it dims; any touch restores it. While the turn timer counts down it does not dim, and its signals restore it. Below 25 % battery and not charging, table view shows a quiet mark.
 - A component that several features use is in `ui/design`; one that a single feature uses stays in that feature.
 
@@ -211,7 +213,7 @@ Home ─ Continue ────────────────────�
 | Combat, Reference | Look-ups | Now's bar; Tools | back returns to the screen they came from; in Reference an open entry that fills the screen closes first, by the arrow too, but for the entry a sheet led to: from that one back returns to the sheet, also after a restart | TopBar with round and phase |
 | Timeline | What happened, what was recorded wrong, and the summary | Now's bar; Tools; "Game summary" | back returns to the screen it came from | TopBar with round and phase |
 | Battle | A space or ground battle rolled out by the two who fight it, on one device or on those that share the game | "Start the battle" on the Battle face of Combat; in a shared game the row "Battle" on Now | Done; back keeps the battle for "Continue the battle" or "See how it ended", also after a restart | TopBar, in a game with round and phase; the battle's own round above the dice |
-| Table view | Now for the middle of the table | Now's bar; Tools | "Leave table view", back | StageBar in Stand, round and phase in Flat's middle |
+| Table view | Now for the middle of the table | Now's bar; Tools | "Leave table view" ("Leave" where the bar is low), back | StageBar in Stand, round and phase in Flat's middle |
 
 Rules of movement:
 
@@ -227,11 +229,12 @@ Rules of movement:
 - Where a player of this device cannot be called because notifications are off, Several devices says so under "Who plays on this phone?", with "Allow notifications" to Android's settings.
 - After joining a game for the first time a dialog asks "Who plays on this phone?". "Nobody", back and a tap beside it are answers too, and it does not come again for that game.
 - The question whether to count the time away says who had the move. A tap beside it does not answer it, because counted time cannot be taken back; back does.
+- The sheet with advice is a window of its own, as other sheets are: a screen reader is told of it and reaches nothing behind it.
 - **System back** closes the innermost thing first: menu, sheet, picker, edit mode, detail, then screen. Every sub-view with a cross or arrow has a matching `BackHandler`.
 - A tool opened over a screen leaves that screen as it was: back finds the open sheet and the half-entered vote again. Going to a destination starts it afresh, but for what is half entered on Now.
 - Tapping the destination you are on returns to its top (closes a ledger or sheet).
 - "Keep playing" holds for that game until another seat would win it or none, also after the game was left and after a restart.
-- While the keyboard is up the undo bar and the destinations make room, in table view too, and in a low window the bars and the dock of New game and Join a game as well, and a sheet's title, cross and act.
+- While the keyboard is up the undo bar and the destinations make room, in table view too, and in a low window the bars and the dock of New game and Join a game as well. A sheet in a low window leaves out its title, pinned head and docked button meanwhile, so that the field and what it finds are both in sight; back lowers the keyboard and brings them back.
 - The agenda stop appears in the stage bar once the custodians are taken, or when the phase is Agenda anyway. Before that a round has three stops.
 - "End game" leads to Now, where the winner and "Game summary" are, from whichever screen it was tapped on. In table view it leaves table view.
 - A paused game shows "Paused" in the stage bar everywhere.
@@ -271,6 +274,8 @@ What a picture does not tell:
 - **Shared, somebody else's turn:** the act stays where it is and works, but is tonal and names its player, so that nobody ends a turn by habit. A device on which nobody in particular plays looks like a single one.
 - **Agenda, counted at the table:** a table that votes aloud records the outcome alone, by a row beside "Rider or prediction" until the first vote is entered. Entering the votes stays the main way, and the only one where the card rewards or punishes those who voted for it.
 - **Agenda:** the outcome just recorded stands above the next search, with what its card does, because the table carries it out now; seeing it takes no extra tap. While something is typed what it does makes room.
+- **Ballot, names and tally:** the tiles to vote for stand in as many columns as keep every name in whole words, down to one. Where the ballot stands still, an election's tally of more than two is beside the number pad, where all of it can be read. A low window too narrow for the tally beside the voter leaves the question out and puts the tally under the names; one too low for the whole pad puts its number beside the acts.
+- **Short of height** (a phone on its side, or large text): the strategy cards come before the order of the picks, and the followers of a card before what it gives them. Cards whose names would break stand one to a line.
 - **Score, taking an objective back:** in the round it was scored a second tap on the name is free. In a later round a sheet names that round, with "Anyway": a scored objective stays scored, and the card still shows its ticks.
 - **New game after a draft:** the finished draft fills the form in once. It gives players, factions, speaker and boxes; the points, the galactic events its boxes allow and the time stay as entered. Coming back to the form, or starting from the same draft again, keeps what was changed since.
 - **New game, names:** a seat without one has an empty field; its row and the field's hint say "Player N".
@@ -284,10 +289,10 @@ What a picture does not tell:
 - **Game over, a score that changed:** where the winner no longer has what made them one, "Reopen game" stands on Now under their name, with what they have now. Nothing reopens by itself, and a winner the score bears out has the way back on Score alone. Taking an end back, by that row or by undo, counts as "Keep playing": the question does not come again for the same seat.
 - **Home:** the brass Continue lies in the running game's card, the exception in R4. After a crash it is brass too, under the message.
 - **Players on a tablet:** the list shows every seat's goods, technologies and planet totals beside one sheet, so a trade can be judged without two sheets side by side.
-- **Flat:** the active tile holds everything that player can do. The middle holds nothing of the player's.
+- **Flat:** the active tile holds everything that player can do. The middle holds nothing of the player's. Where a window has no room for that and a middle to read, as on a phone with the largest text, table view stands and offers no Flat; that never depends on whose turn it is.
 - **Flat, what faces whom:** the middle, and outside the turns the panel that takes the screen, face whoever the table waits for: the turn, the pick, the vote, and else the speaker. Turning by hand is counted from there and holds until another is waited for. The advice sheet over an act faces the side of whoever acted.
 - **Table view, who is winning:** outside the turns no seat's points are in sight, so one line above the panel gives them all, the leader first, after the points to win. A window too low for it has none.
-- **Combat:** the sides are asked before the units, each in one row that opens the players with a faction and then every faction, so that eight players take no more height than two. The card with the result, or with the ways to a battle, is in view at every scroll position, below what is entered: it grows with the fleets, and a stepper that is tapped several times stays under the finger. When it has grown it takes no tap for half a second.
+- **Combat:** the sides are asked before the units, each in one row that opens the players and then every faction, so that eight players take no more height than two. The card with the result, or with the ways to a battle, is in view at every scroll position, below what is entered: it grows with the fleets, and a stepper that is tapped several times stays under the finger. When it has grown it takes no tap for half a second.
 - **Combat, two faces:** "Battle" and "Odds" over the same sides, one tap apart on a segment control beside Space and Ground. Seeing the odds spoils the roll, so it opens on Battle, which shows no chance and no average and does not even work them out. Which face is open is not saved, so a restart shows no odds unasked. Entering a battle turns the screen back to Battle. "Stop after round" and "How it is counted" are about the odds and show only there.
 - **Combat, a phone on its side:** what is entered scrolls in one column and the card stands beside it under the two faces, so that the fleets have the whole height.
 - **Combat, who attacks:** in a seat's turn, until somebody changes something, the active seat, where it has a faction, is the attacker. From then on the sides stay as entered, also over later turns, and "Clear" empties them.

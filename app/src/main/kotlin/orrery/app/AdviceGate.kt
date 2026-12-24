@@ -1,10 +1,7 @@
 package orrery.app
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -14,8 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import orrery.app.ui.design.AdviceSheet
+import orrery.app.ui.design.AdviceWindow
 import orrery.app.ui.design.Facing
 import orrery.app.ui.design.HeldAct
 import orrery.app.ui.design.LocalFacing
@@ -76,14 +72,11 @@ fun AdviceGate(
                 LocalFacing provides facing,
             ) { content(act) }
             if (shown != null) {
-                // Put up with the sheet: of two handlers the later one has back, and a ledger opened first has its own.
-                BackHandler { waiting.drop() }
                 TurnedTo(facing.quarterTurns) {
-                    AdviceSheet(
+                    AdviceWindow(
                         shown.advice,
                         onAnyway = { waiting.take(table)?.let(session::perform) },
                         onCancel = waiting::drop,
-                        Modifier.padding(16.dp).widthIn(max = 560.dp),
                     )
                 }
             }

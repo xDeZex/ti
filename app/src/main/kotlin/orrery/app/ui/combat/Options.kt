@@ -148,7 +148,7 @@ internal fun SideOptions(
 
 /**
  * Who fights on [side], in one row however many play: the units are what one came for. It opens the players of the
- * [game] that have a faction, and below them every faction.
+ * [game], and below them every faction.
  */
 @Composable
 private fun FighterRow(catalog: Catalog, side: Side, party: Party, game: GameState?, onChange: (Party) -> Unit) {
@@ -169,13 +169,17 @@ private fun FighterRow(catalog: Catalog, side: Side, party: Party, game: GameSta
             trailing = { Chevron() },
         )
         DropdownMenu(open, onDismissRequest = { open = false }, Modifier.grouped()) {
-            game?.fighters()?.forEach { seat ->
+            game?.setup?.seats?.forEach { seat ->
                 val theirs = party.playedBy(game, seat.id)
                 DropdownMenuItem(
                     text = {
                         Column {
                             Text(seat.name)
-                            factions[theirs.faction]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            factions[
+                                theirs.faction.takeIf {
+                                    theirs.player == null
+                                },
+                            ]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                         }
                     },
                     onClick = {
@@ -192,7 +196,7 @@ private fun FighterRow(catalog: Catalog, side: Side, party: Party, game: GameSta
                     text = { Text(name) },
                     onClick = {
                         open = false
-                        onChange(party.copy(faction = id))
+                        onChange(party.fielding(game, id))
                     },
                     Modifier.heightIn(min = touchTarget()),
                 )

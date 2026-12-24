@@ -15,21 +15,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.drawGlyph
 import orrery.app.ui.design.playerColor
+import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.log.RoundScores
 
 /**
  * A line per seat from 0 at the start to the end of each round, marked with the seat's glyph. The seats stand a little
- * apart sideways, so that equal scores do not hide one another. The legend names them.
+ * apart sideways, so that equal scores do not hide one another. Each colour has its own dashes, so that a line can be
+ * followed without telling the colours apart. The legend names them.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -65,7 +69,10 @@ internal fun RoundChart(rounds: List<RoundScores>, seats: List<Seat>, target: In
                 val dots = line.mapIndexed { index, points ->
                     Offset(left + step * (index + 0.25f) + shift, y(points))
                 }
-                dots.zipWithNext { from, to -> drawLine(tints[seatIndex], from, to, 2.dp.toPx()) }
+                val dashes = dashes(seat.color)
+                dots.zipWithNext { from, to ->
+                    drawLine(tints[seatIndex], from, to, 2.dp.toPx(), pathEffect = dashes)
+                }
                 dots.forEach { drawGlyph(seat.color, tints[seatIndex], it, 12.dp.toPx()) }
             }
         }
@@ -80,9 +87,35 @@ internal fun RoundChart(rounds: List<RoundScores>, seats: List<Seat>, target: In
                     Alignment.CenterVertically,
                 ) {
                     SeatGlyph(seat.color, Modifier.size(16.dp))
+                    val tint = tints[seats.indexOf(seat)]
+                    Canvas(Modifier.size(32.dp, 2.dp)) {
+                        val middle = size.height / 2
+                        drawLine(
+                            tint,
+                            Offset(0f, middle),
+                            Offset(size.width, middle),
+                            size.height,
+                            pathEffect = dashes(seat.color),
+                        )
+                    }
                     Text(seat.name, style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
     }
+}
+
+/** The dashes of the line of [color], as lengths of ink and gap in dp; null is unbroken. */
+private fun Density.dashes(color: PlayerColor): PathEffect? {
+    val lengths = when (color) {
+        PlayerColor.Red -> return null
+        PlayerColor.Blue -> floatArrayOf(8f, 4f)
+        PlayerColor.Green -> floatArrayOf(2f, 3f)
+        PlayerColor.Yellow -> floatArrayOf(12f, 3f, 2f, 3f)
+        PlayerColor.Purple -> floatArrayOf(16f, 6f)
+        PlayerColor.Black -> floatArrayOf(5f, 2f)
+        PlayerColor.Orange -> floatArrayOf(8f, 3f, 2f, 3f, 2f, 3f)
+        PlayerColor.Pink -> floatArrayOf(2f, 8f)
+    }
+    return PathEffect.dashPathEffect(FloatArray(lengths.size) { lengths[it] * density })
 }

@@ -92,7 +92,7 @@ internal fun Lanes(
                     // The hits stand below the dice.
                     LaunchedEffect(tumble.settled, salvo) { if (tumble.settled) scroll.scrollTo(scroll.maxValue) }
                     Box(Modifier.heightIn(max = highest).verticalScroll(scroll)) {
-                        DiceLane(waiting, salvo, tumble, shaken == side, changes = change)
+                        DiceLane(waiting, salvo, tumble, shaken == side, owner = side.label, changes = change)
                     }
                 }
             }

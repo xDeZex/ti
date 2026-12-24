@@ -85,6 +85,11 @@ class CombatShots {
     @Config(qualifiers = PHONE_SIDEWAYS_INSET)
     fun oddsOnPhoneSideways() = shoot("combat-odds-phone-sideways", space, CombatFace.Odds)
 
+    /** All four outcomes, at the largest text a phone can be set to. */
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 2f)
+    fun oddsOnPhoneLargestText() = shoot("combat-odds-phone-largest-text", ground, CombatFace.Odds)
+
     @Test
     @Config(qualifiers = PHONE)
     fun oddsBesideABattle() = left("combat-odds-battle-left-phone", face = CombatFace.Odds)

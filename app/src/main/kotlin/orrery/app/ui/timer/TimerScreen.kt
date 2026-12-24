@@ -1,11 +1,15 @@
 package orrery.app.ui.timer
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ListRow
@@ -23,6 +27,7 @@ import orrery.app.ui.design.TimeKeys
 import orrery.app.ui.design.TimerOptions
 import orrery.app.ui.design.TwoPanes
 import orrery.app.ui.design.countdown
+import orrery.app.ui.design.isTextLarge
 import orrery.game.Seat
 import orrery.game.clock.TimerRules
 import orrery.game.clock.bank
@@ -132,7 +137,14 @@ private fun Banks(state: GameState, timer: RunningTimer?, onAct: (Command) -> Un
                 SeatRow(seat, SeatState.Waiting, support = "Bank ${countdown(left)}")
             } else {
                 val keys: @Composable () -> Unit = { BankKeys(seat, timer.bank(seat.id), state.given(seat.id), onAct) }
-                SeatRow(seat, SeatState.Waiting, trailing = keys)
+                if (isTextLarge()) {
+                    Column {
+                        SeatRow(seat, SeatState.Waiting)
+                        Box(Modifier.align(Alignment.End).padding(horizontal = 16.dp)) { keys() }
+                    }
+                } else {
+                    SeatRow(seat, SeatState.Waiting, trailing = keys)
+                }
             }
         }
     }

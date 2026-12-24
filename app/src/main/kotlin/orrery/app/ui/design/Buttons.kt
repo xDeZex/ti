@@ -44,12 +44,14 @@ fun PrimaryButton(
     enabled: Boolean = true,
     style: TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
     interactionSource: MutableInteractionSource? = null,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
 ) {
     Button(
         onClick,
         modifier.tappable(MinHeight).semantics { if (enabled) this[Brass] = Unit },
         enabled = enabled,
         interactionSource = interactionSource,
+        contentPadding = contentPadding,
     ) {
         Text(text, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = style)
     }
@@ -63,6 +65,8 @@ fun SecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
+    // Narrow beside the brass one: the word needs the width more than the edges do.
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
 ) {
     Button(
         onClick,
@@ -72,8 +76,7 @@ fun SecondaryButton(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        // Narrow beside the brass one: the word needs the width more than the edges do.
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        contentPadding = contentPadding,
         interactionSource = interactionSource,
     ) {
         Text(

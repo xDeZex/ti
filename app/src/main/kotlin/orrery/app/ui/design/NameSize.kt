@@ -16,7 +16,8 @@ import androidx.compose.ui.unit.sp
 /**
  * How large a name is where it may have little room: up to [most] on one line, down to the share [single] of it; then on
  * as many as [lines], from the share [stacked] down to [least], with every word whole; then on one line again, for a
- * single long word, and a little smaller if it must. Cut only where that is too long as well. The text needs the same `maxLines`.
+ * single long word, and a little smaller if it must. A [tall] one takes the lines
+ * whenever they make it larger. Cut only where that is too long as well. The text needs the same `maxLines`.
  */
 data class NameSize(
     private val most: TextUnit,
@@ -24,12 +25,14 @@ data class NameSize(
     private val stacked: Float = 0.66f,
     private val least: Float = 0.5f,
     private val lines: Int = 2,
+    private val tall: Boolean = false,
 ) : TextAutoSize {
     override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
         fun size(share: Float) = (most.value * share).sp
         fun fits(share: Float, lines: Int) = performLayout(constraints, text, size(share)).holds(lines)
-        val share = steps(1f, single).firstOrNull { fits(it, 1) }
-            ?: steps(stacked, least).firstOrNull { fits(it, lines) }
+        fun stacked() = steps(stacked, least).firstOrNull { fits(it, lines) }
+        val row = steps(1f, single).firstOrNull { fits(it, 1) }
+        val share = (if (tall) listOfNotNull(row, stacked()).maxOrNull() else row ?: stacked())
             ?: steps(single, least - 0.05f).firstOrNull { fits(it, 1) }
         return size(share ?: least)
     }

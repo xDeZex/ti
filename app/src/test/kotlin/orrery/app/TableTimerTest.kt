@@ -3,6 +3,7 @@ package orrery.app
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -53,12 +54,12 @@ class TableTimerTest {
     @Test
     fun `lying flat, too`() = counts(TableLook(flat = true))
 
-    /** Every one of the six seats has its bank, and one more stands beside the clock. */
+    /** Every one of the six seats has its bank. */
     private fun counts(look: TableLook) {
         show(look = look)
         compose.onNodeWithText("5:00").assertWhole()
         compose.onAllNodesWithText("Bank 10:00").onFirst().assertWhole()
-        compose.onAllNodesWithText("Bank 10:00").assertCountEquals(7)
+        compose.onAllNodesWithContentDescription("bank 10:00", substring = true).assertCountEquals(6)
         compose.onAllNodesWithText("0 min").assertCountEquals(0)
 
         pass(6 * MINUTE)

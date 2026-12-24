@@ -140,10 +140,17 @@ private fun roughly(millis: Long) = when {
 
 /**
  * [countdown] in digits [size] high, whatever the font size: they are large already. They keep the room of "10:00", so
- * that nothing beside them moves when a digit goes.
+ * that nothing beside them moves when a digit goes. TalkBack says them as [spoken], or not where something around them
+ * does.
  */
 @Composable
-fun ClockDigits(state: GameState, countdown: Countdown, size: Dp, modifier: Modifier = Modifier) {
+fun ClockDigits(
+    state: GameState,
+    countdown: Countdown,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    spoken: String? = state.spoken(countdown),
+) {
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
@@ -154,10 +161,10 @@ fun ClockDigits(state: GameState, countdown: Countdown, size: Dp, modifier: Modi
     val room = remember(measurer, style) {
         listOf("00:00", "+0:00").maxOf { measurer.measure(it, style, softWrap = false).size.width }
     }
-    val spoken = state.spoken(countdown)
+    val said = if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken }
     Text(
         countdown.shown(),
-        modifier.widthIn(min = with(density) { room.toDp() }).semantics { contentDescription = spoken },
+        modifier.widthIn(min = with(density) { room.toDp() }).then(said),
         color = when {
             countdown.isOver -> colors.error
             state.clock.paused -> colors.dim

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,9 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -34,12 +30,17 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalReadOnly
+import orrery.app.ui.design.NameSize
 import orrery.app.ui.design.Rotated
 import orrery.app.ui.design.RunningTimer
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatTile
+import orrery.app.ui.design.forName
 import orrery.app.ui.design.grouped
+import orrery.app.ui.design.line
 import orrery.app.ui.design.rememberHandover
+import orrery.app.ui.design.seatTileHeight
+import orrery.app.ui.design.standing
 import orrery.app.ui.design.touchTarget
 import orrery.game.Seat
 import orrery.game.SeatId
@@ -56,8 +57,38 @@ import orrery.game.setup.seat
 /** Below this, either way, the middle cannot show everything at once. */
 private val RoomyMiddle = 320.dp
 
-/** The controls of the way out fit in one row here, and undo beside redo. */
-private val PinnedWidth = 296.dp
+/** Every control fits in one row here, above undo and redo. */
+private val PinnedWidth = 324.dp
+
+/** A tile that shares its edge with two others while the active one takes the room. */
+private val NarrowTile = 170.dp
+
+/** A middle narrower than this has a word to a line. */
+private val SliverWidth = 130.dp
+
+/** The least window with room for a middle between the seats. */
+private val FlatWidth = 360.dp
+private val FlatHeight = 560.dp
+
+/**
+ * Whether a window of this size can lie flat: whoever has the turn, with two cards to play and at the player's font
+ * size, leaves the middle two rows to tap and the name with its line.
+ */
+@Composable
+internal fun hasRoomToLieFlat(width: Dp, height: Dp): Boolean {
+    val (name, under) = MaterialTheme.typography.run {
+        if (LocalExpanded.current) {
+            displayLarge to headlineSmall
+        } else {
+            displaySmall to
+                titleLarge
+        }
+    }
+    val middle = minOf(width, height) - resting() - acting(rows = 2) - space() * 4
+    val least = max(touchTarget() * 2, name.line(0.66f) * 2 + under.line())
+    // A fraction may be lost where text is counted in dp.
+    return width >= FlatWidth && height >= FlatHeight && middle > least - 1.dp
+}
 
 /**
  * For a screen that lies on the table: every seat on an edge, turned to its player, [shift] seats further round. The
@@ -72,7 +103,7 @@ internal fun FlatView(
     onAct: (Command) -> Unit,
     shift: Int,
     byHand: Int,
-    controls: @Composable (way: Boolean, rest: Boolean) -> Unit,
+    controls: @Composable (way: Boolean, rest: Boolean, tight: Boolean) -> Unit,
     problem: @Composable () -> Unit,
     undoBar: @Composable () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize().padding(space())) {
@@ -118,26 +149,45 @@ internal fun turnsToFace(state: GameState, seat: SeatId?, shift: Int, wide: Bool
 @Composable
 private fun space(): Dp = if (LocalExpanded.current) 8.dp else 4.dp
 
-/** What [text] high comes to at the player's font size. */
+/** One row of the active tile's acts: a touch target, or its text where a large font makes that more. */
 @Composable
-private fun textHeight(expanded: Int, compact: Int): Dp =
-    with(LocalDensity.current) { (if (LocalExpanded.current) expanded else compact).sp.toDp() }
+private fun actHeight(): Dp {
+    val line = MaterialTheme.typography.titleMedium.line()
+    return max(touchTarget(), line * (if (LocalExpanded.current) 2 else 1) + 16.dp)
+}
 
-/** One row of the active tile's acts: a touch target, or two lines of text where a large font makes that more. */
+/** The name and what stands under it, which grow with the font, so that a large one does not cut the buttons. */
 @Composable
-private fun actHeight(): Dp = max(touchTarget(), textHeight(expanded = 48, compact = 32) + 16.dp)
+private fun header(active: Boolean): Dp {
+    // The font needs this much more than its size, whatever line height it is given.
+    val points = with(LocalDensity.current) { pointsStyle().fontSize.toDp() * 1.25f } + 12.dp
+    return maxOf(touchTarget(), seatTileHeight(active), points)
+}
 
-/**
- * How deep the tiles of an [edge] are. The active one holds its player's acts under the name, so its edge is deeper.
- * What is text grows with the font, so that a large one does not cut the buttons.
- */
+@Composable
+private fun pointsStyle(): TextStyle = MaterialTheme.typography.run {
+    if (LocalExpanded.current) {
+        displayLarge.copy(
+            fontSize = 72.sp,
+            lineHeight = 76.sp,
+        )
+    } else {
+        displaySmall.copy(lineHeight = 36.sp)
+    }
+}
+
+@Composable
+private fun resting(): Dp = max(if (LocalExpanded.current) 128.dp else 68.dp, header(active = false))
+
+/** With so many [rows] of acts under the name. */
+@Composable
+private fun acting(rows: Int): Dp = max(resting(), header(active = true) + actHeight() * rows + space() * rows + 8.dp)
+
+/** How deep the tiles of an [edge] are. The active one holds its player's acts, so its edge is deeper. */
 @Composable
 private fun depth(state: GameState, edge: List<Seat>): Dp {
-    val header = max(touchTarget(), textHeight(expanded = 88, compact = 52) + 16.dp)
-    val resting = max(if (LocalExpanded.current) 188.dp else 72.dp, header)
-    val active = edge.find { it.id == state.actingSeat() } ?: return resting
-    val rows = if (state.playableCards(active.id).isEmpty()) 1 else 2
-    return max(resting, header + actHeight() * rows + space() * rows + 8.dp)
+    val active = edge.find { it.id == state.actingSeat() } ?: return resting()
+    return acting(rows = if (state.playableCards(active.id).isEmpty()) 1 else 2)
 }
 
 /** The seat whose tile holds its turn's acts: the active one, but none in a game that drops them. */
@@ -183,30 +233,31 @@ private class Edges(val top: List<Seat>, val right: List<Seat>, val bottom: List
 
 /** The active seat does all of its turn on its own side of the table; the one after it reads there that it is next. */
 @Composable
-private fun EdgeTile(state: GameState, seat: Seat, now: Long, timer: RunningTimer?, onAct: (Command) -> Unit) {
-    val type = MaterialTheme.typography
-    val active = seat.id == state.activeSeat()
-    val out = state.isEliminated(seat.id)
-    SeatTile(
-        seat,
-        active,
-        passed = seat.id in state.round.passed,
-        Modifier.fillMaxSize(),
-        detail = if (out) null else timeOf(state, seat.id, now, timer),
-        out = out,
-        next = seat.id == state.nextSeat(),
-        below = if (seat.id == state.actingSeat()) ({ EdgeActs(state, seat, onAct) }) else null,
-    ) {
-        Text(
-            "${state.points(seat.id)}",
-            style = if (LocalExpanded.current) {
-                type.displayLarge.copy(fontSize = 72.sp, lineHeight = 76.sp)
-            } else {
-                type.displaySmall.copy(lineHeight = 36.sp)
-            },
-        )
+private fun EdgeTile(state: GameState, seat: Seat, now: Long, timer: RunningTimer?, onAct: (Command) -> Unit) =
+    BoxWithConstraints {
+        val narrow = maxWidth < NarrowTile * LocalDensity.current.fontScale
+        val active = seat.id == state.activeSeat()
+        val out = state.isEliminated(seat.id)
+        val passed = seat.id in state.round.passed
+        val next = seat.id == state.nextSeat()
+        val time = timeOf(state, seat.id, now, timer)
+        // Beside a word of its own a phone's tile has room for the time alone.
+        val brief = !LocalExpanded.current && (passed || next)
+        SeatTile(
+            seat,
+            active,
+            passed,
+            Modifier.fillMaxSize(),
+            detail = time.takeUnless { out || (narrow && passed) }?.let { if (brief) it.removePrefix(BANK) else it },
+            out = out,
+            next = next,
+            narrow = narrow,
+            spoken = spoken(state, seat, time),
+            below = if (seat.id == state.actingSeat()) ({ EdgeActs(state, seat, onAct) }) else null,
+        ) {
+            Text("${state.points(seat.id)}", style = pointsStyle())
+        }
     }
-}
 
 @Composable
 private fun EdgeActs(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
@@ -231,13 +282,13 @@ private fun EdgeActs(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
     }
 }
 
-/** Undo stays outside what scrolls, and so does the way out where the middle is small. */
+/** Undo stays outside what scrolls, and so do the way out and the pause where the middle is small. */
 @Composable
 private fun Middle(
     state: GameState,
     now: Long,
     timer: RunningTimer?,
-    controls: @Composable (way: Boolean, rest: Boolean) -> Unit,
+    controls: @Composable (way: Boolean, rest: Boolean, tight: Boolean) -> Unit,
     problem: @Composable () -> Unit,
     undoBar: @Composable () -> Unit,
 ) = BoxWithConstraints {
@@ -247,20 +298,20 @@ private fun Middle(
     val scrolling = @Composable { modifier: Modifier ->
         Column(modifier.verticalScroll(rememberScrollState()), Arrangement.Center) {
             if (timer == null) Round(state, now) else TimedRound(state, now, timer, width, height)
-            controls(roomy, true)
+            if (roomy) controls(true, true, false)
             problem()
         }
     }
     val pinned = @Composable { modifier: Modifier ->
         Column(modifier) {
-            if (!roomy) controls(true, false)
+            if (!roomy) controls(true, true, true)
             undoBar()
         }
     }
     if (!roomy && maxWidth > maxHeight) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             scrolling(Modifier.weight(1f).fillMaxHeight())
-            pinned(Modifier.width(PinnedWidth))
+            pinned(Modifier.width(PinnedWidth * LocalDensity.current.fontScale))
         }
     } else {
         Column {
@@ -275,16 +326,27 @@ private fun Middle(
 private fun Round(state: GameState, now: Long) {
     val type = MaterialTheme.typography
     val expanded = LocalExpanded.current
-    val glance = if (expanded) type.displayLarge.copy(fontSize = 72.sp, lineHeight = 80.sp) else type.displaySmall
     // Between the tiles of an upright phone there is no width to spare.
     val margin = Modifier.padding(horizontal = if (expanded) 16.dp else 4.dp)
-    FlowRow(margin, Arrangement.spacedBy(48.dp)) {
-        ActiveName(state, glance, shrinks = true)
-        Text("Round ${state.round.number}", maxLines = 1, style = glance)
+    val round = "Round ${state.round.number}"
+    if (expanded) {
+        val glance = type.displayLarge.copy(fontSize = 72.sp, lineHeight = 80.sp)
+        FlowRow(margin, Arrangement.spacedBy(48.dp)) {
+            ActiveName(state, glance)
+            Text(round, maxLines = 1, style = glance)
+        }
+        Text(clockLine(state, now), margin, style = type.headlineSmall)
+        Next(state, margin)
+    } else {
+        // Nor height: there the tile of whoever is next is close enough.
+        Column(margin) {
+            ActiveName(state, type.displaySmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(round, Modifier.alignByBaseline(), maxLines = 1, style = type.titleLarge)
+                Text(clockLine(state, now), Modifier.alignByBaseline(), style = type.titleMedium)
+            }
+        }
     }
-    Text(clockLine(state, now), margin, style = if (expanded) type.headlineSmall else type.titleMedium)
-    // A phone has no height for it, and there the tile of whoever is next is close enough.
-    if (expanded) Next(state, margin)
 }
 
 /**
@@ -297,7 +359,16 @@ private fun TimedRound(state: GameState, now: Long, timer: RunningTimer, width: 
     val expanded = LocalExpanded.current
     val glance = if (expanded) type.displayLarge.copy(fontSize = 72.sp, lineHeight = 80.sp) else type.displaySmall
     val wide = width > height
-    val size = minOf(width / if (wide) 5 else 3, height * 0.36f).coerceIn(if (expanded) 96.dp else 44.dp, 160.dp)
+    val size = minOf(width / if (wide) 5 else 3, height * 0.36f).coerceIn(
+        if (expanded) {
+            96.dp
+        } else if (wide) {
+            44.dp
+        } else {
+            36.dp
+        },
+        160.dp,
+    )
     val line = if (expanded) type.headlineSmall else type.titleMedium
     Column(Modifier.padding(horizontal = if (expanded) 16.dp else 4.dp)) {
         if (wide) {
@@ -305,50 +376,62 @@ private fun TimedRound(state: GameState, now: Long, timer: RunningTimer, width: 
                 horizontalArrangement = Arrangement.spacedBy(if (expanded) 48.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.weight(1f, fill = false)) { ActiveName(state, glance, shrinks = true) }
+                Box(Modifier.weight(1f, fill = false)) { ActiveName(state, glance) }
                 TurnDigits(timer, size)
             }
         } else {
-            ActiveName(state, glance, shrinks = true)
+            ActiveName(state, glance)
             TurnDigits(timer, size)
         }
         TurnLine(timer)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(if (expanded) 32.dp else 16.dp)) {
-            TurnStanding(timer, line)
-            Text("Round ${state.round.number} · ${clockLine(state, now)}", style = line)
+            // A phone may have no height for a second line, and the tile says the bank as well: but not that it runs.
+            val roomy = expanded || (!wide && width >= SliverWidth)
+            val fromBank = timer.countdown?.let(timer.game::standing)?.startsWith(BANK) == false
+            if (roomy || fromBank) TurnStanding(timer, line)
+            if (roomy || !fromBank) Text("Round ${state.round.number} · ${clockLine(state, now)}", style = line)
             if (expanded) Next(state)
         }
     }
 }
 
-/** The active player, who moves with the turn. One that [shrinks] does so rather than being cut. */
+/** The active player, who moves with the turn; in a sliver a word to a line, under the glyph. */
 @Composable
-private fun ActiveName(state: GameState, style: TextStyle, shrinks: Boolean = false) {
+private fun ActiveName(state: GameState, style: TextStyle) {
     val expanded = LocalExpanded.current
-    rememberHandover(state.activeSeat()).content { seat ->
-        seat?.let(state::seat)?.let {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SeatGlyph(it.color, Modifier.size(if (expanded) 48.dp else 24.dp))
+    rememberHandover(state.activeSeat()).content { id ->
+        val seat = id?.let(state::seat) ?: return@content
+        BoxWithConstraints {
+            val sliver = maxWidth < SliverWidth
+            val name = @Composable {
                 Text(
-                    it.name,
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    autoSize = if (shrinks) {
-                        TextAutoSize.StepBased(
-                            style.fontSize * 0.6f,
-                            style.fontSize,
-                            1.sp,
-                        )
+                    seat.name,
+                    Modifier.turnOf(seat),
+                    autoSize = if (sliver) {
+                        NameSize(style.fontSize, single = 1f, stacked = 1f, least = 0.36f, lines = 4)
                     } else {
-                        null
+                        NameSize(style.fontSize)
                     },
                     color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
+                    maxLines = if (sliver) 4 else 2,
                     overflow = TextOverflow.Ellipsis,
-                    style = style,
+                    style = style.forName(),
                 )
+            }
+            val glyph = @Composable { SeatGlyph(seat.color, Modifier.size(if (expanded) 48.dp else 24.dp)) }
+            if (sliver) {
+                Column {
+                    glyph()
+                    name()
+                }
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    glyph()
+                    name()
+                }
             }
         }
     }

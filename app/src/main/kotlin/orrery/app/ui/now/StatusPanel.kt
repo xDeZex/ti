@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import orrery.app.ui.design.ActionPane
@@ -230,14 +231,16 @@ private fun StepRow(
     reminder: String? = null,
 ) = ListRow(
     step.title,
-    onDone,
-    Modifier.semantics(mergeDescendants = true) { stateDescription = spoken },
+    // Done, it only informs: still read by day, which a faded one is not.
+    onDone.takeUnless { done },
+    Modifier.semantics(mergeDescendants = true) {
+        stateDescription = spoken
+        if (done && onDone != null) disabled()
+    },
     support = reminder,
     leading = { Number("${step.number}") },
     trailing = if (done) ({ Icon(OrreryIcons.Tick, contentDescription = null) }) else null,
     selected = current,
-    // One that only informs is not a thing to tap that is switched off.
-    enabled = onDone == null || !done,
 )
 
 @Composable

@@ -83,8 +83,7 @@ private fun SemanticsNode.onlyReads(): Boolean {
     if (SemanticsActions.SetText in config) return false
     val words = words()
     // A player's row, which opens their sheet or ledger.
-    val seat = config.getOrNull(SemanticsProperties.Role) == Role.Button &&
-        SemanticsProperties.Selected in config && words.any { it in NAMES }
+    val seat = config.getOrNull(SemanticsProperties.Role) == Role.Button && words.any { it in NAMES }
     return seat || words.any { it in LEADS || it.startsWith("About ") || it.endsWith(": secret objective") }
 }
 

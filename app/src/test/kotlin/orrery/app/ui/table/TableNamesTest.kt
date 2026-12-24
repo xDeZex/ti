@@ -104,7 +104,7 @@ class TableNamesTest {
             flat = false,
             timer = TimerRules.Default,
         )
-        assertNeverCut("Play Leadership")
-        assertNeverCut("Play Construction")
+        assertNeverCut("Leadership")
+        assertNeverCut("Construction")
     }
 }

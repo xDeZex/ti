@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.semantics
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.SearchField
 import orrery.app.ui.design.Section
+import orrery.app.ui.design.isCrowded
 import orrery.catalog.TechColor
 import orrery.game.Seat
 import orrery.game.log.Command
@@ -56,7 +57,8 @@ private fun Offered(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
     @Composable
     fun group(title: String, options: List<ResearchOption>) {
         if (options.isEmpty()) return
-        Section(title) {
+        // With the keyboard up in a low window the title would push the first match out of sight.
+        Section(title.takeUnless { isCrowded() && options === now }) {
             // The options come with those that cost a planet last, so they are put in order of colour again.
             options.sortedBy { it.tech.color }.forEach { option ->
                 ListRow(

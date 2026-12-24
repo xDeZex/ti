@@ -150,7 +150,7 @@ class DesignTest {
         compose.tapAsShown("7")
         assertEquals(407, value)
         compose.onNodeWithContentDescription("Entered 407").assertIsDisplayed()
-        compose.tapAsShown("Delete")
+        compose.onNodeWithContentDescription("Delete").performClick()
         assertEquals(40, value)
         compose.tapAsShown("9")
         compose.tapAsShown("9")

@@ -1,5 +1,6 @@
 package orrery.app.ui.now
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalMine
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.Padded
@@ -69,33 +71,36 @@ internal fun SecondariesPanel(
         hint = if (owed) "First: who is the new speaker?" else null,
         busy = busy,
     ) { expanded ->
-        val card = state.setup.ruleset.strategyCard(action.card)
-        val player = state.seat(action.seat)
-        // What the player of the card does, for the table to see it without reading the card upside down.
-        val own = if (card != null && player != null) "${player.name}: ${card.primary.joinToString(" ")}" else null
-        if (card != null && player != null) {
-            val others = "Others may: ${card.secondary.joinToString(" ")} ${words(card.secondaryCost)}"
-            SeatTitle(
-                player,
-                "${player.name} plays ${card.initiative} ${card.name}",
-                support = if (expanded) "$own\n$others" else others,
-            )
-            if (card.scoresPoints) {
-                Section(card.name) { ListRow("Score objectives", onScore, trailing = { Chevron() }) }
-            }
-        }
-        if (owed && !LocalReadOnly.current) {
-            Section("New speaker") {
-                Padded {
-                    val others = state.seatsPlaying().filter { it.id != state.speaker() }
-                    val from = state.speaker()
-                    SeatChips(others, { seat -> onAct { giveSpeaker(seat.id, from) } })
+        // Closer together where height is short, to have a row to answer in sight.
+        Column(verticalArrangement = Arrangement.spacedBy(if (LocalLow.current) 8.dp else 24.dp)) {
+            val card = state.setup.ruleset.strategyCard(action.card)
+            val player = state.seat(action.seat)
+            // Where height is short the rows to answer come first, and what the card gives the others after them.
+            val short = shortOfHeight()
+            val may = card?.let { "Others may: ${it.secondary.joinToString(" ")} ${words(it.secondaryCost)}" }
+            // What the player of the card does, for the table to see it without reading the card upside down.
+            val own = if (card != null && player != null) "${player.name}: ${card.primary.joinToString(" ")}" else null
+            val above = listOfNotNull(own.takeIf { expanded }, may).takeUnless { short }?.joinToString("\n")
+            if (card != null && player != null) {
+                SeatTitle(player, "${player.name} plays ${card.initiative} ${card.name}", above)
+                if (card.scoresPoints) {
+                    Section(card.name) { ListRow("Score objectives", onScore, trailing = { Chevron() }) }
                 }
             }
+            if (owed && !LocalReadOnly.current) {
+                Section("New speaker") {
+                    Padded {
+                        val others = state.seatsPlaying().filter { it.id != state.speaker() }
+                        val from = state.speaker()
+                        SeatChips(others, { seat -> onAct { giveSpeaker(seat.id, from) } })
+                    }
+                }
+            }
+            Followers(state, action, onAct)
+            if (short && may != null) Text(may, style = MaterialTheme.typography.bodyLarge)
+            // On a phone it stands under the answers, so that none of them moves down for it.
+            if ((short || !expanded) && own != null) Text(own, style = MaterialTheme.typography.bodyLarge)
         }
-        Followers(state, action, onAct)
-        // On a phone it stands under the answers, so that none of them moves down for it.
-        if (!expanded && own != null) Text(own, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -135,16 +140,19 @@ private fun Followers(state: GameState, action: StrategicAction, onAct: (Command
                 )
             }
             if (beside) {
-                SeatRow(seat, standing, trailing = { if (asked) answers(Modifier) })
+                SeatRow(seat, standing, trailing = { if (asked) answers(Modifier) }, activeSays = TO_ANSWER)
             } else {
                 Column {
-                    SeatRow(seat, standing)
+                    SeatRow(seat, standing, activeSays = TO_ANSWER)
                     if (asked) answers(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 }
             }
         }
     }
 }
+
+/** The turn is that of the card's player. */
+private const val TO_ANSWER = "Has yet to answer"
 
 private fun answerWord(used: Boolean) = if (used) "Done" else "Skip"
 

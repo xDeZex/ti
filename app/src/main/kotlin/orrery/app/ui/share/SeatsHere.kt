@@ -2,9 +2,13 @@ package orrery.app.ui.share
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,12 +16,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import orrery.app.Claims
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SeatChips
@@ -28,6 +36,9 @@ import orrery.app.wakesOnTouch
 import orrery.game.Seat
 import orrery.game.SeatId
 
+/** Marks the cue that there is more to scroll to. */
+internal const val MORE_BELOW = "more below"
+
 /** Asked once after joining a game. Whatever closes it is an answer, and it can be changed under Several devices. */
 @Composable
 fun SeatsPrompt(seats: List<Seat>, elsewhere: Set<SeatId>, onAnswer: (Set<SeatId>) -> Unit) {
@@ -35,12 +46,26 @@ fun SeatsPrompt(seats: List<Seat>, elsewhere: Set<SeatId>, onAnswer: (Set<SeatId
     val answer = { onAnswer(chosen.map(::SeatId).toSet()) }
     AlertDialog(
         onDismissRequest = answer,
-        modifier = Modifier.wakesOnTouch().grouped(),
+        modifier = Modifier.wakesOnTouch().padding(horizontal = 16.dp).grouped(),
+        // The platform tries a narrower window first at every layout: names wrap otherwise there, and the scroll jumps.
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Text(question()) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
-                Text("It says when it is their turn. Everyone can still tap everything.")
-                Seats(seats, chosen.map(::SeatId).toSet(), elsewhere) { now -> chosen = now.map { it.index } }
+            val scroll = rememberScrollState()
+            Column {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(scroll), Arrangement.spacedBy(16.dp)) {
+                    Text("It says when it is their turn. Everyone can still tap everything.")
+                    Seats(seats, chosen.map(::SeatId).toSet(), elsewhere) { now -> chosen = now.map { it.index } }
+                }
+                // As on a sheet: a line and a chevron while more names are below.
+                if (scroll.canScrollForward) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Icon(
+                        OrreryIcons.ChevronDown,
+                        null,
+                        Modifier.size(16.dp).align(Alignment.CenterHorizontally).testTag(MORE_BELOW),
+                    )
+                }
             }
         },
         confirmButton = { PrimaryButton("Done", answer, enabled = chosen.isNotEmpty()) },

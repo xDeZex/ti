@@ -1,23 +1,16 @@
 package orrery.app.ui.agenda
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import orrery.app.ui.design.AdviceSheet
+import orrery.app.ui.design.AdviceWindow
 import orrery.app.ui.design.HeldAct
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.LocalTable
 import orrery.app.ui.design.Table
-import orrery.app.wakesOnTouch
 import orrery.game.log.Command
 import orrery.game.log.GameState
 
@@ -44,13 +37,6 @@ internal fun Advised(
         if (readOnly || !waiting.hold(command, table.game() ?: state)) onAct(command)
     }
     waiting.held?.let { held ->
-        Dialog(waiting::drop, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            AdviceSheet(
-                held.advice,
-                onAnyway = { waiting.take(table)?.let(onAnyway) },
-                onCancel = waiting::drop,
-                Modifier.wakesOnTouch().padding(16.dp).widthIn(max = 560.dp),
-            )
-        }
+        AdviceWindow(held.advice, onAnyway = { waiting.take(table)?.let(onAnyway) }, onCancel = waiting::drop)
     }
 }

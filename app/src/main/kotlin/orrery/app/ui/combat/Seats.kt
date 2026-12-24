@@ -26,7 +26,7 @@ private fun GameState.unitFaction(seat: SeatId): FactionId? = faction(seat)?.com
  *
  * Only what is known is set. A seat without a faction leaves the faction. A seat whose technology is tracked sets
  * exactly its upgrades. Otherwise its faction's starting upgrades are added to the ones chosen by hand, unless those
- * were chosen for another faction. A Mentak seat that has its breakthrough switches it on.
+ * were chosen for another faction. The side keeps who that seat is, where no faction will say so. A Mentak seat that has its breakthrough switches it on.
  */
 internal fun Party.playedBy(game: GameState, seat: SeatId): Party {
     val theirs = game.unitFaction(seat)
@@ -37,19 +37,28 @@ internal fun Party.playedBy(game: GameState, seat: SeatId): Party {
         modifiers = if (corsair) modifiers + CORSAIR else modifiers,
         faction = theirs ?: faction,
         upgraded = if (game.tracksTech(seat) || another) known else upgraded + known,
+        player = seat.index.takeIf { theirs == null },
     )
 }
 
+/** This side with another [faction]. One that a seat of the [game] plays says who fights. */
+internal fun Party.fielding(game: GameState?, faction: FactionId?): Party {
+    val taken = game != null && faction != null && game.setup.seats.any { game.unitFaction(it.id) == faction }
+    return copy(faction = faction, player = player.takeUnless { taken })
+}
+
 /**
- * The sides before anybody has chosen any: in a seat's turn that seat is the attacker. One without a faction is not, as
- * no seat would show as chosen.
+ * The sides before anybody has chosen any: in a seat's turn that seat is the attacker, where it has a faction
+ * (docs/UX.md, "Combat, who attacks").
  */
 internal fun GameState.untouchedSides(): Matchup = activeSeat()?.takeIf { unitFaction(it) != null }
     ?.let { Matchup(attacker = Party().playedBy(this, it)) } ?: Matchup()
 
-/** Who plays [party], when that is sure: the only seat with its faction. */
-internal fun GameState.playerOf(party: Party): Seat? =
-    party.faction?.let { faction -> setup.seats.filter { unitFaction(it.id) == faction }.singleOrNull() }
+/** Who can be meant by [party]: the seat that was tapped, while it has no faction, or else those with its faction. */
+private fun GameState.playersOf(party: Party): List<Seat> {
+    val tapped = setup.seats.filter { it.id.index == party.player && unitFaction(it.id) == null }
+    return tapped.ifEmpty { setup.seats.filter { party.faction != null && unitFaction(it.id) == party.faction } }
+}
 
-/** Whose units are known. A seat without a faction would show nowhere once it was chosen. */
-internal fun GameState.fighters(): List<Seat> = setup.seats.filter { unitFaction(it.id) != null }
+/** Who plays [party], when that is sure. */
+internal fun GameState.playerOf(party: Party): Seat? = playersOf(party).singleOrNull()

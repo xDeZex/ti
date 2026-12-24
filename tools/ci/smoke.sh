@@ -186,8 +186,9 @@ play() {
 }
 # expect_resumed: the game of `play` came back on the same screen, turn and score.
 expect_resumed() {
-    scroll_to "Player 2 has 1"
-    expect "Player 2 has 1"
+    # The row's description: the number in it is hidden from accessibility, and so from the dump.
+    scroll_to "1. Player 2 1"
+    expect "1. Player 2 1"
     expect "Undo: Player 2 +1 VP"
     shot "$1"
     tap "Now"

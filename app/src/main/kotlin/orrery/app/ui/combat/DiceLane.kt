@@ -133,6 +133,7 @@ private fun Salvo.isSameThrow(other: Salvo?) =
  * One side's dice. Before the roll [waiting] lie there face down, one per die with what it needs, and tremble while
  * [shaken]. Then [salvo], as far as [tumble] has come.
  *
+ * @param owner whose dice they are, as it is read out
  * @param changes what was done to the hits since they were rolled
  * @param fitted whether the dice are made small enough for the height there is, or are only counted where they are too many
  *   for it. How many they are in all and what they hit is then for others to say.
@@ -144,6 +145,7 @@ internal fun DiceLane(
     tumble: Tumble,
     shaken: Boolean,
     modifier: Modifier = Modifier,
+    owner: String? = null,
     fitted: Boolean = false,
     changes: String? = null,
 ) {
@@ -164,7 +166,7 @@ internal fun DiceLane(
     }
     Column(
         modifier.fillMaxWidth().clearAndSetSemantics {
-            contentDescription = said
+            contentDescription = listOfNotNull(owner, said).joinToString(". ")
             if (lies) liveRegion = LiveRegionMode.Polite
         },
         Arrangement.spacedBy(8.dp),

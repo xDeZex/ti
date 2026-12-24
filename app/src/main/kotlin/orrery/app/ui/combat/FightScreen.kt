@@ -56,6 +56,7 @@ import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
 import orrery.app.ui.design.dim
 import orrery.app.ui.design.grouped
+import orrery.app.ui.design.isTextLarge
 import orrery.app.ui.design.rememberGuard
 import orrery.app.ui.design.sideMargin
 import orrery.catalog.Catalog
@@ -343,29 +344,40 @@ private fun Battle(
             }
         }
     } else {
+        val arena = @Composable {
+            Arena(course, moment, told, onFast) {
+                Lanes(
+                    fight = shown,
+                    salvos = salvos,
+                    tumbles = tumbles,
+                    asked = played?.dice,
+                    shaken = shaken,
+                    round = course.round(moment),
+                    roll = course.roll(moment),
+                    taking = moment.asked != null,
+                    changes = course::changesToHits,
+                    highest = highest,
+                )
+            }
+        }
+        // Large text leaves the ships no height below the dice, so there the dice scroll with them.
+        val pinned = !isTextLarge() || LocalExpanded.current
+        val lanes = remember { BringIntoViewRequester() }
+        // Also when they are rolled: whoever did that may have scrolled to the ships.
+        LaunchedEffect(moment.asked == null, moment is Moment.Rolling) {
+            if (moment.asked == null) lanes.bringIntoView()
+        }
         ActionPane(
             dock = dock,
             hint = hint,
             busy = busy,
-            head = {
-                Arena(course, moment, told, onFast) {
-                    Lanes(
-                        fight = shown,
-                        salvos = salvos,
-                        tumbles = tumbles,
-                        asked = played?.dice,
-                        shaken = shaken,
-                        round = course.round(moment),
-                        roll = course.roll(moment),
-                        taking = moment.asked != null,
-                        changes = course::changesToHits,
-                        highest = highest,
-                    )
-                }
-            },
+            head = arena.takeIf { pinned },
             leads = true,
             aside = aside,
-        ) { ships() }
+        ) {
+            if (!pinned) Box(Modifier.bringIntoViewRequester(lanes)) { arena() }
+            ships()
+        }
     }
     if (playing && canPlay) {
         val onPlay = { play: FightCommand.Play ->
