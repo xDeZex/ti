@@ -79,12 +79,28 @@ private fun Chances(odds: Odds, rounds: Int?) {
     )
 }
 
-/** From the odds to the battle itself, or back to one that has come to [round]. */
+/** The battle that a new one would take the place of. */
+enum class Kept { None, Here, Elsewhere }
+
+/** From the odds to a battle of their own, which takes the place of one that is [kept]. */
 @Composable
-internal fun FightRow(round: Int?, onFight: () -> Unit) = ListRow(
-    if (round == null) "Fight it out" else "Continue the battle",
+internal fun FightRow(kept: Kept, onFight: () -> Unit) = ListRow(
+    "Fight it out",
     onFight,
-    support = if (round == null) "Roll the dice, round by round" else "Round $round",
+    support = when (kept) {
+        Kept.None -> "Roll the dice, round by round"
+        Kept.Here -> "Takes the place of the battle above"
+        Kept.Elsewhere -> "Takes the place of a battle begun elsewhere"
+    },
+    trailing = { Chevron() },
+)
+
+/** Back to a [battle] that was left, whether it is over or not. The odds may be for [others] by now. */
+@Composable
+internal fun BattleRow(battle: Course, others: Boolean, onBattle: () -> Unit) = ListRow(
+    if (battle.now.step == null) "See how it ended" else "Continue the battle",
+    onBattle,
+    support = battle.place() + if (others) " · with other fleets than here" else "",
     trailing = { Chevron() },
 )
 

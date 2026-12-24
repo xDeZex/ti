@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.ActsInBar
 import orrery.app.ui.design.DockScope
@@ -158,14 +160,21 @@ private fun Battle(
     var chosen by remember(table) { mutableStateOf(emptySet<Int>()) }
     // It closes by itself when the battle goes on under it.
     var playing by remember(fight) { mutableStateOf(false) }
-    // The next button stands where this one was: a double tap must not press both.
-    val busy = rememberHandover(course).moving
+    // The next button stands where this one was, also when the dice come to lie: a double tap must not press both.
+    val busy = rememberHandover(course to (moment is Moment.Rolling)).moving
     val onFast = { fast: Boolean -> onCourse(course.copy(fast = fast)) }
     val hint = hint(course, moment, losing, chosen)
-    val card: (@Composable () -> Unit)? = if (!fight.canPlay) {
+    val retreat = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    // The way to it, for who thinks of it: below the ships it is out of sight. A low and narrow dock has no width.
+    val leads = moment.canAnnounce(fight) && (!LocalLow.current || sideways)
+    val aside: (@Composable () -> Unit)? = if (!fight.canPlay) {
         null
     } else {
         {
+            if (leads) {
+                TextAction("Retreat", { scope.launch { retreat.bringIntoView() } })
+            }
             TextAction("Play a card", {
                 // Nobody plays on dice that have not been seen.
                 tumbles.values.forEach { it.finish() }
@@ -182,7 +191,11 @@ private fun Battle(
 
             is Moment.Ready -> if (course.fast && !moment.roll.isOptional) {
                 Acts(null) {
-                    PrimaryButton("Fight round ${fight.round}", { onCourse(course.rollRound()) })
+                    val isBarrage = moment.roll == RollType.AntiFighterBarrage
+                    PrimaryButton(
+                        if (isBarrage) "Roll the barrage" else "Fight round ${fight.round}",
+                        { onCourse(course.rollRound()) },
+                    )
                 }
             } else {
                 Acts(leaveOut(course, onCourse, moment)) {
@@ -237,7 +250,7 @@ private fun Battle(
             is Moment.Choose -> fight.choices(moment.due, chosen) { chosen = it }
             else -> null
         }
-        BothFleets(catalog, shown, course, moment, onCourse, tiles, game, sideways)
+        BothFleets(catalog, shown, course, moment, onCourse, tiles, game, sideways, retreat)
     }
     // The battle changes nothing in the game, so it can be fought beside one that is only looked at: the dock leads.
     if (sideways) {
@@ -258,8 +271,8 @@ private fun Battle(
             )
             Box(Modifier.weight(1f)) {
                 Column {
-                    if (card != null) {
-                        HintLine(card, Modifier.grouped().padding(start = sideMargin(), end = 4.dp)) {
+                    if (aside != null) {
+                        HintLine(aside, Modifier.grouped().padding(start = sideMargin(), end = 4.dp)) {
                             if (hint != null) Awaited(hint, moment.asked, fight, game)
                         }
                     }
@@ -289,7 +302,7 @@ private fun Battle(
                 }
             },
             leads = true,
-            aside = card,
+            aside = aside,
         ) { ships() }
     }
     if (playing) CardSheet(catalog, fight, { onCourse(course.act(it)) }, { playing = false })
@@ -353,6 +366,7 @@ private fun BothFleets(
     tiles: ShipTiles?,
     game: GameState?,
     sideways: Boolean,
+    retreat: BringIntoViewRequester,
 ) {
     val names = remember(catalog) { catalog.combatFactions() }
     val first = when (moment) {
@@ -377,8 +391,8 @@ private fun BothFleets(
             title = side.label.takeUnless { sideways && taking && moment.asked == side },
         )
     }
-    if (moment is Moment.Ready && fight.canAnnounce) {
-        Retreat(fight) { onCourse(course.actInTurn(announcing(it))) }
+    if (moment.canAnnounce(fight)) {
+        Retreat(fight, Modifier.bringIntoViewRequester(retreat)) { onCourse(course.actInTurn(announcing(it))) }
     }
     val rounds = fight.matchup.rounds
     if (rounds != null) {
@@ -412,6 +426,8 @@ internal fun dice(count: Int, roll: RollType = RollType.Combat): String {
         else -> "$count ${kind}dice"
     }
 }
+
+private fun Moment.canAnnounce(fight: Fight) = this is Moment.Ready && fight.canAnnounce
 
 /** The side that has to say something about ships. */
 private val Moment.asked: Side?
@@ -451,18 +467,21 @@ private fun Modifier.intoView(asked: Boolean): Modifier {
 
 /** Who leaves after the round. What speaks against it is said first, with the way to do it all the same. */
 @Composable
-private fun Retreat(fight: Fight, onAnnounce: (Side?) -> Unit) = Section("Retreat after this round") {
-    var doubtful by remember(fight) { mutableStateOf<Side?>(null) }
-    Padded {
-        Segments(listOf(null, Side.Attacker, Side.Defender), fight.retreating, { it?.label ?: "Nobody" }, { leaver ->
-            doubtful = leaver?.takeIf { fight.doubts(it).isNotEmpty() }
-            if (doubtful == null) onAnnounce(leaver)
-        })
-        doubtful?.let { side ->
-            Doubt(fight.doubts(side), { onAnnounce(side) }) { doubtful = null }
+private fun Retreat(fight: Fight, modifier: Modifier, onAnnounce: (Side?) -> Unit) =
+    Section("Retreat after this round", modifier) {
+        var doubtful by remember(fight) { mutableStateOf<Side?>(null) }
+        Padded {
+            Segments(listOf(null, Side.Attacker, Side.Defender), fight.retreating, {
+                it?.label ?: "Nobody"
+            }, { leaver ->
+                doubtful = leaver?.takeIf { fight.doubts(it).isNotEmpty() }
+                if (doubtful == null) onAnnounce(leaver)
+            })
+            doubtful?.let { side ->
+                Doubt(fight.doubts(side), { onAnnounce(side) }) { doubtful = null }
+            }
         }
     }
-}
 
 /** What speaks against the retreat of [side]. */
 private fun Fight.doubts(side: Side) = announcing(side).flatMap { advice(it(this)) }

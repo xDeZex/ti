@@ -46,8 +46,8 @@ private val PaneWidth = 640.dp
 /**
  * The odds stay in view; the sides, their units and what modifies them scroll. Outside a game [onBack] leads away
  * from a bar of its own. In a game the frame has that bar.
- * With a [game], a side can be given to one of its seats. Where the two can fight it out in space, [onFight] leads there;
- * [round] is how far a battle between them has come.
+ * With a [game], a side can be given to one of its seats. Where the two can fight it out in space, [onFight] begins that.
+ * [onBattle] leads back to the [battle] that was left here; [elsewhere] says that there is one somewhere else.
  */
 @Composable
 fun CombatScreen(
@@ -56,7 +56,9 @@ fun CombatScreen(
     onChange: (Matchup) -> Unit,
     onBack: (() -> Unit)? = null,
     game: GameState? = null,
-    round: Int? = null,
+    battle: Course? = null,
+    elsewhere: Boolean = false,
+    onBattle: () -> Unit = {},
     onFight: () -> Unit = {},
 ) {
     // The fleets as they were before "Clear", until the next change.
@@ -78,21 +80,31 @@ fun CombatScreen(
         value = if (damaged) null else withContext(oneAtATime) { matchup.odds(catalog) }
     }
     val canFight = remember(catalog, matchup) { matchup.fight(catalog, seed = 0) != null }
+    val others = battle != null && battle.now.matchup != matchup
+    val back: (@Composable () -> Unit)? = battle?.let { { BattleRow(it, others, onBattle) } }
+    // A battle of these fleets that goes on has its own way to start over.
+    val begin: (@Composable () -> Unit)? = if (canFight && (battle == null || others || battle.now.step == null)) {
+        val kept = if (battle != null) {
+            Kept.Here
+        } else if (elsewhere) {
+            Kept.Elsewhere
+        } else {
+            Kept.None
+        }
+        ({ FightRow(kept, onFight) })
+    } else {
+        null
+    }
+    val ways = listOfNotNull(back, begin)
     val result = @Composable {
         val shown = odds.takeUnless { damaged }
         Result(
             shown,
             matchup.rounds,
             damaged && (canFight || odds != null),
-            if (canFight) {
-                (
-                    {
-                        FightRow(round, onFight)
-                    }
-                    )
-            } else {
-                null
-            },
+            ways.takeIf {
+                it.isNotEmpty()
+            }?.let { rows -> { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { rows.forEach { it() } } } },
         )
     }
     if (onBack == null) {

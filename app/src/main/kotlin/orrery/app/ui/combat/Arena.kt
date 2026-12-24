@@ -48,7 +48,9 @@ internal fun Arena(
     onFast: (Boolean) -> Unit,
     lanes: @Composable () -> Unit,
 ) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    if (moment is Moment.Over) Outcome(course.now, moment.ending) else Head(course, moment, onFast)
+    val ending = course.ending(moment)
+    // While something is still to choose, what they keep is not settled.
+    if (ending != null) Outcome(course.now, ending, keeps = moment is Moment.Over) else Head(course, moment, onFast)
     if (told != null) Told(told, course.cardDice())
     if (course.showsDice(moment)) {
         if (course.fast) HitCounts(course) else lanes()
@@ -87,9 +89,15 @@ internal fun HitCounts(course: Course) = Row(Modifier.fillMaxWidth(), Arrangemen
         val salvo = fight.salvos.lastOrNull {
             it.side == side && if (apart == null) !it.roll.isOptional else it.roll == apart
         }
-        val none = when (apart) {
+        val none = when (apart ?: fight.salvos.lastOrNull()?.roll ?: fight.rollType) {
             RollType.SpaceCannon -> fight.withoutCannonDice(side)
+
             RollType.Ambush -> fight.withoutAmbush(side)
+
+            RollType.AntiFighterBarrage -> "no barrage".takeIf {
+                fight.toRoll(side, RollType.AntiFighterBarrage).isEmpty()
+            }
+
             else -> null
         }
         HitCount(side, salvo, none ?: "not rolled yet", course.changesToHits(side))
@@ -133,9 +141,9 @@ private fun Round(course: Course, moment: Moment) = Column {
     }
     if (step != null) Text(step, style = MaterialTheme.typography.bodyMedium)
     val leaves = course.now.retreating
-    if (leaves != null && !course.now.canAnnounce) {
+    if (leaves != null) {
         Text(
-            "${leaves.label} retreats after ${if (isAtCannon) "round 1" else "it"}",
+            "${leaves.label} retreats after ${if (isAtCannon) "round 1" else "this round"}",
             style = MaterialTheme.typography.bodyMedium,
         )
     }
@@ -182,14 +190,7 @@ private fun RowScope.HitCount(side: Side, salvo: Salvo?, none: String, changes: 
 /** How it ended, and unless the ships say it themselves what each side [keeps]. */
 @Composable
 internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = StageTitle(
-    when (ending) {
-        is Ending.Won -> "${ending.side.label} wins"
-        is Ending.Retreated -> "${ending.side.label} retreats"
-        Ending.BothGone -> "Nobody is left"
-        is Ending.NoCombat -> "No combat took place"
-        Ending.Draw -> "A draw"
-        Ending.Stalemate -> "Neither side can hit"
-    },
+    ending.said(),
     listOfNotNull(
         when (ending) {
             Ending.Stalemate -> "The attacker has to retreat"
@@ -212,6 +213,15 @@ internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = Stag
         )
         .joinToString("\n"),
 )
+
+internal fun Ending.said(): String = when (this) {
+    is Ending.Won -> "${side.label} wins"
+    is Ending.Retreated -> "${side.label} retreats"
+    Ending.BothGone -> "Nobody is left"
+    is Ending.NoCombat -> "No combat took place"
+    Ending.Draw -> "A draw"
+    Ending.Stalemate -> "Neither side can hit"
+}
 
 /** What was removed for want of room, or that the players have to see to it. */
 private fun Fight.withoutRoom(side: Side): String? {

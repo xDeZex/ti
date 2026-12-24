@@ -173,18 +173,17 @@ fun OrreryApp(
 private fun Odds(app: AppState, fight: Screen, onBack: (() -> Unit)? = null, session: SessionState? = null) {
     val combat = app.combat
     val matchup = combat.matchup(session?.id)
-    val running = combat.battle(session?.id)?.now?.takeIf { it.matchup == matchup && it.step != null }
     CombatScreen(
         catalog = app.catalog,
         matchup = matchup,
         onChange = { combat.choose(session?.id, it) },
         onBack = onBack,
         game = session?.game,
-        round = running?.round,
+        battle = combat.battle(session?.id),
+        elsewhere = combat.isElsewhere(session?.id),
+        onBattle = { app.navigator.open(fight) },
         onFight = {
-            if (running == null) {
-                matchup.fight(app.catalog, app.random.nextLong())?.let { combat.play(session?.id, Course(it)) }
-            }
+            matchup.fight(app.catalog, app.random.nextLong())?.let { combat.play(session?.id, Course(it)) }
             app.navigator.open(fight)
         },
     )

@@ -46,6 +46,7 @@ import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.Play
 import orrery.combat.ShipState
 import orrery.combat.Side
 import orrery.combat.fight
@@ -123,8 +124,20 @@ class BarrageTest {
     @Test
     fun `in fast mode the round says what its barrage came to`() {
         showThreeHits(fast = true)
-        compose.tapAsShown("Fight round 1")
+        compose.onNodeWithContentDescription("Defender: no barrage").assertExists()
+        compose.tapAsShown("Roll the barrage")
         told(leftOver)
+        compose.onNodeWithContentDescription("Attacker: 3 hits in the barrage").assertExists()
+        compose.onNodeWithContentDescription("Defender: no barrage").assertExists()
+    }
+
+    @Test
+    fun `in fast mode a card can still save what the barrage hit`() {
+        showThreeHits(fast = true)
+        compose.tapAsShown("Roll the barrage")
+        assertEquals(listOf(ShipState.Lost), states(Side.Defender, Fighter))
+        course = checkNotNull(course).act(now.playing(Side.Defender, Play.CancelHits(Side.Defender, 3)))
+        assertEquals(listOf(ShipState.Whole), states(Side.Defender, Fighter))
     }
 
     @Test
@@ -149,7 +162,9 @@ class BarrageTest {
         told("Attacker: 2 ships of the defender to damage")
         compose.onNodeWithText("Damage 2 ships").assertIsNotEnabled()
         assertRules()
-        listOf(1, 3).forEach { compose.tapDescribed("Defender Dreadnought I #$it") }
+        compose.tapDescribed("Defender Dreadnought I #1")
+        told("Attacker: 1 more ship of the defender to damage")
+        compose.tapDescribed("Defender Dreadnought I #3")
         compose.described("Defender Dreadnought I #3").assert(becomes("to be damaged"))
         compose.described("Defender Dreadnought I #2").assertIsNotEnabled()
         told("Attacker: all chosen")

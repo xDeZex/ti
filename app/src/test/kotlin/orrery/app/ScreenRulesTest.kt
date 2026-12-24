@@ -508,6 +508,18 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
         },
         at("a barrage to roll", "Attacker Destroyer"),
         at("a barrage rolled", "Attacker Destroyer") { press("Attacker rolls 2 barrage dice") },
+        at("a barrage rolled, fast", "Attacker Destroyer") {
+            press("Fast")
+            press("Roll the barrage")
+        },
+        at("a retreat announced") {
+            onNode(hasText("Defender") and isSelectable()).tapped()
+        },
+        at("a battle that was left") {
+            press("Attacker rolls 2 dice")
+            pressDescribed("Back")
+            onNodeWithContentDescription("More: Defender Fighter").performSemanticsAction(SemanticsActions.OnClick)
+        },
         at("a card to play on a barrage", "Attacker Destroyer") {
             press("Attacker rolls 2 barrage dice")
             press("Play a card")

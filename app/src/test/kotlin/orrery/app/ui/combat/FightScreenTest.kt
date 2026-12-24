@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -45,9 +46,12 @@ import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.Play
+import orrery.combat.Rollers
 import orrery.combat.ShipState
 import orrery.combat.Side
 import orrery.combat.fight
+import orrery.combat.standing
 import orrery.testkit.CATALOG
 
 @RunWith(RobolectricTestRunner::class)
@@ -249,7 +253,7 @@ class FightScreenTest {
         show { it.announce(Side.Defender).rolled().ending == Ending.Retreated(Side.Defender) }
         announce("Defender")
         compose.tapAsShown("Attacker rolls 4 dice")
-        compose.onNodeWithText("Defender retreats after it").assertIsDisplayed()
+        compose.onNodeWithText("Defender retreats after this round").assertIsDisplayed()
         gone("Retreat after this round")
         stopClock()
         compose.tapAsShown("Defender rolls 3 dice")
@@ -368,12 +372,73 @@ class FightScreenTest {
     }
 
     @Test
-    fun `a round at once has the barrage in it`() {
+    fun `a round at once stops after its barrage, where a retreat can still be announced`() {
         val fleet = Party(counts = mapOf(UnitType.Destroyer to 2, UnitType.Fighter to 1))
         show(Matchup(attacker = fleet, defender = fleet))
         course = checkNotNull(course).copy(fast = true)
+        gone("Retreat")
+        compose.tapAsShown("Roll the barrage")
+        assertEquals(2, now.salvos.size)
+        announce("Defender")
+        assertEquals(Side.Defender, now.retreating)
         compose.tapAsShown("Fight round 1")
         assertEquals(4, now.salvos.size)
+    }
+
+    @Test
+    fun `the way to a retreat is beside the button, and says who leaves`() {
+        val fleet = Party(
+            counts = mapOf(UnitType.Dreadnought to 1, UnitType.Cruiser to 2, UnitType.Fighter to 2),
+            bonus = -3,
+        )
+        show(Matchup(attacker = fleet, defender = fleet))
+        compose.onNodeWithText("Retreat after this round").assertIsNotDisplayed()
+        compose.tapAsShown("Retreat")
+        compose.onNodeWithText("Retreat after this round").assertIsDisplayed()
+        assertEquals(null, now.retreating)
+        compose.onNode(hasText("Defender") and isSelectable()).assertIsDisplayed().performClick()
+        compose.onNodeWithText("Defender retreats after this round").assertIsDisplayed()
+        // Not once the dice of the round have begun to fall.
+        compose.onNode(hasText("Attacker rolls", substring = true)).performClick()
+        compose.onNodeWithText("Retreat").assertDoesNotExist()
+        compose.onNodeWithText("Defender retreats after this round").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a kind of which one ship has another die, or hits with less, says all its dice`() {
+        show()
+        val ship = fight.standing(Side.Defender).first().id
+        course = checkNotNull(course).act(fight.playing(Side.Defender, Play.ExtraDie(Side.Defender, ship)))
+        compose.onNodeWithText("4 dice 7+").assertExists()
+        course = checkNotNull(course).act(
+            now.playing(
+                Side.Defender,
+                Play.Bonus(Side.Defender, 1, wholeBattle = false, ships = Rollers.One(ship)),
+            ),
+        )
+        compose.onNodeWithText("2 dice 6+, 2 dice 7+").assertExists()
+    }
+
+    @Test
+    fun `the result of few dice and of many is read out, though many close`() {
+        listOf(3 to 3, 9 to 14).forEach { (few, many) ->
+            val matchup = Matchup(
+                attacker = Party(counts = mapOf(UnitType.Cruiser to few)),
+                defender = Party(counts = mapOf(UnitType.Fighter to many), bonus = 3),
+            )
+            fight = (0L..5_000L).firstNotNullOf { seed ->
+                matchup.fight(CATALOG, seed)?.takeIf {
+                    (it.rolled().step as? FightStep.TakeHits)?.side == Side.Attacker
+                }
+            }
+            if (course == null) show(matchup) { it == fight } else course = Course(fight)
+            compose.tapAsShown("Attacker rolls $few dice")
+            compose.tapAsShown("Defender rolls $many dice")
+            val hits = hitsText(now.salvos.last().hits)
+            val read = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion), true)
+                .fetchSemanticsNodes().flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+            assertEquals(1, read.count { hits in it }, "$hits, read out: $read")
+        }
     }
 
     @Test

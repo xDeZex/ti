@@ -89,10 +89,15 @@ data class Course internal constructor(
     /** An act that changes nothing is none. */
     private fun then(act: CourseAct): Course = copy(acts = acts + act, forward = true).takeIf { it.now != now } ?: this
 
-    /** What is left of the round's rolls, as one act. */
-    fun rollRound(): Course = actInTurn(
-        now.steps.filterIsInstance<FightStep.Roll>().map { due -> { it.rolling(due) } },
-    )
+    /**
+     * What is left of the round's rolls, as one act. A barrage is one of its own: what it did can still be changed by a
+     * card, and only after it can a retreat be announced.
+     */
+    fun rollRound(): Course {
+        val due = now.steps.filterIsInstance<FightStep.Roll>()
+        val barrage = due.filter { it.roll == RollType.AntiFighterBarrage }
+        return actInTurn(barrage.ifEmpty { due }.map { roll -> { it.rolling(roll) } })
+    }
 
     fun stepBack(): Course = if (canStepBack) copy(acts = acts.dropLast(1), forward = false) else this
 
@@ -167,6 +172,19 @@ data class Course internal constructor(
         moment is Moment.Ready -> moment.roll
         moment.isAssault -> now.rollType
         else -> now.salvos.lastOrNull()?.roll ?: RollType.Combat
+    }
+
+    /** How it ended, once the dice that ended it lie. There may still be something to choose. */
+    internal fun ending(moment: Moment): Ending? = now.ending.takeIf { moment !is Moment.Rolling }
+
+    /** How far it has come, for whoever comes back to it. */
+    internal fun place(): String {
+        val ending = now.ending
+        return when {
+            ending != null -> ending.said()
+            roll(moment(rolling = null)) == RollType.SpaceCannon -> "Space cannon, before round 1"
+            else -> "Round ${now.round}"
+        }
     }
 
     /** What was done to the hits of [side]'s dice that lie there, also once those are settled. */

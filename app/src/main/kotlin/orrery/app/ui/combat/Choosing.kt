@@ -55,12 +55,13 @@ internal val Fight.changeableRoll: RollType get() = rollType.takeUnless { it == 
 
 internal fun shipsText(ships: Int) = if (ships == 1) "1 ship" else "$ships ships"
 
-/** So many of what the choice is about. */
-private fun FightStep.Choose.counted(count: Int): String = when {
-    effect != Aftermath.Capacity -> shipsText(count)
-    count == 1 -> "1 unit without room"
-    else -> "$count units without room"
-}
+/** So many of what the choice is about, or so many [more] than are chosen by now. */
+private fun FightStep.Choose.counted(count: Int, more: Boolean = false): String =
+    "$count " + (if (more) "more " else "") + when {
+        effect != Aftermath.Capacity -> if (count == 1) "ship" else "ships"
+        count == 1 -> "unit without room"
+        else -> "units without room"
+    }
 
 /** What the owner of the choice does in the end. */
 internal fun FightStep.Choose.said(): String = "${effect.verb()} ${counted(ships)}".capital()
@@ -70,7 +71,7 @@ internal fun Fight.asks(due: FightStep.Choose, chosen: Set<Int>): String {
     val left = due.ships - chosen.size
     val whose = if (due.side == due.on) "" else " of ${due.on.the}"
     return "${due.side.label}: " + when {
-        left > 0 -> "${due.counted(left)}$whose to ${due.effect.verb()}" +
+        left > 0 -> "${due.counted(left, more = chosen.isNotEmpty())}$whose to ${due.effect.verb()}" +
             if (due.effect == Aftermath.Assault) " to $ASSAULT_CANNON" else ""
 
         acceptsChoice(chosen) -> "all chosen"

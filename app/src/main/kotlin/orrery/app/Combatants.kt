@@ -61,6 +61,9 @@ class Combatants(private val file: BattleFile) {
 
     fun battle(game: GameId?): Course? = battle?.takeIf { it.game == game }?.course
 
+    /** Whether there is a battle that [game] does not show, and that one begun there takes the place of. */
+    fun isElsewhere(game: GameId?): Boolean = battle.let { it != null && it.game != game }
+
     /** The battle as it now stands, or another one in its place. */
     fun play(game: GameId?, course: Course) {
         val next = Battle(game, course)

@@ -199,7 +199,7 @@ class FightShots {
         }.let(::Course).copy(fast = fast)
         show()
         when {
-            fast -> compose.tapAsShown("Fight round 1")
+            fast -> compose.tapAsShown("Roll the barrage")
 
             rolled -> listOf("Attacker rolls", "Defender rolls").forEach {
                 compose.onNode(hasText(it, substring = true) and hasClickAction()).performClick()
@@ -761,6 +761,32 @@ class FightShots {
     @Test
     @Config(qualifiers = TABLET)
     fun changedDieOnTablet() = changedDie("fight-die-changed-tablet")
+
+    /** One of three cruisers has another die, and the defender leaves after the round. */
+    private fun retreat(name: String) {
+        val ship = course.now.squads(Side.Defender).first { it.card.type == UnitType.Cruiser }.ships.first().id
+        course = course.act(course.now.playing(Side.Defender, Play.ExtraDie(Side.Defender, ship)))
+            .actInTurn(announcing(Side.Defender))
+        show()
+        compose.tapAsShown("Retreat")
+        compose.shoot(name)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun retreatOnPhone() = retreat("fight-retreat-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun retreatOnPhoneLargeText() = retreat("fight-retreat-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun retreatOnPhoneSideways() = retreat("fight-retreat-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun retreatOnTablet() = retreat("fight-retreat-tablet")
 
     /** The battle is won, and more is left than there is room for. */
     private fun crowdedAtTheEnd(name: String) {

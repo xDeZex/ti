@@ -27,8 +27,10 @@ import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.combat.Battlefield
 import orrery.combat.Cargo
+import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.fight
 import orrery.testkit.game
 
 @OptIn(ExperimentalTestApi::class)
@@ -139,6 +141,45 @@ class CombatShots {
     @Test
     @Config(qualifiers = TABLET)
     fun inGameOnTablet() = inGame("combat-in-game-tablet")
+
+    /** A battle that was left, once other fleets are entered, or when it is [over]. */
+    private fun left(name: String, over: Boolean = false) {
+        val catalog = Catalog.load()
+        val fleets = Matchup(
+            attacker = Party(counts = mapOf(UnitType.Cruiser to 1)),
+            defender = Party(counts = mapOf(UnitType.Cruiser to 1)),
+        )
+        var fight = checkNotNull(fleets.fight(catalog, seed = 1))
+        while (over && fight.ending == null) {
+            fight = if (fight.step is FightStep.Roll) fight.roll() else fight.take(fight.suggestion())
+        }
+        val now = if (over) fleets else space
+        compose.setContent {
+            StillTheme { CombatScreen(catalog, now, onChange = {}, onBack = {}, battle = Course(fight)) }
+        }
+        compose.awaitOdds()
+        compose.shoot(name)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun leftOnPhone() = left("combat-battle-left-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun leftOnPhoneLargeText() = left("combat-battle-left-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun leftOnPhoneSideways() = left("combat-battle-left-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun leftOnTablet() = left("combat-battle-left-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun overOnPhone() = left("combat-battle-over-phone", over = true)
 
     private fun inGame(name: String) {
         val app = Device().start(game(seats = 3) {}, Screen.Combat)

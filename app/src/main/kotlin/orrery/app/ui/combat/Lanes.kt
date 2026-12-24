@@ -16,6 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.LocalExpanded
@@ -80,6 +84,8 @@ internal fun Lanes(
                         change.takeIf { side !in open },
                     ).joinToString(" · "),
                     result.takeIf { side !in open },
+                    // A lane that closes over the dice that just fell takes with it what would be read out.
+                    news = salvo != null && tumble.settled && side == fight.lastToRoll(salvos),
                 )
                 if (side in open) {
                     val scroll = rememberScrollState()
@@ -124,13 +130,22 @@ internal fun Salvo.origin(round: Int, roll: RollType): String? = when {
     else -> null
 }
 
+/** The [result], where it stands here, is read out while it is [news]. */
 @Composable
-private fun Title(side: Side, note: String, result: String?) =
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Title(side: Side, note: String, result: String?, news: Boolean) =
+    Row(verticalAlignment = Alignment.CenterVertically) {
         val type = MaterialTheme.typography
         Text(side.label, Modifier.weight(1f), style = type.titleMedium)
         if (note.isNotEmpty()) {
-            Text(note, color = MaterialTheme.colorScheme.dim, style = type.bodyMedium)
+            Text(note, Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.dim, style = type.bodyMedium)
         }
-        if (result != null) Text(result, style = type.titleLarge)
+        // There from the start, since only what changes is read out, not what comes.
+        Text(
+            result.orEmpty(),
+            Modifier.padding(start = if (result == null) 0.dp else 8.dp).semantics {
+                if (result != null) contentDescription = "${side.label}: $result"
+                if (news) liveRegion = LiveRegionMode.Polite
+            },
+            style = if (result == null) type.titleMedium else type.titleLarge,
+        )
     }

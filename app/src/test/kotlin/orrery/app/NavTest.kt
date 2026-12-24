@@ -230,6 +230,49 @@ class NavTest {
     }
 
     @Test
+    fun `a battle that is over can be opened again until it is done, and another in its place is said`() {
+        show()
+        compose.tap("Combat odds")
+        intoBattle()
+        compose.tapAsShown("Fast")
+        compose.fightToTheEnd()
+        compose.back()
+        restart()
+        compose.onNodeWithText("Takes the place of the battle above").assertIsDisplayed()
+        compose.onNodeWithText("See how it ended").performClick()
+        compose.onNodeWithText("Done").assertIsDisplayed()
+
+        compose.back()
+        compose.tapAsShown("Fight it out")
+        compose.onNodeWithText("Attacker rolls 1 die").assertIsDisplayed()
+    }
+
+    @Test
+    fun `other fleets leave the battle where it was`() {
+        show()
+        compose.tap("Combat odds")
+        intoBattle()
+        compose.onNodeWithText("Attacker rolls 1 die").performClick()
+        compose.back()
+        compose.onNodeWithText("Fight it out").assertDoesNotExist()
+        compose.tapDescribed("More: Defender Fighter")
+        compose.onNodeWithText("Round 1 · with other fleets than here").assertIsDisplayed()
+        compose.onNodeWithText("Takes the place of the battle above").assertIsDisplayed()
+        compose.onNodeWithText("Continue the battle").performClick()
+        compose.onNodeWithText("Defender rolls 1 die").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the way back to a battle says that space cannon are still to fire`() {
+        show()
+        compose.tap("Combat odds")
+        compose.tapDescribed("More: Attacker PDS")
+        intoBattle()
+        compose.back()
+        compose.onNodeWithText("Space cannon, before round 1").assertIsDisplayed()
+    }
+
+    @Test
     fun `a battle in a game stands over its odds, and says round and phase`() {
         app = device.start(game(seats = 3), Screen.Combat)
         show()
@@ -277,6 +320,9 @@ class NavTest {
             app.navigator.open(Screen.Combat)
         }
         compose.onNodeWithText("Continue the battle").assertDoesNotExist()
+        compose.tapDescribed("More: Attacker Cruiser")
+        compose.tapDescribed("More: Defender Cruiser")
+        compose.onNodeWithText("Takes the place of a battle begun elsewhere").assertIsDisplayed()
         compose.runOnUiThread { app.navigator.open(Screen.Fight) }
         compose.runOnIdle { assertEquals(Screen.Combat, app.navigator.current) }
     }

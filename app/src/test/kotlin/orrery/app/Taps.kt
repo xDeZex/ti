@@ -51,7 +51,9 @@ private fun ComposeContentTestRule.shows(text: String) =
 /** Fights a battle in Fast until it is over; the owners take their hits as suggested. */
 fun ComposeContentTestRule.fightToTheEnd() {
     while (!shows("Done")) {
-        if (shows("Fight round")) {
+        if (shows("Roll the barrage")) {
+            tapAsShown("Roll the barrage")
+        } else if (shows("Fight round")) {
             onNode(hasText("Fight round", substring = true)).performClick()
         } else {
             if (shows("Suggest")) tapAsShown("Suggest")

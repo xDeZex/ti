@@ -144,8 +144,16 @@ private fun Kind(
     Text(card.name, color = ink, style = style)
     val value = when {
         needs.isEmpty() -> null
-        needs.first() > HIGHEST_FACE -> "cannot hit"
-        else -> dice(needs.size / squad.standing, needs.first())
+
+        needs.all { it > HIGHEST_FACE } -> "cannot hit"
+
+        needs.distinct().size == 1 && needs.size % squad.standing == 0 ->
+            dice(needs.size / squad.standing, needs.first())
+
+        // One of them has more dice than the others, or hits with less.
+        else -> needs.groupingBy { it }.eachCount().map { (least, count) ->
+            "${dice(count)} " + if (least > HIGHEST_FACE) "that cannot hit" else dice(1, least)
+        }.joinToString()
     }
     // A flagship's own name says little about what it is.
     val kind = card.type.label.takeIf { card.type == UnitType.Flagship }
@@ -153,7 +161,7 @@ private fun Kind(
     if (said.isNotEmpty()) Text(said, color = colors.dim, style = MaterialTheme.typography.bodyMedium)
 }
 
-/** One mark for each ship: whole is filled, damaged half, lost hollow with a cross. */
+/** One mark for each ship: whole is filled, damaged half, lost hollow with a cross, removed with a bar. */
 @Composable
 private fun Pips(squad: Squad) {
     val said = listOfNotNull(
@@ -251,8 +259,12 @@ private fun Pip(state: ShipState, modifier: Modifier) {
         if (gone) {
             val near = size.width * CROSS
             val far = size.width - near
-            drawLine(line, Offset(near, near), Offset(far, far), width)
-            drawLine(line, Offset(near, far), Offset(far, near), width)
+            if (state == ShipState.Removed) {
+                drawLine(line, Offset(near, center.y), Offset(far, center.y), width)
+            } else {
+                drawLine(line, Offset(near, near), Offset(far, far), width)
+                drawLine(line, Offset(near, far), Offset(far, near), width)
+            }
         }
     }
 }

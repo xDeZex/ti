@@ -42,9 +42,10 @@ internal fun SidewaysArena(
     onFast: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) = Column(modifier, Arrangement.spacedBy(8.dp)) {
-    if (moment is Moment.Over) {
+    val ending = course.ending(moment)
+    if (ending != null) {
         // The ships that are left stand beside it.
-        Outcome(course.now, moment.ending, keeps = false)
+        Outcome(course.now, ending, keeps = false)
     } else {
         Head(course, moment, onFast)
     }
