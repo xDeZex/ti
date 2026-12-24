@@ -71,6 +71,12 @@ class CapacityTest {
     }
 
     @Test
+    fun `a side that lost every ship has no room to check`() {
+        val over = won(party(Cruiser to 1), against = party(Carrier to 1, Fighter to 2))
+        assertEquals(emptyList(), over.holdsToCheck())
+    }
+
+    @Test
     fun `fighters outlive their carrier until the end, and can win alone and then be lost`() {
         val over = won(party(Carrier to 1, Fighter to 2).carrying(nothing), Carrier)
         assertEquals(Ending.Won(Attacker), over.ending)
