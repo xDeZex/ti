@@ -255,6 +255,7 @@ class NavTest {
         compose.onNodeWithText("Attacker rolls 1 die").performClick()
         compose.back()
         compose.onNodeWithText("Fight it out").assertDoesNotExist()
+        compose.awaitOdds()
         compose.tapDescribed("More: Defender Fighter")
         compose.onNodeWithText("Round 1 · with other fleets than here").assertIsDisplayed()
         compose.onNodeWithText("Takes the place of the battle above").assertIsDisplayed()
