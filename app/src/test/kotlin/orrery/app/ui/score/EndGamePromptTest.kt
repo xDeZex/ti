@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -81,6 +82,28 @@ class EndGamePromptTest {
         compose.tapAsShown("Keep playing")
         compose.tap("End the game: Ben wins")
         assertOnNow(app)
+    }
+
+    @Test
+    fun `a table that runs out of time names its winner on Score`() {
+        val app = show(
+            Screen.Score,
+            game(seats = 3) {
+                points(ANNA, 7)
+                points(BEN, 8)
+            },
+        )
+        compose.onNodeWithText("Ben leads with 8").performScrollTo().assertIsDisplayed()
+        compose.tap("End the game now")
+        compose.onNodeWithText("Who has won?").assertIsDisplayed()
+        compose.tapAsShown("Anna wins")
+        assertOnNow(app, winner = "Anna")
+        // Nothing on Now doubts it, though Ben has more: the tie break is the table's.
+        compose.onNodeWithText("Reopen game").assertDoesNotExist()
+
+        compose.tapAsShown("Score")
+        compose.tap("Reopen game")
+        compose.onNodeWithText("End the game now").performScrollTo().assertIsDisplayed()
     }
 
     @Test

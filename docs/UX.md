@@ -203,12 +203,12 @@ Home ─ Continue ────────────────────�
 | New game | One form, seats in table order | Home | Start; back keeps the form | Title; "6 players · 10 points" |
 | Now | The act of this moment | first destination, always the place back leads to | the brass button moves the evening on; "All games" in its bar, and as a row once the game is over | StageBar and the stage name |
 | Score | The standings and why | destination | another destination | StageBar |
-| Players | Each player's sheet | destination; a row in the turn order | same; back to the list | StageBar; the glyph and name stay in the sheet's header |
+| Players | Each player's sheet | destination; a row in the turn order | same; back to the list; "About <faction>" on a sheet, where the seat has a faction, opens that entry in Reference | StageBar; the glyph and name stay in the sheet's header |
 | Tools | Everything looked up or rarely done | destination | a row | StageBar |
 | Join a game | The address and code of a host, typed or from the invitation said yes to; the games found on the network, or that they are looked for; scanning with the camera is named | a row on Home, or a confirmed link | Join, and the game that is joined is shown; back | Title |
 | Several devices | Whether the game is shared, the code and QR code to join it, and who plays on this device | Tools, at the top beside Table view; a row on Seats of a shared game | back; Share this game, New code, Stop sharing, Host from here and Leave stay on it | TopBar with round and phase |
 | Timer | The turn timer's exceptions: the times, a bank put right, a clock started again, sound and vibration. Nothing in a game leads here by itself | the timer strip; Tools | back returns to the screen it came from | TopBar with round and phase |
-| Combat, Reference | Look-ups | Now's bar; Tools | back returns to the screen they came from; in Reference an open entry that fills the screen closes first, by the arrow too | TopBar with round and phase |
+| Combat, Reference | Look-ups | Now's bar; Tools | back returns to the screen they came from; in Reference an open entry that fills the screen closes first, by the arrow too, but for the entry a sheet led to: from that one back returns to the sheet, also after a restart | TopBar with round and phase |
 | Timeline | What happened, what was recorded wrong, and the summary | Now's bar; Tools; "Game summary" | back returns to the screen it came from | TopBar with round and phase |
 | Battle | A space or ground battle rolled out by the two who fight it, on one device or on those that share the game | "Start the battle" on the Battle face of Combat; in a shared game the row "Battle" on Now | Done; back keeps the battle for "Continue the battle" or "See how it ended", also after a restart | TopBar, in a game with round and phase; the battle's own round above the dice |
 | Table view | Now for the middle of the table | Now's bar; Tools | "Leave table view", back | StageBar in Stand, round and phase in Flat's middle |
@@ -233,7 +233,8 @@ Rules of movement:
 - While the keyboard is up the undo bar and the destinations make room, in table view too, and in a low window the bars and the dock of New game and Join a game as well.
 - The agenda stop appears in the stage bar once the custodians are taken, or when the phase is Agenda anyway. Before that a round has three stops.
 - "End game" leads to Now, where the winner and "Game summary" are, from whichever screen it was tapped on. In table view it leaves table view.
-- A game paused in table view shows "Paused" in the stage bar everywhere.
+- A paused game shows "Paused" in the stage bar everywhere.
+- **Pause** is in the bar of all four destinations, on a phone, and on a tablet too narrow for the words of Now's acts, in Now's menu, for a meal with the app open: without a timer that time would be the active player's. Where the timer's strip or the table view has its own, the bar has none. Playing on ends a pause, so a forgotten Resume does no harm.
 
 Taps that must hold (`TapBudgetTest`), each target whole on the screen without scrolling:
 
@@ -257,13 +258,16 @@ What a picture does not tell:
 
 - **Turn timer:** playing with it takes no tap beyond what the app records anyway. In setup and on its tool the switch alone gives a good game; the turn and the bank are rows, the other times stand behind "More times". The times step further the longer they are (`TimerOptions`), so that no value is many taps away.
 - **Pass and Abstain** stand to the left of a wider End turn or Cast, on every size.
-- **The tablet's side pane** holds quiet rows to read, never the Score screen: no steppers and no second way to act beside the phase.
+- **Summary, time per round:** under the time per phase, from the same clocks, so pauses and time away are in neither and the rounds add up to the phases. The round in play says "so far", as of the last tap. A game of one round lists none, as the phases are that round.
+- **The tablet's side pane** holds quiet rows to read, never the Score screen: no steppers and no second way to act beside the phase. In the strategy and action phases the laws in play stand under the seats, since that is when most of them bite; the seats come first, so laws may start below the fold.
 - **Status, scoring:** the secrets stand first, though last on Score. The public cards grow by one every round and would push them out of sight. The seats are in initiative order here, because that is how they score, and in seat order on Score.
 - **Status, revealing:** the card and the finished step are one act, so one undo takes back both.
 - **Status, leaving:** the way out that the brass button does not take ("without agendas", "leave early") is always a row on the screen. A step ticked out of order is skipped by the stage.
-- **Secondaries:** an answered row stays where it was and keeps its height and takes no tap. Changing an answer is undo.
+- **Status, exceptions:** a step carries a line only where a faction, a law or a recorded technology changes it (who draws or gains more, what a law caps). Technologies need not be recorded, so a line never says what everybody else gets. Scoring names what happens as the phase starts. The side pane stays a bare list.
+- **Secondaries:** an answered row stays where it was and keeps its height and takes no tap. Changing an answer is undo. What the card's player does stands there too, named: above "Others may" on a tablet, and on a phone under the answers, so that none of them moves down for it.
 - **Shared, somebody else's turn:** the act stays where it is and works, but is tonal and names its player, so that nobody ends a turn by habit. A device on which nobody in particular plays looks like a single one.
-- **Agenda:** the outcome just recorded stands above the next search; seeing it takes no extra tap.
+- **Agenda, counted at the table:** a table that votes aloud records the outcome alone, by a row beside "Rider or prediction" until the first vote is entered. Entering the votes stays the main way, and the only one where the card rewards or punishes those who voted for it.
+- **Agenda:** the outcome just recorded stands above the next search, with what its card does, because the table carries it out now; seeing it takes no extra tap. While something is typed what it does makes room.
 - **Score, taking an objective back:** in the round it was scored a second tap on the name is free. In a later round a sheet names that round, with "Anyway": a scored objective stays scored, and the card still shows its ticks.
 - **New game after a draft:** the finished draft fills the form in once. It gives players, factions, speaker and boxes; the points, the galactic events its boxes allow and the time stay as entered. Coming back to the form, or starting from the same draft again, keeps what was changed since.
 - **New game, names:** a seat without one has an empty field; its row and the field's hint say "Player N".
@@ -271,7 +275,8 @@ What a picture does not tell:
 - **Draft from New game:** the row says that a draft is for 6 players. The form's names and boxes fill a draft in which nothing was started or set by hand. Each pick starts at the top of its list, and the finished map names the players on their homes.
 - **Seats, "Back to setup":** only while nothing but the game's creation is recorded, and the game is neither shared nor read-only. It opens New game filled in with this table and deletes the game, which the archive can bring back.
 - **"Adjust by hand"** is the last group of a seat's ledger, not on Score.
-- **Score:** "End the game" stays as a row once somebody chose to play on; it is the only way left to end the game. Where it is offered because the deck is spent, it comes only once a card is due and none is left, not when the last one is turned up.
+- **Score, out of time:** "End the game now" is the last group while the rules have no end to offer. Its sheet names every player, the leader on top, since the tie break of an evening cut short is the table's own. It asks for nothing and is never brass. A winner named there is doubted on Now only when somebody gets further ahead of them.
+- **Score:** "End the game" stays as a row once somebody chose to play on; it then takes the place of that group. Where it is offered because the deck is spent, it comes only once a card is due and none is left, not when the last one is turned up.
 - **Game over, a score that changed:** where the winner no longer has what made them one, "Reopen game" stands on Now under their name, with what they have now. Nothing reopens by itself, and a winner the score bears out has the way back on Score alone. Taking an end back, by that row or by undo, counts as "Keep playing": the question does not come again for the same seat.
 - **Home:** the brass Continue lies in the running game's card, the exception in R4. After a crash it is brass too, under the message.
 - **Players on a tablet:** the list shows every seat's goods, technologies and planet totals beside one sheet, so a trade can be judged without two sheets side by side.

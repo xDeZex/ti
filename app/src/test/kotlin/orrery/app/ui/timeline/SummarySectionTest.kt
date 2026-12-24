@@ -102,7 +102,31 @@ class SummarySectionTest {
         compose.onNodeWithText("Round 1, still playing").assertExists()
         says("Anna took 1 min 30 s")
         compose.onNodeWithText("Action phase: 1 min 30 s").assertExists()
+        // One round is all the time there is, which the phases say already.
+        compose.onNodeWithText("Round 1:", substring = true).assertDoesNotExist()
         compose.onNodeWithText("on average", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `shows the time of each round, and that the one in play goes on`() {
+        val play = game(seats = 3) {
+            now += 89_000
+            everyonePasses()
+            nextRound()
+            startActionPhase()
+            now += 59_000
+            endTurn()
+        }
+        show(play.session())
+        compose.onNodeWithText("Round 1: 1 min 33 s").assertExists()
+        compose.onNodeWithText("Round 2 so far: 1 min 1 s").assertExists()
+    }
+
+    @Test
+    fun `no round of a finished game goes on`() {
+        show(summaryGame().session())
+        compose.onNodeWithText("Round 3: ", substring = true).assertExists()
+        compose.onNodeWithText("so far", substring = true).assertDoesNotExist()
     }
 
     @Test

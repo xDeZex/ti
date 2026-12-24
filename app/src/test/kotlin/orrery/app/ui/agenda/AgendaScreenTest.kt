@@ -5,6 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.SoftwareKeyboardController
@@ -49,6 +54,8 @@ import orrery.app.assertWhole
 import orrery.app.cover
 import orrery.app.pinned
 import orrery.app.sees
+import orrery.app.tap
+import orrery.app.tapAsShown
 import orrery.app.tapButton
 import orrery.app.typeOnPhone
 import orrery.app.ui.design.Brass
@@ -56,8 +63,11 @@ import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
 import orrery.game.agenda.Choice
 import orrery.game.agenda.agendaCards
+import orrery.game.agenda.agendasThisRound
 import orrery.game.agenda.openAgenda
+import orrery.game.agenda.openCard
 import orrery.game.agenda.playRider
+import orrery.game.score.points
 import orrery.game.setup.editRuleset
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
@@ -154,6 +164,73 @@ class AgendaScreenTest {
 
     /** The undo bar stands outside the scrolling pane. */
     private fun tapBar(verb: String) = compose.onNodeWithText("$verb:", substring = true).performClick()
+
+    @Test
+    fun `an outcome counted at the table is recorded without a vote`() {
+        val app = Device().start(
+            game(seats = 3) {
+                agendaPhase()
+                openCard("arms_reduction")
+            },
+            Screen.Now,
+        )
+        compose.setContent { Shell(app) }
+        compose.tap("Counted at the table")
+        compose.assertScreenRules()
+        compose.tapAsShown("Record Against")
+        compose.sees("Against wins")
+        compose.onNodeWithText("Second agenda").assertExists()
+    }
+
+    @Test
+    fun `an elected planet that gives a point asks for its holder there too`() {
+        val app = Device().start(
+            game(seats = 3) {
+                agendaPhase()
+                openCard("holy_planet_of_ixth")
+            },
+            Screen.Now,
+        )
+        compose.setContent { Shell(app) }
+        compose.tap("Counted at the table")
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("Mecatol Rex")
+        compose.onNodeWithText("Record Mecatol Rex").performScrollTo().performClick()
+        compose.onNodeWithText("Who controls Mecatol Rex?").assertIsDisplayed()
+        compose.onNode(hasText("Ben") and hasAnyAncestor(isDialog())).performClick()
+        compose.runOnIdle { assertEquals(1, app.session.state.value!!.game.points(BEN)) }
+    }
+
+    @Test
+    fun `votes that are entered, or that the card itself looks at, leave no way around them`() {
+        val votes = game(seats = 3) {
+            agendaPhase()
+            openCard("arms_reduction")
+            vote(Choice.For, 2)
+        }
+        val mutiny = game(seats = 3) {
+            agendaPhase()
+            openCard("mutiny")
+        }
+        var play by mutableStateOf(votes)
+        compose.setContent { key(play) { Shell(remember { Device().start(play, Screen.Now) }) } }
+        compose.onNodeWithText("Counted at the table").assertDoesNotExist()
+        compose.runOnIdle { play = mutiny }
+        compose.onNodeWithText("Rider or prediction").assertExists()
+        compose.onNodeWithText("Counted at the table").assertDoesNotExist()
+    }
+
+    @Test
+    fun `what a decided card does stays in sight after the vote, for the newest`() {
+        val play = game(seats = 3) {
+            agendaPhase()
+            openCard("arms_reduction")
+            resolve(Choice.For)
+        }
+        val told = checkNotNull(play.state.openCard(play.state.agendasThisRound().single().agenda)).summary
+        val app = Device().start(play, Screen.Now)
+        compose.setContent { Shell(app) }
+        compose.sees(told)
+    }
 
     @Test
     fun `an agenda is voted through, its outcome recorded, undone and redone`() {

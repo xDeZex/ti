@@ -5,6 +5,7 @@ import orrery.catalog.VpSourceId
 import orrery.game.SeatId
 import orrery.game.clock.initial
 import orrery.game.clock.phaseTime
+import orrery.game.clock.runningFor
 import orrery.game.clock.seatTime
 import orrery.game.clock.tally
 import orrery.game.clock.timerAt
@@ -52,6 +53,7 @@ data class TimerStats(val turns: Int, val averageTurn: Long, val longestTurn: Lo
  * The end of a game in numbers. Times are in milliseconds.
  *
  * @property rounds every round begun, oldest first
+ * @property roundTime per round in [rounds], oldest first; together as long as all of [phaseTime]
  * @property sources per seat; each seat's rows add up to its `points()`
  * @property seatTime per seat, how long it had the move; every seat has an entry
  * @property phaseTime per phase, all time in it, whether or not a seat had the move
@@ -59,6 +61,7 @@ data class TimerStats(val turns: Int, val averageTurn: Long, val longestTurn: Lo
  */
 data class GameSummary(
     val rounds: List<RoundScores>,
+    val roundTime: Map<Int, Long>,
     val sources: Map<SeatId, List<SourcePoints>>,
     val seatTime: Map<SeatId, Long>,
     val phaseTime: Map<Phase, Long>,
@@ -69,6 +72,8 @@ data class GameSummary(
 fun gameSummary(catalog: Catalog, log: GameLog, now: Long? = null): GameSummary {
     var state = initial(catalog, log)
     val rounds = mutableListOf<RoundScores>()
+    val roundTime = mutableMapOf<Int, Long>()
+    fun took(millis: Long) = roundTime.merge(state.round.number, millis, Long::plus)
     log.liveActs.forEach { act ->
         // Event by event, because one act can give points and begin the next round.
         var within = state
@@ -77,14 +82,19 @@ fun gameSummary(catalog: Catalog, log: GameLog, now: Long? = null): GameSummary 
             if (next.round.number != within.round.number) rounds += within.scores()
             within = next
         }
-        state += act
+        // What the clocks take in with an act is the time before it, so it is the round's that the act found.
+        val after = state + act
+        took(after.counted() - state.counted())
+        state = after
     }
     rounds += state.scores()
 
     val seats = state.setup.seats.map { it.id }
     val until = now ?: state.clock.lastAt ?: 0L
+    took(state.runningFor(until))
     return GameSummary(
         rounds = rounds,
+        roundTime = roundTime,
         sources = seats.associateWith { state.pointsBySource(it) },
         seatTime = seats.associateWith { state.seatTime(it, until) },
         phaseTime = Phase.entries.associateWith { state.phaseTime(it, until) },
@@ -107,6 +117,9 @@ private fun GameState.timerStats(seats: List<SeatId>, now: Long): Map<SeatId, Ti
         )
     }
 }
+
+/** All the time on the clocks, up to the latest act. */
+private fun GameState.counted() = clock.phases.values.sum()
 
 private fun GameState.scores() = RoundScores(round.number, setup.seats.associate { it.id to points(it.id) })
 

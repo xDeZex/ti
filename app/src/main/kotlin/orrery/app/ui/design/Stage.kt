@@ -64,6 +64,9 @@ private val NoteGap = 16.dp
 
 private val Marker = 3.dp
 
+/** What a [TextAction] is wide beside its word: its icon, the gap after that, and the button's own margins. */
+private val ActChrome = 52.dp
+
 @Composable
 private fun Bar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(
     modifier.fillMaxWidth().grouped().heightIn(min = if (LocalLow.current) touchTarget() else rowHeight()),
@@ -104,16 +107,23 @@ fun StepInBar(step: BarStep) {
 }
 
 /**
- * With their words where there is room for a rail beside the content, in a menu elsewhere; but one that stands alone
- * and has an icon is not worth a menu.
+ * With their words where there is room for a rail beside the content and [words] fit, in a menu elsewhere; but one that
+ * stands alone and has an icon is not worth a menu.
  */
 @Composable
-private fun BarActions(actions: List<MenuAct>) {
-    if (LocalExpanded.current || actions.singleOrNull()?.icon != null) {
+private fun BarActions(actions: List<MenuAct>, words: Boolean = true) {
+    if ((LocalExpanded.current && words) || actions.singleOrNull()?.icon != null) {
         actions.forEach { TextAction(it.text, it.run, icon = it.icon) }
     } else {
         Menu("More", actions)
     }
+}
+
+/** How wide [actions] are as [TextAction]s side by side, in pixels. */
+@Composable
+private fun TextMeasurer.width(actions: List<MenuAct>): Int {
+    val style = MaterialTheme.typography.titleMedium
+    return with(LocalDensity.current) { actions.sumOf { width(it.text, style) + ActChrome.roundToPx() } }
 }
 
 /**
@@ -128,24 +138,31 @@ fun StageBar(
     current: Int,
     note: String? = null,
     actions: List<MenuAct> = emptyList(),
-) = Bar(Modifier.padding(start = sideMargin(), end = if (LocalExpanded.current) 12.dp else 4.dp)) {
-    BoxWithConstraints(Modifier.weight(1f)) {
-        val type = MaterialTheme.typography
-        val measurer = rememberTextMeasurer()
-        val least = with(LocalDensity.current) {
-            val dots = phases.size - 1
-            val gaps = PhaseGap.roundToPx() + dots * (Dot + DotGap).roundToPx() + NoteGap.roundToPx()
-            val words = measurer.width("Round $round", type.titleLarge) +
-                measurer.width(phases.getOrNull(current).orEmpty(), type.bodyLarge.heavy())
-            words + gaps
-        }
-        val said = note?.takeIf { least + measurer.width(it, type.titleMedium) <= constraints.maxWidth }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(NoteGap), Alignment.CenterVertically) {
-            Evening("Round $round", phases, current, Modifier.weight(1f, fill = false))
-            if (said != null) Text(said, maxLines = 1, style = type.titleMedium)
-        }
+) = BoxWithConstraints {
+    val type = MaterialTheme.typography
+    val measurer = rememberTextMeasurer()
+    val start = sideMargin()
+    val end = if (LocalExpanded.current) 12.dp else 4.dp
+    val least = with(LocalDensity.current) {
+        val dots = phases.size - 1
+        val gaps = PhaseGap.roundToPx() + dots * (Dot + DotGap).roundToPx() + NoteGap.roundToPx()
+        val words = measurer.width("Round $round", type.titleLarge) +
+            measurer.width(phases.getOrNull(current).orEmpty(), type.bodyLarge.heavy())
+        words + gaps
     }
-    BarActions(actions)
+    val noted = least + (note?.let { measurer.width(it, type.titleMedium) } ?: 0)
+    val room = constraints.maxWidth - with(LocalDensity.current) { (start + end).roundToPx() }
+    val fits = noted + measurer.width(actions) <= room
+    Bar(Modifier.padding(start = start, end = end)) {
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val said = note?.takeIf { noted <= constraints.maxWidth }
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(NoteGap), Alignment.CenterVertically) {
+                Evening("Round $round", phases, current, Modifier.weight(1f, fill = false))
+                if (said != null) Text(said, maxLines = 1, style = type.titleMedium)
+            }
+        }
+        BarActions(actions, words = fits)
+    }
 }
 
 private fun TextStyle.heavy() = copy(fontWeight = FontWeight.SemiBold)

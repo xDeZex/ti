@@ -12,6 +12,7 @@ import orrery.app.ui.design.unlessReadOnly
 import orrery.game.SeatId
 import orrery.game.agenda.OpenAgenda
 import orrery.game.agenda.agendasThisRound
+import orrery.game.agenda.needsVotes
 import orrery.game.agenda.voter
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -51,6 +52,7 @@ private fun OnTheTable(
 ) {
     // A rider that is added changes the agenda, which closes the sheet.
     var riding by remember(open) { mutableStateOf(false) }
+    var counted by remember(open) { mutableStateOf(false) }
     var inSheet by balloting
     val voter = state.voter()
     // Riders come before the first vote.
@@ -59,10 +61,14 @@ private fun OnTheTable(
     if (voter == null) {
         Voted(state, open, onAct, busy, onRide, onOpenBallot, beside)
     } else {
-        Ballot(state, open, voter, onAct, busy, onRide, onOpenBallot, beside)
+        val onCounted = unlessReadOnly { counted = true }?.takeIf { open.votes.isEmpty() && !state.needsVotes() }
+        Ballot(state, open, voter, onAct, busy, onRide, onCounted, onOpenBallot, beside)
     }
     if (riding) {
         Advised(state, onAct, onAnyway) { act -> RiderSheet(state, open, act) { riding = false } }
+    }
+    if (counted) {
+        Advised(state, onAct, onAnyway) { act -> CountedSheet(state, open, act) { counted = false } }
     }
     inSheet?.let { seat ->
         Advised(state, onAct, onAnyway) { act -> BallotSheet(state, open, seat, act) { inSheet = null } }

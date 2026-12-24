@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -35,6 +36,7 @@ import orrery.app.assertScreenRules
 import orrery.app.tap
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.Window
+import orrery.catalog.FactionId
 import orrery.catalog.ObjectiveId
 import orrery.game.GrantId
 import orrery.game.event.GameEnded
@@ -51,10 +53,12 @@ import orrery.game.round.stepsToDo
 import orrery.game.score.VpSource
 import orrery.game.score.objectiveName
 import orrery.game.score.unrevealed
+import orrery.game.setup.setFaction
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.Script
 import orrery.testkit.game
+import orrery.testkit.tech
 
 private val MONUMENT = ObjectiveId("monument")
 
@@ -195,6 +199,20 @@ class StatusPanelTest {
         show(atTheTable())
         step(StatusStep.DrawActionCards).assertHeightIsAtLeast(48.dp).performClick()
         assertSent(StatusStepDone(StatusStep.DrawActionCards))
+    }
+
+    @Test
+    fun `a step names who does more than the others`() {
+        show(atTheTable { tech(ANNA, "nm") })
+        step(StatusStep.DrawActionCards).assertTextContains("Anna: 2 (Neural Motivator)")
+        compose.assertScreenRules()
+    }
+
+    @Test
+    fun `scoring names what happens as the phase starts`() {
+        show(status { act { setFaction(BEN, FactionId("arborec")) } })
+        compose.onNodeWithText("As the phase starts, Ben places 1 infantry (Mitosis)", substring = true)
+            .assertIsDisplayed()
     }
 
     @Test

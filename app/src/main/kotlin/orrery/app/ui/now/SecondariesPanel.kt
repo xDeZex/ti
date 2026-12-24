@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -67,14 +68,17 @@ internal fun SecondariesPanel(
         },
         hint = if (owed) "First: who is the new speaker?" else null,
         busy = busy,
-    ) {
+    ) { expanded ->
         val card = state.setup.ruleset.strategyCard(action.card)
         val player = state.seat(action.seat)
+        // What the player of the card does, for the table to see it without reading the card upside down.
+        val own = if (card != null && player != null) "${player.name}: ${card.primary.joinToString(" ")}" else null
         if (card != null && player != null) {
+            val others = "Others may: ${card.secondary.joinToString(" ")} ${words(card.secondaryCost)}"
             SeatTitle(
                 player,
                 "${player.name} plays ${card.initiative} ${card.name}",
-                support = "Others may: ${card.secondary.joinToString(" ")} ${words(card.secondaryCost)}",
+                support = if (expanded) "$own\n$others" else others,
             )
             if (card.scoresPoints) {
                 Section(card.name) { ListRow("Score objectives", onScore, trailing = { Chevron() }) }
@@ -90,6 +94,8 @@ internal fun SecondariesPanel(
             }
         }
         Followers(state, action, onAct)
+        // On a phone it stands under the answers, so that none of them moves down for it.
+        if (!expanded && own != null) Text(own, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

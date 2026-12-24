@@ -65,9 +65,15 @@ private val TextWidth = 640.dp
  * [catalog] is null while the facts load. Without [onBack] the surrounding shell leads away, and its arrow is system
  * back, which closes an open entry first.
  * With the [ruleset] of a game, what is not part of it is marked, never hidden.
+ * It opens on the entry [about], where somebody asked for that one: back then leaves, and not to the list.
  */
 @Composable
-fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ruleset? = null) {
+fun ReferenceScreen(
+    catalog: Catalog?,
+    onBack: (() -> Unit)? = null,
+    ruleset: Ruleset? = null,
+    about: EntryKey? = null,
+) {
     val entries = remember(catalog) { catalog?.referenceEntries() }
     val outside = remember(entries, ruleset) {
         val inGame = ruleset?.referenceKeys() ?: return@remember emptySet<EntryKey>()
@@ -76,8 +82,8 @@ fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ru
     var query by rememberSaveable { mutableStateOf("") }
     var kind by rememberSaveable { mutableStateOf<EntryKind?>(null) }
     var box by rememberSaveable { mutableStateOf<Box?>(null) }
-    var openKind by rememberSaveable { mutableStateOf<EntryKind?>(null) }
-    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openKind by rememberSaveable { mutableStateOf(about?.kind) }
+    var openId by rememberSaveable { mutableStateOf(about?.id) }
 
     val index = remember(entries) { ReferenceIndex(entries.orEmpty()) }
     val results = remember(index, query, kind, box) { index.search(query, kind, box) }
@@ -87,9 +93,9 @@ fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ru
     val kinds = remember(entries) { entries.orEmpty().map { it.kind }.distinct().sorted() }
     val boxes = remember(entries) { entries.orEmpty().map { it.box }.distinct().sorted() }
 
-    val listState = rememberLazyListState()
+    val listState = rememberLazyListState(results.indexOfFirst { it.key == about }.coerceAtLeast(0))
     // A new search starts at its best match. Coming back from an entry keeps the place.
-    var searched by rememberSaveable { mutableStateOf("") }
+    var searched by rememberSaveable { mutableStateOf("$query|$kind|$box") }
     LaunchedEffect(query, kind, box) {
         val search = "$query|$kind|$box"
         if (search != searched) {
@@ -131,7 +137,7 @@ fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ru
             } else if (open == null) {
                 list(margin.widthIn(max = TextWidth).fillMaxSize())
             } else {
-                BackHandler(onBack = close)
+                BackHandler(enabled = open.key != about, onBack = close)
                 Column(margin.fillMaxSize()) { Detail(open, open.key in outside) }
             }
         }

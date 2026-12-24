@@ -146,6 +146,16 @@ class ScoreShots {
 
     @Test
     @Config(qualifiers = PHONE)
+    fun `the evening over on phone`() {
+        val play = game(seats = 6) { state.setup.seats.forEach { points(it.id, 8 - it.id.index / 2) } }
+        val app = Device().start(play, Screen.Score)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("End the game now").performScrollTo().performClick()
+        picture("score-stop-phone", compose.onNode(isDialog()))
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
     fun `a secret made public on phone`() {
         val play = game(seats = 3) {
             openCard("classified")

@@ -85,7 +85,7 @@ private fun SemanticsNode.onlyReads(): Boolean {
     // A player's row, which opens their sheet or ledger.
     val seat = config.getOrNull(SemanticsProperties.Role) == Role.Button &&
         SemanticsProperties.Selected in config && words.any { it in NAMES }
-    return seat || words.any { it in LEADS || it.endsWith(": secret objective") }
+    return seat || words.any { it in LEADS || it.startsWith("About ") || it.endsWith(": secret objective") }
 }
 
 /** Every screen of a game, in what it can show: whatever takes a tap there must still do something. */
@@ -126,7 +126,7 @@ class ReadOnlyScreensTabletTest(name: String) : ReadOnlyScreensTest(name)
 
 @OptIn(ExperimentalSerializationApi::class)
 private fun everyLook(): Map<String, Look> = Screen.serializer().descriptor.getElementDescriptor(1).elementNames
-    .map { checkNotNull(Navigator.read("""[{"type":"$it"}]""")).single() }
+    .map(::screenNamed)
     .filterIsInstance<Screen.InGame>()
     .flatMap { screen -> looks(screen).map { "$screen: ${it.name}" to it } }
     .toMap()
@@ -171,7 +171,7 @@ private fun looks(screen: Screen.InGame): List<Look> = when (screen) {
     )
 
     // None is given a way to act on the game: what is set there is the question, and a battle is its own.
-    Screen.Combat, Screen.Fight, Screen.Reference -> emptyList()
+    Screen.Combat, Screen.Fight, Screen.Reference, is Screen.FactionEntry -> emptyList()
 }
 
 private fun ComposeContentTestRule.press(text: String) = onNode(hasText(text) and hasClickAction()).tapped()

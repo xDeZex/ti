@@ -44,15 +44,21 @@ fun GameState.isOver(): Boolean = score.winner != null
 
 /**
  * Whether the score still bears out the declared winner: an end of the game has come for them, or no card was left to
- * reveal and nobody has more points. True while no winner is declared.
+ * reveal and nobody has more points. One the table named when it stopped early stands until somebody gets further ahead
+ * of them. True while no winner is declared.
  */
 fun GameState.winnerStands(): Boolean {
     val winner = score.winner ?: return true
     val open = reopened()
     val due = open.levelAtEnd().map { it.seat }.ifEmpty { listOfNotNull(open.contender()) }
     if (due.isNotEmpty()) return winner in due
-    return deckSpent() && seatsPlaying().none { points(it.id) > points(winner) }
+    val then = score.behind ?: if (deckSpent()) 0 else return false
+    return behind(winner) <= maxOf(then, 0)
 }
+
+/** How many points the best of the others has more than [seat]; below 0 where the seat leads. */
+internal fun GameState.behind(seat: SeatId): Int =
+    (seatsPlaying().filter { it.id != seat }.maxOfOrNull { points(it.id) } ?: 0) - points(seat)
 
 /** Who would win if the end were taken back now. */
 fun GameState.contenderOnReopening(): SeatId? = reopened().contender()

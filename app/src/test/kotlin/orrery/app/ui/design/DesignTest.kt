@@ -489,6 +489,25 @@ class DesignTest {
     }
 
     @Test
+    @Config(qualifiers = TABLET)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `where the words of its acts leave the stage no room they are in the menu, on a tablet too`() {
+        var width by mutableStateOf(1000.dp)
+        val names = listOf("Table view", "Combat", "Rules", "Timeline", "Pause", "All games")
+        val acts = names.map { MenuAct(it, OrreryIcons.Table) {} }
+        show { Box(Modifier.width(width)) { StageBar(2, phases, 1, "Paused", acts) } }
+        val bar = compose.onNodeWithContentDescription("Round 2, Action phase")
+        assertTrue(bar.bounds().right < compose.onNodeWithText("Paused").bounds().left)
+        assertTrue(
+            compose.onNodeWithText("Paused").bounds().right <= compose.onNodeWithText("Table view").bounds().left,
+        )
+        width = 730.dp
+        compose.onNodeWithText("Table view").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More").assertIsDisplayed()
+        compose.onNodeWithText("Paused").assertIsDisplayed()
+    }
+
+    @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a long name is whole on two lines, with its words unbroken`() {
         val name = "Maximiliana Featherstone"

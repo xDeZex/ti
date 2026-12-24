@@ -45,6 +45,7 @@ import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.grouped
 import orrery.app.ui.design.touchTarget
+import orrery.catalog.FactionId
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.log.Command
@@ -60,19 +61,30 @@ import orrery.game.sheet.planetsOf
 
 /**
  * The seats and their sheets: one at a time on a narrow window; on a wide one the seats beside one sheet. [initial] is
- * the seat to open on, for whoever came here by tapping one.
+ * the seat to open on, for whoever came here by tapping one. [onAbout] leads to what there is to read on the faction
+ * of a seat.
  */
 @Composable
-fun PlayersScreen(state: GameState, onAct: (Command) -> Unit, initial: SeatId? = null) {
+fun PlayersScreen(
+    state: GameState,
+    onAct: (Command) -> Unit,
+    initial: SeatId? = null,
+    onAbout: (SeatId, FactionId) -> Unit = { _, _ -> },
+) {
     if (LocalExpanded.current) {
-        ListAndSheet(state, onAct, initial)
+        ListAndSheet(state, onAct, initial, onAbout)
     } else {
-        ListThenSheet(state, onAct, initial)
+        ListThenSheet(state, onAct, initial, onAbout)
     }
 }
 
 @Composable
-private fun ListThenSheet(state: GameState, onAct: (Command) -> Unit, initial: SeatId?) {
+private fun ListThenSheet(
+    state: GameState,
+    onAct: (Command) -> Unit,
+    initial: SeatId?,
+    onAbout: (SeatId, FactionId) -> Unit,
+) {
     var open by rememberSaveable { mutableStateOf(initial?.index) }
     val seat = open?.let { state.setup.seats.getOrNull(it) }
     BackHandler(enabled = seat != null) { open = null }
@@ -91,12 +103,17 @@ private fun ListThenSheet(state: GameState, onAct: (Command) -> Unit, initial: S
             }
         }
     } else {
-        key(seat.id) { SeatSheet(state, seat, onAct) { open = null } }
+        key(seat.id) { SeatSheet(state, seat, onAct, onAbout) { open = null } }
     }
 }
 
 @Composable
-private fun ListAndSheet(state: GameState, onAct: (Command) -> Unit, initial: SeatId?) {
+private fun ListAndSheet(
+    state: GameState,
+    onAct: (Command) -> Unit,
+    initial: SeatId?,
+    onAbout: (SeatId, FactionId) -> Unit,
+) {
     var open by rememberSaveable { mutableStateOf(initial?.index ?: 0) }
     val seat = state.setup.seats.getOrNull(open) ?: return
     Row(Modifier.fillMaxSize()) {
@@ -118,7 +135,7 @@ private fun ListAndSheet(state: GameState, onAct: (Command) -> Unit, initial: Se
                 }
             }
         }
-        Box(Modifier.weight(3f).fillMaxHeight()) { key(seat.id) { SeatSheet(state, seat, onAct) } }
+        Box(Modifier.weight(3f).fillMaxHeight()) { key(seat.id) { SeatSheet(state, seat, onAct, onAbout) } }
     }
 }
 
@@ -137,8 +154,15 @@ private fun Modifier.shownMark(color: Color): Modifier = drawWithContent {
 
 /** One seat's sheet under its glyph and name, which stay while it scrolls. */
 @Composable
-private fun SeatSheet(state: GameState, seat: Seat, onAct: (Command) -> Unit, onBack: (() -> Unit)? = null) =
-    ScrollingPane(top = { SheetHead(state, seat, onBack) }) { expanded -> SheetView(state, seat, onAct, expanded) }
+private fun SeatSheet(
+    state: GameState,
+    seat: Seat,
+    onAct: (Command) -> Unit,
+    onAbout: (SeatId, FactionId) -> Unit,
+    onBack: (() -> Unit)? = null,
+) = ScrollingPane(top = { SheetHead(state, seat, onBack) }) { expanded ->
+    SheetView(state, seat, onAct, expanded) { onAbout(seat.id, it) }
+}
 
 /** A TopBar with a glyph before its title, which the shared one has no place for. */
 @Composable

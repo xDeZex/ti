@@ -45,6 +45,7 @@ import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatRow
 import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.Section
+import orrery.app.ui.design.Sheet
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.log.Command
@@ -52,8 +53,10 @@ import orrery.game.log.GameState
 import orrery.game.score.Standing
 import orrery.game.score.endGame
 import orrery.game.score.standings
+import orrery.game.score.stopGame
 import orrery.game.score.winnerChoices
 import orrery.game.setup.isEliminated
+import orrery.game.setup.isPlaying
 import orrery.game.setup.seat
 
 /**
@@ -178,8 +181,8 @@ private fun OpenRow(state: GameState, index: Int, standing: Standing, modifier: 
     )
 
 /**
- * The end of the game, where it can be had: taken back, or declared although the table chose to play on, or because no
- * card is left to reveal.
+ * The end of the game: taken back, or declared although the table chose to play on, or because no card is left to
+ * reveal, or because the evening is over.
  */
 @Composable
 private fun GameSection(state: GameState, onAct: (Command) -> Unit) {
@@ -192,7 +195,10 @@ private fun GameSection(state: GameState, onAct: (Command) -> Unit) {
     }
     val choices = state.winnerChoices()
     val (winners, spent) = choices
-    if (winners.isEmpty()) return
+    if (winners.isEmpty()) {
+        StopHere(state, onAct)
+        return
+    }
     Section("Game") {
         winners.mapNotNull(state::seat).forEach { seat ->
             ListRow(
@@ -202,5 +208,44 @@ private fun GameSection(state: GameState, onAct: (Command) -> Unit) {
                 leading = { SeatGlyph(seat.color) },
             )
         }
+    }
+}
+
+/** A table that runs out of time says who has won; the sheet has the leader on top, but the tie break is the table's. */
+@Composable
+private fun StopHere(state: GameState, onAct: (Command) -> Unit) {
+    var asked by remember { mutableStateOf(false) }
+    val shown = state.standings()
+    val playing = shown.filter { state.isPlaying(it.seat.id) }
+    Section("Game") {
+        ListRow("End the game now", { asked = true }, support = lead(playing), trailing = { Chevron() })
+    }
+    if (!asked) return
+    Sheet("Who has won?", onClose = { asked = false }) {
+        Section(null) {
+            playing.forEach { (seat, points) ->
+                ListRow(
+                    "${seat.name} wins",
+                    {
+                        asked = false
+                        onAct { stopGame(seat.id, shown) }
+                    },
+                    support = "$points of ${state.setup.ruleset.config.vpTarget} points",
+                    leading = { SeatGlyph(seat.color) },
+                )
+            }
+        }
+    }
+}
+
+/** Who has the most points of [standings], best first. */
+private fun lead(standings: List<Standing>): String {
+    val most = standings.firstOrNull()?.points ?: 0
+    val leaders = standings.takeWhile { it.points == most }.map { it.seat.name }
+    return when {
+        most == 0 -> "Nobody has a point yet"
+        leaders.size == 1 -> "${leaders.single()} leads with $most"
+        leaders.size == 2 -> "${leaders[0]} and ${leaders[1]} lead with $most"
+        else -> "${leaders.size} players lead with $most"
     }
 }

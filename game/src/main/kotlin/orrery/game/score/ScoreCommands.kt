@@ -129,5 +129,12 @@ private fun GameState.grantFor(change: PointChange, clamp: Boolean): VpGranted? 
 fun GameState.endGame(seat: SeatId, choices: WinnerChoices = winnerChoices()): List<GameEvent> =
     if (choices != winnerChoices() || isOver() || !isPlaying(seat)) emptyList() else listOf(GameEnded(seat))
 
+/**
+ * The table stops before the rules end the game, as when the evening is over, and [seat] wins: by the table's own tie
+ * break, so whoever it is. Nothing once the standings are others than those [shown].
+ */
+fun GameState.stopGame(seat: SeatId, shown: List<Standing> = standings()): List<GameEvent> =
+    if (shown != standings() || isOver() || !isPlaying(seat)) emptyList() else listOf(GameEnded(seat))
+
 /** Takes the end back. */
 fun GameState.reopenGame(): List<GameEvent> = if (isOver()) listOf(GameReopened) else emptyList()

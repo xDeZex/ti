@@ -30,6 +30,7 @@ import orrery.game.round.finishStatus
 import orrery.game.round.finishStep
 import orrery.game.round.initiativeOrder
 import orrery.game.round.phaseAfterStatus
+import orrery.game.round.statusReminders
 import orrery.game.round.stepsToDo
 import orrery.game.round.turnUp
 import orrery.game.score.deckSpent
@@ -85,7 +86,8 @@ private fun ScoringStep(
     busy = busy,
 ) {
     val order = state.initiativeOrder().joinToString { state.nameOf(it) }
-    StageTitle("1 · Score objectives", "In this order: $order")
+    val reminders = state.statusReminders(StatusStep.ScoreObjectives)
+    StageTitle("1 · Score objectives", (listOf("In this order: $order") + reminders).joinToString("\n"))
     scoring()
     if (!beside) Then(state, StatusStep.ScoreObjectives)
     LeaveEarly(state, onAct)
@@ -182,7 +184,13 @@ private fun TableSteps(state: GameState, onAct: (Command) -> Unit, busy: Boolean
         Section(null) {
             AT_THE_TABLE.forEach { step ->
                 val done = step !in toDo
-                StepRow(step, done, if (done) "Done" else "To do", unlessReadOnly { onAct { finishStep(step) } })
+                StepRow(
+                    step,
+                    done,
+                    if (done) "Done" else "To do",
+                    unlessReadOnly { onAct { finishStep(step) } },
+                    reminder = state.statusReminders(step).joinToString("\n").ifEmpty { null },
+                )
             }
         }
         if (!readOnly) {
@@ -213,17 +221,24 @@ internal fun StatusSteps(state: GameState) {
 
 /** A done step carries a tick, so colour is not all that tells it apart. */
 @Composable
-private fun StepRow(step: StatusStep, done: Boolean, spoken: String, onDone: (() -> Unit)?, current: Boolean = false) =
-    ListRow(
-        step.title,
-        onDone,
-        Modifier.semantics(mergeDescendants = true) { stateDescription = spoken },
-        leading = { Number("${step.number}") },
-        trailing = if (done) ({ Icon(OrreryIcons.Tick, contentDescription = null) }) else null,
-        selected = current,
-        // One that only informs is not a thing to tap that is switched off.
-        enabled = onDone == null || !done,
-    )
+private fun StepRow(
+    step: StatusStep,
+    done: Boolean,
+    spoken: String,
+    onDone: (() -> Unit)?,
+    current: Boolean = false,
+    reminder: String? = null,
+) = ListRow(
+    step.title,
+    onDone,
+    Modifier.semantics(mergeDescendants = true) { stateDescription = spoken },
+    support = reminder,
+    leading = { Number("${step.number}") },
+    trailing = if (done) ({ Icon(OrreryIcons.Tick, contentDescription = null) }) else null,
+    selected = current,
+    // One that only informs is not a thing to tap that is switched off.
+    enabled = onDone == null || !done,
+)
 
 @Composable
 private fun Number(text: String) = Text(text, style = MaterialTheme.typography.titleLarge)

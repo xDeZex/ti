@@ -95,6 +95,12 @@ class Backgrounding : LifecycleOwner {
     }
 }
 
+/** The screen saved under [name]; one that is saved with more than its name is given that too. */
+fun screenNamed(name: String): Screen {
+    val more = if (name == "faction-entry") ""","faction":"sol","seat":0""" else ""
+    return checkNotNull(Navigator.read("""[{"type":"$name"$more}]""")) { name }.single()
+}
+
 /** A device's files. Each [start] is a new process that finds what the last one left. */
 class Device {
     val fileSystem = FakeFileSystem()

@@ -49,6 +49,7 @@ private val DESTINATIONS =
  * @param timer the countdown, and what else goes on now, under the bar on top, or in it where the window is low
  * @param remedy what can be done about the session's problem
  * @param waiting a tap here has not been answered by the device that shares the game
+ * @param pause stops or starts the clocks, from the bar of every destination; null where that is offered elsewhere
  * @param onOpen opens a tool from Now's bar, so that back returns to Now
  * @param onHome leaves the game for Home, from Now's bar
  */
@@ -61,6 +62,7 @@ fun GameFrame(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     destination: Screen.Destination = screen as? Screen.Destination ?: Screen.Tools,
+    pause: MenuAct? = null,
     onOpen: (Screen.InGame) -> Unit = {},
     onHome: () -> Unit = {},
     onBack: () -> Unit = {},
@@ -82,7 +84,7 @@ fun GameFrame(
         Row(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (rail) destinations()
             Column(Modifier.weight(1f)) {
-                val top = @Composable { TopOfGame(session.game, screen, bar, onOpen, onHome, onBack) }
+                val top = @Composable { TopOfGame(session.game, screen, bar, pause, onOpen, onHome, onBack) }
                 if (LocalLow.current) {
                     if (!crowded) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -133,6 +135,7 @@ private fun TopOfGame(
     game: GameState,
     screen: Screen.InGame,
     bar: BarActs,
+    pause: MenuAct?,
     onOpen: (Screen.InGame) -> Unit,
     onHome: () -> Unit,
     onBack: () -> Unit,
@@ -149,7 +152,7 @@ private fun TopOfGame(
             phases = phases.map { it.name },
             current = phases.indexOf(phase),
             note = "Paused".takeIf { game.clock.paused && !game.isOver() },
-            actions = if (screen == Screen.Now) lookUps(onOpen, onHome) else emptyList(),
+            actions = if (screen == Screen.Now) lookUps(pause, onOpen, onHome) else listOfNotNull(pause),
         )
     }
 }
@@ -159,12 +162,13 @@ internal fun stagePhases(game: GameState): List<Phase> =
     Phase.entries.filter { it != Phase.Agenda || game.round.phase == it || game.custodiansTaken() }
 
 /** What the table reaches for in the middle of a turn, one tap from Now. */
-private fun lookUps(onOpen: (Screen.InGame) -> Unit, onHome: () -> Unit) = listOf(
+private fun lookUps(pause: MenuAct?, onOpen: (Screen.InGame) -> Unit, onHome: () -> Unit) = listOfNotNull(
     MenuAct("Table view", OrreryIcons.Table) { onOpen(Screen.Table) },
     MenuAct("Combat", OrreryIcons.Combat) { onOpen(Screen.Combat) },
     MenuAct("Rules", OrreryIcons.Rules) { onOpen(Screen.Reference) },
     // Where a mistake is noticed is usually here, and what puts it right is there.
     MenuAct("Timeline", OrreryIcons.Timeline) { onOpen(Screen.Timeline) },
+    pause,
     MenuAct("All games", OrreryIcons.Games) { onHome() },
 )
 
@@ -175,7 +179,7 @@ internal const val GALACTIC_EVENTS = "Galactic events"
 private fun toolTitle(screen: Screen.InGame, game: GameState): String? = when (screen) {
     Screen.Combat -> "Combat"
     Screen.Fight -> "Battle"
-    Screen.Reference -> "Reference"
+    Screen.Reference, is Screen.FactionEntry -> "Reference"
     Screen.Laws -> "Laws"
     Screen.Frontier -> if (game.setup.ruleset.hasExpedition) "Expedition" else GALACTIC_EVENTS
     Screen.Timeline -> "Timeline"

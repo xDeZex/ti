@@ -93,9 +93,16 @@ private fun GameState.moment(): List<Any?> = listOf(
 @Composable
 private fun SidePane(state: GameState, onPlayer: ((SeatId) -> Unit)?, onChangeVote: (SeatId) -> Unit) = when {
     state.isOver() -> SeatOrder(state, onPlayer)
+
     state.round.phase == Phase.Status -> StatusSteps(state)
+
     state.round.phase == Phase.Agenda -> AgendaSide(state, onChangeVote)
-    else -> SeatOrder(state, onPlayer)
+
+    // The strategy and action phases, where most laws bite.
+    else -> {
+        SeatOrder(state, onPlayer)
+        LawsInPlay(state)
+    }
 }
 
 /**

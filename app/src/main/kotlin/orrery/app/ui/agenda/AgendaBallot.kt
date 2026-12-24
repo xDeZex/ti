@@ -115,6 +115,7 @@ internal fun Ballot(
     onAct: (Command) -> Unit,
     busy: Boolean,
     onRide: (() -> Unit)?,
+    onCounted: (() -> Unit)?,
     onOpenBallot: (SeatId) -> Unit,
     beside: Boolean,
 ) = BoxWithConstraints {
@@ -188,6 +189,7 @@ internal fun Ballot(
                                 if (onRide != null || barred) {
                                     Section(null) {
                                         onRide?.let { RiderButton(it) }
+                                        onCounted?.let { CountedButton(it) }
                                         NonVoters(state, onOpenBallot)
                                     }
                                 }
@@ -238,7 +240,12 @@ internal fun Ballot(
                     }
                 }
                 if (!roomy) {
-                    onRide?.let { Section("Before the first vote") { RiderButton(it) } }
+                    if (onRide != null) {
+                        Section("Before the first vote") {
+                            RiderButton(onRide)
+                            onCounted?.let { CountedButton(it) }
+                        }
+                    }
                     soFar()
                     if (barred) Section("Not asked to vote") { NonVoters(state, onOpenBallot) }
                 }

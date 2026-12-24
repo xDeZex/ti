@@ -26,6 +26,7 @@ import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SeatChips
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Section
+import orrery.app.ui.design.Sheet
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.OpenAgenda
@@ -117,6 +118,37 @@ internal fun Voted(
                     Section("Votes".takeIf { titled }) { rows() }
                 }
             }
+        }
+    }
+}
+
+/** A row of a group, for a table that counts aloud. */
+@Composable
+internal fun CountedButton(onCounted: () -> Unit) = ListRow("Counted at the table", onCounted, trailing = { Chevron() })
+
+/** The outcome alone, of a vote nobody entered: any that can be, as the app knows of no votes. */
+@Composable
+internal fun CountedSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> Unit, onClose: () -> Unit) {
+    // An outcome waiting for who controls the planet, before it is recorded.
+    var pending by remember { mutableStateOf<Choice?>(null) }
+    val on = state.onTable()
+    val votes = open.votes
+    val elected = pending
+    Sheet("Counted at the table", onClose) {
+        Summary(state, open)
+        if (elected != null) {
+            WhoControls(state, elected, { seat -> onAct { resolveAgenda(elected, seat, on, votes) } }) {
+                pending = null
+            }
+            return@Sheet
+        }
+        val record = { outcome: Choice ->
+            if (state.needsPointFor()) pending = outcome else onAct { resolveAgenda(outcome, on = on, votes = votes) }
+        }
+        val offered = state.choices()
+        Section(null) {
+            offered.forEach { OutcomeRow(state, it, record) }
+            if (open.isNamed()) NamedOutcome(state, open, offered, record)
         }
     }
 }

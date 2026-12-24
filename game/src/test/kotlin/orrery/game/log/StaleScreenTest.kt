@@ -41,6 +41,8 @@ import orrery.game.score.adjustPoints
 import orrery.game.score.endGame
 import orrery.game.score.hasScored
 import orrery.game.score.reveal
+import orrery.game.score.standings
+import orrery.game.score.stopGame
 import orrery.game.score.toggleScore
 import orrery.game.score.unrevealed
 import orrery.game.score.winnerChoices
@@ -284,6 +286,16 @@ class StaleScreenTest {
 
         assertEquals(nothing, play.state.endGame(ANNA, shown))
         assertEquals(1, play.state.endGame(ANNA, play.state.winnerChoices()).size)
+    }
+
+    @Test
+    fun `the game is not stopped over standings the screen had not seen`() {
+        val play = game(seats = 3) { points(ANNA, 8) }
+        val shown = play.state.standings()
+        play.points(BEN, 9)
+
+        assertEquals(nothing, play.state.stopGame(ANNA, shown))
+        assertEquals(1, play.state.stopGame(ANNA).size)
     }
 
     @Test

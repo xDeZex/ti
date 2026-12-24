@@ -154,7 +154,7 @@ private fun everySight(): Map<String, Sight> = everyScreen().flatMap { screen ->
 /** By the names they are saved under, which every screen must have: a list by hand could miss a new one. */
 @OptIn(ExperimentalSerializationApi::class)
 private fun everyScreen(): List<Screen> = Screen.serializer().descriptor.getElementDescriptor(1).elementNames
-    .map { checkNotNull(Navigator.read("""[{"type":"$it"}]""")).single() }
+    .map(::screenNamed)
 
 /** Without an `else`, so that a new screen does not compile until it says what it can show. */
 private fun sights(screen: Screen): List<Sight> = when (screen) {
@@ -192,6 +192,8 @@ private fun sights(screen: Screen): List<Sight> = when (screen) {
     Screen.Fight -> fight(inGame(Screen.Combat)) + sharedFight()
 
     Screen.Reference -> reference(inGame(Screen.Reference)).map { it.copy(lookedUp = true) }
+
+    is Screen.FactionEntry -> listOf(Sight("from a sheet", inGame(screen), lookedUp = true))
 
     Screen.Laws -> laws().map { it.copy(lookedUp = true) }
 
@@ -923,6 +925,7 @@ private fun score(): List<Sight> {
         score("the end asked for") { game { points(BEN, 10) } },
         score("playing on", then = { press("Keep playing") }) { game { points(BEN, 10) } },
         score("the deck spent") { inStatus(steps = 1) { state.unrevealed().take(8).forEach { reveal(it.id) } } },
+        score("the evening over", then = { press("End the game now") }),
         score("a winner", play = ::won),
         Sight("only to be looked at", readOnly(Screen.Score)),
     )

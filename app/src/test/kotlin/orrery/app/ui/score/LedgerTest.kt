@@ -206,11 +206,11 @@ class LedgerTest {
     }
 
     @Test
-    fun `a game with nothing to end has no Game group`() {
+    fun `a game with nothing to end offers only to end it now`() {
         show(benWithSupport())
         compose.onNodeWithText("to 10 points").assertExists()
-        compose.onNodeWithText("Game").assertDoesNotExist()
-        compose.onNodeWithText("End the game", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("End the game now").assertExists()
+        compose.onNodeWithText("End the game:", substring = true).assertDoesNotExist()
     }
 
     @Test

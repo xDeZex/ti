@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -206,6 +207,33 @@ class NowScreenTest {
         compose.assertScreenRules()
     }
 
+    private val ownPart = "Ben: Give the speaker token to any player"
+
+    private fun politicsPlayed() = dealt {
+        endTurn()
+        play(3)
+    }
+
+    private fun top(text: String) =
+        compose.onNodeWithText(text, substring = true, useUnmergedTree = true).getUnclippedBoundsInRoot().top
+
+    @Test
+    fun `what the player of a card does stands under the answers on a phone`() {
+        show(politicsPlayed())
+        assertTrue(top(ownPart) > top("Who follows?"))
+        assertTrue(top(ownPart) > top("Anna"))
+        assertTrue(top("Others may:") < top("Who follows?"))
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `and above what the others may on a tablet`() {
+        show(politicsPlayed())
+        compose.onNode(hasText(ownPart, substring = true) and hasText("\nOthers may:", substring = true))
+            .assertIsDisplayed()
+        compose.onAllNodesWithText(ownPart, substring = true).assertCountEquals(1)
+    }
+
     @Test
     @Config(qualifiers = TABLET)
     fun `a tablet shows the seats beside the secondaries`() {
@@ -230,6 +258,48 @@ class NowScreenTest {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
         compose.assertScreenRules()
+    }
+
+    /** A game in [phase] with Minister of War in play, elected to Cleo. */
+    private fun ruled(phase: Phase) = game(seats = 3) {
+        agendaPhase()
+        openCard("minister_war")
+        resolve(Choice.Player(CLEO))
+        act { listOf(PhaseEntered(phase)) }
+    }
+
+    private fun showRuled(phase: Phase) = compose.setContent { Shell(Device().start(ruled(phase), Screen.Now)) }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `a tablet shows the laws under the seats in the action phase, only to read`() = lawsUnderSeats(Phase.Action)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `so it does in the strategy phase`() = lawsUnderSeats(Phase.Strategy)
+
+    private fun lawsUnderSeats(phase: Phase) {
+        showRuled(phase)
+        compose.onNodeWithText("Minister of War").assertIsDisplayed().assertHasNoClickAction()
+        val law = compose.onNodeWithText("Minister of War").getUnclippedBoundsInRoot()
+        assertTrue(
+            law.top > compose.onNodeWithContentDescription("Cleo has", substring = true)
+                .getUnclippedBoundsInRoot().bottom,
+        )
+        compose.assertScreenRules()
+    }
+
+    @Test
+    fun `a phone keeps the laws off the turn`() {
+        showRuled(Phase.Action)
+        compose.onNodeWithText("Laws in play").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `the status steps stand alone beside the status phase`() {
+        showRuled(Phase.Status)
+        compose.onNodeWithText("Laws in play").assertDoesNotExist()
     }
 
     @Test

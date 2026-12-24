@@ -2,16 +2,19 @@ package orrery.app.ui.timeline
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.game.Seat
 import orrery.game.log.GameSummary
 import orrery.game.log.TimerStats
 
+/** [running] is the round in play, null once the game is over. */
 @Composable
-internal fun Times(seats: List<Seat>, summary: GameSummary) {
+internal fun Times(seats: List<Seat>, summary: GameSummary, running: Int?) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         seats.forEach { seat ->
             val time = duration(summary.seatTime[seat.id] ?: 0L)
@@ -21,7 +24,19 @@ internal fun Times(seats: List<Seat>, summary: GameSummary) {
         summary.phaseTime.forEach { (phase, time) ->
             Text("${phase.name} phase: ${duration(time)}", style = MaterialTheme.typography.bodyLarge)
         }
+        // One round alone is all the time there is, which the phases say already.
+        if (summary.roundTime.size > 1) Rounds(summary.roundTime, running)
         Text("Pauses are not counted.", style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun Rounds(times: Map<Int, Long>, running: Int?) {
+    Column(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(4.dp)) {
+        times.forEach { (round, time) ->
+            val name = if (round == running) "Round $round so far" else "Round $round"
+            Text("$name: ${duration(time)}", style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
 

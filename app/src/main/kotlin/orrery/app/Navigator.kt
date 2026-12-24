@@ -97,6 +97,14 @@ sealed interface Screen {
     @SerialName("reference")
     data object Reference : InGame
 
+    /**
+     * The reference open on the entry of the faction that [seat] plays, reached from that seat's sheet. A screen of its
+     * own, so that [Reference] is saved as it always was; an app without it starts at home.
+     */
+    @Serializable
+    @SerialName("faction-entry")
+    data class FactionEntry(val faction: String, val seat: Int) : InGame
+
     @Serializable
     @SerialName("laws")
     data object Laws : InGame

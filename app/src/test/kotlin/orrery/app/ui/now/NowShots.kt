@@ -14,7 +14,14 @@ import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.shoot
+import orrery.catalog.AgendaId
+import orrery.catalog.FactionId
 import orrery.catalog.ObjectiveId
+import orrery.game.SeatId
+import orrery.game.agenda.Choice
+import orrery.game.agenda.LawId
+import orrery.game.event.LawEnacted
+import orrery.game.event.PhaseEntered
 import orrery.game.log.setEliminated
 import orrery.game.log.setPassed
 import orrery.game.round.Phase
@@ -22,6 +29,8 @@ import orrery.game.round.StatusStep
 import orrery.game.round.finishStep
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
+import orrery.game.setup.renameSeat
+import orrery.game.setup.setFaction
 import orrery.store.Theme
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
@@ -29,7 +38,11 @@ import orrery.testkit.BEN
 import orrery.testkit.CLEO
 import orrery.testkit.DAN
 import orrery.testkit.Script
+import orrery.testkit.agendaPhase
 import orrery.testkit.game
+import orrery.testkit.openCard
+import orrery.testkit.resolve
+import orrery.testkit.tech
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -207,6 +220,24 @@ class NowShots {
     fun crowdedTablet() = shoot("now-crowded-tablet", crowded())
 
     @Test
+    @Config(qualifiers = TABLET)
+    fun lawsTablet() = shoot(
+        "now-laws-tablet",
+        crowded {
+            agendaPhase()
+            listOf("minister_war", "minister_policy", "shard_of_the_throne").forEachIndexed { seat, card ->
+                openCard(card)
+                resolve(Choice.Player(SeatId(seat)))
+            }
+            listOf("regulations", "conventions").forEach { card ->
+                openCard(card)
+                resolve(Choice.For)
+            }
+            act { listOf(PhaseEntered(Phase.Action)) }
+        },
+    )
+
+    @Test
     @Config(qualifiers = PHONE)
     fun crowdedSecondariesPhone() = shoot("secondaries-crowded-phone", crowded { play(5) })
 
@@ -221,6 +252,46 @@ class NowShots {
         StatusStep.RevealObjective,
         StatusStep.DrawActionCards,
         StatusStep.RepairUnits,
+    )
+
+    /** The most there is to say: eight long names, each with an exception at a step or two. */
+    private val exceptions = game(seats = 8, ruleset = BASE_GAME.copy(pok = true)) {
+        val factions = listOf("yssaril", "sol", "arborec", "jolnar", "hacan", "letnev", "saar", "muaat")
+        state.setup.seats.forEach { seat ->
+            act { renameSeat(seat.id, "Maximiliane ${seat.id.index + 1}") }
+            act { setFaction(seat.id, FactionId(factions[seat.id.index])) }
+            tech(seat.id, "nm")
+            tech(seat.id, "hm")
+        }
+        everyonePasses()
+        act { finishStep(StatusStep.ScoreObjectives) }
+        act { finishStep(StatusStep.RevealObjective) }
+        listOf(
+            "minister_policy" to Choice.Player(ANNA),
+            "sanctions" to Choice.For,
+            "regulations" to Choice.For,
+        ).forEachIndexed { index, (card, elected) ->
+            val law = state.setup.ruleset.agenda(AgendaId(card))!!
+            act { listOf(LawEnacted(LawId(index + 1), law.name, elected, law.id)) }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun statusExceptionsPhone() = shoot("status-exceptions-phone", exceptions)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun statusExceptionsTablet() = shoot("status-exceptions-tablet", exceptions)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun statusStartPhone() = shoot(
+        "status-start-phone",
+        game(seats = 6) {
+            act { setFaction(BEN, FactionId("arborec")) }
+            everyonePasses()
+        },
     )
 
     private fun statusWith(vararg done: StatusStep) = game(seats = 6, startIn = Phase.Strategy) {

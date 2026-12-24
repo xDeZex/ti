@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import okio.Path.Companion.toPath
 import org.junit.Rule
 import org.junit.Test
@@ -29,8 +30,10 @@ import orrery.catalog.ObjectiveId
 import orrery.game.agenda.abstain
 import orrery.game.agenda.onTable
 import orrery.game.agenda.voter
+import orrery.game.clock.seatTime
 import orrery.game.round.Phase
 import orrery.store.Theme
+import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.agendaPhase
 import orrery.testkit.game
@@ -280,6 +283,42 @@ class NavTest {
 
         compose.back()
         compose.runOnIdle { assertEquals(Screen.Now, app.navigator.current) }
+    }
+
+    private fun game() = app.session.state.value!!.game
+
+    @Test
+    fun `a meal with the app open is nobody's time, paused on Now`() {
+        app = device.start(game(seats = 3))
+        show()
+        compose.fromMore("Pause")
+        compose.onNodeWithText("Paused").assertIsDisplayed()
+        val before = compose.runOnIdle { game().seatTime(ANNA, device.clock.time) }
+        device.clock.time += 40 * 60_000
+        compose.tapAsShown("End turn")
+        compose.runOnIdle {
+            assertEquals(before, game().seatTime(ANNA, device.clock.time))
+            assertFalse(game().clock.paused)
+        }
+    }
+
+    @Test
+    fun `the other destinations have Pause and Resume in their bar`() {
+        app = device.start(game(seats = 3), Screen.Score)
+        show()
+        listOf("Score", "Players", "Tools").forEach {
+            compose.tapAsShown(it)
+            compose.tapAsShown("Pause")
+            compose.tapAsShown("Resume")
+        }
+        compose.runOnIdle { assertFalse(game().clock.paused) }
+    }
+
+    @Test
+    fun `a game that is over has no Pause`() {
+        app = device.start(game(seats = 3) { endGame(ANNA) }, Screen.Score)
+        show()
+        compose.onNodeWithText("Pause").assertDoesNotExist()
     }
 
     /** One cruiser on each side, from the sides that are on the screen. */

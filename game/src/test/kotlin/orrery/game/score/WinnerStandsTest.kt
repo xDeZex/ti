@@ -45,4 +45,20 @@ class WinnerStandsTest {
         play.points(ANNA, 5)
         assertFalse(play.state.winnerStands())
     }
+
+    @Test
+    fun `a winner named when time was up stands until somebody gets further ahead`() {
+        val play = game(seats = 3) {
+            points(BEN, 7)
+            points(ANNA, 8)
+            act { stopGame(BEN) }
+        }
+        assertTrue(play.state.winnerStands())
+        play.points(BEN, 1)
+        assertTrue(play.state.winnerStands())
+        play.points(ANNA, 1)
+        assertTrue(play.state.winnerStands())
+        play.points(ANNA, 1)
+        assertFalse(play.state.winnerStands())
+    }
 }

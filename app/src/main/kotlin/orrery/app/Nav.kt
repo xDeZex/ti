@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +41,7 @@ import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.FightScreen
 import orrery.app.ui.combat.untouchedSides
 import orrery.app.ui.design.LocalMine
+import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Remedy
 import orrery.app.ui.design.TimerStrip
@@ -77,12 +79,16 @@ import orrery.app.ui.tools.Tool
 import orrery.app.ui.tools.ToolGroup
 import orrery.app.ui.tools.ToolsScreen
 import orrery.app.update.UpdateState
+import orrery.catalog.reference.EntryKey
+import orrery.catalog.reference.EntryKind
 import orrery.combat.Matchup
 import orrery.combat.fight
 import orrery.game.GameId
 import orrery.game.SeatId
 import orrery.game.agenda.laws
 import orrery.game.clock.lastTimerRules
+import orrery.game.clock.pauseClock
+import orrery.game.clock.resumeClock
 import orrery.game.event.TimerSet
 import orrery.game.frontier.expedition
 import orrery.game.log.Command
@@ -609,6 +615,13 @@ private fun Now(
     side = side,
 )
 
+/** For a meal, or a talk that is nobody's time. Playing on ends a pause that was forgotten. */
+private fun pauseAct(game: GameState, onAct: (Command) -> Unit) = if (game.clock.paused) {
+    MenuAct("Resume", OrreryIcons.Resume) { onAct { resumeClock() } }
+} else {
+    MenuAct("Pause", OrreryIcons.Pause) { onAct { pauseClock() } }
+}
+
 /** Every screen of a game but the table view. */
 @Composable
 private fun Framed(
@@ -626,9 +639,14 @@ private fun Framed(
     val shared by sharing.state.collectAsState()
     val claims by sharing.claims.collectAsState()
     val game = session.game
-    // The seat whose row was tapped on Now, for Players to open on.
-    var asked by remember { mutableStateOf<SeatId?>(null) }
+    // The seat whose row was tapped on Now, for Players to open on; after a start on a faction's entry, the seat that
+    // led there.
+    var asked by remember {
+        mutableStateOf(navigator.screens.filterIsInstance<Screen.FactionEntry>().lastOrNull()?.let { SeatId(it.seat) })
+    }
     val timer = rememberTimer(app.clock, game)
+    // Only whether there is a countdown, which has its own Pause: its digits would compose all of this every second.
+    val inStrip by remember(timer) { derivedStateOf { timer?.countdown != null } }
     val systemBack = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
     GameFrame(
         session = session,
@@ -644,10 +662,17 @@ private fun Framed(
         onUndo = { app.session.undo(seen = session.log.records.size) },
         onRedo = { app.session.redo(seen = session.log.records.size) },
         destination = navigator.destination,
+        pause = pauseAct(game, act).takeUnless { inStrip || session.readOnly || game.isOver() },
         onOpen = navigator::open,
         onHome = navigator::home,
         // The arrow of Reference is system back, which closes an open entry before it leaves.
-        onBack = { if (screen == Screen.Reference) systemBack.onBackPressed() else navigator.back() },
+        onBack = {
+            if (screen == Screen.Reference || screen is Screen.FactionEntry) {
+                systemBack.onBackPressed()
+            } else {
+                navigator.back()
+            }
+        },
         timer = {
             TimerStrip(
                 timer,
@@ -681,7 +706,9 @@ private fun Framed(
 
                 Screen.Score -> ScoreScreen(game, act)
 
-                Screen.Players -> PlayersScreen(game, act, initial = asked)
+                Screen.Players -> PlayersScreen(game, act, initial = asked) { seat, faction ->
+                    navigator.open(Screen.FactionEntry(faction.value, seat.index))
+                }
 
                 Screen.Seats -> SeatsScreen(
                     game,
@@ -720,6 +747,12 @@ private fun Framed(
                 Screen.Fight -> Battle(app, session = session)
 
                 Screen.Reference -> ReferenceScreen(session.catalog, ruleset = game.setup.ruleset)
+
+                is Screen.FactionEntry -> ReferenceScreen(
+                    session.catalog,
+                    ruleset = game.setup.ruleset,
+                    about = EntryKey(EntryKind.Faction, screen.faction),
+                )
 
                 Screen.Laws -> LawsScreen(game, act)
 

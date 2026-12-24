@@ -93,6 +93,20 @@ class AgendaShots {
 
     @Test
     @Config(qualifiers = PHONE)
+    fun phoneCounted() {
+        val app = Device().start(
+            game(seats = 6) {
+                agendaPhase()
+                openCard("arms_reduction")
+            },
+        )
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Counted at the table").performScrollTo().performClick()
+        compose.shoot("agenda-counted-phone", compose.onNode(isDialog()))
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
     fun phoneElect() {
         val play = game(seats = 6) {
             agendaPhase()

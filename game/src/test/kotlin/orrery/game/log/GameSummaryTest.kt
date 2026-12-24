@@ -245,4 +245,97 @@ class GameSummaryTest {
         assertEquals(0L, play.summed().seatTime[ANNA])
         assertEquals(MINUTE, play.summed(now = last + MINUTE).seatTime[ANNA])
     }
+
+    private fun Script.toNextRound() {
+        everyonePasses()
+        nextRound()
+        startActionPhase()
+    }
+
+    /** Every time in [summed] is part of one round and of one phase. */
+    private fun GameSummary.addUp() = assertEquals(phaseTime.values.sum(), roundTime.values.sum())
+
+    @Test
+    fun `each round took the time up to the act that began the next one`() {
+        val play = game(seats = 3) {
+            after(10 * MINUTE)
+            everyonePasses()
+            after(5 * MINUTE)
+            nextRound()
+            startActionPhase()
+            after(MINUTE)
+            endTurn()
+        }
+        val summary = play.summed(now = play.now - 1_000 + 2 * MINUTE)
+        val first = 15 * MINUTE + 2_000
+        assertEquals(mapOf(1 to first, 2 to 3 * MINUTE + 1_000), summary.roundTime)
+        summary.addUp()
+    }
+
+    @Test
+    fun `an undone round change gives its time back to the round before`() {
+        val play = game(seats = 3) {
+            after(MINUTE)
+            toNextRound()
+            after(MINUTE)
+            undo(2)
+        }
+        val summary = play.summed(now = play.now + MINUTE)
+        assertEquals(setOf(1), summary.roundTime.keys)
+        summary.addUp()
+
+        val rewound = game(seats = 3) {
+            after(MINUTE)
+            toNextRound()
+            after(MINUTE)
+            endTurn()
+            undo(2)
+            redo()
+            after(MINUTE)
+            endTurn()
+        }.summed()
+        assertEquals(setOf(1, 2), rewound.roundTime.keys)
+        rewound.addUp()
+    }
+
+    @Test
+    fun `no round takes the time a game stood ended or paused`() {
+        val play = game(seats = 3) {
+            after(MINUTE)
+            toNextRound()
+            after(MINUTE)
+            act { pauseClock() }
+            after(60 * MINUTE)
+            act { resumeClock() }
+            endGame(ANNA)
+            after(60 * MINUTE)
+            reopen()
+            after(MINUTE)
+            endTurn()
+        }
+        val summary = play.summed()
+        assertEquals(2 * MINUTE + 2_000, summary.roundTime[2])
+        summary.addUp()
+    }
+
+    @Test
+    fun `rounds add up with a turn timer and time left out`() {
+        val play = game(seats = 3) {
+            act { setTimer(TimerRules.Default) }
+            after(MINUTE)
+            toNextRound()
+            after(30 * MINUTE)
+            act { leaveOutAway(30 * MINUTE, clock.lastAt) }
+            after(MINUTE)
+            endTurn()
+            undo()
+            after(MINUTE)
+            redo()
+            after(MINUTE)
+            endTurn()
+        }
+        val summary = play.summed(now = play.now + MINUTE)
+        assertEquals(setOf(1, 2), summary.roundTime.keys)
+        summary.addUp()
+    }
 }

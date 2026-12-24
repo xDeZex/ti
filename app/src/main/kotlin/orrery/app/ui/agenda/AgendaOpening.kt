@@ -148,7 +148,8 @@ internal fun BetweenAgendas(state: GameState, onAct: (Command) -> Unit, busy: Bo
             Text(heading, style = MaterialTheme.typography.headlineLarge)
         }
         (if (searching) cards.take(1) else cards).forEach { (resolution, number) ->
-            DecidedCard(state, resolution, number)
+            // What is typed needs the height more.
+            DecidedCard(state, resolution, number, told = resolution === cards.first().first && !typing)
         }
         if (searching) {
             if (!readOnly) {
@@ -193,8 +194,9 @@ private fun Closable(title: String, onClose: () -> Unit) =
         IconAction(OrreryIcons.Close, "Close", onClose)
     }
 
+/** With [told] what the card does, too, which is when the table has to carry it out. */
 @Composable
-private fun DecidedCard(state: GameState, resolution: Resolution, number: Int) = Section(null) {
+private fun DecidedCard(state: GameState, resolution: Resolution, number: Int, told: Boolean) = Section(null) {
     Padded {
         Text(title(resolution.name, number), style = MaterialTheme.typography.titleMedium)
         Marked(
@@ -203,6 +205,7 @@ private fun DecidedCard(state: GameState, resolution: Resolution, number: Int) =
             state.decided(resolution.outcome),
             MaterialTheme.typography.titleLarge,
         )
+        if (told) Summary(state, resolution.agenda)
     }
 }
 

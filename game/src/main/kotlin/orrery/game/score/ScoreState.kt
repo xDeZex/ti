@@ -48,8 +48,9 @@ data class Mark(val sum: Int, val grant: GrantId, val round: Int, val phase: Pha
 /**
  * [grants] are the live ones, oldest first. [lastGrant] was the highest id given out, also when revoked since.
  * [revealed] are the public objectives face up, in the order they were turned. [secretCounts] holds the seats whose
- * count was set. [winner] is set
- * while the game is over. [tracks] holds the way each seat's score has come, oldest first.
+ * count was set. [winner] is set while the game is over; [behind] where the table stopped before the rules ended it, and
+ * is how many points the best of the others then had more than the winner. [tracks] holds the way each seat's score has
+ * come, oldest first.
  */
 data class ScoreState(
     val grants: List<Grant> = emptyList(),
@@ -57,6 +58,7 @@ data class ScoreState(
     val revealed: List<ObjectiveId> = emptyList(),
     val secretCounts: Map<SeatId, Int> = emptyMap(),
     val winner: SeatId? = null,
+    val behind: Int? = null,
     val tracks: Map<SeatId, List<Mark>> = emptyMap(),
 ) {
     internal fun track(seat: SeatId): List<Mark> = tracks[seat].orEmpty()
@@ -90,12 +92,13 @@ internal fun reduce(state: GameState, event: ScoreEvent, at: Long): ScoreState {
         }
 
         is GameEnded -> if (score.winner == null && state.seat(event.seat) != null) {
-            score.copy(winner = event.seat)
+            val early = event.seat !in state.winnerChoices().seats
+            score.copy(winner = event.seat, behind = if (early) state.behind(event.seat) else null)
         } else {
             score
         }
 
-        GameReopened -> score.copy(winner = null)
+        GameReopened -> score.copy(winner = null, behind = null)
     }
 }
 

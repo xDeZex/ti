@@ -100,7 +100,8 @@ fun SummarySection(session: SessionState, onShare: (Bitmap) -> Unit) {
                 }
                 val time = @Composable {
                     Title("Time")
-                    Times(seats, summary)
+                    val running = session.game.round.number.takeIf { session.game.score.winner == null }
+                    Times(seats, summary, running)
                 }
                 if (expanded) {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {

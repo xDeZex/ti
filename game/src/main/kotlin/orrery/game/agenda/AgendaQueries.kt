@@ -140,6 +140,12 @@ fun GameState.needsPointFor(): Boolean {
     return setup.ruleset.agendaPoints(card) == AgendaPoints.PlanetController
 }
 
+/** Whether the open agenda rewards or punishes those who voted for it, so that its votes have to be entered. */
+fun GameState.needsVotes(): Boolean {
+    val card = votedOn()?.let(::openCard) ?: return false
+    return setup.ruleset.agendaPoints(card) == AgendaPoints.ForVoters
+}
+
 /** Which agenda is on the table, to tell it from the one before or after. */
 data class AgendaOnTable(val resolved: Int, val card: AgendaId?, val name: String)
 
