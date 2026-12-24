@@ -48,6 +48,7 @@ import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.Play
 import orrery.combat.ShipState
 import orrery.combat.Side
 import orrery.combat.fight
@@ -120,7 +121,7 @@ class ByHandTest {
         choose("Attacker Cruiser die 1", "Attacker Cruiser die 2")
         // What is put on one die cannot be put on two.
         gone("On this die")
-        compose.onNodeWithText("Roll 2 dice again").assertIsDisplayed()
+        compose.onNodeWithText("Roll 2 of the attacker's dice again").assertIsDisplayed()
     }
 
     @Test
@@ -288,7 +289,7 @@ class ByHandTest {
         show(party(Flagship to 1, faction = "l1z1x", bonus = 10), party(Cruiser to 2, Fighter to 2, bonus = -10))
         compose.tapAsShown("Attacker rolls 2 dice")
         compose.tapAsShown("Defender rolls 4 dice")
-        told("Defender: 2 hits to place, on other ships than fighters")
+        told("Defender: 2 hits to take, on other ships than fighters")
         listOf(1, 2).forEach { compose.tapDescribed("Defender Fighter I #$it") }
         told("Defender: These hits are for other ships than fighters first.")
         compose.onNodeWithText("Take 2 hits anyway").assertIsDisplayed()
@@ -309,7 +310,7 @@ class ByHandTest {
         compose.onNode(hasText("Attacker") and isSelectable() and hasAnyAncestor(isDialog())).performClick()
         compose.tapDescribed("Add hits on the defender: 1")
         compose.tapDescribed("Attacker Cruiser I #1")
-        val placed = compose.onAllNodesWithText("lost").fetchSemanticsNodes().size
+        val placed = compose.onAllNodesWithText("destroyed").fetchSemanticsNodes().size
 
         compose.fromMore("Cards played")
         compose.onNodeWithText("+1 on the attacker's rolls in round 1").assertIsDisplayed()
@@ -328,7 +329,7 @@ class ByHandTest {
         compose.tapAsShown("Done")
         assertEquals("House rule", now.plays.first().card)
         compose.tapDescribedAsShown("Close")
-        assertEquals(placed, compose.onAllNodesWithText("lost").fetchSemanticsNodes().size)
+        assertEquals(placed, compose.onAllNodesWithText("destroyed").fetchSemanticsNodes().size)
         compose.onNodeWithText("Fighter Prototype: 1 hit more on the defender.", substring = true).assertIsDisplayed()
 
         compose.fromMore("Step back")
@@ -352,5 +353,20 @@ class ByHandTest {
         compose.fromMore("Cards played")
         compose.onNodeWithText("Direct Hit: the defender loses Dreadnought I #1").assertIsDisplayed()
         compose.onNodeWithText("Attacker · Direct Hit").assertIsDisplayed()
+    }
+
+    @Test
+    fun `which card it was is not asked about a play that took the place of the one meant`() {
+        show(party(Cruiser to 2), party(Cruiser to 2))
+        val played = checkNotNull(course).act(now.playing(Side.Attacker, Play.AddHits(Side.Defender, 1)))
+        course = played
+        compose.fromMore("Cards played")
+        compose.tapAsShown("1 hit more on the defender")
+        compose.onNodeWithText("Which card was it?").assertIsDisplayed()
+
+        val before = played.stepBack()
+        course = before.act(before.now.playing(Side.Defender, Play.AddHits(Side.Attacker, 1)))
+        compose.onNodeWithText("Which card was it?").assertDoesNotExist()
+        compose.onNodeWithText("1 hit more on the attacker").assertIsDisplayed()
     }
 }

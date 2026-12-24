@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.ActsInBar
+import orrery.app.ui.design.BarStep
 import orrery.app.ui.design.DockScope
 import orrery.app.ui.design.HintLine
 import orrery.app.ui.design.LocalExpanded
@@ -48,6 +49,7 @@ import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Segments
+import orrery.app.ui.design.StepInBar
 import orrery.app.ui.design.TextAction
 import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
@@ -101,8 +103,10 @@ fun FightScreen(
 ) {
     val again = { onCourse(course.again(seed())) }
     var logOpen by remember { mutableStateOf(false) }
+    val stepBack = { onCourse(course.stepBack()) }
+    // In a game the step back stands in the undo bar, below; outside one there is no bar.
     val acts = listOfNotNull(
-        MenuAct("Step back") { onCourse(course.stepBack()) }.takeIf { live && course.canStepBack },
+        MenuAct("Step back", run = stepBack).takeIf { onBack != null && live && course.canStepBack },
         MenuAct("Cards played") { logOpen = true }.takeIf { live && course.now.plays.any { it.isCard } },
         MenuAct("Start over", run = again).takeIf { live && course.now.salvos.isNotEmpty() },
     )
@@ -112,6 +116,7 @@ fun FightScreen(
     }
     if (onBack == null) {
         ActsInBar(acts)
+        StepInBar(BarStep(course.lastStep().takeIf { live }, stepBack))
         log()
         Battle(catalog, course, onCourse, onCard, again, onDone, game, live, note)
     } else {
@@ -178,15 +183,17 @@ private fun Battle(
     var losing by remember(asked) { mutableStateOf(taken?.takeIf { it.first == asked }?.second ?: fight.toLose()) }
     var chosen by remember(asked) { mutableStateOf(emptySet<Int>()) }
     var playing by remember { mutableStateOf(false) }
+    var player by remember(fight.stage()) { mutableStateOf<Side?>(null) }
     val canPlay = live && fight.canPlay
     LaunchedEffect(canPlay) { if (!canPlay) playing = false }
     // The next button stands where this one was, also when the dice come to lie: a double tap must not press both.
     val busy = rememberHandover(course to (moment is Moment.Rolling)).moving
     val onFast = { fast: Boolean -> onCourse(course.copy(fast = fast)) }
+    val awaited = hint(course, moment, losing, chosen, game)
     val hint = if (live || moment is Moment.Rolling) {
-        hint(course, moment, losing, chosen)
+        awaited
     } else {
-        listOfNotNull(hint(course, moment, losing, chosen).takeIf { moment !is Moment.Ready }, note)
+        listOfNotNull(awaited.takeIf { moment !is Moment.Ready }, note)
             .joinToString("\n").ifEmpty { null }
     }
     val retreat = remember { BringIntoViewRequester() }
@@ -350,7 +357,7 @@ private fun Battle(
             // One that does nothing, or comes too late, leaves it open.
             if (onCard(after) && after !== course) playing = false
         }
-        CardSheet(catalog, fight, onPlay, { playing = false })
+        CardSheet(catalog, fight, game, player, { player = it }, onPlay, { playing = false })
     }
 }
 
@@ -360,6 +367,9 @@ private fun Fight.asked(): Any? = when (val due = step) {
     is FightStep.Choose -> listOf(seed, round, due, choosable())
     else -> null
 }
+
+/** What is due, however many hits it has come to: while it is the same, so is who was said to play a card. */
+private fun Fight.stage(): Any = listOf(seed, round, (step as? FightStep.TakeHits)?.side ?: step)
 
 /** What leads on. It is not brass where somebody else's player has to do it on a device of their own. */
 @Composable
@@ -378,31 +388,36 @@ private fun ActButton(
 private fun Losing.isAgainstTheRules(fight: Fight) = fight.accepts(losses) && fight.advice(losses).isNotEmpty()
 
 /** What the dock waits for. */
-private fun hint(course: Course, moment: Moment, losing: Losing, chosen: Set<Int>): String? = when (moment) {
-    is Moment.Ready -> if (course.fast) null else "Hold the button to shake the dice"
+private fun hint(course: Course, moment: Moment, losing: Losing, chosen: Set<Int>, game: GameState?): String? =
+    when (moment) {
+        is Moment.Ready -> if (course.fast) null else "Hold the button to shake the dice"
 
-    is Moment.Rolling -> "${moment.side.label} rolls"
+        is Moment.Rolling -> "${moment.side.label} rolls"
 
-    is Moment.Hit -> "${moment.side.label}: " + when {
-        losing.isAgainstTheRules(course.now) -> course.now.advice(losing.losses).joinToString(" ") { it.text }
+        is Moment.Hit -> "${course.now.owner(moment.side, game)}: " + when {
+            losing.isAgainstTheRules(course.now) -> course.now.advice(losing.losses).joinToString(" ") { it.text }
 
-        losing.left == 0 -> "all hits placed"
+            losing.left == 0 -> "all hits placed"
 
-        // Ships that could have sustained were given up.
-        course.now.accepts(losing.losses) -> "every ship lost, ${hitsText(losing.left)} left over"
+            // Ships that could have sustained were given up.
+            course.now.accepts(losing.losses) -> "every ship lost, ${hitsText(losing.left)} left over"
 
-        else -> "${hitsText(losing.left)} to place" +
-            when (val ships = moment.due.nonFighter) {
-                0 -> ""
-                moment.hits -> ", on other ships than fighters"
-                else -> ", $ships of ${moment.hits} on other ships than fighters"
-            }
+            else -> "${hitsText(losing.left)} to take" +
+                when (val ships = moment.due.nonFighter) {
+                    0 -> ""
+                    moment.hits -> ", on other ships than fighters"
+                    else -> ", $ships of ${moment.hits} on other ships than fighters"
+                }
+        }
+
+        is Moment.Choose -> course.now.asks(moment.due, chosen)
+
+        is Moment.Over -> null
     }
 
-    is Moment.Choose -> course.now.asks(moment.due, chosen)
-
-    is Moment.Over -> null
-}
+/** Whose ships those of [side] are, with the player's name where it is known: with one phone "Attacker" says little. */
+private fun Fight.owner(side: Side, game: GameState?): String =
+    game?.playerOf(matchup.party(side))?.let { "${it.name} (${side.label.lowercase()})" } ?: side.label
 
 /** The hint where the dock has no width for it: right above the ships it is about, those of [side], as their title. */
 @Composable
@@ -546,7 +561,8 @@ private fun Retreat(fight: Fight, modifier: Modifier, onAnnounce: (Side?) -> Uni
                 if (doubtful == null) onAnnounce(leaver)
             })
             doubtful?.let { side ->
-                Doubt(fight.doubts(side), { onAnnounce(side) }) { doubtful = null }
+                val against = fight.doubts(side).joinToString(" ") { it.text }
+                Doubt(against, { onAnnounce(side) }) { doubtful = null }
             }
         }
     }

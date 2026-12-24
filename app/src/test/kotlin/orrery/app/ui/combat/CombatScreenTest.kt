@@ -14,13 +14,16 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import kotlin.coroutines.CoroutineContext
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineDispatcher
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.Device
 import orrery.app.PHONE
+import orrery.app.PHONE_SIDEWAYS_INSET
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
@@ -237,8 +241,13 @@ class CombatScreenTest {
         ).assertExists()
         compose.onNodeWithText("Attacker has no room for 2 Infantry I", substring = true).assertExists()
 
-        // The odds have it all still.
+        // The next fight starts clean, and the last one can be had back with its sides.
         compose.tapAsShown("Done")
+        compose.onNodeWithText("Attacker: 1 Dreadnought I damaged, 3 infantry").assertDoesNotExist()
+        compose.onNodeWithText("Add units to both sides").assertIsDisplayed()
+        compose.tapAsShown("Bring back the last battle")
+        compose.onNodeWithText("A draw").assertIsDisplayed()
+        compose.tapDescribedAsShown("Back")
         compose.onNodeWithText("Attacker: 1 Dreadnought I damaged, 3 infantry").assertExists()
     }
 
@@ -248,6 +257,74 @@ class CombatScreenTest {
             CombatScreen(Catalog.load(), fleets().copy(field = Battlefield.Ground), onChange = {}, onBack = {})
         }
         compose.onNodeWithText("Damaged ships and cargo").assertDoesNotExist()
+    }
+
+    /** Keeps what is asked of it until [run]. */
+    private class Held : CoroutineDispatcher() {
+        private val due = mutableListOf<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            due += block
+        }
+
+        fun run() {
+            val now = due.toList()
+            due.clear()
+            now.forEach { it.run() }
+        }
+    }
+
+    @Test
+    fun `while the odds are worked out nobody is asked for units, and old numbers say that they are old`() {
+        val held = Held()
+        var matchup by mutableStateOf(fleets())
+        compose.setContent {
+            CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}, worker = held)
+        }
+        compose.onNodeWithText("Working out the odds").assertIsDisplayed()
+        compose.onNodeWithText("Add units to both sides").assertDoesNotExist()
+
+        compose.runOnIdle { held.run() }
+        compose.awaitOdds()
+        compose.onNodeWithText("Working out the odds").assertDoesNotExist()
+
+        compose.tapDescribed("More: Defender Cruiser")
+        compose.onNodeWithText("Working out the odds").assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("before the change", substring = true).onFirst().assertExists()
+        compose.onNodeWithText("Exact", substring = true).assertDoesNotExist()
+
+        compose.runOnIdle { held.run() }
+        compose.waitUntilAtLeastOneExists(hasText("Exact", substring = true), 10_000)
+        compose.onNodeWithContentDescription("before the change", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `on the ground it says why there is nothing to fight out`() {
+        var matchup by mutableStateOf(fleets())
+        compose.setContent { CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}) }
+        val line = "Only a space battle can be fought out here."
+        compose.onNodeWithText(line).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Ground").performClick()
+        // Ships are units, but none that make odds on the ground.
+        compose.waitUntilAtLeastOneExists(hasText("Add units to both sides"), 10_000)
+        compose.onNodeWithText(line).assertDoesNotExist()
+        compose.tapDescribed("More: Attacker Infantry")
+        compose.tapDescribed("More: Defender Infantry")
+        compose.waitUntilAtLeastOneExists(hasText(line), 10_000)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun `on a phone on its side the result stands beside the fleets and stays there`() {
+        compose.setContent { CombatScreen(Catalog.load(), fleets(), onChange = {}, onBack = {}) }
+        compose.awaitOdds()
+        compose.onNodeWithText("Not counted", substring = true).performScrollTo()
+        compose.onNodeWithText("Fight it out").assertWhole()
+
+        compose.onNodeWithContentDescription("More: Defender Cruiser").performScrollTo()
+        val units = compose.onNodeWithContentDescription("More: Defender Cruiser").getUnclippedBoundsInRoot()
+        val result = compose.onNodeWithContentDescription("Attacker wins", substring = true).getUnclippedBoundsInRoot()
+        assertTrue(result.left >= units.right, "the result at ${result.left} is over the fleets")
     }
 
     @Test

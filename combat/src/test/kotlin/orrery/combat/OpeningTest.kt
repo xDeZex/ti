@@ -161,6 +161,27 @@ class OpeningTest {
     }
 
     @Test
+    fun `the attacker's ambush comes before the defender's Assault Cannon`() {
+        val start = fight(party(Cruiser to 2).of("mentak"), party(Cruiser to 3).using("asc"))
+        assertEquals(FightStep.Roll(Attacker, RollType.Ambush), start.step)
+        assertEquals(2, start.standing(Attacker, Cruiser))
+
+        val missed = start.ambush(1, 1)
+        assertEquals(1, missed.standing(Attacker, Cruiser))
+        assertEquals(FightStep.Roll(Attacker), missed.step)
+
+        val hit = start.ambush(10, 1)
+        val after = hit.lose(Defender, hit.ids(Defender, Cruiser).first())
+        assertEquals(2, after.standing(Attacker, Cruiser), "two ships are too few for the cannon")
+    }
+
+    @Test
+    fun `Assault Cannon after an ambush still leads to a stalemate`() {
+        val start = fight(party(Cruiser to 2).of("mentak").hopeless(), party(Cruiser to 3).using("asc").hopeless())
+        assertEquals(Ending.Stalemate, start.ambush(1, 1).ending)
+    }
+
+    @Test
     fun `an ambush that takes the last ship ends the battle`() {
         val hit = fight(party(Cruiser to 1).of("mentak"), party(Cruiser to 1)).ambush(10)
         assertEquals(Ending.Won(Attacker), hit.lose(Defender, hit.ids(Defender, Cruiser).single()).ending)
@@ -261,6 +282,8 @@ class OpeningTest {
                 (party(Cruiser to 3).of("mentak") to party(Flagship to 1).of("letnev")),
             "Ambush at Duranium Armor" to
                 (party(Cruiser to 2, Fighter to 1).of("mentak") to party(Dreadnought to 2).using("da")),
+            "Ambush against Assault Cannon" to
+                (party(Cruiser to 2).of("mentak") to party(Cruiser to 3).using("asc")),
             "Ambush and Assault Cannon" to
                 (
                     party(Cruiser to 2, Destroyer to 1).of("mentak").using("asc", "mb") to

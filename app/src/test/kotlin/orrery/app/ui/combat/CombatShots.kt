@@ -181,6 +181,31 @@ class CombatShots {
     @Config(qualifiers = PHONE)
     fun overOnPhone() = left("combat-battle-over-phone", over = true)
 
+    /** After Done: clean sides, and the last battle to have back. */
+    private fun last(name: String) {
+        val catalog = Catalog.load()
+        val fleets = Matchup(
+            attacker = Party(counts = mapOf(UnitType.Cruiser to 1)),
+            defender = Party(counts = mapOf(UnitType.Cruiser to 1)),
+        )
+        var fight = checkNotNull(fleets.fight(catalog, seed = 1))
+        while (fight.ending == null) {
+            fight = if (fight.step is FightStep.Roll) fight.roll() else fight.take(fight.suggestion())
+        }
+        compose.setContent {
+            StillTheme { CombatScreen(catalog, Matchup(), onChange = {}, onBack = {}, lastBattle = Course(fight)) }
+        }
+        compose.shoot(name)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun lastOnPhone() = last("combat-last-battle-phone")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun lastOnPhoneSideways() = last("combat-last-battle-phone-sideways")
+
     private fun inGame(name: String) {
         val app = Device().start(game(seats = 3) {}, Screen.Combat)
         compose.setContent { Shell(app) }

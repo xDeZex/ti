@@ -7,13 +7,30 @@ import orrery.catalog.UnitType
 
 // The start of combat, before the barrage. Abilities take turns from the attacker on, each finished before the next.
 
-/** Assault Cannon of both sides, then an ambush of either; where nobody has one, none of it waits. */
-internal fun openingSteps(): List<FightStep> =
-    listOf(Side.Defender, Side.Attacker).map { FightStep.Settle(it, Aftermath.Assault) } + Side.entries.flatMap {
-        listOf(
-            FightStep.Roll(it, RollType.Ambush),
-            FightStep.Window(CombatWindow.StartOfSpaceCombat, again = true),
-        )
+/** What works at the start of combat, in the order in which a side that has both uses them. */
+internal enum class StartAbility { AssaultCannon, Ambush }
+
+/** Whose turn it is with what: the sides alternate, one ability each, until both have used [all] of theirs. */
+internal fun startTurns(all: (Side) -> List<StartAbility>): List<Pair<Side, StartAbility>> {
+    val own = Side.entries.associateWith(all)
+    return StartAbility.entries.indices.flatMap { turn ->
+        Side.entries.mapNotNull { side -> own.getValue(side).getOrNull(turn)?.let { side to it } }
+    }
+}
+
+/** Those that a side has, by whether it has the effect of each. */
+internal fun startAbilities(assault: CombatEffect.DestroyUnit?, ambush: CombatEffect.RollForHits?) = listOfNotNull(
+    StartAbility.AssaultCannon.takeIf { assault != null },
+    StartAbility.Ambush.takeIf { ambush != null },
+)
+
+internal fun Fight.openingSteps(): List<FightStep> =
+    startTurns { startAbilities(powers(it).effect(), powers(it).effect()) }.flatMap { (side, ability) ->
+        val step = when (ability) {
+            StartAbility.AssaultCannon -> FightStep.Settle(side.enemy, Aftermath.Assault)
+            StartAbility.Ambush -> FightStep.Roll(side, RollType.Ambush)
+        }
+        listOf(step, FightStep.Window(CombatWindow.StartOfSpaceCombat, again = true))
     }
 
 private fun Fight.shipsOfTheLine(side: Side) = squads(side).filter { it.card.type != UnitType.Fighter }

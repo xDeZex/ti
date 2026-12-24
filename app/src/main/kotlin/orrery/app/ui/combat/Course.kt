@@ -76,6 +76,9 @@ data class Course internal constructor(
 
     val canStepBack: Boolean get() = acts.isNotEmpty()
 
+    /** What one step back undoes. */
+    internal val lastAct: CourseAct? get() = acts.lastOrNull()
+
     /** [commands] as one act, which one step back undoes. */
     fun act(vararg commands: FightCommand): Course = then(CourseAct.Commands(commands.toList()))
 

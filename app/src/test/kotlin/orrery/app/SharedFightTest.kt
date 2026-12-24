@@ -1,11 +1,13 @@
 package orrery.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +17,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -46,6 +50,7 @@ class SharedFightTest {
     private val begun = AnnaOnBen.rolledUntil { true }
     private val hit = AnnaOnBen.rolledUntil { it.waitsForHits(Side.Defender) }
     private val hits = "Ben: " + assertNotNull(hit.now.due(gameOfFactions().state)).words
+    private val taken = (hit.now.step as FightStep.TakeHits).hits.let { if (it == 1) "1 hit" else "$it hits" }
     private val over = generateSequence(begun) {
         if (it.now.step is FightStep.Roll) it.roll() else it.act(it.now.taking(it.now.suggestion()))
     }.first { it.now.step == null }
@@ -73,6 +78,17 @@ class SharedFightTest {
         compose.waitForIdle()
         assertEquals(Screen.Now, app.navigator.current, "a battle that is gone is left")
         assertEquals(false, shows("Battle"))
+    }
+
+    @Test
+    fun `the hits and the player of a card are told by the player's name`() {
+        show(hit, Screen.Fight)
+        compose.onNodeWithText("Ben (defender): $taken to take").assertExists()
+        compose.tapAsShown("Play a card")
+        compose.onNode(hasText("Ben", substring = true) and isSelectable() and hasAnyAncestor(isDialog()))
+            .assertIsSelected()
+        compose.onNode(hasText("Anna", substring = true) and isSelectable() and hasAnyAncestor(isDialog()))
+            .assertExists()
     }
 
     @Test
@@ -149,6 +165,31 @@ class SharedFightTest {
     }
 
     @Test
+    fun `a shared battle put away with Done is had back from the odds`() {
+        show(over, Screen.Combat)
+        compose.tapAsShown("See how it ended")
+        compose.onNodeWithText("Done").performClick()
+        compose.waitForIdle()
+        assertNull(app.combat.battle(app.session.state.value?.id))
+        compose.tapAsShown("Bring back the last battle")
+        compose.waitForIdle()
+        assertEquals(Screen.Fight, app.navigator.current)
+        assertEquals(over.now, app.combat.battle(app.session.state.value?.id)?.now)
+    }
+
+    @Test
+    fun `deleting a shared game leaves nothing of its battle, on disk or in memory`() {
+        app = Device().startShared(begun, Screen.Combat)
+        val id = checkNotNull(app.session.state.value).id
+        app.navigator.home()
+        runBlocking { app.delete(id, Dispatchers.Unconfined) }
+        assertNull(app.combat.battle(id))
+        app.restore(id)
+        app.openGame(id)
+        assertNull(app.combat.battle(id))
+    }
+
+    @Test
     fun `Done out of reach only leaves the screen`() {
         show(over, Screen.Fight)
         change { cutOff() }
@@ -166,16 +207,16 @@ class SharedFightTest {
     }
 
     @Test
-    fun `hits that are being placed stay so while others act, until there are other hits to place`() {
+    fun `hits that are being placed stay so while others act, until there are other hits to take`() {
         val hit = AnnaOnBen.rolledUntil { it.step == FightStep.TakeHits(Side.Defender, hits = 2) }
         show(hit, Screen.Fight)
         compose.tapAsShown("Suggest")
-        compose.onNodeWithText("Defender: all hits placed").assertExists()
+        compose.onNodeWithText("Ben (defender): all hits placed").assertExists()
         val after = hit.elsewhere()
         change { others(after) }
-        compose.onNodeWithText("Defender: all hits placed").assertExists()
+        compose.onNodeWithText("Ben (defender): all hits placed").assertExists()
         change { others(after.act(after.now.playing(Side.Attacker, Play.AddHits(Side.Defender, 1)))) }
-        compose.onNodeWithText("Defender: 3 hits to place").assertExists()
+        compose.onNodeWithText("Ben (defender): 3 hits to take").assertExists()
     }
 
     @Test
@@ -216,12 +257,12 @@ class SharedFightTest {
         val die = hasContentDescription("Attacker Dreadnought", substring = true) and
             hasContentDescription(" die 1", substring = true) and hasAnyAncestor(isDialog())
         compose.onNode(die).performScrollTo().performClick()
-        compose.onNodeWithText("Roll 1 die again").assertExists()
+        compose.onNodeWithText("Roll 1 of the attacker's dice again").assertExists()
         change { others(hit.elsewhere()) }
         compose.onNodeWithText("Played by").assertExists()
-        assertEquals(false, shows("Roll 1 die again"))
+        assertEquals(false, shows("Roll 1 of the attacker's dice again"))
         compose.onNode(die).performScrollTo().performClick()
-        compose.tapAsShown("Roll 1 die again")
+        compose.tapAsShown("Roll 1 of the attacker's dice again")
         assertEquals(false, shows("Played by"))
         assertEquals(2, app.combat.battle(app.session.state.value?.id)?.now?.plays?.size)
     }

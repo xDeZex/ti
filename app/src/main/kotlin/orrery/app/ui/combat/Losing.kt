@@ -63,6 +63,8 @@ internal data class Losing(val losses: Losses, val left: Int) {
     }
 }
 
+private const val DESTROYED = "destroyed"
+
 /** What becomes of each ship by the word of its owner, and how many hits it takes. */
 internal fun Fight.losses(losing: Losing, onLosing: (Losing) -> Unit): ShipTiles = tiles@{ ship ->
     val due = step as? FightStep.TakeHits
@@ -80,12 +82,13 @@ internal fun Fight.losses(losing: Losing, onLosing: (Losing) -> Unit): ShipTiles
         word = when (fate) {
             Fate.Spared -> ship.state.word
             Fate.Sustains -> "sustains"
-            Fate.SustainsAndLost, Fate.Lost -> "lost"
+            Fate.SustainsAndLost, Fate.Lost -> DESTROYED
         },
         chosen = fate != Fate.Spared,
         said = fate.said(able)?.let { "$it, takes $hits" } ?: ship.state.word,
         act = next.fate(ship).act(able),
         note = hits.takeIf { fate != Fate.Spared },
+        widest = DESTROYED,
         onTap = { onLosing(next) }.takeIf { next != losing },
     )
 }
@@ -94,8 +97,8 @@ internal fun Fight.losses(losing: Losing, onLosing: (Losing) -> Unit): ShipTiles
 private fun Fate.said(able: Boolean): String? = when (this) {
     Fate.Spared -> null
     Fate.Sustains -> "sustains"
-    Fate.SustainsAndLost -> "sustains and is lost"
-    Fate.Lost -> if (able) "lost without sustaining" else "lost"
+    Fate.SustainsAndLost -> "sustains and is destroyed"
+    Fate.Lost -> if (able) "destroyed without sustaining" else "destroyed"
 }
 
 /** What a tap that leads here does. */
@@ -103,7 +106,7 @@ private fun Fate.act(able: Boolean): String = when (this) {
     Fate.Spared -> "spare it"
     Fate.Sustains -> "sustain a hit"
     Fate.SustainsAndLost -> "sustain a hit and lose it to another"
-    Fate.Lost -> if (able) "lose it without sustaining" else "lose it"
+    Fate.Lost -> if (able) "destroy it without sustaining" else "destroy it"
 }
 
 /** Whether the owner of [ship] can say that it sustains, though a rule may speak against it. */

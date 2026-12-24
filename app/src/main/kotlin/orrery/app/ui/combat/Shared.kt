@@ -25,14 +25,14 @@ import orrery.game.log.GameState
  * What only the player of [seat] knows, and the battle waits for. Rolling is not among it: whoever has the dice at hand
  * does that for either side.
  *
- * @property words what it is, behind the name of the player: "2 hits to place"
+ * @property words what it is, behind the name of the player: "2 hits to take"
  */
 internal data class Due(val seat: Seat, val side: Side, val words: String)
 
 /** Null also where it is not sure who plays the side. */
 internal fun Fight.due(game: GameState): Due? {
     val (side, words) = when (val step = step) {
-        is FightStep.TakeHits -> step.side to "${hitsText(step.hits)} to place"
+        is FightStep.TakeHits -> step.side to "${hitsText(step.hits)} to take"
         is FightStep.Choose -> step.side to "ships to choose"
         else -> return null
     }

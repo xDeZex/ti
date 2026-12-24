@@ -184,7 +184,17 @@ internal class SharedBattles(
         show(id = "", course = null, unreadable = false, here = false)
     }
 
-    /** [game] is deleted, and its battle with it. */
+    /** [game] is deleted: nothing of its battle stays in memory. For its file there is [remove]. */
+    fun close(game: GameId) {
+        if (this.game != game) return
+        this.game = null
+        state = SharedBattle.None
+        pending = emptyList()
+        shown = null
+        _now.value = null
+    }
+
+    /** The file of the battle of [game] goes. */
     fun remove(game: GameId) {
         keep { file(game).clear() }
     }

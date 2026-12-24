@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -19,6 +20,7 @@ import orrery.app.ui.design.Padded
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Stepper
+import orrery.app.ui.design.dim
 import orrery.combat.Fight
 import orrery.combat.MOST_AT_ONCE
 import orrery.combat.Play
@@ -32,7 +34,7 @@ private const val HIGHEST = 10
 
 /** The dice that [by] rolled for a card, and from which number on they hit. */
 internal class CardDice(private val by: Side, val faces: List<Int>, private val hitsOn: Int) {
-    private val hits = faces.count(::hits)
+    val hits = faces.count(::hits)
 
     fun hits(face: Int) = face >= hitsOn
 
@@ -54,7 +56,7 @@ internal fun Fight.cardDice(place: Int): CardDice? {
     return CardDice(play.on, freeRoll(place).orEmpty(), play.hitsOn)
 }
 
-/** The faces of [dice], as they lie. */
+/** The faces of [dice], as they lie, and below them what is left to do about their hits. */
 @Composable
 internal fun CardDiceRow(dice: CardDice) {
     val size = if (LocalLow.current) 28.dp else 40.dp
@@ -70,6 +72,13 @@ internal fun CardDiceRow(dice: CardDice) {
                 Modifier.size(size).die(numerals, colors, hit = dice.hits(face)) { DiePose(face, landed = true) },
             )
         }
+    }
+    if (dice.hits > 0) {
+        Text(
+            "The hits count for nothing until played: Play a card.",
+            color = colors.dim,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

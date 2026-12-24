@@ -189,6 +189,8 @@ internal class ShipTile(
     val said: String,
     val act: String,
     val note: String? = null,
+    /** A word that a tap can bring and that is wider than those of every ship: there is room for it from the start. */
+    val widest: String? = null,
     /** Whether a tap brings something that could hide it. */
     val keep: Boolean = false,
     val onTap: (() -> Unit)?,
@@ -234,6 +236,13 @@ private fun Ships(side: Side, squad: Squad, tiles: ShipTiles) = FlowRow(
             Row(Modifier.height(0.dp).alpha(0f).clearAndSetSemantics {}) {
                 Spacer(Modifier.width(24.dp))
                 Text(hitsText(2), style = MaterialTheme.typography.bodySmall)
+            }
+            tile?.widest?.let {
+                Text(
+                    it,
+                    Modifier.height(0.dp).alpha(0f).clearAndSetSemantics {},
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }

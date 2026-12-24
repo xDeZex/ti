@@ -210,7 +210,7 @@ class LateTapTest {
         compose.tapAsShown("Defender rolls 3 dice")
         compose.tapDescribed("Attacker Cruiser I #1")
         compose.runOnIdle { size = sideways }
-        compose.onNodeWithText("Attacker: 1 hit to place").assertExists()
+        compose.onNodeWithText("Attacker: 1 hit to take").assertExists()
         compose.onNodeWithText("Play a card").performClick()
         compose.runOnIdle { size = upright }
         compose.onNodeWithText("Played by").assertExists()

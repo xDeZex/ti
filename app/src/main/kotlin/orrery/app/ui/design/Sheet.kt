@@ -33,7 +33,8 @@ import orrery.app.wakesOnTouch
  * Lies over the screen on a scrim; the cross, back and a tap beside it close it. A window of its own, because what
  * opens it sits inside a scrolling column, and it takes the insets itself so that the keyboard does not cover it.
  * It is turned like what opened it, to face the same player. The [act] stays in reach below what scrolls, under a line
- * and a chevron while there is more to scroll to. A [long] sheet shows these without an act too.
+ * and a chevron while there is more to scroll to. A [long] sheet shows these without an act too. The [head] stays in
+ * sight above what scrolls.
  */
 @Composable
 fun Sheet(
@@ -42,6 +43,7 @@ fun Sheet(
     glyph: (@Composable () -> Unit)? = null,
     act: (@Composable () -> Unit)? = null,
     long: Boolean = act != null,
+    head: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
@@ -67,6 +69,7 @@ fun Sheet(
                             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                             IconAction(OrreryIcons.Close, "Close", onClose)
                         }
+                        head?.invoke()
                         val scroll = rememberScrollState()
                         Column(
                             Modifier.weight(1f, fill = false).verticalScroll(scroll),

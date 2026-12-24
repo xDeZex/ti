@@ -5,8 +5,8 @@ import okio.IOException
 import okio.Path
 
 /**
- * The battle being played out, as the app wrote it down; what stands in it is the app's affair. It is no saved game:
- * there is one at most, it goes when the battle is done, and a later version need not be able to read it.
+ * The battle being played out, or the sides entered on the odds, as the app wrote it down; what stands in it is the
+ * app's affair. It is no saved game: a later version need not be able to read it.
  */
 class BattleFile(private val fileSystem: FileSystem, private val path: Path) {
     /** Null when there is no battle, or its file cannot be read. */

@@ -3,6 +3,7 @@ package orrery.app.ui.combat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonElement
@@ -10,6 +11,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
+import orrery.catalog.Catalog
 import orrery.catalog.UnitType
 import orrery.combat.Fight
 import orrery.combat.FightCommand
@@ -107,5 +109,24 @@ class CourseTest {
     fun `a state that no screen can show is refused`() {
         val stuck = start.copy(steps = emptyList())
         assertFails { Course(start).written().with("now", courseJson.encodeToJsonElement(stuck)).read() }
+    }
+
+    @Test
+    fun `a device with other dice values does not take a shared battle for the same`() {
+        val other = Catalog(
+            factions = CATALOG.factions,
+            combatModifiers = CATALOG.combatModifiers,
+            units = CATALOG.units.map { unit ->
+                if (unit.type == UnitType.Cruiser) unit.copy(combat = unit.combat?.copy(hitsOn = 1)) else unit
+            },
+        )
+        // A first roll in which a cruiser of the defender misses, which on the other device hits.
+        val course = (1L..100L).firstNotNullOf { seed ->
+            Course(checkNotNull(fleets.fight(CATALOG, seed))).next().next()
+                .takeIf { rolled -> rolled.salvo(Side.Defender)?.dice.orEmpty().any { it.worth == 0 } }
+        }
+        val shared = checkNotNull(course.shared())
+        assertEquals(course.now, shared.course(CATALOG, null).now)
+        assertFailsWith<IllegalArgumentException> { shared.course(other, null) }
     }
 }

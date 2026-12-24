@@ -73,7 +73,14 @@ private fun Bar(modifier: Modifier = Modifier, content: @Composable RowScope.() 
 class BarActs {
     var acts by mutableStateOf(emptyList<MenuAct>())
         internal set
+
+    /** Null on a screen that has no steps of its own. */
+    var steps by mutableStateOf<BarStep?>(null)
+        internal set
 }
+
+/** The step back of a screen that has its own, for the undo bar: [undo] names it, null when there is none. */
+class BarStep(val undo: String?, val onUndo: () -> Unit)
 
 val LocalBarActs = staticCompositionLocalOf { BarActs() }
 
@@ -83,6 +90,14 @@ fun ActsInBar(acts: List<MenuAct>) {
     val bar = LocalBarActs.current
     SideEffect { bar.acts = acts }
     DisposableEffect(bar) { onDispose { bar.acts = emptyList() } }
+}
+
+/** Gives the undo bar of the frame around this screen its [step], for as long as the screen is there. */
+@Composable
+fun StepInBar(step: BarStep) {
+    val bar = LocalBarActs.current
+    SideEffect { bar.steps = step }
+    DisposableEffect(bar) { onDispose { bar.steps = null } }
 }
 
 /**

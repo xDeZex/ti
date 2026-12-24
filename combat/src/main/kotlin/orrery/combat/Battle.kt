@@ -53,26 +53,9 @@ private fun spaceBattle(a: Corps, d: Corps) = Battle(
                 now.copy(attacker = a.hit(now.attacker, hits, assignment(d, now.defender)))
             },
         ),
-        Step(
-            settle = explosive(a, d) { now, _, _ ->
-                if (a.canAssault(now.attacker)) now.copy(defender = d.loseBigShip(now.defender)) else now
-            },
-        ),
-        Step(
-            settle = explosive(a, d) { now, _, _ ->
-                if (d.canAssault(now.defender)) now.copy(attacker = a.loseBigShip(now.attacker)) else now
-            },
-        ),
-        Step(
-            attackerRolls = { a.ambushVolley(it.attacker) },
-            defenderRolls = { d.ambushVolley(it.defender) },
-            settle = explosive(a, d) { now, onAttacker, onDefender ->
-                val attacker = a.hit(now.attacker, onAttacker, assignment(d, now.defender))
-                val defender = d.hit(now.defender, onDefender, assignment(a, now.attacker))
-                // The start of combat lies in the first round.
-                Standing(a.sustainedEarly(now.attacker, attacker), d.sustainedEarly(now.defender, defender))
-            },
-        ),
+    ) + startOfCombat(a, d) + listOf(
+        // Not in the first round itself: what a barrage does then stays.
+        Step(settle = { now, _, _ -> Standing(a.startRound(now.attacker), d.startRound(now.defender)) }),
         Step(
             attackerRolls = { a.abilityVolley(it.attacker, RollType.AntiFighterBarrage) },
             defenderRolls = { d.abilityVolley(it.defender, RollType.AntiFighterBarrage) },
@@ -84,6 +67,37 @@ private fun spaceBattle(a: Corps, d: Corps) = Battle(
     firstRound = listOf(round(a, d, firstRound = true)),
     laterRounds = listOf(round(a, d, firstRound = false)),
 )
+
+/** Assault Cannon and ambushes, in the order of a battle that is played out. */
+private fun startOfCombat(a: Corps, d: Corps): List<Step> = startTurns {
+    val corps = if (it == Side.Attacker) a else d
+    startAbilities(corps.effect(), corps.effect())
+}.map { (side, ability) ->
+    when (ability) {
+        StartAbility.AssaultCannon -> Step(
+            settle = explosive(a, d) { now, _, _ ->
+                when (side) {
+                    Side.Attacker ->
+                        if (a.canAssault(now.attacker)) now.copy(defender = d.loseBigShip(now.defender)) else now
+
+                    Side.Defender ->
+                        if (d.canAssault(now.defender)) now.copy(attacker = a.loseBigShip(now.attacker)) else now
+                }
+            },
+        )
+
+        StartAbility.Ambush -> Step(
+            attackerRolls = { if (side == Side.Attacker) a.ambushVolley(it.attacker) else Volley.none },
+            defenderRolls = { if (side == Side.Defender) d.ambushVolley(it.defender) else Volley.none },
+            settle = explosive(a, d) { now, onAttacker, onDefender ->
+                val attacker = a.hit(now.attacker, onAttacker, assignment(d, now.defender))
+                val defender = d.hit(now.defender, onDefender, assignment(a, now.attacker))
+                // The start of combat lies in the first round.
+                Standing(a.sustainedEarly(now.attacker, attacker), d.sustainedEarly(now.defender, defender))
+            },
+        )
+    }
+}
 
 private fun invasion(a: Corps, d: Corps): Battle {
     val bombardment = Step(
@@ -124,7 +138,8 @@ private fun round(a: Corps, d: Corps, firstRound: Boolean) = Step(
     attackerRolls = { a.combatVolley(it.attacker, firstRound, targets = d.bigShips(it.defender)) },
     defenderRolls = { d.combatVolley(it.defender, firstRound, targets = a.bigShips(it.attacker)) },
     settle = explosive(a, d) { before, onAttacker, onDefender ->
-        val now = Standing(a.startRound(before.attacker), d.startRound(before.defender))
+        // In space the first round's repairs come before the barrage, and on the ground nothing repairs itself.
+        val now = if (firstRound) before else Standing(a.startRound(before.attacker), d.startRound(before.defender))
         val attackerSustains = assignment(d, now.defender)
         val defenderSustains = assignment(a, now.attacker)
         val hurt = Standing(

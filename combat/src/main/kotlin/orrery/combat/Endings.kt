@@ -75,7 +75,8 @@ internal fun Battle.simulatedEndings(rounds: Int?, trials: Int, random: Random):
     fun fight(): Standing {
         var standing = opening.fold(start) { now, step -> play(step, now) }
         for (number in 1..(rounds ?: MAX_ROUNDS)) {
-            if (isOver(standing) || isStuck(standing)) break
+            // What is spent in the first round can still hit when nothing can later.
+            if (isOver(standing) || (number > 1 && isStuck(standing))) break
             standing = round(number).fold(standing) { now, step -> play(step, now) }
         }
         return standing

@@ -153,7 +153,7 @@ class CallsTest {
     @Test
     fun `a turn that was felt is not felt again when a battle in it has called`() {
         val turn = Call("turn", "Ben: your turn")
-        val battle = Call("battle", "Ben: 1 hit to place in the battle")
+        val battle = Call("battle", "Ben: 1 hit to take in the battle")
         val first = oneCall(null, null, null, turn, null)
         assertEquals(turn, first)
         val second = oneCall(first, turn, null, turn, battle)

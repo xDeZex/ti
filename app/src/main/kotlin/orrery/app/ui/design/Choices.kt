@@ -178,7 +178,8 @@ fun SeatChips(
 
 /**
  * Two to five settings or views of which one is on, all equally wide: as wide as the longest label needs, or as the
- * [modifier] says. A null [selected] is a question not answered yet.
+ * [modifier] says. A null [selected] is a question not answered yet. [leading] stands before a label, such as the glyph
+ * of a player.
  */
 @Composable
 fun <T> Segments(
@@ -189,6 +190,7 @@ fun <T> Segments(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     description: (T) -> String = label,
+    leading: (@Composable (T) -> Unit)? = null,
 ) = Row(
     // The intrinsic widths make the weights share the widest one's width, and not all there is.
     modifier.width(IntrinsicSize.Max).height(IntrinsicSize.Min).tile().selectableGroup(),
@@ -217,11 +219,27 @@ fun <T> Segments(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            // As wide as when it is chosen, so that an answer moves nothing.
-            Text(label(option), Modifier.alpha(0f).clearAndSetSemantics {}, style = chipText(chosen = true))
-            Text(label(option), textAlign = TextAlign.Center, style = chipText(on))
+            if (leading == null) {
+                SegmentLabel(label(option), on)
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    leading(option)
+                    Box(contentAlignment = Alignment.Center) { SegmentLabel(label(option), on) }
+                }
+            }
         }
     }
+}
+
+/** Both texts lie on each other in the box around them. */
+@Composable
+private fun SegmentLabel(label: String, on: Boolean) {
+    // As wide as when it is chosen, so that an answer moves nothing.
+    Text(label, Modifier.alpha(0f).clearAndSetSemantics {}, style = chipText(chosen = true))
+    Text(label, textAlign = TextAlign.Center, style = chipText(on))
 }
 
 /** Between two options, on the left edge of the second. */

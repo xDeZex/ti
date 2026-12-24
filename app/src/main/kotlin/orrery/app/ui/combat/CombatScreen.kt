@@ -20,11 +20,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import orrery.app.ui.design.ActsInBar
 import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.LocalLow
+import orrery.app.ui.design.LocalRail
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.Segments
 import orrery.app.ui.design.TopBar
@@ -52,7 +56,8 @@ private val PaneWidth = 640.dp
  * With a [game], a side can be given to one of its seats. Where the two can fight it out in space, [onFight] begins that.
  * [onBattle] leads back to the [battle] that was left here; [elsewhere] says that there is one somewhere else, and
  * [unreadable] that there is one here that cannot be shown. One can be begun where battles are [live]. [note] is one line
- * on how they are shared, for where there is a battle or could be one.
+ * on how they are shared, for where there is a battle or could be one. [lastBattle] is the one that another took the
+ * place of or that Done put away, which [onBringBack] has again. The odds are worked out on [worker].
  */
 @Composable
 fun CombatScreen(
@@ -66,6 +71,9 @@ fun CombatScreen(
     unreadable: Boolean = false,
     live: Boolean = true,
     note: String? = null,
+    lastBattle: Course? = null,
+    worker: CoroutineDispatcher = oneAtATime,
+    onBringBack: () -> Unit = {},
     onBattle: () -> Unit = {},
     onFight: () -> Unit = {},
 ) {
@@ -84,9 +92,11 @@ fun CombatScreen(
     val acts = listOfNotNull(clear, MenuAct("Swap sides") { change(matchup.swapped()) })
     // The odds are for whole ships, and so would mislead.
     val damaged = remember(catalog, matchup) { catalog.hasDamage(matchup) }
-    val odds by produceState<Odds?>(null, catalog, matchup) {
-        value = if (damaged) null else withContext(oneAtATime) { matchup.odds(catalog) }
+    // With the sides they are of, since they stay in view while those of the next are worked out.
+    val worked by produceState<Pair<Matchup, Odds?>?>(null, catalog, matchup, worker) {
+        if (!damaged) value = matchup to withContext(worker) { matchup.odds(catalog) }
     }
+    val manned = Side.entries.all { side -> matchup.party(side).counts.values.any { it > 0 } }
     val canFight = remember(catalog, matchup) { matchup.fight(catalog, seed = 0) != null }
     val others = battle != null && battle.now.matchup != matchup
     val back: (@Composable () -> Unit)? =
@@ -106,16 +116,27 @@ fun CombatScreen(
     } else {
         null
     }
-    val said: (@Composable () -> Unit)? = note?.takeIf { canFight || back != null }?.let {
-        { Text(it, color = MaterialTheme.colorScheme.dim, style = MaterialTheme.typography.bodySmall) }
+    val said: (@Composable () -> Unit)? = note?.takeIf { canFight || back != null }?.let { { Quiet(it) } }
+    val again: (@Composable () -> Unit)? = lastBattle?.takeIf { live && !unreadable }?.let {
+        // Under two other rows it is one line, to keep the card low.
+        { LastBattleRow(it, short = back != null && begin != null, onBringBack) }
     }
-    val ways = listOfNotNull(back, begin, said)
+    val shown = worked?.takeIf { manned && !damaged }
+    // Only where there are odds, those of the ground: then "Fight it out" is missed.
+    val grounded = matchup.field == Battlefield.Ground && shown?.first?.field == Battlefield.Ground &&
+        shown.second != null
+    val ground: (@Composable () -> Unit)? = if (grounded) {
+        { Quiet("Only a space battle can be fought out here.") }
+    } else {
+        null
+    }
+    val ways = listOfNotNull(back, begin, again, ground, said)
     val result = @Composable {
-        val shown = odds.takeUnless { damaged }
         Result(
-            shown,
-            matchup.rounds,
-            damaged && (canFight || odds != null),
+            shown?.second,
+            shown?.first?.rounds,
+            damaged && manned,
+            working = manned && !damaged && worked?.first != matchup,
             ways.takeIf {
                 it.isNotEmpty()
             }?.let { rows -> { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { rows.forEach { it() } } } },
@@ -133,6 +154,10 @@ fun CombatScreen(
         }
     }
 }
+
+@Composable
+private fun Quiet(line: String) =
+    Text(line, color = MaterialTheme.colorScheme.dim, style = MaterialTheme.typography.bodySmall)
 
 /** The screen under its bar. */
 @Composable
@@ -173,20 +198,36 @@ private fun Sides(
                 }
             }
         }
+    } else if (LocalLow.current && LocalRail.current) {
+        // A phone on its side: the fleets have the whole height, and the result stands beside them.
+        Row(Modifier.fillMaxSize().padding(horizontal = sideMargin()), Arrangement.spacedBy(sideMargin())) {
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Scrolling(top = 0.dp) {
+                    Field(matchup, onChange)
+                    Entries(catalog, matchup, onChange, game)
+                }
+            }
+            // With large text or several ways it can be higher than the window.
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { result() }
+        }
     } else {
         Column(Modifier.fillMaxSize().padding(horizontal = sideMargin()), Arrangement.spacedBy(8.dp)) {
             Field(matchup, onChange)
             result()
-            Scrolling {
-                Side.entries.forEach { SideSection(catalog, matchup, it, onChange, game) }
-                Fleets(catalog, matchup, onChange)
-                Side.entries.forEach { SideOptions(catalog, matchup, it, onChange) }
-                Beforehand(catalog, matchup, onChange)
-                Rounds(matchup, onChange)
-                NotCounted(catalog, matchup)
-            }
+            Scrolling { Entries(catalog, matchup, onChange, game) }
         }
     }
+}
+
+/** All that is entered, where it stands in one column. */
+@Composable
+private fun Entries(catalog: Catalog, matchup: Matchup, onChange: (Matchup) -> Unit, game: GameState?) {
+    Side.entries.forEach { SideSection(catalog, matchup, it, onChange, game) }
+    Fleets(catalog, matchup, onChange)
+    Side.entries.forEach { SideOptions(catalog, matchup, it, onChange) }
+    Beforehand(catalog, matchup, onChange)
+    Rounds(matchup, onChange)
+    NotCounted(catalog, matchup)
 }
 
 /** Where the fight is. */
@@ -196,8 +237,10 @@ private fun Field(matchup: Matchup, onChange: (Matchup) -> Unit) = Box(Modifier.
 }
 
 @Composable
-private fun Scrolling(content: @Composable () -> Unit) {
+private fun Scrolling(top: Dp = 16.dp, content: @Composable () -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
-        Column(Modifier.widthIn(max = PaneWidth).padding(vertical = 16.dp), Arrangement.spacedBy(24.dp)) { content() }
+        Column(Modifier.widthIn(max = PaneWidth).padding(top = top, bottom = 16.dp), Arrangement.spacedBy(24.dp)) {
+            content()
+        }
     }
 }

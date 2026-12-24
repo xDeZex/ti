@@ -43,6 +43,7 @@ class AppGraph(context: Context) {
             members = MembershipFile(FileSystem.SYSTEM, files / "sharing.json"),
             settings = settings,
             battle = BattleFile(FileSystem.SYSTEM, files / "battle.json"),
+            sides = BattleFile(FileSystem.SYSTEM, files / "sides.json"),
             sharedBattle = { BattleFile(FileSystem.SYSTEM, files / "battles" / "${it.value}.json") },
             clock = SystemClock,
             random = Random.Default,

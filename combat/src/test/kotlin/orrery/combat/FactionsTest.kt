@@ -68,7 +68,7 @@ class FactionsTest {
     fun `Keleres is one faction, whichever hero it plays`() {
         val names = catalog.combatFactions().values
         assertEquals(names.distinct(), names.toList())
-        assertEquals("Council Keleres", catalog.combatFactions()[orrery.catalog.FactionId("keleres")])
+        assertEquals("Council Keleres", catalog.combatFactions()[FactionId("keleres")])
     }
 
     @Test
@@ -133,6 +133,24 @@ class FactionsTest {
         val cannon = { cruisers: Int -> space(party(Cruiser to cruisers).using("asc"), party(Dreadnought to 1)).win }
         assertTrue(cannon(2) < 1)
         assertEquals(1.0, cannon(3), 1e-9)
+    }
+
+    @Test
+    fun `an agent that works for anybody is offered or named whoever fights`() {
+        fun offered(field: Battlefield) = catalog.choices(field, Side.Attacker, FactionId("hacan")).map { it.id.value }
+        assertTrue("letnevagent" in offered(Battlefield.Space))
+        assertTrue("solagent" in offered(Battlefield.Ground))
+        assertTrue("l4" !in offered(Battlefield.Ground), "a technology is its owner's")
+        val left = catalog.notModelled(Matchup(attacker = party().of("hacan"), defender = party().of("sol")))
+        assertTrue(left.any { it.id.value == "titansagent" })
+    }
+
+    @Test
+    fun `nobody has the promissory note of their own faction`() {
+        fun offered(faction: String) =
+            catalog.choices(Battlefield.Ground, Side.Attacker, FactionId(faction)).map { it.id.value }
+        assertTrue("tekklar" !in offered("sardakk"))
+        assertTrue("tekklar" in offered("hacan"))
     }
 
     @Test

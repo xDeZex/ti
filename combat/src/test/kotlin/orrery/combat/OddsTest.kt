@@ -49,6 +49,19 @@ class OddsTest {
     }
 
     @Test
+    fun `a simulated battle that is hopeless later still has its first round`() {
+        // A fighter hits on 9; Morale Boost makes that 10 with a bonus of -2, and then nothing hits any more.
+        val side = party(Fighter to 1).using("mb").copy(bonus = -2)
+        val matchup = Matchup(attacker = side, defender = side)
+        val exact = checkNotNull(matchup.odds(catalog))
+        assertEquals(0.09, exact.win, 1e-9)
+        val (attacker, defender) = Side.entries.map { catalog.force(matchup, it) }
+        val simulated = odds(Battlefield.Space, attacker, defender, exactLimit = 0)
+        assertFalse(simulated.exact)
+        assertEquals(exact.win, simulated.win, 0.01)
+    }
+
+    @Test
     fun `barrage does not touch other ships`() {
         val plain = 0.2 * 0.6 / (1 - 0.8 * 0.6)
         assertEquals(plain, space(party(Destroyer to 1), party(Cruiser to 1)).win, 1e-9)

@@ -36,6 +36,10 @@ internal val spentInFirstRound = setOf("mb", "f_prototype", "fire_team", "sc", "
 private val attackerOnly = setOf("harrow", "l4", "l1z1xcommander", "disable")
 private val defenderOnly = setOf("nebula", "bunker")
 
+/** Agents that their owner can use on the units of any player, also from outside the fight. */
+private val agentsForAnyone =
+    setOf("letnevagent", "solagent", "titansagent", "nomadagentthundarian", "yinagent", "bastionagent")
+
 fun isSpentInFirstRound(modifier: CombatModifier): Boolean = modifier.id.value in spentInFirstRound
 
 private fun Catalog.modifiers(ids: Collection<String>): List<CombatModifier> {
@@ -52,7 +56,10 @@ private fun CombatScope.covers(field: Battlefield) = when (this) {
 private fun CombatModifier.appliesTo(field: Battlefield, side: Side) = scope.covers(field) &&
     id.value !in if (side == Side.Attacker) defenderOnly else attackerOnly
 
-/** What a person can switch on for one side. Another faction's own technologies and leaders are not offered. */
+/**
+ * What a person can switch on for one side. Another faction's own technologies and leaders are not
+ * offered, but for the agents that work on anybody's units. Nobody plays the promissory note of their own faction.
+ */
 fun Catalog.choices(field: Battlefield, side: Side, faction: FactionId?): List<CombatModifier> =
     modifiers(choices).filter { it.appliesTo(field, side) && it.isFor(faction) }
 
@@ -63,17 +70,22 @@ internal fun Catalog.passives(field: Battlefield, side: Side, faction: FactionId
             it.isFor(faction)
     }
 
-private fun CombatModifier.isFor(faction: FactionId?) = kind == ModifierKind.PromissoryNote ||
-    when (val owner = owner) {
-        is ModifierOwner.OfFaction -> owner.faction == faction
+private fun CombatModifier.isFor(faction: FactionId?) = when {
+    kind == ModifierKind.PromissoryNote -> !isOf(faction)
+    id.value in agentsForAnyone -> true
+    else -> isOf(faction)
+}
 
-        // The id that the units of all three variants carry.
-        ModifierOwner.Keleres -> faction?.value == "keleres"
+private fun CombatModifier.isOf(faction: FactionId?) = when (val owner = owner) {
+    is ModifierOwner.OfFaction -> owner.faction == faction
 
-        ModifierOwner.Anyone, ModifierOwner.Everyone, ModifierOwner.Law, ModifierOwner.Elected,
-        ModifierOwner.Defender,
-        -> true
-    }
+    // The id that the units of all three variants carry.
+    ModifierOwner.Keleres -> faction?.value == "keleres"
+
+    ModifierOwner.Anyone, ModifierOwner.Everyone, ModifierOwner.Law, ModifierOwner.Elected,
+    ModifierOwner.Defender,
+    -> true
+}
 
 /** The text of a unit, as far as the engine plays it. */
 internal fun Catalog.texts(card: UnitProfile): List<CombatEffect> = textModifiers(card).flatMap { it.effects }

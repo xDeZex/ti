@@ -94,7 +94,7 @@ class CannonTest {
 
         compose.mainClock.autoAdvance = true
         shown("The attacker's space cannon make 1 hit.")
-        shown("Defender: 1 hit to place")
+        shown("Defender: 1 hit to take")
         shown("1 die")
         compose.assertScreenRules()
         compose.tapDescribed("Defender Cruiser I #1")
@@ -158,7 +158,7 @@ class CannonTest {
         show(party(Cruiser to 1, Pds to 2), jets) { it.hits(2) }
         compose.tapAsShown("Attacker rolls 2 cannon dice")
         shown("The attacker's space cannon make 2 hits, 1 cancelled.")
-        shown("Defender: 1 hit to place")
+        shown("Defender: 1 hit to take")
         compose.tapDescribed("Defender Cruiser I #2")
         compose.tapAsShown("Take 1 hit")
         val dice = compose.onNodeWithContentDescription("2 hits, 1 cancelled", substring = true)
@@ -235,8 +235,7 @@ class CannonTest {
         compose.tapAsShown("Play a card")
         shown("Rolls in round 1")
         compose.onNodeWithText("Attacker: dice of the space cannon to change").performScrollTo().assertIsDisplayed()
-        compose.onNode(hasText("Defender") and isSelectable() and hasAnyAncestor(isDialog()))
-            .performScrollTo().performClick()
+        compose.onNode(hasText("Defender") and isSelectable() and hasAnyAncestor(isDialog())).performClick()
         compose.onNodeWithText("Cancel hits of the space cannon on the defender").performScrollTo().assertIsDisplayed()
     }
 

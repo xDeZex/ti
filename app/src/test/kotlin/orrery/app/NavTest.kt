@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -306,7 +307,8 @@ class NavTest {
         compose.fightToTheEnd()
         compose.tapAsShown("Done")
         compose.runOnIdle { assertEquals(Screen.Battle, app.navigator.current) }
-        compose.onNodeWithText("Fight it out").assertIsDisplayed()
+        compose.onNodeWithText("Add units to both sides").assertIsDisplayed()
+        compose.onNodeWithText("Bring back the last battle").assertIsDisplayed()
     }
 
     @Test
@@ -376,7 +378,7 @@ class NavTest {
         compose.runOnIdle { assertEquals(Screen.Fight, app.navigator.current) }
         compose.onNodeWithText("Defender rolls 1 die").assertIsDisplayed()
 
-        compose.fromMore("Step back")
+        compose.onNodeWithText("Undo: Attacker rolled").performClick()
         restart()
         compose.onNodeWithText("Attacker rolls 1 die").assertIsDisplayed()
 
@@ -553,5 +555,26 @@ class NavTest {
         goBack()
         compose.runOnIdle { app.navigator.open(Screen.Reference) }
         compose.onAllNodesWithText("Meca").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the undo bar under a battle in a game steps back in the battle, and leaves the game alone`() {
+        app = device.start(game(seats = 3) { endTurn() }, Screen.Combat)
+        show()
+        intoBattle()
+        val acts = app.session.state.value?.log?.records?.size
+        compose.onNodeWithText("Undo").assertIsNotEnabled()
+        compose.onNodeWithText("Redo").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("More").assertDoesNotExist()
+
+        compose.onNodeWithText("Attacker rolls 1 die").performClick()
+        compose.onNodeWithText("Undo: Attacker rolled").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Attacker rolls 1 die").assertIsDisplayed()
+        compose.onNodeWithText("Undo").assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(acts, app.session.state.value?.log?.records?.size) }
+
+        compose.back()
+        compose.onNodeWithText("Undo: Anna ended turn").assertIsDisplayed()
     }
 }

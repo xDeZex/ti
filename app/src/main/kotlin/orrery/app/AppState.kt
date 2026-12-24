@@ -55,6 +55,8 @@ class AppState(
     private val members: MembershipFile,
     private val settings: SettingsFile,
     battle: BattleFile,
+    /** Where the sides entered on the odds are kept. */
+    sides: BattleFile,
     /** Where the battle of each shared game is kept. */
     sharedBattle: (GameId) -> BattleFile,
     /** The device's own; see [AppState.clock]. */
@@ -76,6 +78,7 @@ class AppState(
     val nearby: Nearby = means?.nearby ?: Nearby.None
     val combat = Combatants(
         battle,
+        sides,
         means?.takeIf {
             it.battles
         }?.let {
@@ -308,8 +311,9 @@ class AppState(
         withContext(io) {
             files.trash(id)
             noteSharing { members.trashed(id) }
-            combat.shared?.remove(id)
         }
+        val left = combat.remove(id)
+        withContext(io) { left() }
         unopened = unopened - id
     }
 

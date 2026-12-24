@@ -14,6 +14,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
+import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Segments
@@ -65,16 +67,29 @@ import orrery.combat.cancellable
 import orrery.combat.changeable
 import orrery.combat.directHitOn
 import orrery.combat.fits
+import orrery.game.Seat
+import orrery.game.log.GameState
 
 /**
  * What a card can do to the battle, for whatever the app does not play by itself. Everything that can be done stands
  * here at any moment; only the order goes by what lies on the table for all to see, and never by who may hold what. A
  * tap plays it at once, since a step back undoes it; only dice and ships are chosen first, one of the two at a time.
  * The battle may go on under it, by the other side's device: then it stays, but what was chosen could be something else.
+ *
+ * @param set who plays, as it was set before; null for the sheet to guess
  */
 @Composable
-internal fun CardSheet(catalog: Catalog, fight: Fight, onPlay: (FightCommand.Play) -> Unit, onClose: () -> Unit) {
-    var by by remember { mutableStateOf(fight.likelyPlayer()) }
+internal fun CardSheet(
+    catalog: Catalog,
+    fight: Fight,
+    game: GameState?,
+    set: Side?,
+    onSet: (Side) -> Unit,
+    onPlay: (FightCommand.Play) -> Unit,
+    onClose: () -> Unit,
+) {
+    var by by remember { mutableStateOf(set ?: fight.likelyPlayer()) }
+    SideEffect { onSet(by) }
     var chosen by remember(fight) { mutableStateOf(Play.Reroll(by, emptySet())) }
     var picked by remember(fight) { mutableStateOf(Picked(by)) }
     var advised by remember(fight) { mutableStateOf<FightCommand.Play?>(null) }
@@ -87,24 +102,19 @@ internal fun CardSheet(catalog: Catalog, fight: Fight, onPlay: (FightCommand.Pla
         "Play a card",
         onClose,
         act = when {
-            doubtful != null -> ({ Doubt(fight.advice(doubtful), { onPlay(doubtful) }) { advised = null } })
+            doubtful != null -> ({ Doubt(fight.against(doubtful), { onPlay(doubtful) }) { advised = null } })
             chosen.dice.isNotEmpty() -> ({ DiceActs(chosen, play) })
             picked.ships.isNotEmpty() -> ({ ShipActs(fight, picked, play) })
             else -> null
         },
         long = true,
-    ) {
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            Arrangement.SpaceBetween,
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Played by", Modifier.padding(end = 16.dp), style = MaterialTheme.typography.titleMedium)
-            Segments(Side.entries, by, { it.label }, {
+        head = {
+            PlayedBy(Side.entries.associateWith { game?.playerOf(fight.matchup.party(it)) }, by) {
                 by = it
                 advised = null
-            })
-        }
+            }
+        },
+    ) {
         Text(
             listOfNotNull(fight.stillCounts(), "A card that does two things is played as two, one after the other.")
                 .joinToString(" "),
@@ -134,6 +144,23 @@ internal fun CardSheet(catalog: Catalog, fight: Fight, onPlay: (FightCommand.Pla
         RollForCard(by, play)
         Endings(fight, by, play)
     }
+}
+
+/** Who plays the card, by side and by the name of the player in [seats] where that is known. */
+@Composable
+private fun PlayedBy(seats: Map<Side, Seat?>, by: Side, onBy: (Side) -> Unit) = FlowRow(
+    Modifier.fillMaxWidth(),
+    Arrangement.SpaceBetween,
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    Text("Played by", Modifier.padding(end = 16.dp), style = MaterialTheme.typography.titleMedium)
+    Segments(
+        Side.entries,
+        by,
+        { side -> listOfNotNull(seats[side]?.name, side.label).joinToString("\n") },
+        onBy,
+        leading = { side -> seats[side]?.let { SeatGlyph(it.color, Modifier.size(20.dp)) } },
+    )
 }
 
 /** Nobody has rolled in this round, which is not the first. */
@@ -166,14 +193,26 @@ private fun Fight.likelyPlayer(): Side = when (val next = step) {
     }
 }
 
+/** What speaks against [command]. A ship it is about is named, since nothing behind the sheet marks it. */
+private fun Fight.against(command: FightCommand.Play): String = advice(command).joinToString(" ") { one ->
+    val play = command.play
+    if (one == FightAdvice.ImmuneToDirectHit && play is Play.DirectHit) {
+        val squad = squads(play.on).first { squad -> squad.ships.any { it.id == play.ship } }
+        val ship = squad.ships.first { it.id == play.ship }
+        "$DIRECT_HIT cannot destroy ${play.on.the}'s ${squad.nameOf(ship)}."
+    } else {
+        one.text
+    }
+}
+
 /** What speaks against it, with the way to do it all the same. */
 @Composable
-internal fun Doubt(advice: List<FightAdvice>, onAnyway: () -> Unit, onCancel: () -> Unit) = FlowRow(
+internal fun Doubt(against: String, onAnyway: () -> Unit, onCancel: () -> Unit) = FlowRow(
     Modifier.fillMaxWidth(),
     Arrangement.SpaceBetween,
     itemVerticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(advice.joinToString(" ") { it.text }, style = MaterialTheme.typography.bodyLarge)
+    Text(against, style = MaterialTheme.typography.bodyLarge)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         TextAction("Cancel", onCancel)
         SecondaryButton("Anyway", onAnyway)
@@ -184,7 +223,8 @@ internal fun Doubt(advice: List<FightAdvice>, onAnyway: () -> Unit, onCancel: ()
 @Composable
 private fun DiceActs(chosen: Play.Reroll, onPlay: (Play) -> Unit) {
     val again = @Composable { modifier: Modifier ->
-        PrimaryButton("Roll ${dice(chosen.dice.size)} again", { onPlay(chosen) }, modifier)
+        val whose = "${chosen.on.the}'s dice"
+        PrimaryButton("Roll ${chosen.dice.size} of $whose again", { onPlay(chosen) }, modifier)
     }
     val one = chosen.dice.singleOrNull()
     if (one == null) {

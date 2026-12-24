@@ -97,7 +97,7 @@ fun GameFrame(
                 session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp), remedy) }
                 Box(Modifier.weight(1f)) { CompositionLocalProvider(LocalBarActs provides bar, content = content) }
                 if (waiting && !session.readOnly) Waiting()
-                if (!typing && !session.readOnly) UndoBar(session.undo, session.redo, onUndo, onRedo)
+                if (!typing) Steps(session, screen, bar, onUndo, onRedo)
                 if (!rail && !typing) destinations()
             }
         }
@@ -112,6 +112,20 @@ private fun Waiting() = Text(
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     style = MaterialTheme.typography.bodyLarge,
 )
+
+/**
+ * The undo bar. On the battle it is the battle's own step back, so that nothing of the game is taken back from there;
+ * that changes no file, and so it also stands in a game that can only be looked at.
+ */
+@Composable
+private fun Steps(session: SessionState, screen: Screen.InGame, bar: BarActs, onUndo: () -> Unit, onRedo: () -> Unit) {
+    if (screen == Screen.Fight) {
+        val step = bar.steps
+        UndoBar(step?.undo, redo = null, onUndo = { step?.onUndo?.invoke() }, onRedo = {})
+    } else if (!session.readOnly) {
+        UndoBar(session.undo, session.redo, onUndo, onRedo)
+    }
+}
 
 /** Every screen says the round and the phase: a destination in the stage bar, a tool under its title. */
 @Composable

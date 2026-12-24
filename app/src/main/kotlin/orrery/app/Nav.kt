@@ -36,6 +36,7 @@ import orrery.app.ui.combat.BattleWay
 import orrery.app.ui.combat.CombatScreen
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.FightScreen
+import orrery.app.ui.combat.untouchedSides
 import orrery.app.ui.design.LocalMine
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Remedy
@@ -74,6 +75,7 @@ import orrery.app.ui.tools.Tool
 import orrery.app.ui.tools.ToolGroup
 import orrery.app.ui.tools.ToolsScreen
 import orrery.app.update.UpdateState
+import orrery.combat.Matchup
 import orrery.combat.fight
 import orrery.game.GameId
 import orrery.game.SeatId
@@ -334,7 +336,7 @@ private fun RefreshWhileShown(sharing: SharingActs) {
 @Composable
 private fun Odds(app: AppState, fight: Screen, onBack: (() -> Unit)? = null, session: SessionState? = null) {
     val combat = app.combat
-    val matchup = combat.matchup(session?.id)
+    val matchup = combat.matchup(session?.id, session?.game?.untouchedSides() ?: Matchup())
     val battle = combat.battle(session?.id)
     CombatScreen(
         catalog = app.catalog,
@@ -347,10 +349,12 @@ private fun Odds(app: AppState, fight: Screen, onBack: (() -> Unit)? = null, ses
         unreadable = combat.isUnreadable(session?.id),
         live = combat.takesActs(session?.id),
         note = combat.note(session?.id),
+        lastBattle = combat.setAside(session?.id),
+        onBringBack = { if (combat.bringBack(session?.id)) app.navigator.open(fight) },
         onBattle = { app.navigator.open(fight) },
         onFight = {
             val begun = matchup.fight(app.catalog, app.random.nextLong())?.let(::Course)
-            if (begun != null && combat.play(session?.id, begun, battle)) app.navigator.open(fight)
+            if (begun != null && combat.begin(session?.id, begun, battle)) app.navigator.open(fight)
         },
     )
 }
@@ -385,7 +389,9 @@ private fun Battle(app: AppState, onBack: (() -> Unit)? = null, session: Session
         seed = app.random::nextLong,
         onDone = {
             // Out of reach there is nothing to put away, only to leave.
-            if (read == null && app.combat.takesActs(session?.id)) app.combat.done(session?.id, seen = current)
+            if (app.combat.takesActs(session?.id)) {
+                if (read == null) app.combat.done(session?.id, seen = current) else app.combat.leave(session?.id, read)
+            }
             app.navigator.back()
         },
         onBack = onBack,

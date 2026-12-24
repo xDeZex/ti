@@ -31,8 +31,10 @@ import orrery.catalog.UnitType
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.fight
+import orrery.combat.standing
 import orrery.testkit.CATALOG
 
 /** On a phone on its side the dice or their result, the ships to choose from and the button are there at once. */
@@ -77,7 +79,7 @@ class SidewaysTest {
 
     /** Takes the hits that are due as suggested, once it is seen that they could be chosen. */
     private fun takeHits() {
-        val side = Side.entries.first { shows("${it.label}: ") }
+        val side = Side.entries.first { shows("${it.label}: ") || shows("(${it.label.lowercase()}): ") }
         button("Take ").assertWhole()
         button("Play a card").assertInReach()
         val first = compose.onAllNodes(ofSide(side)).onFirst().fetchSemanticsNode()
@@ -139,6 +141,19 @@ class SidewaysTest {
 
     /** Too many dice to draw any. */
     private val huge = Party(counts = mapOf(UnitType.WarSun to 12, UnitType.Fighter to 60))
+
+    @Test
+    fun `a battle that is over says who keeps what`() {
+        val fight = checkNotNull(small.fight(CATALOG, 1))
+        val lost = fight.standing(Side.Attacker).map { it.id }.toSet()
+        course = Course(fight).act(fight.playing(Side.Defender, Play.Destroy(Side.Attacker, lost)))
+        compose.setContent {
+            StillTheme {
+                FightScreen(CATALOG, checkNotNull(course), { course = it }, seed = { 7 }, onDone = {}, onBack = {})
+            }
+        }
+        compose.onNodeWithText("Defender keeps", substring = true).assertIsDisplayed()
+    }
 
     @Test
     fun `a small battle`() {

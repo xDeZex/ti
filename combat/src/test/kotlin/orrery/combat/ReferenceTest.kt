@@ -179,4 +179,13 @@ class ReferenceTest {
         party(Flagship to 1, Mech to 2).of("naaz"),
         party(Cruiser to 3),
     ).assertOdds(0.9000, 0.0232, 0.0768, within = 0.004)
+
+    @Test
+    fun `the Letnev flagship does not repair what a barrage did`() = assertAgrees(
+        "Raid Formation at the Letnev flagship",
+        Matchup(
+            attacker = party(Destroyer to 2).of("argent").upgraded(Destroyer),
+            defender = party(Flagship to 1).of("letnev"),
+        ),
+    )
 }

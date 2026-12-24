@@ -89,7 +89,7 @@ You can roll a space battle in the app instead of with your own dice.
 3. With **Normal** dice, each side rolls in turn and you see every die. **Fast** rolls a round for both sides at once and shows only the hits.
 4. Each side taps the ships that take its hits. **Suggest** fills in a choice that you can change.
 
-Some technologies, action cards and leaders can be switched on before the battle, under the modifiers. For anything else, use **Play a card** and enter what it does: reroll or change dice, add or cancel hits, and so on. The app does not remind you of cards. A wrong tap is taken back with **Step back** in the ⋮ menu.
+Some technologies, action cards and leaders can be switched on before the battle, under the modifiers. For anything else, use **Play a card** and enter what it does: reroll or change dice, add or cancel hits, and so on. The app does not remind you of cards. A wrong tap is taken back with **Undo** at the bottom of the screen, which on the battle screen undoes the battle and never the game (outside a game: **Step back** in the ⋮ menu).
 
 The result is not written into the game: take the lost ships off the board yourselves. Ground combat has odds only, and you cannot enter the rolls of real dice.
 

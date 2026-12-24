@@ -117,7 +117,7 @@ class BattleSyncTest {
         val rolled = AnnaOnBen.rolledUntil { it.waitsForHits(Side.Defender) }
         host.app.combat.play(host.shown.id, rolled)
         val call = guest.app.calls.first { it != null }
-        assertTrue(Regex("Ben: \\d hits? to place in the battle").matches(assertNotNull(call).words), call.words)
+        assertTrue(Regex("Ben: \\d hits? to take in the battle").matches(assertNotNull(call).words), call.words)
         assertNull(host.app.calls.value)
 
         host.act { act(now.taking(now.step as FightStep.TakeHits, now.suggestion())) }
@@ -245,6 +245,23 @@ class BattleSyncTest {
         host.act { stepBack() }
         host.untilSameOn(guest)
         assertEquals(rolled, guest.fight)
+    }
+
+    @Test
+    fun `a battle that another took the place of is had back on every device`() = evening {
+        val (host, guest) = pair()
+        host.fightItOut()
+        host.act { roll() }
+        host.untilSameOn(guest)
+        val first = host.fight
+        guest.app.combat.begin(guest.shown.id, course(seed = 9))
+        guest.untilSameOn(host)
+        assertEquals(9, host.fight.seed)
+
+        assertTrue(guest.app.combat.bringBack(guest.shown.id))
+        guest.untilSameOn(host)
+        assertEquals(first, host.fight)
+        assertEquals(9, assertNotNull(guest.app.combat.setAside(guest.shown.id)).now.seed)
     }
 
     @Test

@@ -4,12 +4,14 @@ import androidx.compose.runtime.Composable
 import orrery.app.ui.design.SeatChips
 import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
+import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Side
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.frontier.hasBreakthrough
 import orrery.game.log.GameState
+import orrery.game.round.activeSeat
 import orrery.game.sheet.faction
 import orrery.game.sheet.tracksTech
 import orrery.game.sheet.upgradedUnits
@@ -40,6 +42,13 @@ internal fun Party.playedBy(game: GameState, seat: SeatId): Party {
         upgraded = if (game.tracksTech(seat) || another) known else upgraded + known,
     )
 }
+
+/**
+ * The sides before anybody has chosen any: in a seat's turn that seat is the attacker. One without a faction is not, as
+ * no seat would show as chosen.
+ */
+internal fun GameState.untouchedSides(): Matchup = activeSeat()?.takeIf { unitFaction(it) != null }
+    ?.let { Matchup(attacker = Party().playedBy(this, it)) } ?: Matchup()
 
 /** Who plays [party], when that is sure: the only seat with its faction. */
 internal fun GameState.playerOf(party: Party): Seat? =

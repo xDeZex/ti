@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -114,7 +115,7 @@ class CardTest {
         compose.tapAsShown("Defender: Dreadnought I #1")
         compose.onNodeWithText("Round 1").assertIsDisplayed()
         told("the defender loses Dreadnought I #1. Back to round 1. Defender chooses anew which ships take 1 hit.")
-        told("Defender: 1 hit to place")
+        told("Defender: 1 hit to take")
         assertEquals(listOf(ShipState.Lost, ShipState.Whole), states(Side.Defender))
         // The dice lie as they lay.
         gone("Show all")
@@ -164,7 +165,7 @@ class CardTest {
         takeAsSuggested()
         compose.tapAsShown("Play a card")
         compose.tapAsShown("Defender: Dreadnought II")
-        told("Direct Hit cannot destroy this ship.")
+        told("Direct Hit cannot destroy the defender's Dreadnought II.")
         assertEquals(0, now.plays.size)
         compose.tapAsShown("Anyway")
         assertEquals(1, now.plays.size)
@@ -210,7 +211,7 @@ class CardTest {
         compose.tapDescribed("Add hits on the defender: 1")
         compose.onNodeWithText("Round 2").assertIsDisplayed()
         told("1 hit more on the defender.")
-        told("Defender: 1 hit to place")
+        told("Defender: 1 hit to take")
         gone("Back to")
         gone("1 added")
     }
@@ -221,7 +222,7 @@ class CardTest {
         compose.tapAsShown("Play a card")
         compose.onNodeWithText("Added hits are for other ships than fighters").performScrollTo().performClick()
         compose.tapDescribed("Add hits on the defender: 1")
-        told("Defender: 1 hit to place, on other ships than fighters")
+        told("Defender: 1 hit to take, on other ships than fighters")
         compose.tapDescribed("Defender Fighter I #1")
         told("These hits are for other ships than fighters first.")
         compose.tapAsShown("Take 1 hit anyway")
@@ -254,16 +255,16 @@ class CardTest {
         chooseTheFirstDie()
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
-        compose.tapAsShown("Roll 1 die again")
+        compose.tapAsShown("Roll 1 of the attacker's dice again")
         compose.mainClock.advanceTimeBy(400)
         compose.onNodeWithText("Show all").assertIsDisplayed()
-        gone("to place")
+        gone("to take")
         gone("Back to")
 
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         compose.onNodeWithText("Round 1").assertIsDisplayed()
-        told("Attacker rolls 1 die again. Back to round 1. Defender has 1 hit to place.")
+        told("Attacker rolls 1 die again. Back to round 1. Defender has 1 hit to take.")
     }
 
     @Test
@@ -274,9 +275,9 @@ class CardTest {
         chooseTheFirstDie()
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
-        compose.tapAsShown("Roll 1 die again")
+        compose.tapAsShown("Roll 1 of the attacker's dice again")
         repeat(4) { compose.mainClock.advanceTimeByFrame() }
-        told("Back to round 1. Defender has 1 hit to place.")
+        told("Back to round 1. Defender has 1 hit to take.")
         compose.onNodeWithContentDescription("Attacker: 1 hit in round 1").assertIsDisplayed()
     }
 
@@ -291,5 +292,30 @@ class CardTest {
         compose.mainClock.autoAdvance = true
         compose.onNodeWithContentDescription("Attacker Cruiser die 2", substring = true).assertExists()
         gone("Show all")
+    }
+
+    @Test
+    fun `the hits of a card's dice count for nothing until played, and it says where`() {
+        show(sure(Cruiser to 2), hopeless(Cruiser to 3))
+        course = checkNotNull(course).act(now.playing(Side.Attacker, Play.FreeRoll(Side.Attacker, 2, hitsOn = 1)))
+        told("The hits count for nothing until played: Play a card.")
+    }
+
+    private fun side(name: String) = compose.onNode(hasText(name) and isSelectable() and hasAnyAncestor(isDialog()))
+
+    @Test
+    fun `who plays the card stays as set while the same step is due, and in sight`() {
+        show(sure(Cruiser to 2), hopeless(Cruiser to 3))
+        compose.tapAsShown("Play a card")
+        side("Attacker").assertIsSelected()
+        side("Defender").performClick()
+        compose.tapDescribed("Add hits on the attacker: 1")
+        compose.tapAsShown("Play a card")
+        side("Attacker").performClick()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.tapAsShown("Play a card")
+        side("Attacker").assertIsSelected()
+        compose.onNodeWithText("The battle ends as a draw").performScrollTo()
+        side("Attacker").assertIsDisplayed()
     }
 }

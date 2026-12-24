@@ -121,14 +121,14 @@ class FightScreenTest {
         compose.tapAsShown("Attacker rolls 4 dice")
         compose.tapAsShown("Defender rolls 3 dice")
 
-        compose.onNodeWithText("Attacker: 2 hits to place").assertIsDisplayed()
+        compose.onNodeWithText("Attacker: 2 hits to take").assertIsDisplayed()
         compose.onNodeWithText("Take 2 hits").assertIsNotEnabled()
         ship("Attacker Dreadnought I #1").assert(becomes("whole"))
         compose.tapDescribed("Attacker Dreadnought I #2")
-        compose.onNodeWithText("Attacker: 1 hit to place").assertIsDisplayed()
+        compose.onNodeWithText("Attacker: 1 hit to take").assertIsDisplayed()
         compose.onNodeWithText("Take 2 hits").assertIsNotEnabled()
         compose.tapDescribed("Attacker Cruiser I #1")
-        ship("Attacker Cruiser I #1").assert(becomes("lost, takes 1 hit"))
+        ship("Attacker Cruiser I #1").assert(becomes("destroyed, takes 1 hit"))
         ship("Attacker Cruiser I #2").assertIsNotEnabled()
         compose.tapAsShown("Take 2 hits")
 
@@ -142,10 +142,10 @@ class FightScreenTest {
         course = Course(fight.rolled())
         val name = "Attacker Dreadnought I #1"
         for ((state, left) in listOf(
-            "sustains, takes 1 hit" to "1 hit to place",
-            "sustains and is lost, takes 2 hits" to "all hits placed",
-            "lost without sustaining, takes 1 hit" to "1 hit to place",
-            "whole" to "2 hits to place",
+            "sustains, takes 1 hit" to "1 hit to take",
+            "sustains and is destroyed, takes 2 hits" to "all hits placed",
+            "destroyed without sustaining, takes 1 hit" to "1 hit to take",
+            "whole" to "2 hits to take",
         )) {
             compose.tapDescribed(name)
             ship(name).assert(becomes(state))
@@ -154,9 +154,9 @@ class FightScreenTest {
         // With one hit left it cannot take two.
         compose.tapDescribed("Attacker Cruiser I #1")
         compose.tapDescribed(name)
-        ship(name).assert(nextTap("lose it without sustaining"))
+        ship(name).assert(nextTap("destroy it without sustaining"))
         compose.tapDescribed(name)
-        ship(name).assert(becomes("lost without sustaining, takes 1 hit"))
+        ship(name).assert(becomes("destroyed without sustaining, takes 1 hit"))
     }
 
     @Test
@@ -187,7 +187,8 @@ class FightScreenTest {
             squad.copy(ships = squad.ships.map { it.copy(state = ShipState.Damaged) })
         }
         course = Course(fight.copy(attacker = hurt).rolled())
-        ship("Attacker Dreadnought I #1").assert(becomes("damaged")).performClick().assert(becomes("lost, takes 1 hit"))
+        ship("Attacker Dreadnought I #1").assert(becomes("damaged")).performClick()
+            .assert(becomes("destroyed, takes 1 hit"))
         compose.onNodeWithText("Take 1 hit").assertIsEnabled()
     }
 
@@ -208,7 +209,7 @@ class FightScreenTest {
         show(Matchup(attacker = one, defender = one)) { it.rolled().step == FightStep.TakeHits(Side.Attacker, 1) }
         course = Course(fight.rolled())
         gone("Suggest")
-        ship("Attacker Cruiser I").assert(becomes("lost, takes 1 hit"))
+        ship("Attacker Cruiser I").assert(becomes("destroyed, takes 1 hit"))
         assertEquals(fight.rolled(), now)
         compose.onNodeWithText("Take 1 hit").assertIsEnabled()
     }
@@ -297,6 +298,16 @@ class FightScreenTest {
         compose.onNode(hasText("Attacker rolls 4 dice")).performTouchInput { up() }
         compose.mainClock.autoAdvance = true
         assertEquals(fight.rolled().roll(), now)
+    }
+
+    @Test
+    fun `a ship that takes a hit and goes is called destroyed, not a hit lost`() {
+        show { it.rolled().step == FightStep.TakeHits(Side.Attacker, 2) }
+        compose.tapAsShown("Attacker rolls 4 dice")
+        compose.tapAsShown("Defender rolls 3 dice")
+        compose.tapDescribed("Attacker Cruiser I #1")
+        compose.onNodeWithText("destroyed", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("lost", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

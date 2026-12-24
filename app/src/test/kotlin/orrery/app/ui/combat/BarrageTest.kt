@@ -214,7 +214,7 @@ class BarrageTest {
         compose.tapAsShown("Defender rolls 3 dice")
         val first = "Defender Dreadnought I #1"
         compose.tapDescribed(first)
-        compose.described(first).assert(becomes("lost without sustaining, takes 1 hit"))
+        compose.described(first).assert(becomes("destroyed without sustaining, takes 1 hit"))
         compose.tapDescribed(first)
         compose.described(first).assert(becomes("sustains, takes 1 hit"))
         compose.tapDescribed("Defender Dreadnought I #2")

@@ -111,6 +111,7 @@ class Device {
         members = MembershipFile(fileSystem, "/files/sharing.json".toPath()),
         settings = SettingsFile(fileSystem, "/files/settings.json".toPath()),
         battle = BattleFile(fileSystem, "/files/battle.json".toPath()),
+        sides = BattleFile(fileSystem, "/files/sides.json".toPath()),
         sharedBattle = { BattleFile(fileSystem, "/files/battles/${it.value}.json".toPath()) },
         clock = clock,
         random = Random(1),

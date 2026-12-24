@@ -435,7 +435,9 @@ data class Fight(
         val shot = checkNotNull(shot(play.on, card, play.roll, own, whenRolled(lying, play.on.enemy)))
         val number = lying.dice.count { it.ship == play.ship }
         val thrown = Throw(round, play.on, play.roll, play.ship, number)
-        val more = die(play.on, shot, card, play.ship, play.roll).rolled(face(seed, thrown), number)
+        val first = die(play.on, shot, card, play.ship, play.roll).rolled(face(seed, thrown), number)
+        val reroll = gunnery(play.on).rerolls(play.roll, firstRound = round == 1)
+        val more = if (reroll && first.worth == 0) first.rolledAgain(lying) else first
         return copy(salvos = salvos.map { if (it === lying) it.copy(dice = it.dice + more) else it })
     }
 

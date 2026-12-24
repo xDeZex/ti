@@ -1,6 +1,7 @@
 package orrery.app.ui.combat
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import orrery.catalog.Catalog
 import orrery.combat.Fight
 import orrery.combat.FightCommand
@@ -50,4 +51,14 @@ internal fun Course.shared(): SharedCourse? =
 
 private fun Fight.mark(): String = "$round.$moment" + Side.entries.joinToString("") { side ->
     squads(side).flatMap { it.ships }.joinToString("", prefix = "/") { "${it.state.ordinal}" }
+} + "/" + rolled()
+
+/**
+ * What the dice did, what is due and how it ended, as one short number: a battle must stay small. The same on every
+ * device, which the hash of the text is and that of the values is not.
+ */
+private fun Fight.rolled(): String {
+    // Not the card itself, whose name another version may spell differently.
+    val dice = salvos.flatMap { salvo -> salvo.dice.map { listOf(it.ship ?: -1, it.face, it.needs, it.worth) } }
+    return courseJson.encodeToString(Triple(dice, steps, ending)).hashCode().toString(16)
 }

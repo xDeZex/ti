@@ -99,6 +99,15 @@ class PlayTest {
     }
 
     @Test
+    fun `a die added after the roll is rolled again like the others`() {
+        val start = fight(party(Cruiser to 1).hopeless().copy(reroll = true), party(Cruiser to 1))
+        val ship = start.ids(Attacker, Cruiser).single()
+        val before = start.play(Play.ExtraDie(Attacker, ship)).roll()
+        val after = start.roll().play(Play.ExtraDie(Attacker, ship))
+        assertEquals(checkNotNull(before.salvo(Attacker)).dice, checkNotNull(after.salvo(Attacker)).dice)
+    }
+
+    @Test
     fun `a die shows the same face whatever else is played`() {
         val start = fight(party(Dreadnought to 1, Cruiser to 4), party(Cruiser to 6))
         val ship = start.ids(Attacker, Dreadnought).single()

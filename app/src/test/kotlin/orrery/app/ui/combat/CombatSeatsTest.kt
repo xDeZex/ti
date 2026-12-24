@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,12 +20,16 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.fromMore
 import orrery.app.tapDescribed
 import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.game.event.ActiveSeatSet
+import orrery.game.event.PhaseEntered
+import orrery.game.round.Phase
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.testkit.ANNA
@@ -114,6 +119,27 @@ class CombatSeatsTest {
         assertEquals(FactionId("l1z1x"), matchup.defender.faction)
         assertEquals(setOf(UnitType.Dreadnought), matchup.defender.upgraded)
         compose.onNodeWithContentDescription("Attacker is Anna").assertIsSelected()
+    }
+
+    @Test
+    fun `in a seat's turn that seat attacks until somebody changes the sides`() {
+        val play = table()
+        play.act { listOf(PhaseEntered(Phase.Action), ActiveSeatSet(BEN)) }
+        val app = Device().start(play, Screen.Combat)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithContentDescription("Attacker is Ben").assertIsSelected()
+
+        compose.fromMore("Clear")
+        compose.onNodeWithContentDescription("Attacker is Ben").assertIsNotSelected()
+    }
+
+    @Test
+    fun `a seat without a faction is not preset, since nothing would show it`() {
+        val play = table()
+        play.act { listOf(PhaseEntered(Phase.Action), ActiveSeatSet(CLEO)) }
+        play.tech(CLEO, "dn2")
+
+        assertEquals(Matchup(), play.state.untouchedSides())
     }
 
     @Test

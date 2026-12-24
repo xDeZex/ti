@@ -6,6 +6,7 @@ import orrery.catalog.label
 import orrery.combat.Aftermath
 import orrery.combat.Fight
 import orrery.combat.FightAdvice
+import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Play
 import orrery.combat.PlayedCard
@@ -60,7 +61,7 @@ internal class Played(private val before: Fight, private val now: Fight, private
             when {
                 hits == null -> "${side.label} takes no hits after all".takeIf { reopened && play !is Play.DirectHit }
                 reopened -> "${side.label} chooses anew which ships take ${hitsText(hits)}"
-                back || revived -> "${side.label} has ${hitsText(hits)} to place"
+                back || revived -> "${side.label} has ${hitsText(hits)} to take"
                 else -> null
             }
         }
@@ -70,6 +71,35 @@ internal class Played(private val before: Fight, private val now: Fight, private
     /** How often the owner of [side] has answered, so that it still counts. */
     private fun Fight.answers(side: Side) =
         exchange.replies.count { it is Reply.Took && it.side == side && !it.directHit }
+}
+
+/** The last act in the few words of the undo bar; null where there is none. */
+internal fun Course.lastStep(): String? = when (val last = lastAct) {
+    null -> null
+    is CourseAct.StartOver -> "Started over"
+    is CourseAct.Commands -> said(last.commands)
+}
+
+private fun Course.said(commands: List<FightCommand>): String = when (val first = commands.first()) {
+    is FightCommand.Roll -> {
+        val sides = commands.filterIsInstance<FightCommand.Roll>().map { it.side }.distinct()
+        sides.singleOrNull()?.let { "${it.label} rolled" } ?: "Both sides rolled"
+    }
+
+    is FightCommand.Take -> "${first.side.label} took hits"
+
+    is FightCommand.Choose -> "${first.side.label} chose ships"
+
+    is FightCommand.Announce -> commands.filterIsInstance<FightCommand.Announce>().firstOrNull { it.leaves }
+        ?.let { "${it.side.label} announced a retreat" } ?: "Retreat called off"
+
+    is FightCommand.Play -> "${first.side.label} " + when {
+        first.play !is Play.HoldFire -> "played ${first.card ?: "a card"}"
+        stepBack().now.rollType == RollType.Ambush -> "made no ambush"
+        else -> "held fire"
+    }
+
+    is FightCommand.Name -> "Card named"
 }
 
 /** What the last act led to: a card and what came of it, and what followed by itself. */

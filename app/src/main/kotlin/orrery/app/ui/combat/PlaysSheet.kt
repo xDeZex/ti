@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,9 +37,11 @@ private const val OFFERED = 6
 @Composable
 internal fun PlaysSheet(catalog: Catalog, course: Course, onName: (FightCommand.Name) -> Unit, onClose: () -> Unit) {
     val plays = remember(course) { course.logged() }
-    var naming by remember { mutableStateOf<Int?>(null) }
+    var naming by remember { mutableStateOf<Logged?>(null) }
     var typed by remember { mutableStateOf("") }
-    val asked = plays.firstOrNull { it.place == naming }
+    val asked = naming?.let { meant -> plays.firstOrNull { it.isPlayOf(meant) } }
+    // A step back, here or on another device, can put another play in its place.
+    SideEffect { if (asked == null) naming = null }
     if (asked == null) {
         Sheet("Cards played", onClose, long = true) {
             plays.groupBy { it.stage }.forEach { (stage, played) ->
@@ -48,7 +51,7 @@ internal fun PlaysSheet(catalog: Catalog, course: Course, onName: (FightCommand.
                             play.text,
                             {
                                 typed = play.card.card.orEmpty()
-                                naming = play.place
+                                naming = play
                             },
                             support = "${play.card.side.label} · ${play.card.card ?: "card not named"}",
                             trailing = { Chevron() },
@@ -59,7 +62,7 @@ internal fun PlaysSheet(catalog: Catalog, course: Course, onName: (FightCommand.
         }
     } else {
         val name = { card: String ->
-            onName(course.now.naming(checkNotNull(naming), card))
+            onName(course.now.naming(asked.place, card))
             naming = null
         }
         Sheet(
@@ -80,6 +83,11 @@ internal fun PlaysSheet(catalog: Catalog, course: Course, onName: (FightCommand.
         }
     }
 }
+
+/** Whether this is the play that [other] was, whatever either card is called. */
+private fun Logged.isPlayOf(other: Logged) =
+    place == other.place && card.round == other.card.round && card.side == other.card.side &&
+        card.play == other.card.play
 
 /** Names that have what was [typed] in them, or while nothing is, those [used] in this battle. */
 private fun Catalog.cardNames(typed: String, used: List<String>): List<String> {
