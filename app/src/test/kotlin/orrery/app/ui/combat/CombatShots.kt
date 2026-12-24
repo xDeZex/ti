@@ -103,8 +103,7 @@ class CombatShots {
     @Config(qualifiers = PHONE)
     fun beforehandClosedOnPhone() {
         compose.setContent { StillTheme { CombatScreen(Catalog.load(), space, onChange = {}, onBack = {}) } }
-        // The odds take room when they come.
-        compose.waitUntilAtLeastOneExists(hasContentDescription("Attacker wins", substring = true), 10_000)
+        compose.awaitOdds()
         compose.onNodeWithText("Damaged ships and cargo").performScrollTo()
         compose.shoot("combat-beforehand-closed-phone")
     }
@@ -150,7 +149,7 @@ class CombatShots {
     private fun shoot(name: String, matchup: Matchup) {
         val catalog = Catalog.load()
         compose.setContent { StillTheme { CombatScreen(catalog, matchup, onChange = {}, onBack = {}) } }
-        compose.waitUntilAtLeastOneExists(hasContentDescription("Attacker wins", substring = true), 10_000)
+        compose.awaitOdds()
         compose.shoot(name)
     }
 }

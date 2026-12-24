@@ -146,7 +146,7 @@ class CombatScreenTest {
     fun `with a damaged ship there are no odds, but a battle`() {
         var matchup by mutableStateOf(fleets())
         compose.setContent { CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}) }
-        compose.waitUntilAtLeastOneExists(hasContentDescription("Attacker wins", substring = true), 10_000)
+        compose.awaitOdds()
 
         compose.onNodeWithText("Damaged ships and cargo").performScrollTo().performClick()
         compose.tapDescribed("Attacker Dreadnought I damaged plus 1")
@@ -167,6 +167,7 @@ class CombatScreenTest {
         var matchup by mutableStateOf(fleets())
         compose.setContent { CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}) }
         fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+        compose.awaitOdds()
         tap("Damaged ships and cargo")
         compose.onNodeWithText("Infantry on board").assertDoesNotExist()
         tap("Attacker's cargo is known")
@@ -188,7 +189,7 @@ class CombatScreenTest {
         tap("Attacker's dock is Space Dock II")
         assertEquals(Cargo(infantry = 1, mechs = 1, spaceDock = true), matchup.attacker.cargo)
         assertEquals(setOf(UnitType.SpaceDock), matchup.attacker.upgraded)
-        compose.waitUntilAtLeastOneExists(hasContentDescription("Attacker wins", substring = true), 10_000)
+        compose.awaitOdds()
 
         tap("Attacker's cargo is known")
         assertEquals(null, matchup.attacker.cargo)
@@ -202,6 +203,7 @@ class CombatScreenTest {
         listOf("Attacker Dreadnought", "Attacker Carrier", "Defender Cruiser").forEach {
             compose.tapDescribed("More: $it")
         }
+        compose.awaitOdds()
         tap("Damaged ships and cargo")
         compose.tapDescribed("Attacker Dreadnought I damaged plus 1")
         tap("Attacker's cargo is known")
@@ -251,6 +253,8 @@ class CombatScreenTest {
         assertEquals(fleets, matchup)
 
         compose.fromMore("Clear")
+        // The odds go when that is worked out, and what lies under them moves.
+        compose.waitUntilAtLeastOneExists(hasText("Add units to both sides"), 10_000)
         compose.tapDescribed("More: Attacker Infantry")
         compose.tapDescribedAsShown("More")
         compose.onNodeWithText("Undo clear").assertDoesNotExist()

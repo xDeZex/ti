@@ -22,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import orrery.app.ui.combat.awaitOdds
 import orrery.game.round.Phase
 import orrery.store.Theme
 import orrery.testkit.BEN
@@ -205,6 +206,7 @@ class NavTest {
     private fun intoBattle() {
         compose.tapDescribed("More: Attacker Cruiser")
         compose.tapDescribed("More: Defender Cruiser")
+        compose.awaitOdds()
         compose.tapAsShown("Fight it out")
         compose.onNodeWithText("Battle").assertIsDisplayed()
     }

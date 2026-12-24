@@ -1,9 +1,12 @@
 package orrery.app.ui.combat
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import orrery.app.Device
 import orrery.app.Screen
 import orrery.app.Shell
@@ -62,5 +65,11 @@ internal fun ComposeContentTestRule.fightInGame(matchup: Matchup) {
             repeat(count) { more.performSemanticsAction(SemanticsActions.OnClick) }
         }
     }
+    awaitOdds()
     tapAsShown("Fight it out")
 }
+
+/** The odds come when they are ready, and move what lies under them. What is tapped next must wait for them. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeContentTestRule.awaitOdds() =
+    waitUntilAtLeastOneExists(hasContentDescription("Attacker wins", substring = true), 10_000)
