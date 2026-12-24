@@ -62,7 +62,7 @@ It never installs anything unless you tap, and it never asks during a game. Your
 
 ## Your first game
 
-One device is enough. Whoever sits closest can do the tapping, or pass it around.
+One device is enough. Whoever sits closest can do the tapping, or pass it around. You can also use [several](#several-devices).
 
 1. Tap **New game**. Choose the number of players, the points and your expansions.
 2. Tap each player to enter a name, colour and faction, clockwise around the table. Mark who is **Speaker**, then tap **Start**. Open **Score** and use **Reveal an objective** for each public objective that lies face up.
@@ -76,10 +76,20 @@ One device is enough. Whoever sits closest can do the tapping, or pass it around
 
 Tapped the wrong thing? **Undo** is at the bottom of the screen. For older mistakes, open **Tools**, then **Timeline**.
 
+## Several devices
+
+A tablet in the middle and a phone for each player, or just two phones: they can all show and play the same game. They need the same Wi-Fi, or the hotspot of one of them, and Orrery on each.
+
+1. On one device open the game, then **Tools**, **Several devices**, and share it.
+2. On the others, point the camera at the QR code. If the camera offers no link: **Join a game** on the home screen, and tap the game or type the address and the code.
+3. Say who plays on each phone. It then calls that player when it is their turn. Everyone can still tap everything.
+
+If the device that shares the game leaves, another can go on with **Host from here**. A battle stays on the device it is fought on.
+
 ## Good to know
 
-- **It works offline.** The app uses the internet only to look for and download updates, from GitHub.
-- **No account, ads or tracking.** Games are saved only on your device. Nothing leaves it unless you share or export it.
+- **It works offline.** The app uses the internet only to look for and download updates, from GitHub. Several devices talk to each other directly, over your own network.
+- **No account, ads or tracking.** Games are saved only on your device. Nothing leaves it unless you share or export it. A game on several devices is saved on each of them, and what they send each other is encrypted.
 - **Uninstalling deletes your games.** To keep a copy or move to another device, tap **All in the archive** on the home screen, then **Export all games**. On the other device, use **Import games** in the same place.
 - **Combat odds are a guide.** The app lists the effects it does not count.
 - **It is in English**, and only for Android.
