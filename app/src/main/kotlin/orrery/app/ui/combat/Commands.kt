@@ -18,7 +18,14 @@ internal fun Fight.taking(due: FightStep.TakeHits, losses: Losses) =
 internal fun Fight.choosing(due: FightStep.Choose, ships: Set<Int>) =
     FightCommand.Choose(round, due.side, ships, plays.size)
 
-internal fun Fight.playing(by: Side, play: Play) = FightCommand.Play(round, plays.size, by, play)
+/** Only one card says by what it does which it is. */
+internal fun Fight.playing(by: Side, play: Play) =
+    FightCommand.Play(round, plays.size, by, play, card = DIRECT_HIT.takeIf { play is Play.DirectHit })
+
+internal const val DIRECT_HIT = "Direct Hit"
+
+/** The play at this [place] was [card]; blank for one that nobody names. */
+internal fun Fight.naming(place: Int, card: String) = FightCommand.Name(round, place, card.trim().ifEmpty { null })
 
 /** Who leaves, or null for nobody. One answer takes the place of the other: a defender who stays bars nobody. */
 internal fun Fight.announcing(leaver: Side?): List<FightCommand> =

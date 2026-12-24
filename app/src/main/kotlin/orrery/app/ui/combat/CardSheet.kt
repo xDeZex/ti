@@ -28,6 +28,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Key
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SecondaryButton
@@ -40,11 +41,13 @@ import orrery.app.ui.design.ToggleChip
 import orrery.app.ui.design.tappable
 import orrery.app.ui.design.tile
 import orrery.app.ui.design.touchTarget
+import orrery.catalog.Catalog
 import orrery.catalog.RollType
 import orrery.catalog.UnitType
 import orrery.catalog.label
 import orrery.combat.DirectHitTarget
 import orrery.combat.Fight
+import orrery.combat.FightAdvice
 import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Play
@@ -53,6 +56,7 @@ import orrery.combat.Rollers
 import orrery.combat.Salvo
 import orrery.combat.Side
 import orrery.combat.advice
+import orrery.combat.arrivals
 import orrery.combat.canAddHits
 import orrery.combat.cancellable
 import orrery.combat.changeable
@@ -61,12 +65,13 @@ import orrery.combat.directHitOn
 /**
  * What a card can do to the battle, for whatever the app does not play by itself. Everything that can be done stands
  * here at any moment; only the order goes by what lies on the table for all to see, and never by who may hold what. A
- * tap plays it at once, since a step back undoes it; only dice are chosen first.
+ * tap plays it at once, since a step back undoes it; only dice and ships are chosen first, one of the two at a time.
  */
 @Composable
-internal fun CardSheet(fight: Fight, onPlay: (FightCommand.Play) -> Unit, onClose: () -> Unit) {
+internal fun CardSheet(catalog: Catalog, fight: Fight, onPlay: (FightCommand.Play) -> Unit, onClose: () -> Unit) {
     var by by remember { mutableStateOf(fight.likelyPlayer()) }
     var chosen by remember { mutableStateOf(Play.Reroll(by, emptySet())) }
+    var picked by remember { mutableStateOf(Picked(by)) }
     var advised by remember { mutableStateOf<FightCommand.Play?>(null) }
     val play = { play: Play ->
         val command = fight.playing(by, play)
@@ -77,14 +82,9 @@ internal fun CardSheet(fight: Fight, onPlay: (FightCommand.Play) -> Unit, onClos
         "Play a card",
         onClose,
         act = when {
-            doubtful != null -> ({ Doubt(fight, doubtful, { onPlay(doubtful) }) { advised = null } })
-
-            chosen.dice.isNotEmpty() -> (
-                {
-                    PrimaryButton("Roll ${dice(chosen.dice.size)} again", { play(chosen) }, Modifier.fillMaxWidth())
-                }
-                )
-
+            doubtful != null -> ({ Doubt(fight.advice(doubtful), { onPlay(doubtful) }) { advised = null } })
+            chosen.dice.isNotEmpty() -> ({ DiceActs(chosen, play) })
+            picked.ships.isNotEmpty() -> ({ ShipActs(fight, picked, play) })
             else -> null
         },
         long = true,
@@ -110,9 +110,17 @@ internal fun CardSheet(fight: Fight, onPlay: (FightCommand.Play) -> Unit, onClos
         Hits(fight, by, play)
         Dice(fight, by, chosen) {
             chosen = it
+            picked = Picked(by)
             advised = null
         }
         if (!rollsFirst) rolls()
+        ShipsByHand(fight, by, picked) {
+            picked = it
+            chosen = Play.Reroll(by, emptySet())
+            advised = null
+        }
+        Arrivals(by, remember(fight, by) { catalog.arrivals(fight, by) }, play)
+        Endings(fight, by, play)
     }
 }
 
@@ -131,21 +139,48 @@ private fun Fight.likelyPlayer(): Side = when (val next = step) {
 
 /** What speaks against it, with the way to do it all the same. */
 @Composable
-private fun Doubt(fight: Fight, command: FightCommand.Play, onAnyway: () -> Unit, onCancel: () -> Unit) = FlowRow(
+internal fun Doubt(advice: List<FightAdvice>, onAnyway: () -> Unit, onCancel: () -> Unit) = FlowRow(
     Modifier.fillMaxWidth(),
     Arrangement.SpaceBetween,
     itemVerticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(fight.advice(command).joinToString(" ") { it.text }, style = MaterialTheme.typography.bodyLarge)
+    Text(advice.joinToString(" ") { it.text }, style = MaterialTheme.typography.bodyLarge)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         TextAction("Cancel", onCancel)
         SecondaryButton("Anyway", onAnyway)
     }
 }
 
+/** What can be done to the [chosen] dice; an amount goes on one of them alone. */
+@Composable
+private fun DiceActs(chosen: Play.Reroll, onPlay: (Play) -> Unit) {
+    val again = @Composable { modifier: Modifier ->
+        PrimaryButton("Roll ${dice(chosen.dice.size)} again", { onPlay(chosen) }, modifier)
+    }
+    val one = chosen.dice.singleOrNull()
+    if (one == null) {
+        again(Modifier.fillMaxWidth())
+        return
+    }
+    // Where the height is short there is width for both.
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        Arrangement.SpaceBetween,
+        Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("On this die", Modifier.padding(end = 16.dp), style = MaterialTheme.typography.titleMedium)
+        Keys("On this die", Changes.map(::signed)) { onPlay(Play.ChangeDie(chosen.on, one, Changes[it])) }
+        again(if (LocalLow.current) Modifier.padding(start = 16.dp) else Modifier.fillMaxWidth())
+    }
+}
+
+/** What a card puts on dice. */
+private val Changes = listOf(1, 2, 3, -1)
+
 @Composable
 private fun DirectHits(fight: Fight, on: Side, targets: List<DirectHitTarget>, onPlay: (Play) -> Unit) =
-    Section("Direct Hit") {
+    Section(DIRECT_HIT) {
         targets.forEach { (card, ship) ->
             val squad = fight.squads(on).first { it.card == card && ship in it.ships }
             ListRow(
@@ -194,12 +229,11 @@ private fun Rolls(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section(
     val kinds = fight.toRoll(by, roll).map { it.card.type }.distinct()
     var only by remember(by) { mutableStateOf<UnitType?>(null) }
     var lasting by remember { mutableStateOf(false) }
-    val amounts = listOf(1, 2, 3, -1)
     val rolls = if (barrage) "barrage rolls" else "rolls"
     val whose = only?.let { "${by.the}'s ${it.label.lowercase()} $rolls" } ?: "${by.the}'s $rolls"
-    Amounts("On $whose", amounts.map(::signed)) {
+    Amounts("On $whose", Changes.map(::signed)) {
         val ships = only?.let(Rollers::OfType) ?: Rollers.All
-        onPlay(Play.Bonus(by, amounts[it], setOf(roll), ships, wholeBattle = lasting && !barrage))
+        onPlay(Play.Bonus(by, Changes[it], setOf(roll), ships, wholeBattle = lasting && !barrage))
     }
     if (kinds.size > 1) {
         Padded {
@@ -225,11 +259,11 @@ private fun Fight.past(): String? =
 private fun Dice(fight: Fight, by: Side, chosen: Play.Reroll, onChoose: (Play.Reroll) -> Unit) {
     val lying = listOf(by, by.enemy).mapNotNull(fight::changeable)
     if (lying.isEmpty()) {
-        Section("Dice to roll again") { ListRow("No dice lie on the table", null) }
+        Section("Dice to change") { ListRow("No dice lie on the table", null) }
     }
     lying.forEach { salvo ->
         val on = salvo.side
-        Section("${on.label}: dice${fight.past()?.let { " of $it" }.orEmpty()} to roll again") {
+        Section("${on.label}: dice${fight.past()?.let { " of $it" }.orEmpty()} to change") {
             Padded {
                 Lying(salvo, if (chosen.on == on) chosen.dice else emptySet()) { place ->
                     val dice = if (chosen.on == on) chosen.dice else emptySet()
@@ -259,17 +293,18 @@ private fun Lying(salvo: Salvo, chosen: Set<Int>, onTap: (Int) -> Unit) = FlowRo
                     val rolled = checkNotNull(die.rolled)
                     val on = die.place in chosen
                     Box(
-                        Modifier.tappable()
+                        Modifier.keptInSight(on).tappable()
                             .tile(on)
                             .selectable(on, role = Role.Checkbox) { onTap(die.place) }
                             .semantics {
+                                val plus = if (rolled.plus == 0) "" else " ${signed(rolled.plus)}"
                                 val result = when (rolled.worth) {
                                     0 -> "miss"
                                     1 -> "hit"
                                     else -> hitsText(rolled.worth)
                                 }
                                 contentDescription =
-                                    "${salvo.side.label} ${group.name} die ${index + 1}: ${rolled.face}, $result"
+                                    "${salvo.side.label} ${group.name} die ${index + 1}: ${rolled.face}$plus, $result"
                             }
                             .padding(4.dp),
                         Alignment.Center,
@@ -277,7 +312,7 @@ private fun Lying(salvo: Salvo, chosen: Set<Int>, onTap: (Int) -> Unit) = FlowRo
                         Box(
                             // What it shows is its label.
                             Modifier.size(40.dp).semantics { text = AnnotatedString("${rolled.face}") }
-                                .die(numerals, colors, rolled.worth, rolled.rerolled) {
+                                .die(numerals, colors, rolled) {
                                     DiePose(rolled.face, landed = true)
                                 },
                         )
@@ -297,6 +332,11 @@ private fun Amounts(label: String, amounts: List<String>, onTap: (Int) -> Unit) 
     itemVerticalAlignment = Alignment.CenterVertically,
 ) {
     Text(label, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.titleMedium)
+    Keys(label, amounts, onTap)
+}
+
+@Composable
+private fun Keys(label: String, amounts: List<String>, onTap: (Int) -> Unit) =
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val target = touchTarget()
         amounts.forEachIndexed { index, amount ->
@@ -304,4 +344,3 @@ private fun Amounts(label: String, amounts: List<String>, onTap: (Int) -> Unit) 
             Key(amount, { onTap(index) }, Modifier.height(target).widthIn(min = wide), description = "$label: $amount")
         }
     }
-}

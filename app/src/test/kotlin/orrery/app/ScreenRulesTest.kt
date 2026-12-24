@@ -446,11 +446,42 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
         at("dice to roll again") {
             press("Attacker rolls 2 dice")
             press("Play a card")
-            onNodeWithContentDescription("Attacker Fighter die 1", substring = true).tapped()
+            listOf("Fighter", "Dreadnought").forEach {
+                onNodeWithContentDescription("Attacker $it die 1", substring = true).tapped()
+            }
         },
         at("a card played") {
             press("Play a card")
             pressDescribed("On the attacker's rolls: +1")
+        },
+        at("one die to change") {
+            press("Attacker rolls 2 dice")
+            press("Play a card")
+            onNodeWithContentDescription("Attacker Fighter die 1", substring = true).tapped()
+        },
+        at("ships to change by a card") {
+            press("Play a card")
+            pressDescribed("Attacker Dreadnought I")
+        },
+        at("a retreat that was stopped") {
+            press("Play a card")
+            press("Attacker has to retreat after round 1")
+            press("Play a card")
+            press("The attacker cannot retreat")
+            onNode(hasText("Attacker") and isSelectable()).tapped()
+        },
+        at("the cards played") {
+            press("Play a card")
+            pressDescribed("On the attacker's rolls: +1")
+            if (onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty()) pressDescribed("More")
+            press("Cards played")
+        },
+        at("a card to name") {
+            press("Play a card")
+            pressDescribed("On the attacker's rolls: +1")
+            if (onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty()) pressDescribed("More")
+            press("Cards played")
+            press("+1 on the attacker's rolls in round 1")
         },
         at("a barrage to roll", "Attacker Destroyer"),
         at("a barrage rolled", "Attacker Destroyer") { press("Attacker rolls 2 barrage dice") },

@@ -94,6 +94,22 @@ data class Course internal constructor(
         is CourseAct.StartOver, null -> listOf(now)
     }
 
+    /** The battle at each moment since the first act, the last one [now]. */
+    internal fun states(): List<Fight> = acts.fold(listOf(from)) { states, act ->
+        when (act) {
+            is CourseAct.Commands -> states + act.commands.runningFold(states.last(), Fight::perform).drop(1)
+            is CourseAct.StartOver -> states + start.copy(seed = act.seed)
+        }
+    }
+
+    /** Without the names that were given to cards since the last act that did something to the battle. */
+    internal fun beforeNames(): Course = copy(
+        acts = acts.dropLastWhile { act ->
+            act is CourseAct.Commands &&
+                act.commands.all { it is FightCommand.Name }
+        },
+    )
+
     /** The same fleets again. What was fought is a step back away. */
     fun again(seed: Long): Course = then(CourseAct.StartOver(seed))
 

@@ -4,12 +4,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,6 +30,7 @@ import orrery.app.Shell
 import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.shoot
+import orrery.app.tap
 import orrery.app.tapAsShown
 import orrery.app.tapDescribed
 import orrery.catalog.CombatModifierId
@@ -34,6 +40,9 @@ import orrery.catalog.label
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.Play
+import orrery.combat.Rollers
+import orrery.combat.ShipState
 import orrery.combat.Side
 import orrery.combat.directHitOn
 import orrery.combat.fight
@@ -470,4 +479,242 @@ class FightShots {
     @Config(qualifiers = SMALL_PHONE_SIDEWAYS_INSET, fontScale = 1.3f)
     fun largeInGameOnSmallPhoneSidewaysLargeText() =
         inGame("fight-large-in-game-small-phone-sideways-large-text", LargeFleets)
+
+    private fun inSheet(name: String, act: () -> Unit) {
+        sustained()
+        show()
+        compose.tapAsShown("Play a card")
+        act()
+        compose.shoot(name, compose.onNode(isDialog()))
+    }
+
+    private fun oneDie(name: String) = inSheet(name) {
+        compose.onNodeWithContentDescription("Attacker Fighter die 1", substring = true).performScrollTo()
+            .performClick()
+    }
+
+    private fun shipsChosen(name: String) = inSheet(name) {
+        val squad = course.now.standingSquads(Side.Defender).first { it.standing > 1 }
+        squad.ships.filter { it.state != ShipState.Lost }.take(2).forEach {
+            compose.tapDescribed("Defender ${squad.nameOf(it)}")
+        }
+    }
+
+    private fun sheetEnd(name: String) = inSheet(name) {
+        compose.onNodeWithText("The battle ends as a draw").performScrollTo()
+    }
+
+    /** Two dice have an amount of their own, one of them rolled again before. */
+    private fun changedDie(name: String) {
+        course = Course(
+            listOf(
+                Play.ChangeDie(Side.Attacker, die = 1, amount = 3),
+                Play.Reroll(Side.Attacker, setOf(5)),
+                Play.ChangeDie(Side.Attacker, die = 5, amount = -1),
+            ).fold(course.now.roll()) { fight, play -> fight.perform(fight.playing(Side.Attacker, play)) },
+        )
+        show()
+        compose.shoot(name)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun changedDieOnPhone() = changedDie("fight-die-changed-phone")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun changedDieOnPhoneSideways() = changedDie("fight-die-changed-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun changedDieOnTablet() = changedDie("fight-die-changed-tablet")
+
+    private fun kindBonus(name: String) = inSheet(name) {
+        compose.onNode(hasText("Fighter") and isSelectable()).performScrollTo().performClick()
+        compose.tap("In every later round too")
+    }
+
+    private fun doubt(name: String) {
+        val matchup = Matchup(
+            attacker = Party(counts = mapOf(UnitType.Dreadnought to 2), bonus = 10),
+            defender = Party(counts = mapOf(UnitType.Dreadnought to 2), upgraded = setOf(UnitType.Dreadnought)),
+        )
+        var fight = checkNotNull(matchup.fight(CATALOG, seed = 1)).roll().roll()
+        while (fight.step is FightStep.TakeHits) fight = fight.take(fight.suggestion())
+        course = Course(fight)
+        show()
+        compose.tapAsShown("Play a card")
+        compose.tapAsShown("Defender: Dreadnought II #1")
+        compose.shoot(name, compose.onNode(isDialog()))
+    }
+
+    private fun blocked(name: String) {
+        show()
+        listOf("Attacker has to retreat after round 1", "The attacker cannot retreat").forEach {
+            compose.tapAsShown("Play a card")
+            compose.tap(it)
+        }
+        compose.onNode(hasText("Attacker") and isSelectable()).performScrollTo().performClick()
+        compose.onNodeWithText("Anyway").performScrollTo()
+        compose.shoot(name)
+    }
+
+    /** Three cards in two rounds, one of them named. */
+    private fun played() {
+        sustained()
+        val bonus = Play.Bonus(Side.Attacker, 1, ships = Rollers.OfType(UnitType.Fighter), wholeBattle = true)
+        val hit = course.now.playing(Side.Attacker, bonus)
+        course = course.act(hit)
+        course = course.act(course.now.naming(0, "Fighter Prototype"))
+        course = course.act(course.now.playing(Side.Defender, Play.CancelHits(Side.Defender, 1)))
+        val sustained = course.now.directHitOn(Side.Defender).firstOrNull()
+        if (sustained != null) {
+            course = course.act(course.now.playing(Side.Attacker, Play.DirectHit(Side.Defender, sustained.ship.id)))
+        }
+        show()
+        compose.onAllNodesWithContentDescription("More").fetchSemanticsNodes().forEach { _ ->
+            compose.onNodeWithContentDescription("More").performClick()
+        }
+        compose.tapAsShown("Cards played")
+    }
+
+    private fun log(name: String) {
+        played()
+        compose.shoot(name, compose.onNode(isDialog()))
+    }
+
+    private fun naming(name: String) {
+        played()
+        compose.onNodeWithText("1 hit on the defender cancelled").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("sh")
+        compose.shoot(name, compose.onNode(isDialog()))
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun oneDieOnPhone() = oneDie("fight-card-die-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun oneDieOnPhoneLargeText() = oneDie("fight-card-die-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun oneDieOnPhoneSideways() = oneDie("fight-card-die-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun oneDieOnTablet() = oneDie("fight-card-die-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun shipsChosenOnPhone() = shipsChosen("fight-card-ships-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun shipsChosenOnPhoneLargeText() = shipsChosen("fight-card-ships-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun shipsChosenOnPhoneSideways() = shipsChosen("fight-card-ships-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun shipsChosenOnTablet() = shipsChosen("fight-card-ships-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun sheetEndOnPhone() = sheetEnd("fight-card-end-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun sheetEndOnPhoneLargeText() = sheetEnd("fight-card-end-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun sheetEndOnPhoneSideways() = sheetEnd("fight-card-end-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun sheetEndOnTablet() = sheetEnd("fight-card-end-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun doubtOnPhone() = doubt("fight-card-doubt-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun doubtOnPhoneLargeText() = doubt("fight-card-doubt-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun doubtOnPhoneSideways() = doubt("fight-card-doubt-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun doubtOnTablet() = doubt("fight-card-doubt-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun blockedOnPhone() = blocked("fight-retreat-stopped-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun blockedOnPhoneLargeText() = blocked("fight-retreat-stopped-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun blockedOnPhoneSideways() = blocked("fight-retreat-stopped-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun blockedOnTablet() = blocked("fight-retreat-stopped-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun logOnPhone() = log("fight-cards-played-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun logOnPhoneLargeText() = log("fight-cards-played-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun logOnPhoneSideways() = log("fight-cards-played-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun logOnTablet() = log("fight-cards-played-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun namingOnPhone() = naming("fight-card-name-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun namingOnPhoneLargeText() = naming("fight-card-name-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun namingOnPhoneSideways() = naming("fight-card-name-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun namingOnTablet() = naming("fight-card-name-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun kindBonusOnPhone() = kindBonus("fight-card-bonus-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun kindBonusOnPhoneLargeText() = kindBonus("fight-card-bonus-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun kindBonusOnPhoneSideways() = kindBonus("fight-card-bonus-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun kindBonusOnTablet() = kindBonus("fight-card-bonus-tablet")
 }

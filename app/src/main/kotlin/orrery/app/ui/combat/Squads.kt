@@ -58,9 +58,9 @@ private const val BESIDE_LARGE = 2
 private const val LARGE = 1.15f
 
 /**
- * The ships of one [side]. While its owner is [losing] some, each is a thing to tap, and shows what would become of it.
+ * The ships of one [side]. Those that have one of the [tiles] are things to tap, and show what would become of them.
  *
- * @param named whether it says whose they are; where the height is short, what stands above may have said it
+ * @param title null where the height is short, and what stands above has said whose they are
  */
 @Composable
 internal fun Squads(
@@ -70,9 +70,9 @@ internal fun Squads(
     player: Seat?,
     tiles: ShipTiles?,
     modifier: Modifier = Modifier,
-    named: Boolean = true,
-) = Section(side.label.takeIf { named }, modifier) {
-    if (named && faction != null) Owner(faction, player)
+    title: String? = side.label,
+) = Section(title, modifier) {
+    if (title != null && faction != null) Owner(faction, player)
     val dice = fight.toRoll(side)
     val low = LocalLow.current
     val beside = if (LocalDensity.current.fontScale > LARGE) BESIDE_LARGE else BESIDE
@@ -174,6 +174,8 @@ internal class ShipTile(
     val said: String,
     val act: String,
     val note: String? = null,
+    /** Whether a tap brings something that could hide it. */
+    val keep: Boolean = false,
     val onTap: (() -> Unit)?,
 )
 
@@ -202,7 +204,9 @@ private fun Ships(side: Side, squad: Squad, tiles: ShipTiles) = FlowRow(
                 }
         }
         Column(
-            Modifier.tappable().then(ground).padding(horizontal = 6.dp, vertical = 4.dp),
+            Modifier.keptInSight(
+                tile?.keep == true && tile.chosen,
+            ).tappable().then(ground).padding(horizontal = 6.dp, vertical = 4.dp),
             Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             Alignment.CenterHorizontally,
         ) {

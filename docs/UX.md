@@ -50,7 +50,8 @@ The brass button on every screen:
 | Battle, hits to take against a rule | none, "Take N hits anyway" is tonal | why the rule speaks against it |
 | Battle, ships to choose | Damage or Repair N ships, disabled until all are chosen | "Attacker: 2 ships of the defender to damage" |
 | Battle, over | Done | |
-| Battle, "Play a card" sheet | Roll N dice again, once dice are chosen; none otherwise, each row plays at once | |
+| Battle, "Play a card" sheet | Roll N dice again, once dice are chosen; none otherwise, each row plays at once, and what is done to chosen ships is tonal | |
+| Battle, "Which card was it?" sheet | Done | |
 | Vote result, clear | Record <outcome> | |
 | Vote result, tie | none | "Tie: Anna, the speaker, decides" |
 | Agendas done | Start round N | |
@@ -134,7 +135,7 @@ Tests are in `app/src/test`, pictures in `app/src/test/screens`. `ScreenRulesTes
 | Rule | Test | Picture |
 |---|---|---|
 | R1 | `ScreenRulesTest` | |
-| R2 | `AgendaScreenTest`: no brass while nothing is found; a tie waits for the speaker, with nothing in the dock. `FightScreenTest`: while the dice tumble there is no brass; nothing is chosen for the owner. `CardTest`: a ship destroyed by a card leaves the rest of the hits to its owner. `BarrageTest`: ships to damage are for a player to choose, and what a rule forbids can be done anyway. `NowScreenTest`: with the speaker named, everyone's done is the next thing | `secondaries-tablet`, `agenda-elect-phone`, `fight-raid-phone`, `fight-anyway-phone` |
+| R2 | `AgendaScreenTest`: no brass while nothing is found; a tie waits for the speaker, with nothing in the dock. `FightScreenTest`: while the dice tumble there is no brass; nothing is chosen for the owner. `CardTest`: a ship destroyed by a card leaves the rest of the hits to its owner. `ByHandTest`: the one ship to repair is for its owner to choose; a name given to a card leaves the hits as they were placed. `BarrageTest`: ships to damage are for a player to choose, and what a rule forbids can be done anyway. `NowScreenTest`: with the speaker named, everyone's done is the next thing | `secondaries-tablet`, `agenda-elect-phone`, `fight-raid-phone`, `fight-anyway-phone` |
 | R3 | `NowScreenTest`: the action phase can start with picks to come, at the end of the screen | `advice-phone` |
 | R4 | `ScreenRulesTest` (brass does not scroll, but on Home) | `now-phone`, `now-tablet`, `table-flat-6-tablet`, `home-tablet` |
 | R5 | `StatusPanelTest`: finishing leads to the next round; finishing leads to the agenda once the custodians are gone | |
@@ -252,7 +253,10 @@ What a picture does not tell:
 - **Battle, what happens by itself** (repairs, an explosion) is one plain line in the same place, until the next act. A question comes only where there is more than one ship to choose from, and is answered by tapping ships, as for losses.
 - **Battle, sustaining where a rule forbids it** is the last thing a tap offers, not the first, and says why beside "Take N hits anyway".
 - **Battle, ships of one kind** are told apart as "Dreadnought I #2": a bare number would read as part of the name. A ship alone of its kind has none.
-- **Battle, "Play a card"** is one quiet act that looks the same in every moment. The app never asks for a card, nor hints that one could be played: that would tell the table what somebody holds. The sheet says what can be done to dice, hits and ships, not which card does it. Direct Hit stands first and only when a ship has just sustained, so it takes two taps; then rolls, hits and dice to roll again. Hits and dice of a round that has closed, or of the barrage, say so in their heading.
+- **Battle, "Play a card"** is one quiet act that looks the same in every moment. The app never asks for a card, nor hints that one could be played: that would tell the table what somebody holds. The sheet says what can be done to dice, hits and ships, not which card does it. Direct Hit stands first and only when a ship has just sustained, so it takes two taps; then rolls, hits, dice, ships, ships that join, and retreat and end. Hits and dice of a round that has closed, or of the barrage, say so in their heading.
+- **Battle, dice and ships by hand:** what a card works on is chosen first, dice or ships, of one side at a time; what can be done to them then stands below, and what was chosen stays in sight. An amount goes on one die only, and stands in a ring at its corner. For ships all acts always stand there, and those that do not fit are disabled, so that no button moves.
+- **Battle, the cards played** stand under "Cards played" with the other acts of the bar, by round, with what each did. Which card it was is never asked when it is played; there it can be said afterwards, with any name. That changes nothing on the table, not even hits half placed. Direct Hit names itself.
+- **Battle, a retreat that was stopped** can be announced again only past one short line with "Anyway".
 - **Battle, a card that reaches back:** a card can change a round that had closed. The line under the round then says so in plain words: "Back to round 1. Defender chooses anew which ships take 3 hits." It stays until the next act. Dice that already lay there lie still; only those rolled again tumble, and until they lie nothing is said of what they led to.
 - **Battle, a card against the rules:** the sheet says why in one short line, with "Anyway" beside it (R3). It never blocks: the table may know a card the app does not.
 - **Battle, one at a time:** it belongs to the game it was opened in, or to none from home, and only there does "Continue the battle" show. Starting another, there or elsewhere, takes its place. Each game has its own sides on Combat, and so has home.

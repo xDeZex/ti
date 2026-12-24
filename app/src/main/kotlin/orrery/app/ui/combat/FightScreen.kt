@@ -86,17 +86,25 @@ fun FightScreen(
     game: GameState? = null,
 ) {
     val again = { onCourse(course.again(seed())) }
+    var logOpen by remember { mutableStateOf(false) }
     val acts = listOfNotNull(
         MenuAct("Step back") { onCourse(course.stepBack()) }.takeIf { course.canStepBack },
+        MenuAct("Cards played") { logOpen = true }.takeIf { course.now.plays.isNotEmpty() },
         MenuAct("Start over", run = again).takeIf { course.now.salvos.isNotEmpty() },
     )
+    // Within the window, which says how large things to tap are.
+    val log = @Composable {
+        if (logOpen) PlaysSheet(catalog, course, { onCourse(course.act(it)) }, { logOpen = false })
+    }
     if (onBack == null) {
         ActsInBar(acts)
+        log()
         Battle(catalog, course, onCourse, again, onDone, game)
     } else {
         Window {
             Column(Modifier.safeDrawingPadding()) {
                 TopBar("Battle", onBack, actions = acts)
+                log()
                 Battle(catalog, course, onCourse, again, onDone, game)
             }
         }
@@ -123,11 +131,13 @@ private fun Battle(
     val highest = (maxHeight - Reserved).coerceAtLeast(0.dp)
     val sideways = LocalLow.current && maxWidth >= BesideWidth
     val fight = course.now
+    // A card that is given its name changes nothing on the table.
+    val table = remember(fight) { fight.copy(plays = fight.plays.map { it.copy(card = null) }) }
     val press = remember { MutableInteractionSource() }
     val held by press.collectIsPressedAsState()
     // The dice of the last round are taken up with the first touch, and do not lie down again.
-    var takenUp by remember(fight) { mutableStateOf(false) }
-    LaunchedEffect(held, fight) { if (held && fight.canAnnounce) takenUp = true }
+    var takenUp by remember(table) { mutableStateOf(false) }
+    LaunchedEffect(held, table) { if (held && fight.canAnnounce) takenUp = true }
     val salvos = Side.entries.associateWith { side -> course.salvo(side).takeIf { !takenUp } }
     val played = remember(course) { course.played() }
     val tumbles = salvos.mapValues { (side, salvo) ->
@@ -138,9 +148,9 @@ private fun Battle(
     val shaken = (moment as? Moment.Ready)?.side.takeIf { held }
     val told = remember(course) { course.told() }.takeIf { moment !is Moment.Rolling }
     // Ships that are lost, come back or go would give away what the dice will show.
-    val shown = if (moment is Moment.Rolling) remember(course) { course.stepBack().now } else fight
-    var losing by remember(fight) { mutableStateOf(fight.toLose()) }
-    var chosen by remember(fight) { mutableStateOf(emptySet<Int>()) }
+    val shown = if (moment is Moment.Rolling) remember(course) { course.beforeNames().stepBack().now } else fight
+    var losing by remember(table) { mutableStateOf(fight.toLose()) }
+    var chosen by remember(table) { mutableStateOf(emptySet<Int>()) }
     // It closes by itself when the battle goes on under it.
     var playing by remember(fight) { mutableStateOf(false) }
     // The next button stands where this one was: a double tap must not press both.
@@ -270,7 +280,7 @@ private fun Battle(
             aside = card,
         ) { ships() }
     }
-    if (playing) CardSheet(fight, { onCourse(course.act(it)) }, { playing = false })
+    if (playing) CardSheet(catalog, fight, { onCourse(course.act(it)) }, { playing = false })
 }
 
 private fun Losing.isAgainstTheRules(fight: Fight) = fight.accepts(losses) && fight.advice(losses).isNotEmpty()
@@ -349,13 +359,11 @@ private fun BothFleets(
             tiles = tiles.takeIf { taking },
             modifier = modifier.intoView(taking),
             // The hint above says whose they are, unless another side chooses.
-            named = !(sideways && taking && moment.asked == side),
+            title = side.label.takeUnless { sideways && taking && moment.asked == side },
         )
     }
     if (moment is Moment.Ready && fight.canAnnounce) {
-        Retreat(fight.retreating) {
-            onCourse(course.act(*fight.announcing(it).toTypedArray()))
-        }
+        Retreat(fight) { onCourse(course.act(*fight.announcing(it).toTypedArray())) }
     }
     val leftOut = remember(catalog, fight.matchup) {
         catalog.notPlayed(fight.matchup) + listOfNotNull(fight.matchup.rounds?.let { "Stop after round $it" })
@@ -423,9 +431,20 @@ private fun Modifier.intoView(asked: Boolean): Modifier {
     return bringIntoViewRequester(place)
 }
 
+/** Who leaves after the round. What speaks against it is said first, with the way to do it all the same. */
 @Composable
-private fun Retreat(leaves: Side?, onAnnounce: (Side?) -> Unit) = Section("Retreat after this round") {
+private fun Retreat(fight: Fight, onAnnounce: (Side?) -> Unit) = Section("Retreat after this round") {
+    var doubtful by remember(fight) { mutableStateOf<Side?>(null) }
     Padded {
-        Segments(listOf(null, Side.Attacker, Side.Defender), leaves, { it?.label ?: "Nobody" }, onAnnounce)
+        Segments(listOf(null, Side.Attacker, Side.Defender), fight.retreating, { it?.label ?: "Nobody" }, { leaver ->
+            doubtful = leaver?.takeIf { fight.doubts(it).isNotEmpty() }
+            if (doubtful == null) onAnnounce(leaver)
+        })
+        doubtful?.let { side ->
+            Doubt(fight.doubts(side), { onAnnounce(side) }) { doubtful = null }
+        }
     }
 }
+
+/** What speaks against the retreat of [side]. */
+private fun Fight.doubts(side: Side) = announcing(side).flatMap(::advice)

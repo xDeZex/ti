@@ -24,7 +24,7 @@ internal val Side.enemy get() = Side.entries.first { it != this }
 internal val Side.the get() = "the ${label.lowercase()}"
 
 /** The last act of a battle, when that was a [command]: the battle stood at [before], and is [now] here. */
-internal class Played(val before: Fight, private val now: Fight, private val command: FightCommand.Play) {
+internal class Played(private val before: Fight, private val now: Fight, private val command: FightCommand.Play) {
     val play: Play get() = command.play
 
     /** The side whose dice it was about. */
@@ -35,7 +35,7 @@ internal class Played(val before: Fight, private val now: Fight, private val com
         }
 
     /** What it did, and where that leaves the battle when it is not where it was. */
-    fun told(): String = (listOf(before.told(play)) + consequences()).joinToString(" ") { "$it." }
+    fun told(): String = (listOf(before.told(play).by(command.card)) + consequences()).joinToString(" ") { "$it." }
 
     private fun consequences(): List<String> {
         val back = now.round < before.round
@@ -67,7 +67,7 @@ internal class Played(val before: Fight, private val now: Fight, private val com
 
 /** What the last act led to: a card and what came of it, and what followed by itself. */
 internal fun Course.told(): String? =
-    (listOfNotNull(played()?.told()) + followed().map { "$it." }).joinToString(" ").ifEmpty { null }
+    (listOfNotNull(played()?.told()) + beforeNames().followed().map { "$it." }).joinToString(" ").ifEmpty { null }
 
 /** What the last act brought about without anyone's word. In fast mode one act goes through many states. */
 private fun Course.followed(): List<String> {
@@ -136,10 +136,24 @@ private fun Fight.barrageOn(side: Side): List<String> {
 private fun fightersText(count: Int) = if (count == 1) "1 fighter" else "$count fighters"
 
 internal fun Course.played(): Played? {
-    if (!canStepBack) return null
-    val before = stepBack().now
+    val led = beforeNames()
+    if (!led.canStepBack) return null
+    val before = led.stepBack().now
     val command = now.plays.lastOrNull()?.takeIf { now.plays.size == before.plays.size + 1 } ?: return null
     return Played(before, now, command)
+}
+
+/** With the name of the [card], where it has one and does not say it anyway. */
+private fun String.by(card: String?) = if (card == null || startsWith(card)) this else "$card: $this"
+
+/** A card that was played, and what it did in words. */
+internal class Logged(val command: FightCommand.Play, val text: String)
+
+/** Every play of the battle, in order. */
+internal fun Course.logged(): List<Logged> {
+    // Each in the last state that has not had it: the battle may have been started over, or be known only from later on.
+    val before = states().associateBy { it.plays.size }
+    return now.plays.mapIndexed { at, command -> Logged(command, (before[at] ?: now).told(command.play)) }
 }
 
 /** What [play] does to this battle, which has not had it yet. */
@@ -171,7 +185,7 @@ internal fun Fight.told(play: Play): String {
 
         is Play.AddHits -> "${hitsText(play.hits)} more on ${on.the}"
 
-        is Play.DirectHit -> "Direct Hit: ${on.the} loses ${named(on, setOf(play.ship))}"
+        is Play.DirectHit -> "$DIRECT_HIT: ${on.the} loses ${named(on, setOf(play.ship))}"
 
         is Play.Destroy -> "${on.label} loses ${named(on, play.ships)}"
 
@@ -195,7 +209,7 @@ internal fun signed(amount: Int) = if (amount < 0) "−${-amount}" else "+$amoun
 
 private fun Fight.named(side: Side, ships: Set<Int>): String = squads(side).flatMap { squad ->
     squad.ships.filter { it.id in ships }.map(squad::nameOf)
-}.joinToString()
+}.joinToString().ifEmpty { "ships that are gone" }
 
 /** Its number has a sign of its own, since a card's name can end in one: "Dreadnought I #2". */
 internal fun Squad.nameOf(ship: Ship): String =

@@ -288,7 +288,7 @@ private fun rememberLook(
         if (salvo == null || rolled == null) {
             Modifier.size(size).die(numerals, colors) { phase?.let { tremble(landing.order(die), it.value) } ?: Blank }
         } else {
-            Modifier.size(size).die(numerals, colors, rolled.worth, rolled.rerolled) {
+            Modifier.size(size).die(numerals, colors, rolled) {
                 landing.pose(die, rolled.face, tumble.time(salvo))
             }
         }
@@ -349,6 +349,7 @@ private fun grouped(dice: List<Die>): List<DieGroup> =
 private fun List<DieGroup>.said(hits: Int): String = joinToString("") { group ->
     val faces = group.dice.mapNotNull { it.rolled }.joinToString { die ->
         "${die.face}" + die.rerolled?.let { " rerolled from $it" }.orEmpty() +
+            (if (die.plus != 0) " ${signed(die.plus)}" else "") +
             if (die.worth > 1) " counts ${hits(die.worth)}" else ""
     }
     "${group.name}: $faces. "
