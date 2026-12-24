@@ -31,6 +31,7 @@ The brass button on every screen:
 | Strategy, picks to come | none | "Dan picks a strategy card" |
 | Strategy, all picked | Start action phase | |
 | Turn | End turn | |
+| Turn, vote or played card of somebody who plays on another device | none; the same act is tonal and says whose: "End Ben's turn", "Cast Ben's vote" | |
 | Everyone passed | Status phase | |
 | Secondaries, speaker owed | none | "First: who is the new speaker?" |
 | Secondaries | Everyone's done | |
@@ -59,11 +60,14 @@ The brass button on every screen:
 | Vote result, tie | none | "Tie: Anna, the speaker, decides" |
 | Agendas done | Start round N | |
 | Game over | Game summary | |
+| Several devices, not shared | Share this game | |
+| Several devices, shared or joined | none | |
+| Join a game | Join, disabled in its place until both fields are filled and while joining | "Type the address and the code" / "Joining…" |
 | Stand and Flat | as the turn | |
 | Paused | Resume | |
 | Fracture roll due | Roll | |
 | About | Update to X / Install X / Try again, else none | |
-| Dialogs | End game, Rewind, Leave it out | |
+| Dialogs | End game, Rewind, Leave it out, Join the game, Host from here, New code, Open the other game, Done (who plays here) | |
 
 ### The turn timer
 
@@ -124,7 +128,7 @@ Decide by what the thing **is**, top to bottom; the first that fits wins.
 
 ### Handover feedback
 
-- **R24.** When the turn, the picker or the voter moves: the name slides and fades to the next, the brass outline moves in the list and the arc in the ring, all in 200 ms. Haptic tick on End turn, Pass, a pick and Cast. No sound.
+- **R24.** When the turn, the picker or the voter moves: the name slides and fades to the next, the brass outline moves in the list and the arc in the ring, all in 200 ms. Haptic tick on End turn, Pass, a pick and Cast, and on a shared device when the game comes to wait for one of its own players. No sound.
 - **R25.** When the phase changes, the marker in the stage bar moves in the same 200 ms.
 - **R26.** While the 200 ms run, the dock takes no taps, so a double tap cannot skip a player. Nothing else is locked.
 - **R27.** With the system's animations off everything switches at once. The headline is a polite live region, so TalkBack says who is next.
@@ -160,7 +164,7 @@ Tests are in `app/src/test`, pictures in `app/src/test/screens`. `ScreenRulesTes
 | R21 | `ScreenRulesTest` | `now-tablet` |
 | R22 | | `secondaries-tablet`, `agenda-elect-phone`, `design-choices-phone` |
 | R23 | `NowScreenTest`: a phone on its side says whose turn it is and has every button in reach; eight long names can be told apart, and End turn is whole. `NewGameTest`: Start, the Players heading and two seats stand at the top, six rows at most one scroll away. `AgendaScreenTest`: on a phone Cast and Abstain are in reach whoever is elected. `SidewaysTest`: a battle on a phone on its side, through every moment, with few ships and with many, with large text | `design-frame-phone` (chevron) |
-| R24 | `HandoverTest`: End turn and Pass are felt. `DesignTest`: during a handover only the new name is there to be read out | `now-phone` (outline and arc, at rest) |
+| R24 | `HandoverTest`: End turn and Pass are felt. `TickOnCallTest`: each new call is felt once. `TimerCallsTest`: a call and a signal of the timer that come together are felt as one. `DesignTest`: during a handover only the new name is there to be read out | `now-phone` (outline and arc, at rest) |
 | R25 | `StageMotionTest`: the marker moves to the next phase within the time of a handover | |
 | R26 | `HandoverTest`: a second tap while the turn moves on ends nobody's turn. `TableScreenTest`: a second tap within the handover does not end the next player's turn | |
 | R27 | `HandoverWithoutMotionTest`: the next name is there at once, and so is its End turn. `StageMotionTest`: whose turn it is is read out when it changes | |
@@ -198,6 +202,8 @@ Home ─ Continue ────────────────────�
 | Score | The standings and why | destination | another destination | StageBar |
 | Players | Each player's sheet | destination; a row in the turn order | same; back to the list | StageBar; the glyph and name stay in the sheet's header |
 | Tools | Everything looked up or rarely done | destination | a row | StageBar |
+| Join a game | The address and code of a host, typed; scanning with the camera is named | a row on Home, or a confirmed link | Join, and the game that is joined is shown; back | Title |
+| Several devices | Whether the game is shared, the code and QR code to join it, and who plays on this device | Tools | back; Share this game, New code, Stop sharing, Host from here and Leave stay on it | TopBar with round and phase |
 | Timer | The turn timer's exceptions: the times, a bank put right, a clock started again, sound and vibration. Nothing in a game leads here by itself | the timer strip; Tools | back returns to the screen it came from | TopBar with round and phase |
 | Combat, Reference | Look-ups | Now's bar; Tools | back returns to the screen they came from | TopBar with round and phase |
 | Battle | A space battle rolled out by the two who fight it, on one device | "Fight it out" in the result of Combat | Done; back keeps the battle for "Continue the battle" or "See how it ended", also after a restart | TopBar, in a game with round and phase; the battle's own round above the dice |
@@ -205,6 +211,12 @@ Home ─ Continue ────────────────────�
 
 Rules of movement:
 
+- A joined game that has lost its host says so where a problem stands, with "Host from here" under it, and the same row is on Several devices. It asks once, in one sentence, and the host's return takes the question away.
+- An invitation link, from the camera or anywhere else, opens a dialog over whatever is shown. "Join the game" leads to Join a game, and from there to the game. The link of the game that is followed already just shows it.
+- The same dialog comes after Join on Join a game when this device hosts or is connected: it says what becomes of that game. Back while "Joining…" gives the joining up, and a game followed before stays as it was.
+- On a device that hosts, opening another game or starting a new one asks first: "Stop sharing for another game?". Without sharing nothing is asked.
+- Where a player of this device cannot be called because notifications are off, Several devices says so under "Who plays on this phone?", with "Allow notifications" to Android's settings.
+- After joining a game for the first time a dialog asks "Who plays on this phone?". "Nobody", back and a tap beside it are answers too, and it does not come again for that game.
 - **System back** closes the innermost thing first: menu, sheet, picker, edit mode, detail, then screen. Every sub-view with a cross or arrow has a matching `BackHandler`.
 - Tapping the destination you are on returns to its top (closes a ledger or sheet).
 - The agenda stop appears in the stage bar once the custodians are taken, or when the phase is Agenda anyway. Before that a round has three stops.
@@ -238,6 +250,7 @@ What a picture does not tell:
 - **Status, revealing:** the card and the finished step are one act, so one undo takes back both.
 - **Status, leaving:** the way out that the brass button does not take ("without agendas", "leave early") is always a row on the screen. A step ticked out of order is skipped by the stage.
 - **Secondaries:** an answered row stays where it was and keeps its height and takes no tap. Changing an answer is undo.
+- **Shared, somebody else's turn:** the act stays where it is and works, but is tonal and names its player, so that nobody ends a turn by habit. A device on which nobody in particular plays looks like a single one.
 - **Agenda:** the outcome just recorded stands above the next search; seeing it takes no extra tap.
 - **"Adjust by hand"** is the last group of a seat's ledger, not on Score.
 - **Score:** "End the game" stays as a row once somebody chose to play on; it is the only way left to end the game.

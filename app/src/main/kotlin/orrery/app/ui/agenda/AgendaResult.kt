@@ -34,6 +34,7 @@ import orrery.game.agenda.choices
 import orrery.game.agenda.leading
 import orrery.game.agenda.needsPointFor
 import orrery.game.agenda.nonVoters
+import orrery.game.agenda.onTable
 import orrery.game.agenda.resolveAgenda
 import orrery.game.agenda.tally
 import orrery.game.agenda.word
@@ -61,8 +62,10 @@ internal fun Voted(
     // An outcome waiting for who controls the planet, before it is recorded.
     var pending by remember(open) { mutableStateOf<Choice?>(null) }
     BackHandler(pending != null) { pending = null }
+    val on = state.onTable()
+    val votes = open.votes
     val record = { outcome: Choice ->
-        if (state.needsPointFor()) pending = outcome else onAct { resolveAgenda(outcome) }
+        if (state.needsPointFor()) pending = outcome else onAct { resolveAgenda(outcome, on = on, votes = votes) }
     }
     val elected = pending
     val leading = state.leading()
@@ -98,7 +101,9 @@ internal fun Voted(
         Verdict(state, open, winner, nobody)
         when {
             elected != null ->
-                WhoControls(state, elected, { seat -> onAct { resolveAgenda(elected, seat) } }) { pending = null }
+                WhoControls(state, elected, { seat -> onAct { resolveAgenda(elected, seat, on, votes) } }) {
+                    pending = null
+                }
 
             winner != null && !readOnly -> Section(null) {
                 rows()

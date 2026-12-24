@@ -6,6 +6,7 @@ import orrery.game.log.GameState
 import orrery.game.score.standings
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
+import orrery.store.isOwnVersion
 
 /**
  * A saved game in a list. [game] is null when nothing of the game can be read. [lastPlayed] is in epoch milliseconds,
@@ -19,8 +20,14 @@ data class GameEntry(val id: GameId, val game: GameState?, val lastPlayed: Long?
     /** Every seat with its points, best first. */
     val standings: String? get() = game?.standings()?.joinToString(", ") { "${it.seat.name} ${it.points}" }
 
+    /** Kept when this device's copy of a shared game had gone another way. The others go on in the shared one. */
+    val isOwnVersion: Boolean get() = id.isOwnVersion
+
     /** What a list calls the game; [won] words one that is over. */
-    fun title(won: (winner: String, round: Int) -> String): String {
+    fun title(won: (winner: String, round: Int) -> String): String =
+        if (isOwnVersion) "${standing(won)} · this device's version" else standing(won)
+
+    private fun standing(won: (winner: String, round: Int) -> String): String {
         val game = game ?: return "Unreadable game"
         val round = game.round.number
         if (damaged) return "Partly unreadable, round $round"

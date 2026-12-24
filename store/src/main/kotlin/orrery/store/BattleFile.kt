@@ -1,6 +1,5 @@
 package orrery.store
 
-import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.IOException
 import okio.Path
@@ -22,14 +21,7 @@ class BattleFile(private val fileSystem: FileSystem, private val path: Path) {
      *
      * @throws okio.IOException when it cannot be saved; the file is then as it was
      */
-    fun write(battle: String) {
-        val directory = checkNotNull(path.parent) { "$path has no directory" }
-        val temporary = directory / "${path.name}.tmp"
-        fileSystem.createDirectories(directory)
-        fileSystem.delete(temporary)
-        fileSystem.openReadWrite(temporary).use { it.add(battle.encodeUtf8()) }
-        fileSystem.atomicMove(temporary, path)
-    }
+    fun write(battle: String) = fileSystem.replace(path, battle)
 
     /** @throws okio.IOException when the file cannot be removed */
     fun clear() = fileSystem.delete(path)

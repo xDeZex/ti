@@ -3,7 +3,7 @@
 # Comments do not count. Exit 1 lists every violation as file:line:text.
 set -euo pipefail
 cd "${1:-$(dirname "$(readlink -f "$0")")/../..}"
-jvm_modules=(catalog game combat galaxy store testkit)
+jvm_modules=(catalog game combat galaxy store sync testkit)
 failed=0
 
 # code PATH...: every Kotlin line below PATH as file:line:text, without comments.
@@ -64,6 +64,8 @@ independent combat store
 independent galaxy game
 independent galaxy store
 independent game store
+independent game sync
+independent store sync
 
 shopt -s nullglob
 for dir in app/src/*/kotlin/orrery/app/ui/*/; do

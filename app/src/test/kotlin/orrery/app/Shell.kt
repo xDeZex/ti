@@ -30,6 +30,8 @@ import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import okio.FileSystem
 import okio.ForwardingFileSystem
 import okio.Path
@@ -41,11 +43,13 @@ import orrery.app.platform.TimerAlarm
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.update.UpdateState
 import orrery.game.GameId
+import orrery.game.SeatId
 import orrery.game.clock.TimerRules
 import orrery.game.clock.TimerSignal
 import orrery.game.event.TimerSet
 import orrery.store.BattleFile
 import orrery.store.GameFiles
+import orrery.store.MembershipFile
 import orrery.store.SettingsFile
 import orrery.store.Theme
 import orrery.store.TimerSignals
@@ -96,16 +100,21 @@ class Device {
     val clock = FakeClock(1_800_000_000_000)
     val alarm = FakeAlarm()
 
-    /** [crashedAt] is when the process before died of a crash, [games] what the game files are read through. */
-    fun start(crashedAt: Long = 0, games: FileSystem = fileSystem) = AppState(
+    /**
+     * [crashedAt] is when the process before died of a crash, [games] what the game files are read through, and [means]
+     * what it shares games with.
+     */
+    fun start(crashedAt: Long = 0, games: FileSystem = fileSystem, means: SharingMeans? = null) = AppState(
         catalog = CATALOG,
         files = GameFiles(games, "/files/games".toPath()),
+        members = MembershipFile(fileSystem, "/files/sharing.json".toPath()),
         settings = SettingsFile(fileSystem, "/files/settings.json".toPath()),
         battle = BattleFile(fileSystem, "/files/battle.json".toPath()),
         clock = clock,
         random = Random(1),
         alarm = alarm,
         crashedAt = crashedAt,
+        means = means,
     )
 
     /** The files, with every read of the game [id] failing as a fault nobody has foreseen would. */
@@ -141,11 +150,65 @@ fun StillTheme(day: Boolean = false, content: @Composable () -> Unit) {
 
 /** The app as the activity shows it. */
 @Composable
-fun Shell(app: AppState, update: UpdateState = UpdateState.Idle, onCheck: () -> Unit = {}, onUpdate: () -> Unit = {}) {
+fun Shell(
+    app: AppState,
+    update: UpdateState = UpdateState.Idle,
+    onCheck: () -> Unit = {},
+    onUpdate: () -> Unit = {},
+    sharing: SharingActs = app.sharing,
+    nearby: Nearby = app.nearby,
+) {
     StillTheme(day = app.theme == Theme.Day) {
-        OrreryApp("Orrery", "0.56", app, update, Dispatchers.Unconfined, onCheck, onUpdate)
+        OrreryApp("Orrery", "0.56", app, update, Dispatchers.Unconfined, onCheck, onUpdate, sharing, nearby)
     }
 }
+
+/** Sharing that stands as [now] says, and only writes down what is asked of it. */
+class FakeSharing(now: SharingState = SharingState.Alone(), claims: Claims = Claims()) : SharingActs {
+    override val state = MutableStateFlow(now)
+    override val claims = MutableStateFlow(claims)
+    val asked = mutableListOf<String>()
+
+    override fun host() = note("host")
+
+    override fun stop() = note("stop")
+
+    override fun join(addresses: List<String>, code: String) = note("join ${addresses.joinToString(",")} $code")
+
+    override fun cancelJoin() = note("cancel join")
+
+    override fun leave() = note("leave")
+
+    var refreshed = 0
+
+    override fun refresh() {
+        refreshed++
+    }
+
+    override fun takeOver() = note("take over")
+
+    override fun newCode() = note("new code")
+
+    override fun askedForLost() {
+        (state.value as? SharingState.Hosting)?.let { state.value = it.copy(lostAt = null) }
+    }
+
+    override fun claim(seats: Set<SeatId>) = note("claim ${seats.joinToString(",") { "${it.index}" }}")
+
+    private fun note(act: String) {
+        asked += act
+    }
+}
+
+/** A network on which [hosts] are seen, and which counts who is looking. */
+class FakeNearby(vararg hosts: NearbyHost) : Nearby by Nearby.None {
+    val hosts = MutableStateFlow(hosts.toList())
+    val searches get() = this.hosts.subscriptionCount.value
+
+    override fun find(): Flow<List<NearbyHost>> = hosts
+}
+
+val HOSTING = SharingState.Hosting("K7QM-2XRP", listOf("192.168.1.20:47800"), guests = 2)
 
 /** A seat of setup or of Seats by what its row says; an open seat also holds the name in its field. */
 fun ComposeContentTestRule.seatRow(name: String) = onNode(hasText(name) and hasClickAction() and !hasSetTextAction())

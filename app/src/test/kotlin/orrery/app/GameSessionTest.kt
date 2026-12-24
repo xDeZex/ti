@@ -10,6 +10,8 @@ import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import orrery.game.GameId
 import orrery.game.clock.pauseClock
+import orrery.game.event.GameCreated
+import orrery.game.event.RulesetEdited
 import orrery.game.event.TurnEnded
 import orrery.game.log.Command
 import orrery.game.log.Undo
@@ -21,9 +23,15 @@ import orrery.game.round.pass
 import orrery.game.score.adjustPoints
 import orrery.game.score.points
 import orrery.store.GameFiles
+import orrery.sync.BringBack
+import orrery.sync.Do
+import orrery.sync.TakeBack
+import orrery.sync.Unreadable
 import orrery.testkit.ANNA
+import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CATALOG
+import orrery.testkit.CLEO
 import orrery.testkit.FakeClock
 import orrery.testkit.FlakyFileSystem
 import orrery.testkit.game
@@ -155,6 +163,75 @@ class GameSessionTest {
         session.perform(plus)
         session.perform(plus)
         assertEquals(2, state.game.points(BEN))
+    }
+
+    @Test
+    fun `an undo or redo meant for a game that has moved on does nothing but say so`() {
+        create()
+        session.perform { endTurn() }
+        val drawn = state.log.records.size
+        session.perform { endTurn() }
+        session.undo(seen = drawn)
+        assertEquals(3, state.log.records.size)
+        assertNotNull(state.problem)
+        session.undo(seen = state.log.records.size)
+        assertEquals(BEN, state.game.activeSeat())
+        assertNull(state.problem)
+        session.redo(seen = drawn)
+        assertEquals(BEN, state.game.activeSeat())
+        session.redo(seen = state.log.records.size)
+        assertEquals(CLEO, state.game.activeSeat())
+    }
+
+    @Test
+    fun `lines of another device are kept as they are, and shown up to one that cannot be read`() {
+        create()
+        val known = """{"t":"act","at":7,"events":[{"t":"turnEnded","seat":0}]}"""
+        session.receive(listOf(known, """{"t":"later"}""", known))
+        assertEquals(BEN, state.game.activeSeat())
+        assertTrue(state.readOnly)
+        assertTrue("Line 4" in assertNotNull(state.problem))
+        assertEquals(listOf(known, """{"t":"later"}""", known), files.lines(id).takeLast(3))
+        assertEquals(4, files.load(id).unreadableLine)
+    }
+
+    @Test
+    fun `a wish of another device is saved like a tap, and one that makes no sense is not`() {
+        create()
+        assertTrue(session.take(Do(listOf(TurnEnded(ANNA)))))
+        assertEquals(BEN, state.game.activeSeat())
+        val endless = BASE_GAME.copy(vpTarget = Int.MAX_VALUE)
+        val nonsense = listOf(
+            Do(emptyList()),
+            Do(listOf(RulesetEdited(endless))),
+            Do(listOf(TurnEnded(BEN), GameCreated(emptyList(), endless, ANNA))),
+            TakeBack(0),
+            TakeBack(-1),
+            TakeBack(2),
+            BringBack,
+            Unreadable,
+        )
+        nonsense.forEach { assertFalse(session.take(it), "$it") }
+        assertEquals(2, files.load(id).log.records.size)
+        assertTrue(session.take(TakeBack(1)))
+        assertTrue(session.take(BringBack))
+        assertEquals(BEN, state.game.activeSeat())
+        assertEquals(state.log, files.load(id).log)
+    }
+
+    @Test
+    fun `lines another device has beyond this one are kept to what a tap is kept to`() {
+        create()
+        val ended = """{"t":"act","at":7,"events":[{"t":"turnEnded","seat":0}]}"""
+        val nonsense = listOf(
+            ended.replace(""""at":7""", """"at":-7"""),
+            ended.replace(""""at":7""", """"at":${2 * 60 * 60_000}"""),
+            """{"t":"act","at":7,"events":[]}""",
+        )
+        nonsense.forEach { assertEquals(Taken.Unreadable, session.take(listOf(ended, it)), it) }
+        assertEquals(1, files.load(id).log.records.size)
+        assertEquals(Taken.Saved, session.take(listOf(ended)))
+        assertEquals(BEN, state.game.activeSeat())
     }
 
     @Test

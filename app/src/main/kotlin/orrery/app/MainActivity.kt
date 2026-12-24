@@ -1,5 +1,6 @@
 package orrery.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -30,6 +31,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showInstallConfirmations()
+        // A start after the system took the activity away comes with the intent that was answered before.
+        if (savedInstanceState == null) follow(intent)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { graph.app.await().sharing.whileSeen() }
+        }
 
         val appName = applicationInfo.loadLabel(packageManager).toString()
         setContent {
@@ -52,6 +58,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        follow(intent)
+    }
+
+    /** What the app was opened for, when that is more than to be there. */
+    private fun follow(intent: Intent) {
+        if (intent.action == OPEN_GAME) graph.scope.launch { graph.app.await().showGame() }
+        openLink(intent)
+    }
+
+    /** An invitation, of the camera or of anyone else. Not one that the list of recent apps brings back. */
+    private fun openLink(intent: Intent) {
+        if (intent.action != Intent.ACTION_VIEW) return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val link = intent.dataString ?: return
+        graph.scope.launch { graph.app.await().invite(link) }
     }
 
     /** The system's icons are light on the night theme and dark on the day theme. */
@@ -87,5 +112,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        /** A tap on a notification of the shared game. */
+        const val OPEN_GAME = "orrery.app.OPEN_GAME"
     }
 }

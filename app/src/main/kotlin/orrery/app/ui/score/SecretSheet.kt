@@ -32,7 +32,8 @@ internal fun SecretSheet(state: GameState, seat: Seat, onAct: (Command) -> Unit,
                         onClick = null,
                         support = card.condition,
                         trailing = {
-                            val takeBack = MenuAct("Take back") { onAct { toggleScore(seat.id, card.id) } }
+                            val takeBack =
+                                MenuAct("Take back") { onAct { toggleScore(seat.id, card.id, scored = true) } }
                             RowMenu(card.name, listOf(takeBack))
                         },
                     )
@@ -41,7 +42,7 @@ internal fun SecretSheet(state: GameState, seat: Seat, onAct: (Command) -> Unit,
         }
         if (!state.isEliminated(seat.id) && !LocalReadOnly.current) {
             CardRows("Search secrets", state.secretsToScore(seat.id), { it.name }) { card ->
-                onAct { toggleScore(seat.id, card.id) }
+                onAct { toggleScore(seat.id, card.id, scored = false) }
                 onClose()
             }
         }

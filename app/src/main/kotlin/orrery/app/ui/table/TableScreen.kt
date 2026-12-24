@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.SessionState
 import orrery.app.ui.design.Problem
+import orrery.app.ui.design.Remedy
 import orrery.app.ui.design.Rotated
 import orrery.app.ui.design.TimerStrip
 import orrery.app.ui.design.UndoBar
@@ -22,6 +23,7 @@ import orrery.app.ui.design.rememberTimer
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
+import orrery.game.round.turnId
 import orrery.game.score.isOver
 import orrery.store.Clock
 import orrery.store.TableLook
@@ -35,7 +37,7 @@ private val FlatHeight = 560.dp
  * Fills the window: the table view has no navigation around it, so it shows the file's problem and the undo bar
  * itself. A pause covers the game. While somebody has the turn it shows the turn; [panel], the phase's own panel,
  * takes its place whenever there is something else to do. A window too small to lie flat stands, whatever [look] says.
- * [clock] is for the time per seat, [theme] and [onTheme] for the switch against lamp glare.
+ * [remedy] is what can be done about the problem. [clock] is for the time per seat, [theme] and [onTheme] for the switch against lamp glare.
  */
 @Composable
 fun TableScreen(
@@ -49,6 +51,7 @@ fun TableScreen(
     look: TableLook,
     onLook: (TableLook) -> Unit,
     onBack: () -> Unit,
+    remedy: Remedy? = null,
     panel: @Composable () -> Unit,
 ) = Window {
     val game = session.game
@@ -56,7 +59,7 @@ fun TableScreen(
     val timer = rememberTimer(clock, game)
     val paused = game.clock.paused && !game.isOver() && !session.readOnly
     val problem = @Composable {
-        session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp)) }
+        session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp), remedy) }
         Unit
     }
     // A read-only game drops every act, so it offers no way to take one back.
@@ -109,4 +112,4 @@ fun TableScreen(
 private fun GameState.isTurn() = activeSeat() != null && round.strategicAction == null
 
 /** Whose turn it is, and what it waits for. */
-private fun GameState.moment(): List<Any?> = listOf(round.phase, activeSeat(), round.strategicAction?.card)
+private fun GameState.moment(): List<Any?> = listOf(round.phase, activeSeat(), turnId(), round.strategicAction?.card)

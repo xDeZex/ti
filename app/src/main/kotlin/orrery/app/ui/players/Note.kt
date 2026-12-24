@@ -25,23 +25,50 @@ import orrery.game.sheet.sheet
 
 /**
  * One note is one act: typing stays in the field until it is saved, by the button or on the way out, be that another
- * screen, another seat or another app.
+ * screen, another seat or another app. Where nothing can be saved, as when the host is lost, it waits in sight.
  */
 @Composable
 internal fun NoteField(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
     val saved = state.sheet(seat.id).note
-    // A field is for typing; where nothing can be kept, the note is only read.
-    if (LocalReadOnly.current) {
-        if (saved.isNotBlank()) Section("Note") { Line(saved) }
-        return
+    val readOnly = LocalReadOnly.current
+    var draft by rememberSaveable(seat.id.index) { mutableStateOf(saved) }
+    // The note the draft started from, and what was last sent to be saved.
+    var from by rememberSaveable(seat.id.index) { mutableStateOf(saved) }
+    var sent by rememberSaveable(seat.id.index) { mutableStateOf<String?>(null) }
+    // The note has changed: by this field, by undo or redo, or on another device.
+    if (saved != from) {
+        draft = when {
+            // Nothing typed: the field follows.
+            draft == from -> saved
+
+            // This field's own save, with whatever was typed since, or a note cleared under the typing.
+            saved == sent || draft == saved || saved.isBlank() -> draft
+
+            // Both are kept, in sight, for the player to sort out.
+            else -> "$saved\n$draft"
+        }
+        from = saved
+        sent = null
     }
-    // Keyed on the saved note: undo and redo replace what is in the field.
-    var draft by rememberSaveable(seat.id.index, saved) { mutableStateOf(saved) }
     val save by rememberUpdatedState {
         // Only what was typed: a field left as it was must not take back a note changed meanwhile.
-        if (draft != saved) onAct { setNote(seat.id, draft) }
+        if (!readOnly && draft != saved) {
+            val text = draft
+            val start = from
+            sent = text
+            onAct { setNote(seat.id, text, start) }
+        }
     }
     LifecycleStartEffect(seat.id) { onStopOrDispose { save() } }
+    // A field is for typing; where nothing can be kept, the note is only read.
+    if (readOnly) {
+        val lines = listOfNotNull(
+            saved.takeIf { it.isNotBlank() },
+            "Not saved: $draft".takeIf { draft != saved },
+        )
+        if (lines.isNotEmpty()) Section("Note") { lines.forEach { Line(it) } }
+        return
+    }
     Section("Note") {
         Padded {
             OutlinedTextField(

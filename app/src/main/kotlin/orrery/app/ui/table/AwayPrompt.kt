@@ -3,6 +3,7 @@ package orrery.app.ui.table
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,13 +27,20 @@ import orrery.game.clock.timeSinceLastAct
 import orrery.game.log.Command
 import orrery.store.Clock
 
+/** Less than this without a host is not worth a question. */
+private const val LOST_AFTER = 60_000L
+
 /**
  * Asks whether the time away counts when a game comes back after a long while: the app was closed or behind another
  * one. A long turn with the game in sight is no time away, however long nobody taps.
  * With a turn timer the moment the app left is also written down with [keepLeft], for [keptLeft] to find after Android
  * has killed the app. It stays until the question is answered, or until there is none: [forgetLeft].
  *
- * @param ask false where this device going out of sight does not mean that the table is away
+ * A device that has taken over asks the same of the time since [lostAt], when the game lost its host: nobody could tap
+ * anything, however short it was. [onLostAsked] hears that it does.
+ *
+ * @param ask false where this device going out of sight does not mean that the table is away, as on one that follows
+ * another
  */
 @Composable
 fun AwayPrompt(
@@ -43,13 +51,27 @@ fun AwayPrompt(
     keptLeft: (GameId) -> Long?,
     forgetLeft: (GameId) -> Unit,
     ask: Boolean = true,
+    lostAt: Long? = null,
+    onLostAsked: () -> Unit = {},
 ) {
     val current by rememberUpdatedState(session)
     val asks by rememberUpdatedState(ask)
     var leftAt by remember { mutableStateOf<Long?>(null) }
     var away by rememberSaveable { mutableLongStateOf(0) }
     var askedAt by rememberSaveable { mutableLongStateOf(0) }
+    var lost by rememberSaveable { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lostAt) {
+        if (lostAt == null) return@LaunchedEffect
+        val now = clock.now()
+        val gap = minOf(now - lostAt, current.game.timeSinceLastAct(now))
+        if (gap >= LOST_AFTER && !current.readOnly && asks) {
+            away = gap
+            askedAt = current.game.clock.lastAt ?: 0
+            lost = true
+        }
+        onLostAsked()
+    }
     LifecycleStartEffect(Unit) {
         val now = clock.now()
         // The latest record and not the latest live act: an undo is a tap, too.
@@ -60,6 +82,7 @@ fun AwayPrompt(
         if (gap >= AWAY_AFTER && !current.readOnly && asks) {
             away = gap
             askedAt = current.game.clock.lastAt ?: 0
+            lost = false
         }
         if (timed && away == 0L) forgetLeft(current.id)
         onStopOrDispose {
@@ -78,6 +101,9 @@ fun AwayPrompt(
         away = 0
         if (current.game.clock.timer.rules != null) forgetLeft(current.id)
     }
+    // Another device has acted since: that time is counted, and leaving it out would do nothing.
+    val last = session.game.clock.lastAt ?: 0
+    LaunchedEffect(last) { if (last != askedAt) answered() }
     // The clocks count it anyway, so there is nothing to write down.
     val countIt = { answered() }
     val leaveItOut = {
@@ -89,7 +115,7 @@ fun AwayPrompt(
     AlertDialog(
         onDismissRequest = countIt,
         modifier = Modifier.wakesOnTouch().grouped(),
-        title = { Text("Away for ${spell(away)}. Count that time?") },
+        title = { Text("${if (lost) "Without a host" else "Away"} for ${spell(away)}. Count that time?") },
         confirmButton = { PrimaryButton("Leave it out", leaveItOut) },
         dismissButton = { SecondaryButton("Count it", countIt) },
     )

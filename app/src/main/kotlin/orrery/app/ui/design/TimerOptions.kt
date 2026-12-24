@@ -105,8 +105,8 @@ private const val SHOWN = 2
 
 /**
  * What the turn timer allows, before a game and during it; rows of a section. [rules] is null while it is off, and
- * switching it on gives [initial]. [onChange] gets the change that was tapped, to be made to the rules as they are
- * then. Without it the rows only inform.
+ * switching it on gives [initial]. [onChange] gets the change that was tapped, to be made to the rules it
+ * is meant for. Without it the rows only inform.
  */
 @Composable
 fun TimerOptions(

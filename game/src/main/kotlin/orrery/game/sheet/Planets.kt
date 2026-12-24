@@ -51,10 +51,13 @@ fun GameState.searchPlanets(query: String): List<Planet> {
 /** Without case, spaces and apostrophes, which nobody types at the table. */
 private fun String.plain() = filter { it.isLetterOrDigit() }.lowercase()
 
-/** Takes the planet from whoever has it, and it arrives exhausted; nothing when the seat has it already. */
-fun GameState.gainPlanet(seat: SeatId, planet: PlanetId): List<GameEvent> {
+/**
+ * Takes the planet [from] whoever the screen showed it with, and it arrives exhausted; nothing when the seat has it
+ * already, or somebody else has it by now.
+ */
+fun GameState.gainPlanet(seat: SeatId, planet: PlanetId, from: SeatId? = holderOf(planet)): List<GameEvent> {
     val holder = holderOf(planet)
-    if (holder == seat || !isPlaying(seat)) return emptyList()
+    if (holder != from || holder == seat || !isPlaying(seat)) return emptyList()
     // The loss is said too: without it a home planet would go back home once the taker loses it.
     // Exhausting is its own event, so that a PlanetGained in a saved game keeps meaning what it did.
     return listOfNotNull(

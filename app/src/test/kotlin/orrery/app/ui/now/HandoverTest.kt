@@ -25,11 +25,12 @@ import orrery.game.event.GameEvent
 import orrery.game.event.TurnEnded
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
+import orrery.testkit.CLEO
+import orrery.testkit.Script
 import orrery.testkit.game
 
 /** A game that goes on as it is played, and what the screen has sent for it. */
-private class Played {
-    private val play = game(seats = 3)
+private class Played(private val play: Script = game(seats = 3)) {
     private var state by mutableStateOf(play.state)
     val sent = mutableListOf<GameEvent>()
     var ticks = 0
@@ -85,6 +86,18 @@ class HandoverTest {
         endTurn()
         compose.mainClock.advanceTimeBy(50)
         assertEquals(listOf<GameEvent>(TurnEnded(ANNA), TurnEnded(BEN)), played.sent)
+    }
+
+    @Test
+    fun `a second tap does not end the next turn of a seat that is alone in the round`() {
+        val alone = Played(game(seats = 3) { repeat(2) { pass() } })
+        alone.showIn(compose)
+        compose.mainClock.autoAdvance = false
+        endTurn()
+        compose.mainClock.advanceTimeBy(50)
+        endTurn()
+        compose.mainClock.advanceTimeBy(50)
+        assertEquals(listOf<GameEvent>(TurnEnded(CLEO)), alone.sent)
     }
 
     @Test

@@ -21,6 +21,7 @@ import orrery.app.ui.design.Sheet
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.OpenAgenda
+import orrery.game.agenda.onTable
 import orrery.game.agenda.playRider
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -42,6 +43,7 @@ internal fun RiderSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> 
     var seat by remember { mutableStateOf<SeatId?>(null) }
     var prediction by remember { mutableStateOf<Choice?>(null) }
     var played by remember { mutableStateOf(Played.Rider) }
+    val on = state.onTable()
     val rider = seat
     val outcome = prediction
     val imperial = played == Played.Imperial
@@ -57,7 +59,7 @@ internal fun RiderSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> 
             "Add",
             {
                 if (rider != null && outcome != null) {
-                    state.actOrClose({ playRider(rider, outcome, imperial, bars = bars) }, onAct, onClose)
+                    state.actOrClose({ playRider(rider, outcome, imperial, bars = bars, on = on) }, onAct, onClose)
                 }
             },
             Modifier.fillMaxWidth(),

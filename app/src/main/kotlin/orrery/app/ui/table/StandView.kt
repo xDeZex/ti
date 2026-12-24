@@ -49,6 +49,7 @@ import orrery.game.round.activeSeat
 import orrery.game.round.nextSeat
 import orrery.game.round.playableCards
 import orrery.game.round.seatsInOrder
+import orrery.game.round.turnId
 import orrery.game.score.points
 import orrery.game.setup.isEliminated
 import orrery.game.setup.nameOf
@@ -199,17 +200,18 @@ private fun TurnButtons(state: GameState, active: Seat, onAct: (Command) -> Unit
     val gap = Arrangement.spacedBy(8.dp)
     val type = MaterialTheme.typography
     val cards = state.playableCards(active.id)
+    val turn = state.turnId()
     if (LocalLow.current) {
         Row(dock.fillMaxWidth().padding(8.dp), gap, Alignment.CenterVertically) {
-            Plays(cards, onAct)
-            TurnEnd(active.id, onAct, Modifier, type.titleLarge)
+            Plays(cards, active.id, onAct)
+            TurnEnd(active, turn, onAct, Modifier, type.titleLarge)
         }
     } else {
         Column(dock.fillMaxWidth().padding(8.dp), gap) {
-            if (cards.isNotEmpty()) Row(horizontalArrangement = gap) { Plays(cards, onAct) }
+            if (cards.isNotEmpty()) Row(horizontalArrangement = gap) { Plays(cards, active.id, onAct) }
             Row(horizontalArrangement = gap) {
                 val tall = Modifier.height(if (LocalExpanded.current) 96.dp else 64.dp)
-                TurnEnd(active.id, onAct, tall, type.headlineMedium)
+                TurnEnd(active, turn, onAct, tall, type.headlineMedium)
             }
         }
     }

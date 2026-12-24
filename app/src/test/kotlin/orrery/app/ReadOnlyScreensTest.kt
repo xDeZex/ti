@@ -71,7 +71,7 @@ private val LEADS = setOf(
     "Table view", "Combat odds", "Rules", "Reference", "Laws", "Expedition", "Timeline", "Timer", "Seats",
     "More times",
     "Leave table view", "Stand", "Flat", "Turn the middle", "Shift the seats", "Day", "Night",
-    "Acts", "Summary", "Share as image", "Game summary", "Score objectives", "Checklist",
+    "Acts", "Summary", "Share as image", "Game summary", "Score objectives", "Checklist", "Several devices",
 )
 
 private val NAMES = listOf("Anna", "Ben", "Cleo", "Dan", "Eve", "Finn")
@@ -152,6 +152,8 @@ private fun looks(screen: Screen.InGame): List<Look> = when (screen) {
     Screen.Table -> table()
 
     Screen.Laws -> listOf(Look("one in play", ::full, screen))
+
+    Screen.Devices -> listOf(Look("alone", ::full, screen))
 
     Screen.Frontier -> listOf(
         Look("a slice claimed", ::full, screen),

@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalReadOnly
+import orrery.app.ui.design.LocalTable
 import orrery.app.ui.design.RunningTimer
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.SeatGlyph
@@ -58,13 +59,26 @@ fun TimerScreen(
     // A game that takes no acts, or is over, is only looked at.
     val fixed = LocalReadOnly.current || state.isOver()
     val settings = state.clock.timer
+    val table = LocalTable.current
 
     val options: @Composable () -> Unit = {
         Section(null, Modifier.widthIn(max = ColumnWidth)) {
             TimerOptions(
                 settings.rules,
                 lastRules ?: TimerRules.Default,
-                if (fixed) null else { change -> onAct { setTimer(change(this.clock.timer.rules)) } },
+                if (fixed) {
+                    null
+                } else {
+                    { change ->
+                        // Among several devices a step starts from what is shown here. On one alone nobody else can have
+                        // changed it, and of two quick taps the second starts from what the first one made.
+                        if (table?.others() == true) {
+                            onAct { setTimer(change(settings.rules), from = settings.rules) }
+                        } else {
+                            onAct { setTimer(change(this.clock.timer.rules)) }
+                        }
+                    }
+                },
             )
         }
     }
@@ -92,12 +106,13 @@ fun TimerScreen(
 @Composable
 private fun Restart(timer: RunningTimer, onAct: (Command) -> Unit) {
     val decision by remember(timer) { derivedStateOf { timer.countdown?.decision } }
+    val restarts = timer.game.clock.timer.restarts
     decision?.let { running ->
         Section("Running now", Modifier.widthIn(max = ColumnWidth)) {
             val seat = running.seat?.let(timer.game::seat)
             ListRow(
                 "Start ${seat?.let { "${it.name}'s" } ?: "the table's"} clock again",
-                { onAct { restartDecision(running) } },
+                { onAct { restartDecision(running, restarts) } },
                 leading = seat?.let { { SeatGlyph(it.color, Modifier.size(24.dp)) } },
             )
         }

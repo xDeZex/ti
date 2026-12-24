@@ -43,9 +43,10 @@ internal fun Fracture(state: GameState, onAct: (Command) -> Unit) {
         if (!LocalReadOnly.current) {
             if (state.fractureRoller() != null) {
                 val without = "Go on without the roll that is due"
-                ListRow("No roll", { onAct { setFractureOpen(false) } }, support = without)
+                ListRow("No roll", { onAct { setFractureOpen(false, wasOpen = open) } }, support = without)
             }
-            ListRow(if (open) "Close Fracture" else "Open Fracture", { onAct { setFractureOpen(!open) } })
+            val toggle = if (open) "Close Fracture" else "Open Fracture"
+            ListRow(toggle, { onAct { setFractureOpen(!open, wasOpen = open) } })
         }
     }
     if (open || state.styxHolder() != null) Styx(state, onAct)

@@ -26,11 +26,12 @@ fun GameState.claimant(slice: ExpeditionSliceId): SeatId? = frontier.claims[slic
 
 /**
  * Takes the slice from whoever had it; nothing when it is the seat's already. The first slice a seat claims brings its
- * breakthrough, in the same act, and a seat left with no slice gives back the one its claim brought.
+ * breakthrough, in the same act, and a seat left with no slice gives back the one its claim brought. [from] is who
+ * the screen showed as its claimant, null while free; nothing where that is no longer so.
  */
-fun GameState.claimSlice(seat: SeatId, slice: ExpeditionSliceId): List<GameEvent> {
+fun GameState.claimSlice(seat: SeatId, slice: ExpeditionSliceId, from: SeatId? = claimant(slice)): List<GameEvent> {
     val holder = claimant(slice)
-    if (holder == seat || !isPlaying(seat)) return emptyList()
+    if (holder != from || holder == seat || !isPlaying(seat)) return emptyList()
     return holder?.let { takeBackBreakthrough(it) }.orEmpty() +
         SliceClaimed(seat, slice) +
         if (claimBringsBreakthrough(seat)) setBreakthrough(seat, owned = true) else emptyList()

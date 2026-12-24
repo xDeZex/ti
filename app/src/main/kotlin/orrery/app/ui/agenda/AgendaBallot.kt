@@ -41,6 +41,7 @@ import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageHead
+import orrery.app.ui.design.concerns
 import orrery.app.ui.design.rememberHandover
 import orrery.app.ui.design.rememberTick
 import orrery.app.ui.design.unlessReadOnly
@@ -53,6 +54,7 @@ import orrery.game.agenda.backing
 import orrery.game.agenda.castVote
 import orrery.game.agenda.choices
 import orrery.game.agenda.nonVoters
+import orrery.game.agenda.onTable
 import orrery.game.agenda.voteBar
 import orrery.game.agenda.votingOrder
 import orrery.game.log.Command
@@ -148,15 +150,16 @@ internal fun Ballot(
         }
     }
     val barred = state.nonVoters().isNotEmpty()
+    val on = state.onTable()
     val acts: @Composable DockScope.() -> Unit = {
         val tick = rememberTick()
         Acts(
-            secondary = { SecondaryButton("Abstain", { onAct { abstain(voter) } }, Modifier.fillMaxWidth()) },
+            secondary = { SecondaryButton("Abstain", { onAct { abstain(voter, on) } }, Modifier.fillMaxWidth()) },
             primary = {
-                Cast(draft) { choice, number ->
+                Cast(draft, other = seat.takeUnless { concerns(it.id) }) { choice, number ->
                     tick()
-                    // The seat drawn here: a second tap cannot vote for the next one.
-                    onAct { castVote(choice, number, voter) }
+                    // The seat and agenda drawn here: a second tap cannot vote for the next one.
+                    onAct { castVote(choice, number, voter, on) }
                 }
             },
         )

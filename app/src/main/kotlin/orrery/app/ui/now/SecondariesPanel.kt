@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.LocalMine
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
@@ -24,6 +25,7 @@ import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Segments
+import orrery.app.ui.design.concerns
 import orrery.app.ui.design.touchTarget
 import orrery.app.ui.design.unlessReadOnly
 import orrery.catalog.SecondaryCost
@@ -41,7 +43,7 @@ import orrery.game.setup.seatsPlaying
 
 /**
  * Who still owes an answer to the strategy card being played. It goes away with the last answer, or in one tap; while
- * the new speaker is owed that tap is not the thing to do next.
+ * the new speaker is owed that tap is not the thing to do next, nor where another player than the card's plays.
  */
 @Composable
 internal fun SecondariesPanel(
@@ -55,8 +57,8 @@ internal fun SecondariesPanel(
     ActionPane(
         dock = {
             Acts(null) {
-                val close = { onAct { closeSecondaries() } }
-                if (owed) {
+                val close = { onAct { closeSecondaries(action.card) } }
+                if (owed || !concerns(action.seat)) {
                     SecondaryButton("Everyone's done", close, Modifier.fillMaxWidth())
                 } else {
                     PrimaryButton("Everyone's done", close, Modifier.fillMaxWidth())
@@ -82,7 +84,8 @@ internal fun SecondariesPanel(
             Section("New speaker") {
                 Padded {
                     val others = state.seatsPlaying().filter { it.id != state.speaker() }
-                    SeatChips(others, { seat -> onAct { giveSpeaker(seat.id) } })
+                    val from = state.speaker()
+                    SeatChips(others, { seat -> onAct { giveSpeaker(seat.id, from) } })
                 }
             }
         }
@@ -92,17 +95,24 @@ internal fun SecondariesPanel(
 
 /**
  * One row per follower, as high after the answer as before it, so that no row moves under a finger; an answer is
- * changed by undo. Where a name would be cut beside the answers, they all go on a line of their own.
+ * changed by undo. The players of this device come first, and the one of them who has yet to answer is marked. Where a
+ * name would be cut beside the answers, they all go on a line of their own.
  */
 @Composable
 private fun Followers(state: GameState, action: StrategicAction, onAct: (Command) -> Unit) = BoxWithConstraints {
-    val seats = state.followers().mapNotNull(state::seat)
+    val mine = LocalMine.current
+    val seats = state.followers().mapNotNull(state::seat).sortedByDescending { it.id in mine }
     val beside = namesFitBesideAnswers(seats.map { it.name }, constraints.maxWidth)
     val readOnly = LocalReadOnly.current
+    val awaited = seats.firstOrNull { it.id in mine && it.id !in action.answers }
     Section("Who follows?") {
         seats.forEach { seat ->
-            val standing = if (seat.id in state.round.passed) SeatState.Passed else SeatState.Waiting
             val answer = action.answers[seat.id]
+            val standing = when {
+                seat == awaited -> SeatState.Active
+                seat.id in state.round.passed -> SeatState.Passed
+                else -> SeatState.Waiting
+            }
             // Where nothing can be answered, an open question shows no answers to tap.
             val asked = answer != null || !readOnly
             val answers: @Composable (Modifier) -> Unit = { modifier ->
@@ -110,7 +120,9 @@ private fun Followers(state: GameState, action: StrategicAction, onAct: (Command
                     listOf(true, false),
                     selected = answer,
                     label = ::answerWord,
-                    onSelect = unlessReadOnly { used: Boolean -> onAct { answerSecondary(seat.id, used) } },
+                    onSelect = unlessReadOnly { used: Boolean ->
+                        onAct { answerSecondary(seat.id, used, action.card) }
+                    },
                     modifier = modifier,
                     enabled = answer == null,
                     description = { "${seat.name}: ${answerWord(it)}" },

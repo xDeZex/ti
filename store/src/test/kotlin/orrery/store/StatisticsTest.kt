@@ -151,6 +151,15 @@ class StatisticsTest {
     }
 
     @Test
+    fun `a version kept beside a shared game does not count, nor is it reported`() {
+        saveAll()
+        val own = files.keepOwnVersion(GameId("a"))
+        assertEquals(ArchiveStatistics(expected, damaged = emptyList()), files.statistics(CATALOG))
+        put(own.value, "junk\n")
+        assertEquals(ArchiveStatistics(expected, damaged = emptyList()), files.statistics(CATALOG))
+    }
+
+    @Test
     fun `nothing to sum up`() {
         val none = Statistics(0, 0, emptyList(), emptyList(), averageRounds = null, points = emptyMap())
         assertEquals(none, statistics(CATALOG, emptyList()))

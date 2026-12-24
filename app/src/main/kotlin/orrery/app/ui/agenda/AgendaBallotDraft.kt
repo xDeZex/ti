@@ -28,8 +28,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.NumberPad
 import orrery.app.ui.design.PrimaryButton
+import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.grouped
 import orrery.app.ui.design.sideMargin
+import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.OpenAgenda
@@ -138,16 +140,18 @@ internal fun Awaited(draft: BallotDraft, modifier: Modifier = Modifier) {
     draft.awaited?.let { Text(it, modifier, style = MaterialTheme.typography.bodyMedium) }
 }
 
+/** Brass, unless it is the vote of [other], who does not play on this device. */
 @Composable
-internal fun Cast(draft: BallotDraft, onCast: (Choice, Int) -> Unit) {
+internal fun Cast(draft: BallotDraft, other: Seat? = null, onCast: (Choice, Int) -> Unit) {
     val choice = draft.choice
     val votes = draft.votes
-    PrimaryButton(
-        "Cast",
-        { if (choice != null) onCast(choice, votes) },
-        Modifier.fillMaxWidth(),
-        enabled = draft.awaited == null,
-    )
+    val cast = { if (choice != null) onCast(choice, votes) }
+    val ready = draft.awaited == null
+    if (other == null) {
+        PrimaryButton("Cast", cast, Modifier.fillMaxWidth(), enabled = ready)
+    } else {
+        SecondaryButton("Cast ${other.name}'s vote", cast, Modifier.fillMaxWidth(), enabled = ready)
+    }
 }
 
 /**

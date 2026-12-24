@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "orrery"
-include(":catalog", ":game", ":combat", ":galaxy", ":store", ":testkit", ":app")
+include(":catalog", ":game", ":combat", ":galaxy", ":store", ":sync", ":testkit", ":app")

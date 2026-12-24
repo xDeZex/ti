@@ -120,14 +120,10 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
             fileSystem.atomicMove(copy.path, path(id))
             return true
         }
-        val content = fileSystem.read(copy.path) { readByteString() }
-        val first = content.lines().first()
-        val header = checkNotNull(first.header())
         val free = generateSequence(2) { it + 1 }
             .map { GameId("${id.value.take(LONGEST_ID - 8)}-$it") }
             .first { !fileSystem.exists(path(it)) }
-        val renamed = json.encodeToString(Header(header.schema, free)) + "\n"
-        write(free, Buffer().writeUtf8(renamed).write(content.substring(first.size)).readByteString())
+        write(free, fileSystem.read(copy.path) { readByteString() }.named(free))
         // Should this fail, the copy is offered once more, which loses nothing.
         fileSystem.delete(copy.path)
         return true
@@ -250,16 +246,25 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
     }
 
     /**
-     * Returns once the record is on the disk itself, so that a flat battery cannot take it back.
+     * Returns the line it wrote once that is on the disk itself, so that a flat battery cannot take it back.
      *
      * @throws okio.IOException when it cannot be saved; the file then holds no more than before
      * @throws UncertainAppendException when it cannot be told whether the file holds it
      */
-    fun append(id: GameId, record: Record) {
+    fun append(id: GameId, record: Record): String {
+        val line = record.toLine()
+        addTo(id, line)
+        return line.removeSuffix("\n")
+    }
+
+    /** [append] for lines of another device's copy, as they are and all or none. This app need not understand them. */
+    fun append(id: GameId, lines: List<String>) = addTo(id, whole(lines))
+
+    private fun addTo(id: GameId, text: String) {
         val file = fileSystem.openReadWrite(path(id), mustExist = true)
         try {
             file.dropTornLine()
-            file.addOrNothing(record.toLine())
+            file.addOrNothing(text)
         } finally {
             // The flush has settled whether the record is saved; a failing close changes nothing about that.
             try {
@@ -268,6 +273,70 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
             }
         }
     }
+
+    /**
+     * The whole lines of the file as they are, the header first, each without its line break. Empty when there is no
+     * such game. [id] may come from another device.
+     *
+     * @throws okio.IOException when it cannot be read, or not be passed on as text without changing it
+     */
+    fun lines(id: GameId): List<String> {
+        if (!ID.matches(id.value)) throw IOException("The game is named in a way Orrery never does")
+        if (!fileSystem.exists(path(id))) return emptyList()
+        return wholeLines(path(id)).lines().map { line ->
+            val text = line.utf8()
+            if (text.encodeUtf8() != line) throw IOException("The file of game ${id.value} is damaged")
+            text.removeSuffix("\n")
+        }
+    }
+
+    /**
+     * Saves the copy of a game from another device, whole or not at all.
+     *
+     * @throws okio.IOException when it cannot be saved, is not the game [id], shows nothing in this app, or when there
+     *   already is such a game
+     */
+    fun create(id: GameId, lines: List<String>) {
+        if (lines(id).isNotEmpty()) throw IOException("The game ${id.value} is here already")
+        write(id, copyOf(id, lines))
+    }
+
+    private fun copyOf(id: GameId, lines: List<String>): ByteString {
+        val content = whole(lines).encodeUtf8()
+        if (content.lines().firstOrNull()?.header()?.gameId != id) throw IOException("That is not a game of Orrery")
+        if (readCopy(id, content).log.liveActs.isEmpty()) throw IOException("This Orrery is too old for that game")
+        return content
+    }
+
+    /**
+     * Keeps the game [id], as it is on this device, as a game of its own beside it: all its lines, under the id that is
+     * returned (see [isOwnVersion]). One that is kept already is not kept twice, so this can be done again after the
+     * process died.
+     *
+     * @throws okio.IOException when it cannot be read or saved
+     */
+    fun keepOwnVersion(id: GameId): GameId {
+        val content = wholeLines(path(id))
+        if (content.lines().firstOrNull()?.header() == null) throw IOException("The file of ${id.value} is damaged")
+        val stem = id.value.take(LONGEST_ID - 12)
+        return generateSequence(1) { it + 1 }.map { GameId("$stem$OWN_VERSION$it") }.first { own ->
+            val named = content.named(own)
+            if (fileSystem.exists(path(own))) {
+                wholeLines(path(own)).startsWith(named)
+            } else {
+                write(own, named)
+                true
+            }
+        }
+    }
+
+    /**
+     * Puts the [lines] of another device's copy in the place of the game [id], in one rename. What was there is gone:
+     * see [keepOwnVersion].
+     *
+     * @throws okio.IOException as [create] does; the game here is then as it was
+     */
+    fun replace(id: GameId, lines: List<String>) = write(id, copyOf(id, lines))
 
     /** @throws okio.IOException when there is no such file */
     fun load(id: GameId): SavedGame = fileSystem.read(path(id)) { readGame(id) }
@@ -278,6 +347,23 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
 /** Sorts by age; the random part keeps games of two devices apart. */
 fun newGameId(now: Long, random: Random): GameId =
     GameId("${now.toString(36).padStart(9, '0')}-${random.nextInt(36 * 36 * 36).toString(36).padStart(3, '0')}")
+
+/** With a number behind it, at the end of an id. What [newGameId] makes has only three characters after its hyphen. */
+private const val OWN_VERSION = "-own"
+private val OWN = Regex(".*$OWN_VERSION[0-9]+")
+
+/** Whether the game is what a device had kept of its own of a shared game that went another way. */
+val GameId.isOwnVersion: Boolean get() = OWN.matches(value)
+
+/** The same for two copies whose [lines] are the same bytes. */
+fun hashOf(lines: List<String>): String = whole(lines).encodeUtf8().sha256().hex()
+
+/** What a line says that is not the header; null when this app cannot read it. */
+fun readRecord(line: String): Record? = try {
+    json.decodeFromString<Record>(line)
+} catch (_: IllegalArgumentException) { // SerializationException, and whatever else a bad line makes
+    null
+}
 
 /** How many trashed games stay: enough to take a slip back, few enough that they never add up. */
 const val TRASHED_KEPT = 10
@@ -308,6 +394,8 @@ private val json = Json {
 /** For telling where the next log of an export begins, also one that a newer app has added to. */
 private val lenient = Json { ignoreUnknownKeys = true }
 
+private fun whole(lines: List<String>): String = lines.joinToString("") { "$it\n" }
+
 private fun ByteString.wholeLines(): ByteString = substring(0, lastIndexOf(LINE_BREAK) + 1)
 
 /** Each with its line break; what follows the last one is a line too. */
@@ -320,6 +408,13 @@ private fun ByteString.lines(): List<ByteString> {
         start = end
     }
     return lines
+}
+
+/** The same game under another [id], which stands in its first line. That has to be a header. */
+private fun ByteString.named(id: GameId): ByteString {
+    val first = lines().first()
+    val header = json.encodeToString(Header(checkNotNull(first.header()).schema, id)) + "\n"
+    return Buffer().writeUtf8(header).write(substring(first.size)).readByteString()
 }
 
 /** Null when this line is no header: a record has neither of its two fields. */

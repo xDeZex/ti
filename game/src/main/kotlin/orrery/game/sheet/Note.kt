@@ -5,6 +5,9 @@ import orrery.game.event.GameEvent
 import orrery.game.event.NoteSet
 import orrery.game.log.GameState
 
-/** Replaces the seat's note; nothing when it says that already. */
-fun GameState.setNote(seat: SeatId, text: String): List<GameEvent> =
-    if (sheet(seat).note == text) emptyList() else listOf(NoteSet(seat, text))
+/**
+ * Replaces the seat's note, [from] the text the screen started from. Nothing when the note says that already, or when it
+ * no longer says [from].
+ */
+fun GameState.setNote(seat: SeatId, text: String, from: String = sheet(seat).note): List<GameEvent> =
+    if (sheet(seat).note != from || from == text) emptyList() else listOf(NoteSet(seat, text))

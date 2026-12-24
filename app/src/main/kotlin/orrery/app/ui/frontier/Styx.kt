@@ -33,7 +33,7 @@ internal fun Styx(state: GameState, onAct: (Command) -> Unit) {
                 onClick = null,
                 support = "Eliminated".takeIf { state.isEliminated(holder.id) },
                 leading = { SeatGlyph(holder.color) },
-                trailing = { RowMenu("Styx", listOf(MenuAct("Lose point") { onAct { loseStyx() } })) },
+                trailing = { RowMenu("Styx", listOf(MenuAct("Lose point") { onAct { loseStyx(holder.id) } })) },
             )
         }
         if (!LocalReadOnly.current) {
@@ -44,7 +44,7 @@ internal fun Styx(state: GameState, onAct: (Command) -> Unit) {
                 )
                 SeatChips(
                     state.seatsPlaying().filter { it != holder },
-                    onChoose = { seat -> onAct { giveStyx(seat.id) } },
+                    onChoose = { seat -> onAct { giveStyx(seat.id, from = holder?.id) } },
                     description = { "Styx goes to ${it.name}" },
                 )
             }

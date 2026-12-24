@@ -292,6 +292,7 @@ open class TapBudgetTest {
             Screen.Laws,
             Screen.Timeline,
             Screen.Frontier,
+            Screen.Devices,
             Screen.Table,
         )
         val looks = screens.map { it to TableLook() } + (Screen.Table to TableLook(flat = true))

@@ -198,13 +198,14 @@ private fun GameSection(state: GameState, onAct: (Command) -> Unit) {
         }
         return
     }
-    val (winners, spent) = state.winnerChoices()
+    val choices = state.winnerChoices()
+    val (winners, spent) = choices
     if (winners.isEmpty()) return
     Section("Game") {
         winners.mapNotNull(state::seat).forEach { seat ->
             ListRow(
                 "End the game: ${seat.name} wins",
-                { onAct { endGame(seat.id) } },
+                { onAct { endGame(seat.id, choices) } },
                 support = "No card left to reveal".takeIf { spent },
                 leading = { SeatGlyph(seat.color) },
             )

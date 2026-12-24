@@ -66,7 +66,7 @@ internal fun Expedition(state: GameState, onAct: (Command) -> Unit) {
                         state.seatsPlaying().filter { it != claimant },
                         onChoose = { seat ->
                             asking = null
-                            onAct { claimSlice(seat.id, id) }
+                            onAct { claimSlice(seat.id, id, from = claimant?.id) }
                         },
                         description = { "${it.name} claims ${slice.name}" },
                     )

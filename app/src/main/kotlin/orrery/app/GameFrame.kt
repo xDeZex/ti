@@ -24,6 +24,7 @@ import orrery.app.ui.design.LocalRail
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Problem
+import orrery.app.ui.design.Remedy
 import orrery.app.ui.design.StageBar
 import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.UndoBar
@@ -43,6 +44,7 @@ private val DESTINATIONS =
  *
  * @param destination the one that is marked: [screen] itself, or what the tool on it was opened from
  * @param timer the countdown under the bar on top, or in it where the window is low
+ * @param remedy what can be done about the session's problem
  * @param onOpen opens a tool from Now's bar, so that back returns to Now
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -57,6 +59,7 @@ fun GameFrame(
     onOpen: (Screen.InGame) -> Unit = {},
     onBack: () -> Unit = {},
     timer: @Composable () -> Unit = {},
+    remedy: Remedy? = null,
     content: @Composable () -> Unit,
 ) {
     val destinations = @Composable {
@@ -84,7 +87,7 @@ fun GameFrame(
                     top()
                     timer()
                 }
-                session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp)) }
+                session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp), remedy) }
                 Box(Modifier.weight(1f)) { CompositionLocalProvider(LocalBarActs provides bar, content = content) }
                 if (!typing && !session.readOnly) UndoBar(session.undo, session.redo, onUndo, onRedo)
                 if (!rail && !typing) destinations()
@@ -140,5 +143,6 @@ private fun toolTitle(screen: Screen.InGame): String? = when (screen) {
     Screen.Timeline -> "Timeline"
     Screen.Timer -> "Timer"
     Screen.Seats -> "Seats"
+    Screen.Devices -> "Several devices"
     Screen.Now, Screen.Score, Screen.Players, Screen.Tools, Screen.Table -> null
 }

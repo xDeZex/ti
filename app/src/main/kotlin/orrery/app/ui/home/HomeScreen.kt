@@ -45,6 +45,7 @@ fun HomeScreen(
     newVersion: String?,
     onNewGame: () -> Unit,
     onOpen: (GameId) -> Unit,
+    onJoin: () -> Unit,
     onArchive: () -> Unit,
     onGalaxy: () -> Unit,
     onCombat: () -> Unit,
@@ -73,6 +74,7 @@ fun HomeScreen(
                     SecondaryButton("New game", onNewGame, Modifier.fillMaxWidth())
                 }
             }
+            Link("Join a game", onJoin)
         }
     }
     val otherGames = @Composable {

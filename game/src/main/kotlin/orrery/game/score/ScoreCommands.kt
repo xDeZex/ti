@@ -39,14 +39,27 @@ fun GameState.grants(changes: List<PointChange>, clamp: Boolean = false): List<G
 fun GameState.adjustPoints(seat: SeatId, change: Int): List<GameEvent> =
     grants(listOf(PointChange(seat, change, VpSource.Manual())), clamp = true)
 
-/** Turns a public objective face up; nothing when it already is or is not in this game. */
-fun GameState.reveal(objective: ObjectiveId): List<GameEvent> =
-    listOfNotNull(objective.takeIf { id -> unrevealed().any { it.id == id } }?.let(::ObjectiveRevealed))
+/**
+ * Turns a public objective face up; nothing when it already is or is not in this game. [faceUp] says which reveal this
+ * is, by the number of cards the screen showed face up, so that two who reveal at once turn up one card.
+ */
+fun GameState.reveal(objective: ObjectiveId, faceUp: Int = score.revealed.size): List<GameEvent> = listOfNotNull(
+    objective.takeIf { id -> faceUp == score.revealed.size && unrevealed().any { it.id == id } }
+        ?.let(::ObjectiveRevealed),
+)
 
-/** One tap of the scoring grid: the seat scores the objective, or takes it back when it already has. */
-fun GameState.toggleScore(seat: SeatId, objective: ObjectiveId): List<GameEvent> {
+/**
+ * One tap of the scoring grid: the seat scores the objective, or takes it back when it already has. [scored] is what the
+ * screen showed, and nothing happens where that is no longer so.
+ */
+fun GameState.toggleScore(
+    seat: SeatId,
+    objective: ObjectiveId,
+    scored: Boolean = hasScored(seat, objective),
+): List<GameEvent> {
     val source = VpSource.Objective(objective)
     val held = score.grants.filter { it.seat == seat && it.source == source }
+    if (held.isNotEmpty() != scored) return emptyList()
     if (held.isNotEmpty()) return held.map { VpRevoked(it.id) }
     val card = setup.ruleset.objective(objective)
     if (card == null || !isPlaying(seat)) return emptyList()
@@ -108,9 +121,12 @@ private fun GameState.grantFor(change: PointChange, clamp: Boolean): VpGranted? 
     return VpGranted(nextGrant(), change.seat, change.source, points, capped = true)
 }
 
-/** [seat] wins. The phase stays as it is, so that reopening simply continues. */
-fun GameState.endGame(seat: SeatId): List<GameEvent> =
-    if (isOver() || !isPlaying(seat)) emptyList() else listOf(GameEnded(seat))
+/**
+ * [seat] wins. The phase stays as it is, so that reopening simply continues. Nothing once the table could declare
+ * others than the [choices] the screen offered.
+ */
+fun GameState.endGame(seat: SeatId, choices: WinnerChoices = winnerChoices()): List<GameEvent> =
+    if (choices != winnerChoices() || isOver() || !isPlaying(seat)) emptyList() else listOf(GameEnded(seat))
 
 /** Takes the end back. */
 fun GameState.reopenGame(): List<GameEvent> = if (isOver()) listOf(GameReopened) else emptyList()

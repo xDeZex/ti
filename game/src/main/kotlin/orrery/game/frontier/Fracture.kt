@@ -71,6 +71,13 @@ fun GameState.rollFracture(seat: SeatId, value: Int): List<GameEvent> =
         emptyList()
     }
 
-/** By hand. Setting it closed when it is closed already lets go of the rolls still owed. */
-fun GameState.setFractureOpen(open: Boolean): List<GameEvent> =
-    if (open == isFractureOpen() && frontier.rollsOwed.isEmpty()) emptyList() else listOf(FractureOpenSet(open))
+/**
+ * By hand. Setting it closed when it is closed already lets go of the rolls still owed. Nothing once it is no longer as
+ * the screen showed it, [wasOpen].
+ */
+fun GameState.setFractureOpen(open: Boolean, wasOpen: Boolean = isFractureOpen()): List<GameEvent> =
+    if (wasOpen != isFractureOpen() || (open == wasOpen && frontier.rollsOwed.isEmpty())) {
+        emptyList()
+    } else {
+        listOf(FractureOpenSet(open))
+    }

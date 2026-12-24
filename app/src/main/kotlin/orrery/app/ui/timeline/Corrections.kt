@@ -50,6 +50,7 @@ import orrery.game.round.putCardBack
 import orrery.game.round.speaker
 import orrery.game.round.speakerOwed
 import orrery.game.round.swapCards
+import orrery.game.round.turnId
 import orrery.game.round.turnsBegun
 import orrery.game.score.adjustPoints
 import orrery.game.score.isOver
@@ -138,7 +139,10 @@ private fun Speaker(state: GameState, onAct: (Command) -> Unit) {
         enabled = { state.isPlaying(it.id) },
         hint = { state.outOfGame(it) },
         description = { "Speaker ${it.name}" },
-    ) { onAct { giveSpeaker(it.id) } }
+    ) {
+        val from = state.speaker()
+        onAct { giveSpeaker(it.id, from) }
+    }
 }
 
 @Composable
@@ -159,7 +163,11 @@ private fun Turns(state: GameState, onAct: (Command) -> Unit) {
         enabled = { state.isPlaying(it.id) && it.id !in state.round.passed },
         hint = { state.outOfGame(it) },
         description = { "Turn to ${it.name}" },
-    ) { onAct { setActiveSeat(it.id) } }
+    ) {
+        val from = state.activeSeat()
+        val turn = state.turnId()
+        onAct { setActiveSeat(it.id, from, turn) }
+    }
     Seats(
         "Passed",
         state,
@@ -231,7 +239,7 @@ private fun Cards(state: GameState, onAct: (Command) -> Unit) {
         enabled = { state.isPlaying(it.id) },
         hint = { state.outOfGame(it) },
         description = { "${card.name} to ${it.name}" },
-    ) { onAct { giveCard(card.id, it.id) } }
+    ) { onAct { giveCard(card.id, it.id, from = held?.id) } }
     if (held == null) return
     // An eliminated seat takes no card, so it has nothing to swap either.
     val others = cards.mapNotNull { other ->
@@ -243,7 +251,7 @@ private fun Cards(state: GameState, onAct: (Command) -> Unit) {
             Tiles(others) { (other, seat), modifier ->
                 ChoiceTile(
                     other.name,
-                    { onAct { swapCards(card.id, other.id) } },
+                    { onAct { swapCards(card.id, other.id, from = held.id, with = seat.id) } },
                     modifier,
                     number = other.initiative,
                     seat = seat,
@@ -252,7 +260,7 @@ private fun Cards(state: GameState, onAct: (Command) -> Unit) {
             }
         }
     }
-    Section(null) { ListRow("Put ${card.name} back", { onAct { putCardBack(card.id) } }) }
+    Section(null) { ListRow("Put ${card.name} back", { onAct { putCardBack(card.id, from = held.id) } }) }
 }
 
 @Composable

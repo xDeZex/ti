@@ -1,6 +1,6 @@
 # Architecture
 
-What the code cannot say about itself: what the app is for, how the parts fit together, and what is promised to games already saved. The module and legal rules are in [CLAUDE.md](../CLAUDE.md), the words in [CONTEXT.md](../CONTEXT.md), the screens in [UX.md](UX.md), the game's rules in [rules/](rules/README.md).
+What the code cannot say about itself: what the app is for, how the parts fit together, and what is promised to games already saved. The module and legal rules are in [CLAUDE.md](../CLAUDE.md), the words in [CONTEXT.md](../CONTEXT.md), the screens in [UX.md](UX.md), one game on several devices in [SYNC.md](SYNC.md), the game's rules in [rules/](rules/README.md).
 
 ## Product rules
 
@@ -10,10 +10,11 @@ Orrery is the shared memory of a game evening: a tablet lying on the table, or o
 2. **One tap for what happens every turn** (the budgets are in [UX.md](UX.md#the-flow)). Bookkeeping nobody asked for is optional and off by default.
 3. **Every tap commits at once; undo replaces confirmation.** Undo and redo are always visible and name what they will undo. Only two dialogs come up unasked: whether to end the game when somebody would win, and whether to count the time after a long absence.
 4. **Nothing is lost.** Each act is on disk before the screen changes. A killed process, a flat battery or an update resumes on the same screen.
-5. **Offline always.** The network is used only to check for and download an update.
+5. **Offline always.** The internet is used only to check for and download an update. Devices that share a game talk to each other on the local network, and only when somebody asked for that ([SYNC.md](SYNC.md)).
 6. **Never interrupt a game.** No update prompt, no sound but that of a turn timer the table switched on, and the screen stays on.
+7. **It stays a board game.** Most of it is played off the screen. The app is there to make the game easier to play, to track what is happening and to keep a good pace, never to replace the board. Something is done in the app only if that makes it simpler, or if it is needed to keep devices in step or to time it. Nobody has to enter their hand, their resources or what they build, and nobody has to hold a device to play.
 
-Out, and not prepared for: joined phones, guest web pages or any network play (it doubles the UI and cannot be checked with one emulator); Twilight's Fall; the Alliance team variant; units and fleets on the map; hands of action cards and promissory notes (in a battle a card is named only when it is played); enforcing rules; automating faction abilities, except in a battle that is played out (Combat odds, Fight it out); homebrew; iOS; translation.
+Out, and not prepared for: guest web pages, accounts, a server or play over the internet; Twilight's Fall; the Alliance team variant; units and fleets on the map; hands of action cards and promissory notes (in a battle a card is named only when it is played); enforcing rules; automating faction abilities, except in a battle that is played out (Combat odds, Fight it out); homebrew; iOS; translation.
 
 ## Modules
 
@@ -23,7 +24,8 @@ Out, and not prepared for: joined phones, guest web pages or any network play (i
 | `:game` | JVM | Log, events, state, reducers, queries, commands, advice | `:catalog` |
 | `:combat` | JVM | Odds engine, and battles played step by step | `:catalog` |
 | `:galaxy` | JVM | Hex map, map strings, draft | `:catalog` |
-| `:store` | JVM | Game files, settings, the battle being played, export and import, statistics over files | `:game` |
+| `:store` | JVM | Game files, settings, the battle being played, what this device is to a shared game, export and import, statistics over files | `:game` |
+| `:sync` | JVM | One game on several devices: the join code, the sealed channel, host and guest | `:game` |
 | `:testkit` | JVM, tests only | Game scripts, seeded generators, fakes | `:game`, `:store` |
 | `:app` | Android | Compose UI by feature, session, update, platform adapters | all |
 
@@ -39,12 +41,12 @@ One tap is one `Act`, a list of events; the state is the fold of the live acts.
 - **`fold` and the reducers are total:** they never throw, and an event that makes no sense where it stands changes nothing.
 - **A family's slice of the state changes only on its own events.** It may read the whole state. An effect across families is a query, or one act that carries events of both (Imperial: the card played and the points).
 - **What can be derived is a query,** never stored twice: standings, initiative order, active seat, who owes a secondary, voting order, time per seat.
-- **Screens pass commands, not events.** A `Command` is run on the state as it is at the tap; with events two quick taps would both act on the state last drawn. A command that must not repeat for the next player names what the screen showed (`endTurn(seat)`). Screens never touch the store.
+- **Screens pass commands, not events.** A `Command` is run on the state as it is at the tap; with events two quick taps would both act on the state last drawn. A command that must not repeat for the next player names what the screen showed (`endTurn(seat, turn)`), and the screen reads that from the state it drew, outside the command. Screens never touch the store.
 - **Advice** is asked in `AdviceGate`: a screen calls `onAct` and never asks for it itself. The one exception is a sheet of the agenda (`Advised`), which would cover the gate's own.
 - **The game never ends by itself.** A query says who would win, the UI asks, and an event records it. The phase is kept, so reopening simply continues play.
 - **A secret is named only when scored;** until then a shared screen shows a count.
 - **No ticking state.** Time per seat and phase comes from the times of the acts and "now".
-- **The turn timer is a clock too.** What an act took goes to the decisions that waited for it (`deciding()`), first from the allowance, then from the bank, and then as time over; it never blocks anything, and it needs no tap the game does not record anyway. So a bank runs only where the record says who is being waited for; while a strategy card is followed, and until an agenda has its first vote, the table has one clock and no bank, as nobody has to be ticked off or entered. Its rules change from the act that sets them, so earlier time is not counted again. When an undo gives the move back, its clock goes on from where it stood; time itself is never given back, by an undo that moves nothing or by a device clock set back. It counts from record to record, undo and redo included, unlike the clocks per seat and phase. Whoever changes a bank names what the seat had been given (`given`), not the time shown, which runs: so two devices that give the same minute give one.
+- **The turn timer is a clock too.** What an act took goes to the decisions that waited for it (`deciding()`), first from the allowance, then from the bank, and then as time over; it never blocks anything, and it needs no tap the game does not record anyway. So a bank runs only where the record says who is being waited for; while a strategy card is followed, and until an agenda has its first vote, the table has one clock and no bank, as nobody has to be ticked off or entered. Its rules change from the act that sets them, so earlier time is not counted again. When an undo gives the move back, its clock goes on from where it stood; time itself is never given back, by an undo that moves nothing or by a device clock set back. It counts from record to record, undo and redo included, unlike the clocks per seat and phase. Whoever changes a bank names what the seat had been given (`given`), not the time shown, which runs, and whoever changes the rules or starts a clock again names the rules or the count of restarts shown: so two devices that give the same minute give one.
 - **One source of time.** The clocks follow from the log alone: the order of its records, their `at`, and "now" from the same source as `at`. No device keeps or saves time of its own, so devices that hold the same log show the same. Whoever shares a game between devices has one of them order and stamp the records, and gives the others a `Clock` set to that one's time. Time out of sight, sounds and brightness are each device's own and never logged.
 
 ## Promises to saved games
@@ -63,6 +65,8 @@ Games on people's devices outlive every version of the app.
 
 **Nothing is promised to a battle.** The one being played out is in `battle.json`, apart from the games and in no export, until it is done. The file holds the start, the acts since and the state they led to. A start replays the acts; when this version cannot read them, or they lead elsewhere, the battle goes on from the saved state without steps back. When that cannot be read either, there is no battle and its screen leads back to the odds. `:store` keeps it as text, since it does not know `:combat`.
 
+**What this device is to a shared game** is in `sharing.json` ([SYNC.md](SYNC.md#built)): nothing of it is in a log or an export. A file that is there and cannot be read makes no game this device's own.
+
 ## Game facts
 
 - `Ruleset` answers what the boxes and galactic events of one game change. By id it finds a fact through every box, for the names of what was recorded.
@@ -71,7 +75,7 @@ Games on people's devices outlive every version of the app.
 
 ## Tests
 
-- **No IO.** Files are Okio's `FakeFileSystem`, the network a fake `Http`, time a fake `Clock`, randomness seeded. Exceptions: class-path resources may be read, and screenshot tests write images.
+- **No IO.** One exception: `SyncTest` in `:app` joins two instances over a real socket on the loopback. Otherwise files are Okio's `FakeFileSystem`, the network a fake `Http`, time a fake `Clock`, randomness seeded. Class-path resources may be read, and screenshot tests write images.
 - JUnit 4 with `kotlin.test` assertions (Robolectric needs JUnit 4). Fakes, never mocks.
 - **Domain tests are the bulk** and run in milliseconds: every reducer, query, command and advice, written against behaviour ("after the last pass the phase is Status") and not against private structure.
 - **Scripts** (`:testkit`) build a log through the commands the UI uses. Whole scripted games at 3, 4, 6 and 8 seats are in `:game`.

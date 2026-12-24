@@ -26,10 +26,12 @@ import orrery.app.wakesOnTouch
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.score.LevelSeat
+import orrery.game.score.WinnerChoices
 import orrery.game.score.contender
 import orrery.game.score.endGame
 import orrery.game.score.levelAtEnd
 import orrery.game.score.points
+import orrery.game.score.winnerChoices
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 
@@ -44,6 +46,7 @@ fun EndGamePrompt(state: GameState, onAct: (Command) -> Unit) {
     LaunchedEffect(contender) { if (contender?.index != declined) declined = null }
     if (contender == null || contender.index == declined) return
     val level = state.levelAtEnd()
+    val choices = state.winnerChoices()
     val keepPlaying = { declined = contender.index }
     val seat = state.seat(contender) ?: return
     AlertDialog(
@@ -55,8 +58,8 @@ fun EndGamePrompt(state: GameState, onAct: (Command) -> Unit) {
                 Text("${seat.name} has ${state.points(contender)}. End the game?")
             }
         },
-        text = if (level.size > 1) ({ Level(state, level, onAct) }) else null,
-        confirmButton = { PrimaryButton("End game", { onAct { endGame(contender) } }) },
+        text = if (level.size > 1) ({ Level(state, level, choices, onAct) }) else null,
+        confirmButton = { PrimaryButton("End game", { onAct { endGame(contender, choices) } }) },
         dismissButton = { SecondaryButton("Keep playing", keepPlaying) },
         // Material's own ground is the tone of the button beside the brass one.
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -65,7 +68,7 @@ fun EndGamePrompt(state: GameState, onAct: (Command) -> Unit) {
 
 /** What broke the tie, and a way to name another of the [level] seats: the table may not keep the sheets it is read from. */
 @Composable
-private fun Level(state: GameState, level: List<LevelSeat>, onAct: (Command) -> Unit) = Column(
+private fun Level(state: GameState, level: List<LevelSeat>, choices: WinnerChoices, onAct: (Command) -> Unit) = Column(
     verticalArrangement = Arrangement.spacedBy(16.dp),
 ) {
     Text("Level on points. Tie break: ${level.joinToString { "${state.nameOf(it.seat)} ${it.tieBreak}" }}.")
@@ -73,7 +76,7 @@ private fun Level(state: GameState, level: List<LevelSeat>, onAct: (Command) -> 
         level.drop(1).mapNotNull { state.seat(it.seat) }.forEach { other ->
             ListRow(
                 "${other.name} wins instead",
-                { onAct { endGame(other.id) } },
+                { onAct { endGame(other.id, choices) } },
                 leading = { SeatGlyph(other.color) },
             )
         }

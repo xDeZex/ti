@@ -70,6 +70,7 @@ dependencies {
     implementation(project(":combat"))
     implementation(project(":galaxy"))
     implementation(project(":store"))
+    implementation(project(":sync"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
@@ -77,6 +78,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
+    implementation(libs.qrcodegen)
 
     testImplementation(project(":testkit"))
     testImplementation(libs.kotlin.test.junit)
@@ -84,6 +86,7 @@ dependencies {
     testImplementation(libs.okio.fakefilesystem)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(libs.zxing.core)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.compose.ui.test.junit4)

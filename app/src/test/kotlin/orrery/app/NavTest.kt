@@ -171,12 +171,38 @@ class NavTest {
             Screen.Timeline,
             Screen.Seats,
             Screen.Timer,
+            Screen.Devices,
         )
         for (tool in tools) {
             compose.runOnIdle { app.navigator.open(tool) }
             sees("Round 2 · Action")
             compose.back()
         }
+    }
+
+    @Test
+    fun `Join a game is opened from home, is there after a restart, and leads back home`() {
+        show()
+        compose.tap("Join a game")
+        compose.onNodeWithContentDescription("Address").assertIsDisplayed()
+        restart()
+        compose.onNodeWithContentDescription("Address").assertIsDisplayed()
+
+        compose.back()
+        compose.runOnIdle { assertEquals(Screen.Home, app.navigator.current) }
+    }
+
+    @Test
+    fun `Several devices is opened from Tools, is there after a restart, and leads back to Tools`() {
+        app = device.start(game(seats = 3), Screen.Tools)
+        show()
+        compose.tap("Several devices")
+        compose.onNodeWithText("Share this game").assertIsDisplayed()
+        restart()
+        compose.onNodeWithText("Share this game").assertIsDisplayed()
+
+        compose.back()
+        compose.runOnIdle { assertEquals(Screen.Tools, app.navigator.current) }
     }
 
     @Test

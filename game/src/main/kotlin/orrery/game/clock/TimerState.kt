@@ -26,6 +26,7 @@ data class Spent(val own: Long = 0, val bank: Long = 0, val over: Long = 0) {
  * @property spent the decisions of the latest round the timer has seen
  * @property earlier what the rounds before added up to, by seat
  * @property latest what the latest act added, so that time away can be taken off again
+ * @property restarts how often a clock was started again
  */
 data class TimerState(
     val rules: TimerRules? = null,
@@ -36,6 +37,7 @@ data class TimerState(
     val spent: Map<Decision, Spent> = emptyMap(),
     val earlier: Map<SeatId, Tally> = emptyMap(),
     val latest: Charge? = null,
+    val restarts: Int = 0,
 )
 
 /** What [decision] took with the latest act. */
@@ -146,4 +148,5 @@ internal fun TimerState.giving(seats: List<SeatId>, millis: Long): TimerState {
 }
 
 /** All that [decision] has taken is given back, to the bank too. */
-internal fun TimerState.afresh(decision: Decision): TimerState = refunded(decision, spent[decision] ?: Spent())
+internal fun TimerState.afresh(decision: Decision): TimerState =
+    refunded(decision, spent[decision] ?: Spent()).copy(restarts = restarts + 1)

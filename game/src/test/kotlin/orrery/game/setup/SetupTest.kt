@@ -9,6 +9,8 @@ import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.event.GameCreated
+import orrery.game.event.GameEvent
+import orrery.game.event.RulesetEdited
 import orrery.game.log.Act
 import orrery.game.log.fold
 import orrery.game.round.speaker
@@ -68,6 +70,17 @@ class SetupTest {
         val play = game(seats = 3, speaker = CLEO) { act { createGame(defaultSeats(8), BASE_GAME) } }
         assertEquals(3, play.state.setup.seats.size)
         assertEquals(CLEO, play.state.speaker())
+    }
+
+    @Test
+    fun `no game is made or changed to a target beyond all play, and a saved one keeps its own`() {
+        val endless = BASE_GAME.copy(vpTarget = Int.MAX_VALUE)
+        val most = BASE_GAME.copy(vpTarget = 100)
+        val seats = defaultSeats(3)
+        assertEquals(listOf<GameEvent>(GameCreated(seats, most, ANNA)), createGame(seats, endless))
+        assertEquals(listOf<GameEvent>(RulesetEdited(most)), game(seats = 3).state.editRuleset(endless))
+        val saved = fold(CATALOG, listOf(Act(0, listOf(GameCreated(seats, endless, ANNA)))))
+        assertEquals(Int.MAX_VALUE, saved.setup.ruleset.config.vpTarget)
     }
 
     @Test

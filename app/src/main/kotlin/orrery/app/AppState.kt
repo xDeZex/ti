@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import java.util.logging.Level
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import okio.BufferedSink
 import okio.BufferedSource
@@ -29,6 +31,7 @@ import orrery.store.Clock
 import orrery.store.GameFiles
 import orrery.store.Imported
 import orrery.store.LeftSight
+import orrery.store.MembershipFile
 import orrery.store.SavedGame
 import orrery.store.SettingsFile
 import orrery.store.TableLook
@@ -36,22 +39,39 @@ import orrery.store.Theme
 import orrery.store.TimerSignals
 import orrery.store.newGameId
 import orrery.store.statistics
+import orrery.sync.Invitation
+import orrery.sync.InvitationLink
 
 /** What the screens show and change. Building it resumes where the last process stopped, and reads files. */
 class AppState(
     val catalog: Catalog,
     private val files: GameFiles,
+    /** What this device is to the games that are shared; see [Sharing]. */
+    private val members: MembershipFile,
     private val settings: SettingsFile,
     battle: BattleFile,
-    val clock: Clock,
+    /** The device's own; see [AppState.clock]. */
+    clock: Clock,
     /** What chance decides, a new game's id or a faction, is drawn from this. */
     val random: Random,
     /** What the turn timer calls with. */
     val alarm: TimerAlarm,
     /** When the process before this one died of a crash, in epoch milliseconds; 0 when it did not. */
     crashedAt: Long = 0,
+    /** Null where no game can be shared. */
+    means: SharingMeans? = null,
 ) {
-    val session = GameSession(files, clock, catalog)
+    private val device = clock
+
+    /** The device's time, and the host's while the open game is one that another device hosts. */
+    val clock: Clock = if (means == null) clock else Clock { clock.now() + sharedOffset() }
+    val session = GameSession(files, this.clock, catalog)
+    val nearby: Nearby = means?.nearby ?: Nearby.None
+    val sharing = Sharing(session, files, members, device, clock = this.clock, means = means, onJoined = ::joined)
+
+    /** When the game waits for a player of this device; null while it does not. */
+    val calls: StateFlow<Call?> =
+        means?.let { callsOf(session.state, sharing.claims, it.scope) } ?: MutableStateFlow(null)
     val navigator: Navigator
     val combat = Combatants(battle)
 
@@ -87,6 +107,10 @@ class AppState(
     var unopened by mutableStateOf(emptySet<GameId>())
         private set
 
+    /** What a link asked of this app, until the player has answered; see [invite]. */
+    var invitation by mutableStateOf<InvitationLink?>(null)
+        private set
+
     /** The game being set up, as setup wrote it down; null when there is none. */
     var setupDraft: String? = null
         private set
@@ -117,6 +141,26 @@ class AppState(
             start = if (resumed) screens else screens.filter { it !is Screen.InGame },
             onChange = ::remember,
         )
+    }
+
+    /**
+     * A link was opened. Anyone may have written it, so nothing comes of it before the player says so. Only the game
+     * that is followed already is just shown: its link ends nothing, and may know where a lost host is now.
+     */
+    fun invite(link: String) {
+        val read = InvitationLink.read(link) ?: return
+        if (read is Invitation && sharing.follows(read.code)) {
+            invitation = null
+            if (navigator.current !is Screen.InGame) showGame()
+            sharing.join(read.addresses, read.code.toString())
+        } else {
+            invitation = read
+        }
+    }
+
+    /** The answer to [invitation], yes or no, has been given. */
+    fun answerInvitation() {
+        invitation = null
     }
 
     fun chooseTheme(chosen: Theme) {
@@ -159,7 +203,11 @@ class AppState(
         // A second tap on Start: the first has already left setup for its game.
         if (navigator.current is Screen.InGame) return null
         try {
-            session.create(newGameId(clock.now(), random), events)
+            // The new game is this device's own, also while the open one goes by another's time.
+            val now = device.now()
+            val id = newGameId(now, random)
+            noteSharing { members.started(id) }
+            session.create(id, events, at = now)
         } catch (e: IOException) {
             return "The game was not saved: ${e.message ?: "the file cannot be written"}."
         }
@@ -177,13 +225,29 @@ class AppState(
         return null
     }
 
+    private fun sharedOffset(): Long = sharing.offset
+
     fun openGame(id: GameId) {
-        if (!open(id)) return
+        // A shared game is only gone back to: opening it again would end the sharing.
+        val shared = session.shared != null && session.state.value?.id == id
+        if (!shared && !open(id)) return
         afterCrash = false
         navigator.switchTo(Screen.Now)
     }
 
-    private fun open(id: GameId): Boolean = session.open(id).also { if (!it) unopened = unopened + id }
+    /** To Now of the open game, if there is one. */
+    fun showGame() {
+        if (session.state.value != null) navigator.switchTo(Screen.Now)
+    }
+
+    /** The game [id] of another device has been opened. One that was open before is left on the screen it is on. */
+    private fun joined(id: GameId, wasOpen: Boolean) {
+        afterCrash = false
+        unopened = unopened - id
+        if (!wasOpen || navigator.current !is Screen.InGame) navigator.switchTo(Screen.Now)
+    }
+
+    private fun open(id: GameId): Boolean = sharing.open(id).also { if (!it) unopened = unopened + id }
 
     /** The open game is closed and forgotten before its file goes. [restore] takes this back. */
     suspend fun delete(id: GameId, io: CoroutineDispatcher) {
@@ -191,12 +255,27 @@ class AppState(
             session.close()
             settings.update { it.copy(lastGame = null) }
         }
-        withContext(io) { files.trash(id) }
+        withContext(io) {
+            files.trash(id)
+            noteSharing { members.trashed(id) }
+        }
         unopened = unopened - id
     }
 
+    /** For what no game is worth stopping for: at worst one is taken for another device's, which one tap mends. */
+    private fun noteSharing(note: () -> Unit) = try {
+        note()
+    } catch (e: IOException) {
+        logger.log(Level.WARNING, "What this device is to a game is not saved", e)
+    }
+
     /** Writes the files, so not from the main thread. See [GameFiles.restore]. */
-    fun restore(id: GameId): Boolean = files.restore(id)
+    fun restore(id: GameId): Boolean {
+        // First, or a copy of another device's game would come back as this one's own. Beside a game of its id it comes
+        // back as another game, which is.
+        if (id !in files.ids()) members.restored(id)
+        return files.restore(id)
+    }
 
     /** The deleted game that [restore] can bring back first. Reads files, so not from the main thread. */
     fun lastDeleted(): GameEntry? = files.lastTrashed()?.let { entry(it, files::loadTrashed) }
@@ -220,15 +299,18 @@ class AppState(
     fun replaceWithLonger(id: GameId, copy: ByteString): Boolean {
         if (!files.replaceWithLonger(id, copy)) return false
         unopened = unopened - id
-        if (session.state.value?.id == id && !session.open(id)) session.close()
+        if (session.state.value?.id == id && !sharing.open(id)) session.close()
         return true
     }
 
     /** Reads every file, so not from the main thread. See [orrery.store.statistics]. */
     fun statistics(): ArchiveStatistics = files.statistics(catalog)
 
-    /** Neither a game nor anything else that is being worked on is on the screen. */
-    val nothingOpen: Boolean get() = navigator.current == Screen.Home || navigator.current == Screen.About
+    /**
+     * Nothing that is being worked on, a game above all, is on the screen, and no other device could be connected.
+     */
+    val nothingOpen: Boolean
+        get() = (navigator.current == Screen.Home || navigator.current == Screen.About) && !sharing.busy
 
     /** Newest first. Reads every file, so not from the main thread. */
     fun savedGames(): List<GameEntry> = files.ids().sortedByDescending { it.value }.map {

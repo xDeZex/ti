@@ -144,6 +144,7 @@ All are in `.github/workflows/`.
 | `checks.yml` | Called by the next two | Two jobs: `test` verifying the goldens, with the artifacts `screens`, `screens-changed` and `reports`; and `arch.sh`, `ktlint.sh`, `lintDebug lintVitalRelease` |
 | `ci.yml` | Push to `wp/**`; a newer push cancels the run | The checks, and a minified release build signed with a throwaway key. No secrets |
 | `play.yml` | By hand, or push to `wp/play*` | Builds the release with a throwaway key and plays a whole game on a phone and a tablet emulator, about 45 minutes. No merge or release waits for it ([Integration](#integration)) |
+| `pair.yml` | By hand, or push to `wp/sy*` | Builds the release with a throwaway key and lets two emulators on one runner share a game ([`pair.py`](#smoke-and-play-scripts)). No merge or release waits for it |
 | `release.yml` | Push to `main`, one at a time, never cancelled | Checks, signs, tests on the emulator and publishes |
 
 `release.yml`, in order:
@@ -164,14 +165,14 @@ After a withdrawal:
 
 `tools/ci/previous-release.sh` tells these scripts which release came before. Every push to `main` releases, except one that changes only `*.md` and `docs/`: its commits are listed with the next release.
 
-`versionName` is `0.<version code>`. Local and branch builds have version code 1; `play.yml` takes 9999, above every release, so that Home offers no update.
+`versionName` is `0.<version code>`. Local and branch builds have version code 1; `play.yml` and `pair.yml` take 9999, above every release, so that Home offers no update.
 
 ## Signing
 
 - One PKCS12 key, RSA 4096, alias `orrery`. Nothing of it is in the repo but `signing/cert-sha256.txt`. **Losing the key means that every device uninstalls the app and loses its games**, so the owner also keeps the keystore and its password outside GitHub.
 - The secrets `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD` are in the GitHub environment `release`, which only `main` may use; only the build job of `release.yml` names it.
 - A secret missing from the environment falls back to the repository's one of the same name without a sign. Only once the repository-level secrets are deleted does a green run prove that the environment holds all four.
-- Without the four values a release build fails. `ci.yml` and `play.yml` pass a throwaway key the same way.
+- Without the four values a release build fails. `ci.yml`, `play.yml` and `pair.yml` pass a throwaway key the same way.
 - Google's developer verification is announced to reach sideloaded apps everywhere in 2027. Before it does, the owner decides whether to register the free account for limited distribution. Installs over `adb` are exempt.
 
 ## In-app update
@@ -186,10 +187,12 @@ The logic is in `orrery.app.update`, the Android part in `platform/SessionInstal
 
 ## Smoke and play scripts
 
-Both drive a booted device with `adb`, find things by their text in `uiautomator dump`, and take screenshots. The emulator action in `.github/actions/emulator-smoke` runs them and uploads the output.
+They drive booted devices with `adb`, find things by their text in `uiautomator dump`, and take screenshots. The emulator action in `.github/actions/emulator-smoke` runs them and uploads the output.
 
 - `tools/ci/smoke.sh` is the release gate. Modes: `install` (over the previous release), `features` (the reference and sharing the summary), `dim`, `updater`, `update`, and `play` (a short game that the next release must find again). It needs `gh` and `GITHUB_REPOSITORY`. Output: `build/smoke`, or `$SMOKE_OUT`. It reads screen dumps with `tools/ci/ui.py`.
 - `tools/ci/play.py APK` plays a whole game and photographs every screen. A failed step is reported and the run goes on. Output: `build/play`, or `$SMOKE_OUT`, with `report.md` and `logcat.txt`. A green run only means every screen was reached: look at the pictures.
+- `tools/ci/pair.py APK` proves that two devices share one game over real sockets. The action boots `emulator-5554`; the script creates and boots `emulator-5556` (2 GB, 2 cores) from the same image and shuts it down. A starts and shares a game; B is refused with a wrong code, joins by address and code and says that Player 2 plays on it, which A shows, and End turn and undo go across. Then each is force-stopped in the middle of the game, B first: B catches up and A hosts again, nobody joins by hand, and B ends a turn after either, once somebody else's. B reaches A as `10.0.2.2:47800`, the runner's loopback, which `adb forward` takes on to A's port 47800. The first failed step ends the run. Output: `build/pair`, or `$SMOKE_OUT`: pictures and texts of both devices after each step, `logcat-A.txt`, `logcat-B.txt`, `emulator-B.log` and `report.md`, with the time each change took to show.
+- `tools/ci/device.py` is what `play.py` and `pair.py` share: `adb` for a given serial, what a screen says, and the way around the app.
 
 A change to a text that these scripts tap must change the script too. `smoke.sh` matches whole texts, so what it looks for stays a text node of its own.
 

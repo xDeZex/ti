@@ -34,6 +34,7 @@ class UpdateInGameTest {
         val inGame = listOf(
             Screen.Now, Screen.Score, Screen.Players, Screen.Tools, Screen.Table, Screen.Combat,
             Screen.Reference, Screen.Laws, Screen.Frontier, Screen.Timeline,
+            Screen.Devices,
         )
         for (screen in inGame) {
             compose.runOnIdle { app.navigator.switchTo(screen) }

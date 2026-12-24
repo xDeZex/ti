@@ -138,6 +138,42 @@ class SharedTimerTest {
     }
 
     @Test
+    fun `the same step of the rules made on two devices is made once`() {
+        val play = shared()
+        val shown = play.state.clock.timer.rules!!
+        val longer = shown.copy(turn = 6 * MINUTE)
+        play.at(MINUTE).act { setTimer(longer, from = shown) }
+        assertEquals(emptyList(), play.state.setTimer(longer.copy(turn = 7 * MINUTE), from = shown))
+        assertEquals(
+            emptyList(),
+            play.state.setTimer(shown.copy(bank = 0), from = shown),
+            "another time of them neither",
+        )
+        assertEquals(emptyList(), play.state.setTimer(null, from = shown))
+        assertEquals(1, play.state.setTimer(null, from = longer).size)
+    }
+
+    @Test
+    fun `a timer switched on on two devices is switched on once`() {
+        val play = game(seats = 3)
+        play.act { setTimer(TimerRules.Default, from = null) }
+        assertEquals(emptyList(), play.state.setTimer(TimerRules.Default.copy(turn = MINUTE), from = null))
+    }
+
+    @Test
+    fun `a clock restarted on two devices is restarted once, and an undo lets it be restarted again`() {
+        val play = shared()
+        val shown = play.state
+        val running = shown.countdown(START)!!.decision
+        val restarts = shown.clock.timer.restarts
+        play.at(2 * MINUTE).act { restartDecision(running, restarts) }
+        assertEquals(emptyList(), play.state.restartDecision(running, restarts))
+        assertEquals(1, play.state.restartDecision(running).size)
+        play.at(3 * MINUTE).undo()
+        assertEquals(1, play.state.restartDecision(running, restarts).size)
+    }
+
+    @Test
     fun `a restart from a screen that lags restarts nothing`() {
         val play = shared()
         val shown = play.state.countdown(START)!!.decision

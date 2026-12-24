@@ -1,5 +1,6 @@
 package orrery.app.ui.timer
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -17,6 +18,7 @@ import orrery.app.AppState
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
+import orrery.app.SharedStill
 import orrery.app.Shell
 import orrery.app.sees
 import orrery.app.tap
@@ -148,5 +150,32 @@ class TimerScreenTest {
         compose.onNodeWithText("Everyone +1:00").assertDoesNotExist()
         compose.onNodeWithText("Start Anna's clock again").assertDoesNotExist()
         compose.onNodeWithContentDescription("A turn: less").assertDoesNotExist()
+    }
+
+    /** Two taps before the screen is drawn again. */
+    private fun tapTwiceAtOnce(description: String) {
+        val tap = compose.onNodeWithContentDescription(
+            description,
+        ).fetchSemanticsNode().config[SemanticsActions.OnClick]
+        compose.runOnIdle { repeat(2) { tap.action?.invoke() } }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `two quick taps on a time count twice on a device alone`() {
+        show(device.start(timed(), Screen.Timer))
+        tapTwiceAtOnce("A turn: more")
+        compose.runOnIdle { assertEquals(7 * MINUTE, rules?.turn) }
+    }
+
+    @Test
+    fun `among several devices a tap steps from the time that is shown`() {
+        val app = device.start(timed(), Screen.Timer)
+        app.session.shared = SharedStill(elsewhere = false)
+        show(app)
+        tapTwiceAtOnce("A turn: more")
+        compose.runOnIdle { assertEquals(6 * MINUTE, rules?.turn) }
+        compose.tapDescribed("A turn: more")
+        compose.runOnIdle { assertEquals(7 * MINUTE, rules?.turn) }
     }
 }

@@ -13,9 +13,12 @@ import orrery.game.setup.isPlaying
 
 // Every command gives nothing where it makes no sense, and all but the first nothing without a timer.
 
-/** The turn timer runs by [rules] from now on, or not at all when they are null. */
-fun GameState.setTimer(rules: TimerRules?): List<GameEvent> =
-    if (setup.seats.isEmpty() || isOver() || rules?.sound() == clock.timer.rules) {
+/**
+ * The turn timer runs by [rules] from now on, or not at all when they are null. [from] is what the screen that was tapped
+ * showed; nothing once that has changed, so that two devices that add the same half minute add one.
+ */
+fun GameState.setTimer(rules: TimerRules?, from: TimerRules? = clock.timer.rules): List<GameEvent> =
+    if (setup.seats.isEmpty() || isOver() || from != clock.timer.rules || rules?.sound() == from) {
         emptyList()
     } else {
         listOf(TimerSet(rules?.sound()))
@@ -41,10 +44,21 @@ fun GameState.topUpBanks(millis: Long, given: Map<SeatId, Long> = clock.timer.gi
 
 /**
  * [decision], the one the screen showed, begins afresh with the bank as it was. Nothing unless it is the one running, so
- * that a tap on a screen that lags restarts no other clock.
+ * that a tap on a screen that lags restarts no other clock, and nothing when a clock has been restarted since the
+ * [restarts] of that screen, so that two devices restart it once.
  */
-fun GameState.restartDecision(decision: Decision): List<GameEvent> =
-    if (timed() && running() == decision) listOf(DecisionRestarted(decision.seat)) else emptyList()
+fun GameState.restartDecision(decision: Decision, restarts: Int = clock.timer.restarts): List<GameEvent> =
+    if (timed() && restarts == clock.timer.restarts && running() == decision) {
+        listOf(DecisionRestarted(decision.seat))
+    } else {
+        emptyList()
+    }
+
+/**
+ * Whether these change a time by a step. A second tap on the same screen is meant to change it once more, unlike a
+ * second "End turn", so it is worth a word when nothing comes of it.
+ */
+fun List<GameEvent>.stepTimes(): Boolean = any { it is TimerSet || it is BankChanged || it is BanksToppedUp }
 
 /** What the banks get when the game goes on to [phase]. */
 internal fun GameState.bonusFor(phase: Phase): List<GameEvent> =

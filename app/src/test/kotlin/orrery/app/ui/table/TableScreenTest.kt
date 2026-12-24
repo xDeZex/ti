@@ -53,6 +53,7 @@ import orrery.store.TableLook
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
+import orrery.testkit.Script
 import orrery.testkit.agendaPhase
 import orrery.testkit.game
 
@@ -241,8 +242,14 @@ class TableScreenTest {
     }
 
     @Test
-    fun `a second tap within the handover does not end the next player's turn`() {
-        val app = device.start(game(seats = 3), Screen.Table)
+    fun `a second tap within the handover does not end the next player's turn`() = oneActOfTwoTaps(game(seats = 3))
+
+    @Test
+    fun `nor the next turn of a seat that is alone in the round`() =
+        oneActOfTwoTaps(game(seats = 3) { repeat(2) { pass() } })
+
+    private fun oneActOfTwoTaps(played: Script) {
+        val app = device.start(played, Screen.Table)
         compose.setContent { Shell(app) }
         for (look in listOf(TableLook(), TableLook(flat = true))) {
             compose.runOnIdle { app.chooseTable(look) }

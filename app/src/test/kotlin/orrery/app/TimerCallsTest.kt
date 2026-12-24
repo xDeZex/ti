@@ -1,10 +1,15 @@
 package orrery.app
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -13,21 +18,29 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import orrery.app.ui.timer.following
+import orrery.app.ui.timer.timed
+import orrery.game.SeatId
 import orrery.game.clock.Countdown
 import orrery.game.clock.TimerRules
 import orrery.game.clock.TimerSignal
 import orrery.game.clock.countdown
 import orrery.game.clock.pauseClock
 import orrery.game.clock.setTimer
+import orrery.game.log.Command
+import orrery.game.round.answerSecondary
 import orrery.game.round.endTurn
 import orrery.game.score.adjustPoints
 import orrery.store.TimerSignals
 import orrery.testkit.BEN
+import orrery.testkit.CLEO
+import orrery.testkit.Script
 import orrery.testkit.game
 
 private const val SECOND = 1_000L
@@ -251,5 +264,150 @@ class TimerCallsTest {
         leave()
         killed(after = 2 * MINUTE)
         compose.onNodeWithText("Away for 11 min. Count that time?").assertIsDisplayed()
+    }
+
+    /** The phone of [mine], or the shared table when null, among several devices. */
+    private fun shared(mine: SeatId? = null, script: Script = timed()): AppState {
+        val app = device.start(script)
+        shown = app
+        val sharing = FakeSharing(HOSTING, Claims(mine = setOfNotNull(mine)))
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides sight) { Shell(app, sharing = sharing) }
+        }
+        return app
+    }
+
+    /** An act, and the screen that it leads to. */
+    private fun act(app: AppState, command: Command) {
+        compose.runOnIdle { app.session.perform(command) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a phone calls only for who plays on it`() {
+        val app = shared(BEN)
+        pass(5 * MINUTE)
+        assertEquals(emptyList(), device.alarm.signals)
+        act(app) { endTurn() }
+        pass(5 * MINUTE)
+        assertEquals(listOf(TimerSignal.Over), device.alarm.signals)
+    }
+
+    @Test
+    fun `the shared table calls for all`() {
+        shared()
+        pass(5 * MINUTE)
+        assertEquals(listOf(TimerSignal.Over), device.alarm.signals)
+    }
+
+    @Test
+    fun `a strategy card that is followed calls on the phones of those who have not answered`() {
+        val app = shared(BEN, script = following())
+        act(app) { answerSecondary(CLEO, used = true) }
+        pass(MINUTE + 30 * SECOND)
+        assertEquals(listOf(TimerSignal.Nearly), device.alarm.signals)
+        compose.runOnIdle { app.session.undo() }
+        act(app) { answerSecondary(BEN, used = true) }
+        pass(MINUTE)
+        assertEquals(listOf(TimerSignal.Nearly), device.alarm.signals)
+    }
+
+    @Test
+    fun `what the whole table does calls on every phone`() {
+        shared(BEN, script = timed { everyonePasses() })
+        pass(5 * MINUTE)
+        assertEquals(listOf(TimerSignal.Over), device.alarm.signals)
+    }
+
+    /** The time of the host became known, or known better. */
+    @Test
+    fun `a clock that is set to another device's calls nothing out by that`() {
+        val app = device.start(timed())
+        var ahead = 0L
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides sight) {
+                val session by app.session.state.collectAsState()
+                TimerCalls(session!!, app, TimerSignaller(app, MutableStateFlow(Claims())), ahead = { ahead })
+            }
+        }
+        pass(SECOND)
+        ahead = 14 * MINUTE + 30 * SECOND
+        pass(ahead)
+        assertEquals(emptyList(), device.alarm.signals)
+        pass(30 * SECOND)
+        assertEquals(listOf(TimerSignal.BankEmpty), device.alarm.signals)
+    }
+
+    private val calls = MutableStateFlow<Call?>(null)
+    private var ticks = 0
+
+    /** A phone on which only calls are felt beside the timer. */
+    private fun felt(): AppState {
+        val app = device.start(timed())
+        val haptics = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                ticks++
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides sight, LocalHapticFeedback provides haptics) {
+                val session by app.session.state.collectAsState()
+                val signaller = remember { TimerSignaller(app, MutableStateFlow(Claims())) }
+                TickOnCall(calls, signaller::takesOver)
+                TimerCalls(session!!, app, signaller)
+            }
+        }
+        compose.waitForIdle()
+        return app
+    }
+
+    private fun call() {
+        compose.runOnIdle { calls.value = Call("one", "Anna: your turn") }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a call with no signal near is felt at once`() {
+        felt()
+        call()
+        assertEquals(1 to emptyList(), ticks to device.alarm.signals)
+    }
+
+    @Test
+    fun `a call just before a signal is felt as the signal alone`() {
+        felt()
+        pass(4 * MINUTE + 29 * SECOND + 500)
+        call()
+        pass(SECOND)
+        assertEquals(0 to listOf(TimerSignal.Nearly), ticks to device.alarm.signals)
+    }
+
+    @Test
+    fun `a call just after a signal is felt as the signal alone`() {
+        felt()
+        pass(4 * MINUTE + 30 * SECOND)
+        call()
+        pass(SECOND)
+        assertEquals(0 to listOf(TimerSignal.Nearly), ticks to device.alarm.signals)
+    }
+
+    @Test
+    fun `a call is felt all the same when the signal after it does not come`() {
+        val app = felt()
+        pass(4 * MINUTE + 29 * SECOND + 500)
+        call()
+        act(app) { pauseClock() }
+        pass(2 * SECOND)
+        assertEquals(1 to emptyList(), ticks to device.alarm.signals)
+    }
+
+    @Test
+    fun `a call is felt beside a signal that is only heard`() {
+        val app = felt()
+        app.chooseTimerSignals(TimerSignals(vibration = false))
+        pass(4 * MINUTE + 29 * SECOND + 500)
+        call()
+        pass(SECOND)
+        assertEquals(1 to listOf(TimerSignal.Nearly), ticks to device.alarm.signals)
     }
 }

@@ -101,6 +101,8 @@ private data class Sight(
     val update: UpdateState = UpdateState.Idle,
     val rests: Boolean = true,
     val lookedUp: Boolean = false,
+    val sharing: SharingState = SharingState.Alone(),
+    val claims: Claims = Claims(),
     val then: ComposeContentTestRule.() -> Unit = {},
 )
 
@@ -118,7 +120,9 @@ open class ScreenRulesTest(private val name: String) {
         val picker = Picker()
         val app = sight.app(picker)
         compose.setContent {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) { Shell(app, sight.update) }
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
+                Shell(app, sight.update, sharing = FakeSharing(sight.sharing, sight.claims))
+            }
         }
         compose.waitForIdle()
         sight.then(compose)
@@ -167,8 +171,8 @@ private fun sights(screen: Screen): List<Sight> = when (screen) {
 
     Screen.Skirmish -> fight(outside(Screen.Battle))
 
-    Screen.Now -> strategy() + turns() + secondaries() + status() + agenda() + ballots() + results() + overNow() +
-        timed(Screen.Now)
+    Screen.Now -> strategy() + turns() + claimed() + secondaries() + status() + agenda() + ballots() + results() +
+        overNow() + timed(Screen.Now)
 
     Screen.Score -> (score() + timed(Screen.Score)).map { it.copy(lookedUp = true) }
 
@@ -191,6 +195,10 @@ private fun sights(screen: Screen): List<Sight> = when (screen) {
     Screen.Frontier -> expedition()
 
     Screen.Timeline -> timeline().map { it.copy(lookedUp = true) }
+
+    Screen.Join -> join()
+
+    Screen.Devices -> devices()
 
     Screen.Timer -> timer().map { it.copy(lookedUp = true) }
 }
@@ -394,6 +402,69 @@ private fun drafts(): List<Sight> {
             finishDraft()
             onNodeWithContentDescription("Centre: tile 112", substring = true).pressed()
         },
+    )
+}
+
+private fun join(): List<Sight> {
+    fun join(name: String, sharing: SharingState = SharingState.Alone(), then: ComposeContentTestRule.() -> Unit = {}) =
+        Sight(name, outside(Screen.Join), sharing = sharing, then = then)
+
+    val filled: ComposeContentTestRule.() -> Unit = {
+        type("Address", "192.168.1.20:47800")
+        type("Code", "K7QM-2XRP")
+    }
+    return listOf(
+        join("nothing typed"),
+        join("filled in", then = filled),
+        join("joining", SharingState.Joining),
+        join("joining beside a followed game", SharingState.Following(connected = true, joining = true)),
+        join("a problem", SharingState.Alone("The host does not answer."), filled),
+    )
+}
+
+/** Where somebody else plays on this device than whose turn it is. */
+private fun claimed(): List<Sight> {
+    fun claimed(name: String, claims: Claims, lookedUp: Boolean = false, play: () -> Script = { game() }) = Sight(
+        name,
+        inGame(Screen.Now, play),
+        lookedUp = lookedUp,
+        sharing = SharingState.Following(connected = true),
+        claims = claims,
+    )
+
+    val ben = Claims(mine = setOf(BEN))
+    return listOf(
+        claimed("who plays here", Claims(asked = false)),
+        claimed("the turn of another device", ben, lookedUp = true),
+        claimed("a secondary to answer", ben, lookedUp = true) {
+            cards {
+                pick(1, 2, 3, 4, 5, 6)
+                startActionPhase()
+                play(1)
+            }
+        },
+    )
+}
+
+private fun devices(): List<Sight> {
+    fun devices(name: String, sharing: SharingState, lookedUp: Boolean = false) =
+        Sight(name, inGame(Screen.Devices), sharing = sharing, lookedUp = lookedUp)
+
+    return listOf(
+        devices("alone", SharingState.Alone()),
+        devices("a problem", SharingState.Alone("This device is on no network.")),
+        devices("hosting", HOSTING, lookedUp = true),
+        devices("hosting on no network", HOSTING.copy(addresses = emptyList(), guests = 0), lookedUp = true),
+        devices("following", SharingState.Following(connected = true), lookedUp = true),
+        devices("hosting, deserted", HOSTING.copy(guests = 0, deserted = true), lookedUp = true),
+        Sight(
+            "following, with players of its own",
+            inGame(Screen.Devices),
+            sharing = SharingState.Following(connected = true),
+            claims = Claims(mine = setOf(BEN), elsewhere = setOf(ANNA)),
+            lookedUp = true,
+        ),
+        devices("following, cut off", SharingState.Following(connected = false), lookedUp = true),
     )
 }
 

@@ -52,7 +52,8 @@ private val OFFERS = listOf(2, 3)
  * that is not known, and [lastTimer] what its turn timer allowed, null when it had none. [saved] is what [onDraft]
  * was given last, so that what was entered is there again; [onDraft] hears null when nothing is entered. [drafted]
  * fills the form in from a finished galaxy draft; the form in [saved] is then kept aside, and is what [onDraft] hears
- * last once the game starts. [onDraftFirst] goes to the draft.
+ * last once the game starts. [onDraftFirst] goes to the draft. [beforeStart] is given what starts the game, for when
+ * nothing stands in the way of it.
  */
 @Composable
 fun SetupScreen(
@@ -67,6 +68,7 @@ fun SetupScreen(
     lastConfig: RulesetConfig? = null,
     onDraftFirst: () -> Unit = {},
     lastTimer: TimerRules? = null,
+    beforeStart: (start: () -> Unit) -> Unit = { it() },
 ) {
     var draft by rememberSaveable(stateSaver = SetupDraft.Saver) {
         val kept = SetupDraft.read(saved, catalog) ?: SetupDraft()
@@ -258,9 +260,11 @@ fun SetupScreen(
                 failure = failure,
                 onBack = onBack,
                 onStart = {
-                    failure = onStart(draft.create())
-                    // Starting clears what setup kept; what was pushed aside is for the next time.
-                    if (failure == null) draft.replaced?.takeIf { it != SetupDraft() }?.let { onDraft(it.write()) }
+                    beforeStart {
+                        failure = onStart(draft.create())
+                        // Starting clears what setup kept; what was pushed aside is for the next time.
+                        if (failure == null) draft.replaced?.takeIf { it != SetupDraft() }?.let { onDraft(it.write()) }
+                    }
                 },
                 players = players,
                 before = {

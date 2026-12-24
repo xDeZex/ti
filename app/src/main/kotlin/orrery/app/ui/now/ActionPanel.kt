@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.ChoiceTile
 import orrery.app.ui.design.DockScope
+import orrery.app.ui.design.EndTurnButton
 import orrery.app.ui.design.InitiativeRing
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.PrimaryButton
@@ -34,6 +35,7 @@ import orrery.game.round.pass
 import orrery.game.round.play
 import orrery.game.round.playableCards
 import orrery.game.round.startStatusPhase
+import orrery.game.round.turnId
 import orrery.game.setup.factionName
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
@@ -72,7 +74,7 @@ private fun TurnPanel(
     // On its side a phone's height goes to the seats, which are in turn order without a title.
     val low = LocalLow.current
     ActionPane(
-        dock = { TurnDock(state, active.id, onAct) },
+        dock = { TurnDock(state, active, onAct) },
         hint = state.resolved(active.id),
         busy = busy,
         head = {
@@ -94,15 +96,17 @@ private fun TurnPanel(
 }
 
 @Composable
-private fun DockScope.TurnDock(state: GameState, active: SeatId, onAct: (Command) -> Unit) {
+private fun DockScope.TurnDock(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
+    val active = seat.id
     val tick = rememberTick()
+    val turn = state.turnId()
     val playable = state.playableCards(active)
     if (playable.isNotEmpty()) {
         Tiles {
             playable.forEach { card ->
                 ChoiceTile(
                     "Play ${card.name}",
-                    { onAct { play(card.id) } },
+                    { onAct { play(card.id, active) } },
                     Modifier.weight(1f),
                     number = card.initiative,
                 )
@@ -115,17 +119,17 @@ private fun DockScope.TurnDock(state: GameState, active: SeatId, onAct: (Command
                 "Pass",
                 {
                     tick()
-                    onAct { pass(active) }
+                    onAct { pass(active, turn) }
                 },
                 Modifier.fillMaxWidth(),
             )
         },
         primary = {
-            PrimaryButton(
-                "End turn",
+            EndTurnButton(
+                seat,
                 {
                     tick()
-                    onAct { endTurn(active) }
+                    onAct { endTurn(active, turn) }
                 },
                 Modifier.fillMaxWidth(),
             )

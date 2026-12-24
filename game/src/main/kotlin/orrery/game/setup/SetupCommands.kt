@@ -54,17 +54,32 @@ fun List<Seat>.playable(ruleset: Ruleset, first: SeatId? = null): List<Seat> {
 fun List<Seat>.withFaction(seat: SeatId, faction: FactionId?, ruleset: Ruleset): List<Seat> =
     map { if (it.id == seat) it.copy(faction = faction) else it }.playable(ruleset, first = seat)
 
+/** No game is played to more points; the screens draw every one of them. */
+private const val MOST_POINTS = 100
+
+private fun RulesetConfig.bounded() = copy(vpTarget = vpTarget.coerceIn(1, MOST_POINTS))
+
+/**
+ * Whether the ruleset this brings, if any, is one that [createGame] and [editRuleset] make. To be asked of what another
+ * device sends; a saved game is read as it is.
+ */
+fun GameEvent.keepsBounds(): Boolean = when (this) {
+    is GameCreated -> ruleset == ruleset.bounded()
+    is RulesetEdited -> ruleset == ruleset.bounded()
+    else -> true
+}
+
 /** The first act of a game, which then waits for the first strategy card to be picked; with [timer], on the clock. */
 fun createGame(
     seats: List<Seat>,
     ruleset: RulesetConfig,
     speaker: SeatId = SeatId(0),
     timer: TimerRules? = null,
-): List<GameEvent> = listOfNotNull(GameCreated(seats, ruleset, speaker), timer?.let(::TimerSet))
+): List<GameEvent> = listOfNotNull(GameCreated(seats, ruleset.bounded(), speaker), timer?.let(::TimerSet))
 
-/** Nothing for a blank name. */
-fun GameState.renameSeat(seat: SeatId, name: String): List<GameEvent> =
-    editSeat(seat) { if (name.isBlank()) it else it.copy(name = name.trim()) }
+/** Nothing for a blank name, or when the seat is no longer called [from]. */
+fun GameState.renameSeat(seat: SeatId, name: String, from: String? = seat(seat)?.name): List<GameEvent> =
+    editSeat(seat) { if (name.isBlank() || it.name != from) it else it.copy(name = name.trim()) }
 
 /** A colour another seat has is allowed; `advise` speaks against it. */
 fun GameState.recolorSeat(seat: SeatId, color: PlayerColor): List<GameEvent> = editSeat(seat) { it.copy(color = color) }
@@ -78,7 +93,7 @@ fun GameState.setFaction(seat: SeatId, faction: FactionId?): List<GameEvent> =
  * of them.
  */
 fun GameState.editRuleset(config: RulesetConfig): List<GameEvent> {
-    val wanted = config.copy(vpTarget = config.vpTarget.coerceAtLeast(1))
+    val wanted = config.bounded()
     if (setup.seats.isEmpty() || wanted == setup.ruleset.config) return emptyList()
     return keepingTurn(listOf(RulesetEdited(wanted)) + cardRenames(setup.ruleset.playing(wanted)))
 }

@@ -24,6 +24,7 @@ import orrery.app.ui.design.SwitchRow
 import orrery.app.ui.design.TwoPanes
 import orrery.app.ui.design.unlessReadOnly
 import orrery.catalog.RulesetConfig
+import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -71,11 +72,11 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
                         onToggle = { then { open = index.takeIf { it != open } } },
                     ) {
                         // Name and colour stand in the row above.
-                        if (!readOnly) {
-                            NameAndColor(seat, onColor = { then { onAct { recolorSeat(seat.id, it) } } }) {
-                                NameField(seat) { name -> onAct { renameSeat(seat.id, name) } }
-                            }
-                        }
+                        SeatEditor(
+                            seat,
+                            onRename = { name -> onAct { renameSeat(seat.id, name, seat.name) } },
+                            onColor = { then { onAct { recolorSeat(seat.id, it) } } },
+                        )
                         FactionRow(index + 1, faction, unlessReadOnly { then { picking = index } })
                         Eliminated(out, fixed = readOnly || state.isOver()) {
                             then { onAct { setEliminated(seat.id, it) } }
@@ -103,7 +104,15 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
         EventPicker(
             events = ruleset.galacticEvents(),
             chosen = ruleset.config.galacticEvents,
-            onChoose = { chosen -> onAct { editRuleset(setup.ruleset.config.copy(galacticEvents = chosen)) } },
+            // Only what was switched here: another device may have switched another event since this was drawn.
+            onChoose = { chosen ->
+                val drawn = ruleset.config.galacticEvents
+                onAct {
+                    val config = setup.ruleset.config
+                    val events = config.galacticEvents + (chosen - drawn) - (drawn - chosen)
+                    editRuleset(config.copy(galacticEvents = events))
+                }
+            },
             onBack = { choosingEvents = false },
             inGame = true,
         )
@@ -147,29 +156,40 @@ private fun Eliminated(out: Boolean, fixed: Boolean, onChange: (Boolean) -> Unit
     }
 }
 
-/** Commits once, when the typing is over: on Done, on leaving the field and on leaving the screen. */
+/**
+ * The name and the colour of an open seat. The name commits once, when the typing is over: on Done, on leaving the
+ * field and on leaving the screen. Where nothing can be saved, as when the host is lost, a name being typed waits in sight.
+ */
 @Composable
-private fun NameField(seat: Seat, onRename: (String) -> Unit) {
+private fun SeatEditor(seat: Seat, onRename: (String) -> Unit, onColor: (PlayerColor) -> Unit) {
     // Null while nothing was typed. A name changed from elsewhere, by undo say, drops what was typed.
     val draft = rememberSaveable(seat.name) { mutableStateOf<String?>(null) }
     var typed by draft
     val focus = LocalFocusManager.current
+    val readOnly by rememberUpdatedState(LocalReadOnly.current)
     val rename by rememberUpdatedState(onRename)
     // The state itself, not a function: what is left typed must be read from the draft of the moment.
     val latest by rememberUpdatedState(draft)
 
     fun commit(from: MutableState<String?>) {
+        if (readOnly) return
         val entered = from.value ?: return
         from.value = null
         rename(entered)
     }
 
     DisposableEffect(Unit) { onDispose { commit(latest) } }
-    NameInput(
-        typed ?: seat.name,
-        seat,
-        onName = { typed = it },
-        modifier = Modifier.onFocusChanged { if (!it.isFocused) commit(draft) },
-        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-    )
+    if (readOnly) {
+        typed?.takeIf { it != seat.name }?.let { ListRow("Not saved: $it", onClick = null) }
+        return
+    }
+    NameAndColor(seat, onColor) {
+        NameInput(
+            typed ?: seat.name,
+            seat,
+            onName = { typed = it },
+            modifier = Modifier.onFocusChanged { if (!it.isFocused) commit(draft) },
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        )
+    }
 }

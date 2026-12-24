@@ -1,6 +1,7 @@
 package orrery.game.agenda
 
 import orrery.catalog.Agenda
+import orrery.catalog.AgendaId
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaPoints
 import orrery.catalog.AgendaType
@@ -134,6 +135,12 @@ fun GameState.needsPointFor(): Boolean {
     val card = votedOn()?.let(::openCard) ?: return false
     return setup.ruleset.agendaPoints(card) == AgendaPoints.PlanetController
 }
+
+/** Which agenda is on the table, to tell it from the one before or after. */
+data class AgendaOnTable(val resolved: Int, val card: AgendaId?, val name: String)
+
+/** Null while no agenda is open. */
+fun GameState.onTable(): AgendaOnTable? = agenda.open?.let { AgendaOnTable(agenda.resolved.size, it.card, it.name) }
 
 /** The laws in play, oldest first. */
 fun GameState.laws(): List<Law> = agenda.laws

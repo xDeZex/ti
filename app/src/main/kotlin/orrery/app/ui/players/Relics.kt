@@ -53,13 +53,14 @@ private fun Offered(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
     Section(null) {
         if (found.isEmpty()) Line("No relic to add.")
         found.forEach { relic ->
+            val holder = state.relicHolder(relic.id)
             ListRow(
                 relic.name,
                 {
-                    onAct { gainRelic(seat.id, relic.id) }
+                    onAct { gainRelic(seat.id, relic.id, from = holder) }
                     query = ""
                 },
-                support = state.relicHolder(relic.id)?.let { "${state.nameOf(it)} has it" },
+                support = holder?.let { "${state.nameOf(it)} has it" },
             )
         }
     }

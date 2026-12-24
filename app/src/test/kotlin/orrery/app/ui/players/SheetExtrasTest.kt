@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -32,6 +33,7 @@ import orrery.catalog.FactionId
 import orrery.game.SeatId
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
+import orrery.game.sheet.setNote
 import orrery.game.sheet.sheet
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
@@ -152,6 +154,59 @@ class SheetExtrasTest {
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForIdle()
         assertEquals(before, acts())
+    }
+
+    /** Another device saves a note while this one shows the sheet. */
+    private fun savedElsewhere(note: String) {
+        compose.runOnIdle { app.session.perform { setNote(ANNA, note) } }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `what is typed is kept under a note saved meanwhile, and saved with it`() {
+        open()
+        type("likes Mecatol")
+        savedElsewhere("owes Ben 2")
+        assertEquals("owes Ben 2", note(ANNA))
+        compose.onNode(field).assertTextContains("owes Ben 2\nlikes Mecatol")
+
+        compose.tap("Save note")
+        assertEquals("owes Ben 2\nlikes Mecatol", note(ANNA))
+    }
+
+    @Test
+    fun `what is typed stays in sight when the host is lost, and can be saved once the game goes on`() {
+        open()
+        type("likes Mecatol")
+        compose.runOnIdle { app.session.freeze("The connection is lost.") }
+        compose.onNodeWithText("Not saved: likes Mecatol").assertExists()
+        compose.onNode(field).assertDoesNotExist()
+        assertEquals("", note(ANNA))
+
+        compose.runOnIdle { app.session.open(app.session.state.value!!.id) }
+        compose.onNode(field).assertTextContains("likes Mecatol")
+        compose.tap("Save note")
+        assertEquals("likes Mecatol", note(ANNA))
+    }
+
+    @Test
+    fun `a field nothing was typed into shows a note saved meanwhile`() {
+        open()
+        savedElsewhere("owes Ben 2")
+        compose.onNode(field).assertTextContains("owes Ben 2")
+        compose.onNodeWithText("Save note").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a field left and opened again shows that its note was undone`() {
+        open()
+        type("owes Ben 2")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Undo: Anna's note changed").performClick()
+        compose.tap("Anna")
+
+        compose.onNodeWithText("owes Ben 2").assertDoesNotExist()
+        compose.onNodeWithText("Save note").assertDoesNotExist()
     }
 
     @Test

@@ -21,6 +21,7 @@ import orrery.game.agenda.Choice
 import orrery.game.agenda.OpenAgenda
 import orrery.game.agenda.castVote
 import orrery.game.agenda.changeVote
+import orrery.game.agenda.onTable
 import orrery.game.agenda.voteBar
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -43,8 +44,9 @@ internal fun BallotSheet(
     val cast = open.votes.firstOrNull { it.seat == voter }
     val draft = rememberBallotDraft(state, open, voter, cast)
     val tick = rememberTick()
+    val on = state.onTable()
     val change = { choice: Choice?, votes: Int ->
-        state.actOrClose({ changeVote(choice, votes, voter) }, onAct, onClose)
+        state.actOrClose({ changeVote(choice, votes, voter, on) }, onAct, onClose)
     }
     val acts = @Composable {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -52,7 +54,7 @@ internal fun BallotSheet(
             Column(Modifier.weight(3f)) {
                 Cast(draft) { choice, votes ->
                     tick()
-                    if (cast != null) change(choice, votes) else onAct { castVote(choice, votes, voter) }
+                    if (cast != null) change(choice, votes) else onAct { castVote(choice, votes, voter, on) }
                 }
             }
         }

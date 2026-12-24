@@ -39,6 +39,11 @@ sealed interface Screen {
     @SerialName("battle")
     data object Battle : Screen
 
+    /** Joining a game that another device shares. */
+    @Serializable
+    @SerialName("join")
+    data object Join : Screen
+
     /** A battle played out, over the odds opened from home. */
     @Serializable
     @SerialName("skirmish")
@@ -100,6 +105,10 @@ sealed interface Screen {
     @Serializable
     @SerialName("timeline")
     data object Timeline : InGame
+
+    @Serializable
+    @SerialName("devices")
+    data object Devices : InGame
 
     @Serializable
     @SerialName("timer")

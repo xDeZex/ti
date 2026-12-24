@@ -2,6 +2,7 @@ package orrery.app
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -14,7 +15,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import orrery.app.platform.rememberImageShare
 import orrery.app.ui.about.AboutScreen
@@ -24,7 +30,9 @@ import orrery.app.ui.archive.ArchiveScreen
 import orrery.app.ui.combat.CombatScreen
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.FightScreen
+import orrery.app.ui.design.LocalMine
 import orrery.app.ui.design.OrreryIcons
+import orrery.app.ui.design.Remedy
 import orrery.app.ui.design.TimerStrip
 import orrery.app.ui.design.countdown
 import orrery.app.ui.design.rememberTimer
@@ -40,6 +48,15 @@ import orrery.app.ui.score.RevealPicker
 import orrery.app.ui.score.ScoreScreen
 import orrery.app.ui.setup.SeatsScreen
 import orrery.app.ui.setup.SetupScreen
+import orrery.app.ui.share.DevicesScreen
+import orrery.app.ui.share.InvitationPrompt
+import orrery.app.ui.share.JoinPrompt
+import orrery.app.ui.share.JoinScreen
+import orrery.app.ui.share.SeatsPrompt
+import orrery.app.ui.share.StopHostingPrompt
+import orrery.app.ui.share.TAKE_OVER
+import orrery.app.ui.share.TakeOverPrompt
+import orrery.app.ui.share.hostsNearby
 import orrery.app.ui.table.AwayPrompt
 import orrery.app.ui.table.TableScreen
 import orrery.app.ui.timeline.TimelineScreen
@@ -49,6 +66,7 @@ import orrery.app.ui.tools.ToolGroup
 import orrery.app.ui.tools.ToolsScreen
 import orrery.app.update.UpdateState
 import orrery.combat.fight
+import orrery.game.GameId
 import orrery.game.SeatId
 import orrery.game.agenda.laws
 import orrery.game.clock.lastTimerRules
@@ -58,6 +76,10 @@ import orrery.game.log.GameState
 import orrery.game.round.seatsInOrder
 import orrery.game.score.isOver
 import orrery.game.setup.seat
+import orrery.game.setup.seatsPlaying
+
+/** How soon a network that has come or gone is seen where this device's addresses are shown. */
+private val LOOK_AGAIN = 3.seconds
 
 /** The whole app below the theme, and the only place where features meet. */
 @Composable
@@ -69,6 +91,8 @@ fun OrreryApp(
     io: CoroutineDispatcher,
     onCheck: () -> Unit,
     onUpdate: () -> Unit,
+    sharing: SharingActs = app.sharing,
+    nearby: Nearby = app.nearby,
 ) {
     val navigator = app.navigator
     val session by app.session.state.collectAsState()
@@ -78,6 +102,16 @@ fun OrreryApp(
     // Which of its two views the galaxy opens on.
     var draftFirst by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = navigator.canGoBack, onBack = navigator::back)
+    val shared by sharing.state.collectAsState()
+    val signaller = remember(app, sharing) { TimerSignaller(app, sharing.claims) }
+    TickOnCall(app.calls, signaller::takesOver)
+
+    // What would end the sharing of the open game, until somebody has said so.
+    var instead by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    fun unlessHosting(open: () -> Unit) = if (shared is SharingState.Hosting) instead = open else open()
+
+    fun openGame(id: GameId) = if (id == session?.id) app.openGame(id) else unlessHosting { app.openGame(id) }
 
     fun openGalaxy(onDraft: Boolean) {
         galaxy.removeState("galaxy")
@@ -100,7 +134,8 @@ fun OrreryApp(
                     drafted = null
                     navigator.open(Screen.Setup)
                 },
-                onOpen = app::openGame,
+                onOpen = ::openGame,
+                onJoin = { navigator.open(Screen.Join) },
                 onArchive = { navigator.open(Screen.Archive) },
                 onGalaxy = { openGalaxy(onDraft = false) },
                 onCombat = { navigator.open(Screen.Battle) },
@@ -134,10 +169,11 @@ fun OrreryApp(
                 drafted = null
                 openGalaxy(onDraft = true)
             },
+            beforeStart = ::unlessHosting,
         )
 
         Screen.Archive -> ArchiveRoute(app, io) { archive ->
-            ArchiveScreen(archive, app.catalog, onOpen = app::openGame, onBack = navigator::back)
+            ArchiveScreen(archive, app.catalog, onOpen = ::openGame, onBack = navigator::back)
         }
 
         Screen.Galaxy -> galaxy.SaveableStateProvider("galaxy") {
@@ -160,8 +196,84 @@ fun OrreryApp(
 
         Screen.Library -> ReferenceScreen(app.catalog, onBack = navigator::back)
 
+        Screen.Join -> {
+            // Whoever goes back does not want the game to open later. One that is there already is not left by this.
+            fun cancel() {
+                if (shared.joining) sharing.cancelJoin()
+                navigator.back()
+            }
+            BackHandler(onBack = ::cancel)
+            var typed by remember { mutableStateOf<Pair<String, String>?>(null) }
+            JoinScreen(
+                shared,
+                onJoin = { address, code ->
+                    val ends = shared is SharingState.Hosting || (shared as? SharingState.Following)?.connected == true
+                    if (ends) typed = address to code else sharing.join(address, code)
+                },
+                onBack = ::cancel,
+                hosts = hostsNearby(nearby),
+            )
+            typed?.let { (address, code) ->
+                JoinPrompt(
+                    code,
+                    listOf(address),
+                    shared,
+                    onJoin = {
+                        typed = null
+                        sharing.joinInstead(listOf(address), code)
+                    },
+                    onClose = { typed = null },
+                )
+            }
+        }
+
         // A game screen without a game cannot be reached: AppState drops them when the game is gone.
-        is Screen.InGame -> session?.let { StayAwake { InGame(screen, it, app) } }
+        is Screen.InGame -> session?.let { StayAwake { InGame(screen, it, app, sharing, signaller) } }
+    }
+
+    // Over whatever is open; not while the app is about to be closed for an update.
+    app.invitation?.takeUnless { update is UpdateState.Installing }?.let { link ->
+        InvitationPrompt(
+            link = link,
+            standing = shared,
+            onJoin = {
+                app.answerInvitation()
+                // Where joining is watched: how it goes, or why it came to nothing.
+                navigator.home()
+                navigator.open(Screen.Join)
+                sharing.joinInstead(it.addresses, it.code.toString())
+            },
+            onClose = app::answerInvitation,
+        )
+    }
+    instead?.let { open ->
+        StopHostingPrompt(
+            onYes = {
+                instead = null
+                open()
+            },
+            onNo = { instead = null },
+        )
+    }
+}
+
+/** Joins, and stops sharing the open game before that. One that is followed is let go of by the joining itself. */
+private fun SharingActs.joinInstead(addresses: List<String>, code: String) {
+    if (state.value is SharingState.Hosting) stop()
+    join(addresses, code)
+}
+
+/** Networks come and go, a hotspot of this device's own too, of which Android tells nobody: so it is looked at again. */
+@Composable
+private fun RefreshWhileShown(sharing: SharingActs) {
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner, sharing) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                sharing.refresh()
+                delay(LOOK_AGAIN)
+            }
+        }
     }
 }
 
@@ -212,25 +324,87 @@ private fun Battle(app: AppState, onBack: (() -> Unit)? = null, session: Session
 }
 
 @Composable
-private fun InGame(screen: Screen.InGame, session: SessionState, app: AppState) {
+private fun InGame(
+    screen: Screen.InGame,
+    session: SessionState,
+    app: AppState,
+    sharing: SharingActs,
+    signaller: TimerSignaller,
+) {
     val navigator = app.navigator
+    val over = session.game.isOver()
+    // This device follows another, which asks what is asked once for the whole table.
+    val elsewhere = app.session.shared?.elsewhere == true
+    var wasOver by remember(session.id) { mutableStateOf(over) }
+    LaunchedEffect(over) {
+        // On a device that follows, the end is there only once the host has it: too late for leadingToTheWinner.
+        if (over && !wasOver && app.session.shared?.elsewhere == true) navigator.switchTo(Screen.Now)
+        wasOver = over
+    }
+    val claims by sharing.claims.collectAsState()
+    val claim = askingToCall(sharing::claim)
+    if (!claims.asked && !session.readOnly && !over && app.invitation == null) {
+        SeatsPrompt(session.game.seatsPlaying(), claims.elsewhere, claim)
+    }
+    CompositionLocalProvider(LocalMine provides claims.mine) {
+        Played(screen, session, app, sharing, signaller, elsewhere)
+    }
+}
+
+@Composable
+private fun Played(
+    screen: Screen.InGame,
+    session: SessionState,
+    app: AppState,
+    sharing: SharingActs,
+    signaller: TimerSignaller,
+    elsewhere: Boolean,
+) {
+    val navigator = app.navigator
+    val shared by sharing.state.collectAsState()
+    val orphaned = (shared as? SharingState.Following)?.canTakeOver == true
+    var takingOver by remember { mutableStateOf(false) }
+    // The host may come back while the question stands.
+    LaunchedEffect(orphaned) { if (!orphaned) takingOver = false }
+    if (takingOver && orphaned) {
+        TakeOverPrompt(
+            onYes = {
+                takingOver = false
+                sharing.takeOver()
+            },
+            onNo = { takingOver = false },
+        )
+    }
+    val askToTakeOver = { takingOver = true }
+    val remedy = if (orphaned) Remedy(TAKE_OVER, askToTakeOver) else null
     AdviceGate(app.session, screen) { gated ->
         val act = app.leadingToTheWinner(gated)
-        if (!session.readOnly) EndGamePrompt(session.game, act)
-        AwayPrompt(session, app.clock, act, app::keepLeftSight, app::leftSight, app::forgetLeftSight)
-        TimerCalls(session, app)
+        if (!session.readOnly && !elsewhere) EndGamePrompt(session.game, act)
+        AwayPrompt(
+            session,
+            app.clock,
+            act,
+            app::keepLeftSight,
+            app::leftSight,
+            app::forgetLeftSight,
+            ask = !elsewhere,
+            lostAt = (shared as? SharingState.Hosting)?.lostAt,
+            onLostAsked = sharing::askedForLost,
+        )
+        TimerCalls(session, app, signaller)
         if (screen == Screen.Table) {
             TableScreen(
                 session = session,
                 onAct = act,
-                onUndo = app.session::undo,
-                onRedo = app.session::redo,
+                onUndo = { app.session.undo(seen = session.log.records.size) },
+                onRedo = { app.session.redo(seen = session.log.records.size) },
                 clock = app.clock,
                 theme = app.theme,
                 onTheme = app::chooseTheme,
                 look = app.table,
                 onLook = app::chooseTable,
                 onBack = navigator::back,
+                remedy = remedy,
                 panel = {
                     Now(
                         game = session.game,
@@ -242,7 +416,7 @@ private fun InGame(screen: Screen.InGame, session: SessionState, app: AppState) 
                 },
             )
         } else {
-            Framed(screen, session, act, app)
+            Framed(screen, session, act, app, sharing, askToTakeOver, remedy)
         }
     }
 }
@@ -279,8 +453,18 @@ private fun Now(
 
 /** Every screen of a game but the table view. */
 @Composable
-private fun Framed(screen: Screen.InGame, session: SessionState, act: (Command) -> Unit, app: AppState) {
+private fun Framed(
+    screen: Screen.InGame,
+    session: SessionState,
+    act: (Command) -> Unit,
+    app: AppState,
+    sharing: SharingActs,
+    onTakeOver: () -> Unit,
+    remedy: Remedy?,
+) {
     val navigator = app.navigator
+    val shared by sharing.state.collectAsState()
+    val claims by sharing.claims.collectAsState()
     val game = session.game
     // The seat whose row was tapped on Now, for Players to open on.
     var asked by remember { mutableStateOf<SeatId?>(null) }
@@ -298,8 +482,8 @@ private fun Framed(screen: Screen.InGame, session: SessionState, act: (Command) 
                 navigator.switchTo(it)
             }
         },
-        onUndo = app.session::undo,
-        onRedo = app.session::redo,
+        onUndo = { app.session.undo(seen = session.log.records.size) },
+        onRedo = { app.session.redo(seen = session.log.records.size) },
         destination = navigator.destination,
         onOpen = navigator::open,
         onBack = navigator::back,
@@ -311,6 +495,7 @@ private fun Framed(screen: Screen.InGame, session: SessionState, act: (Command) 
                 onOpen = { navigator.open(Screen.Timer) }.takeIf { screen != Screen.Timer },
             )
         },
+        remedy = remedy.takeIf { screen != Screen.Devices },
     ) {
         key(tops) {
             when (screen) {
@@ -333,7 +518,23 @@ private fun Framed(screen: Screen.InGame, session: SessionState, act: (Command) 
 
                 Screen.Seats -> SeatsScreen(game, act)
 
-                Screen.Tools -> ToolsScreen(tools(session, navigator))
+                Screen.Tools -> ToolsScreen(tools(session, shared, navigator))
+
+                Screen.Devices -> {
+                    RefreshWhileShown(sharing)
+                    DevicesScreen(
+                        shared,
+                        onShare = sharing::host,
+                        onStop = sharing::stop,
+                        onLeave = sharing::leave,
+                        onTakeOver = onTakeOver,
+                        onNewCode = sharing::newCode,
+                        seats = game.seatsPlaying(),
+                        claims = claims,
+                        onClaim = askingToCall(sharing::claim),
+                        onAllowCalls = wayToAllowCalls(),
+                    )
+                }
 
                 Screen.Combat -> Odds(app, Screen.Fight, session = session)
 
@@ -345,7 +546,12 @@ private fun Framed(screen: Screen.InGame, session: SessionState, act: (Command) 
 
                 Screen.Frontier -> FrontierScreen(game, act)
 
-                Screen.Timeline -> TimelineScreen(session, act, app.session::undo, rememberImageShare())
+                Screen.Timeline -> TimelineScreen(
+                    session,
+                    act,
+                    onUndo = { app.session.undo(it, seen = session.log.records.size) },
+                    onShare = rememberImageShare(),
+                )
 
                 Screen.Timer -> TimerScreen(
                     game,
@@ -363,7 +569,7 @@ private fun Framed(screen: Screen.InGame, session: SessionState, act: (Command) 
 }
 
 /** The rows of Tools. Their names are what tests and scripts tap; the support says how things stand. */
-private fun tools(session: SessionState, navigator: Navigator): List<ToolGroup> {
+private fun tools(session: SessionState, shared: SharingState, navigator: Navigator): List<ToolGroup> {
     fun tool(icon: ImageVector, name: String, support: String, screen: Screen.InGame) =
         Tool(icon, name, support) { navigator.open(screen) }
 
@@ -398,6 +604,7 @@ private fun tools(session: SessionState, navigator: Navigator): List<ToolGroup> 
                 tool(OrreryIcons.Timeline, "Timeline", "What happened, corrections and the summary", Screen.Timeline),
                 tool(OrreryIcons.Timer, "Timer", timer, Screen.Timer),
                 tool(OrreryIcons.Seats, "Seats", "Players and game options", Screen.Seats),
+                tool(OrreryIcons.Devices, "Several devices", standing(shared), Screen.Devices),
             ),
         ),
         ToolGroup(
@@ -405,4 +612,10 @@ private fun tools(session: SessionState, navigator: Navigator): List<ToolGroup> 
             listOf(Tool(OrreryIcons.Games, "All games", "Back to Home; this game is kept", navigator::home)),
         ),
     )
+}
+
+private fun standing(shared: SharingState) = when (shared) {
+    is SharingState.Alone, SharingState.Joining -> "Only on this device"
+    is SharingState.Hosting -> if (shared.guests == 1) "1 device joined" else "${shared.guests} devices joined"
+    is SharingState.Following -> "Joined to another device"
 }

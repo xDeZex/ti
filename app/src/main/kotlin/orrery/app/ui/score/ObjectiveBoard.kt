@@ -62,7 +62,8 @@ fun ObjectiveBoard(state: GameState, onAct: (Command) -> Unit, order: List<Seat>
 @Composable
 private fun PublicSection(state: GameState, onAct: (Command) -> Unit, order: List<Seat>, scoringOnly: Boolean) {
     var editing by rememberSaveable { mutableStateOf(false) }
-    var revealing by rememberSaveable { mutableStateOf(false) }
+    // The number of cards face up when the reveal was asked for, which says which reveal it is.
+    var revealing by rememberSaveable { mutableStateOf<Int?>(null) }
     val cards = state.revealedObjectives()
     // Removing is rare and takes points with it, so its buttons stay off the cards until asked for.
     val readOnly = LocalReadOnly.current
@@ -84,20 +85,20 @@ private fun PublicSection(state: GameState, onAct: (Command) -> Unit, order: Lis
         } else {
             ListRow(
                 "Reveal an objective",
-                { revealing = true },
+                { revealing = state.score.revealed.size },
                 leading = { Icon(OrreryIcons.Add, contentDescription = null) },
                 trailing = { Chevron() },
             )
         }
     }
-    if (revealing) {
+    revealing?.let { faceUp ->
         RevealPicker(
             state,
             onPick = { card ->
-                onAct { reveal(card.id) }
-                revealing = false
+                onAct { reveal(card.id, faceUp) }
+                revealing = null
             },
-            onClose = { revealing = false },
+            onClose = { revealing = null },
         )
     }
 }
@@ -121,7 +122,10 @@ private fun ObjectiveCard(
         val scored = order.map { it.id }.filter { state.hasScored(it, objective.id) }.toSet()
         SeatChips(
             order,
-            onChoose = unlessReadOnly { seat: Seat -> onAct { toggleScore(seat.id, objective.id) } },
+            onChoose = unlessReadOnly { seat: Seat ->
+                val had = seat.id in scored
+                onAct { toggleScore(seat.id, objective.id, had) }
+            },
             chosen = scored,
             // An eliminated seat can only take back what it has scored.
             enabled = { it.id in scored || !state.isEliminated(it.id) },

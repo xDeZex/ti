@@ -21,6 +21,7 @@ import orrery.game.log.GameState
 import orrery.game.round.Phase
 import orrery.game.round.StatusStep
 import orrery.game.round.stepsToDo
+import orrery.game.round.turnId
 import orrery.game.score.isOver
 import orrery.game.setup.factionName
 import orrery.game.setup.seat
@@ -73,6 +74,8 @@ private fun GameState.moment(): List<Any?> = listOf(
     round.phase,
     score.winner,
     onTheMove(),
+    // The same seat again, where it is alone in the round.
+    turnId(),
     round.strategicAction?.card,
     // The steps at the table are one stage.
     stepsToDo().firstOrNull()?.coerceAtMost(StatusStep.DrawActionCards),

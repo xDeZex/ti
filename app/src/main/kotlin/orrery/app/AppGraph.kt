@@ -7,17 +7,24 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
+import orrery.app.platform.AndroidNotices
 import orrery.app.platform.DeviceAlarm
 import orrery.app.platform.HttpsClient
+import orrery.app.platform.NsdNearby
 import orrery.app.platform.SessionInstaller
 import orrery.app.platform.SystemClock
+import orrery.app.platform.TcpNetwork
 import orrery.app.platform.lastCrashAt
+import orrery.app.platform.secureRandom
 import orrery.app.update.Updater
 import orrery.catalog.Catalog
 import orrery.store.BattleFile
 import orrery.store.GameFiles
+import orrery.store.MembershipFile
 import orrery.store.SettingsFile
 
 /** Everything that lives as long as the process. */
@@ -32,13 +39,32 @@ class AppGraph(context: Context) {
         AppState(
             catalog = Catalog.load(),
             files = GameFiles(FileSystem.SYSTEM, files / "games"),
+            members = MembershipFile(FileSystem.SYSTEM, files / "sharing.json"),
             settings = settings,
             battle = BattleFile(FileSystem.SYSTEM, files / "battle.json"),
             clock = SystemClock,
             random = Random.Default,
             alarm = DeviceAlarm(context.applicationContext),
             crashedAt = context.lastCrashAt(),
+            means = SharingMeans(
+                scope,
+                Dispatchers.IO,
+                TcpNetwork(),
+                ::secureRandom,
+                nearby = NsdNearby(context.applicationContext, ::secureRandom),
+            ),
         )
+    }
+
+    /** What a shared game does while the app is out of sight; nothing for any other. */
+    val background = Background(AndroidNotices(context.applicationContext))
+
+    init {
+        scope.launch {
+            val app = app.await()
+            val acts = app.session.state.map { it?.log?.records?.size ?: 0 }
+            background.run(app.sharing.state, acts, app.sharing.seen, app.sharing.keptRunning, app.calls)
+        }
     }
 
     val installer = SessionInstaller(context)

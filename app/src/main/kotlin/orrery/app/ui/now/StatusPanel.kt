@@ -104,13 +104,26 @@ private fun RevealStep(
     // An event may have every card lie open from the start; then no card is to come and none is missing.
     val allOpen = state.setup.ruleset.publicsOpenFromSetup
     val spent = state.deckSpent()
+    val leading = state.leader()
     ActionPane(
         dock = {
             Acts(null) {
                 val wide = Modifier.fillMaxWidth()
                 when {
                     allOpen -> PrimaryButton("Nothing to reveal", tick, wide)
-                    spent -> PrimaryButton("End the game", { onAct { endGame(leader()) } }, wide)
+
+                    spent -> PrimaryButton("End the game", {
+                        onAct {
+                            if (leader() ==
+                                leading
+                            ) {
+                                endGame(leading)
+                            } else {
+                                emptyList()
+                            }
+                        }
+                    }, wide)
+
                     else -> PrimaryButton("Reveal objective", { choosing = true }, wide)
                 }
             }
@@ -143,7 +156,8 @@ private fun RevealStep(
         reveal(
             { card ->
                 choosing = false
-                onAct { turnUp(card.id) }
+                val faceUp = state.score.revealed.size
+                onAct { turnUp(card.id, faceUp) }
             },
             { choosing = false },
         )
@@ -160,7 +174,7 @@ private fun TableSteps(state: GameState, onAct: (Command) -> Unit, busy: Boolean
             Acts(null) {
                 PrimaryButton(
                     "All done: ${state.destination(next)}",
-                    { onAct { finishStatus() } },
+                    { onAct { finishStatus(next) } },
                     Modifier.fillMaxWidth(),
                 )
             }
@@ -241,8 +255,9 @@ private fun LeaveEarly(state: GameState, onAct: (Command) -> Unit, more: @Compos
     if (LocalReadOnly.current) return
     Section("Leave early") {
         more()
+        val next = state.phaseAfterStatus()
         val other = state.otherWay()
-        ListRow(state.destination(state.phaseAfterStatus()), { onAct { finishStatus() } }, trailing = { Chevron() })
+        ListRow(state.destination(next), { onAct { finishStatus(next) } }, trailing = { Chevron() })
         ListRow(state.destination(other), { onAct { finishStatus(other) } }, trailing = { Chevron() })
     }
 }

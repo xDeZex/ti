@@ -90,11 +90,12 @@ private fun Found(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
     if (found.isNotEmpty()) {
         Section(null) {
             found.take(MATCHES).forEach { planet ->
-                val holder = state.holderOf(planet.id)?.let { " · held by ${state.nameOf(it)}" }.orEmpty()
+                val from = state.holderOf(planet.id)
+                val holder = from?.let { " · held by ${state.nameOf(it)}" }.orEmpty()
                 ListRow(
                     planet.name,
                     {
-                        onAct { gainPlanet(seat.id, planet.id) }
+                        onAct { gainPlanet(seat.id, planet.id, from) }
                         query = ""
                     },
                     Modifier.semantics { contentDescription = "Add ${planet.name} to ${seat.name}$holder" },

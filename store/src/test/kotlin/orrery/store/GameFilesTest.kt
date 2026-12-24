@@ -5,6 +5,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import okio.Buffer
 import okio.ByteString
@@ -51,6 +53,49 @@ class GameFilesTest {
         save()
         assertEquals(SavedGame(id, play.log, torn = false, unreadableLine = null), files.load(id))
         assertEquals(listOf(id), files.ids())
+    }
+
+    @Test
+    fun `a copy made of the lines is the same file, whole or piece by piece`() {
+        save()
+        append("""{"t":"later","of":"a newer app"}""" + "\n")
+        append("torn")
+        val lines = files.lines(id)
+        assertEquals(play.log.records.size + 2, lines.size)
+        val whole = fileSystem.read(path) { readByteString() }.let { it.substring(0, it.size - "torn".length) }
+
+        val other = GameFiles(fileSystem, "/other".toPath())
+        other.create(id, lines.take(2))
+        other.append(id, lines.drop(2))
+        assertEquals(whole, fileSystem.read("/other/one.jsonl".toPath()) { readByteString() })
+        assertEquals(hashOf(lines), hashOf(other.lines(id)))
+        assertNotEquals(hashOf(lines), hashOf(lines.dropLast(1)))
+        assertEquals(files.load(id).unreadableLine, other.load(id).unreadableLine)
+    }
+
+    @Test
+    fun `the line of an append is the one in the file`() {
+        save()
+        assertEquals(files.append(id, Undo(5)), files.lines(id).last())
+        assertEquals(Undo(5), readRecord(files.lines(id).last()))
+        assertNull(readRecord("""{"t":"later"}"""))
+    }
+
+    @Test
+    fun `lines from another device make a game only under a sound id, with its own header, and where there is none`() {
+        save()
+        val lines = files.lines(id)
+        assertFailsWith<IOException> { files.lines(GameId("../settings")) }
+        assertFailsWith<IOException> { files.create(GameId("../settings"), lines) }
+        assertFailsWith<IOException> { files.create(GameId("two"), lines) }
+        assertFailsWith<IOException> { files.create(id, lines) }
+        assertFailsWith<IOException> { files.create(GameId("two"), listOf("""{"schema":1,"gameId":"two"}""")) }
+        assertFailsWith<IOException> {
+            files.create(GameId("two"), listOf("""{"schema":2,"gameId":"two"}""") + lines.drop(1))
+        }
+        assertEquals(emptyList(), files.lines(GameId("two")))
+        assertEquals(listOf(id), files.ids())
+        assertEquals(lines, files.lines(id))
     }
 
     @Test
@@ -303,6 +348,40 @@ class GameFilesTest {
         }
         assertEquals(names.take(TRASHED_KEPT), names.filter { files.restore(GameId(it)) })
         assertEquals(TRASHED_KEPT, fileSystem.list("/games".toPath()).size)
+    }
+
+    @Test
+    fun `an own version is kept once with all its lines, and the other device's takes its place`() {
+        save()
+        val mine = files.lines(id)
+        val own = files.keepOwnVersion(id)
+        assertTrue(own.isOwnVersion)
+        assertFalse(id.isOwnVersion)
+        assertEquals(mine.drop(1), files.lines(own).drop(1))
+        assertEquals(play.log, files.load(own).log)
+        assertFalse(files.load(own).readOnly)
+
+        // As after a crash, also when the version kept has been played on.
+        assertEquals(own, files.keepOwnVersion(id))
+        files.append(own, Undo(9, 1))
+        assertEquals(own, files.keepOwnVersion(id))
+        assertEquals(2, files.ids().size)
+
+        val theirs = mine.dropLast(1)
+        files.replace(id, theirs)
+        assertEquals(theirs, files.lines(id))
+        files.append(id, Undo(10, 1))
+        val second = files.keepOwnVersion(id)
+        assertNotEquals(own, second)
+        assertTrue(second.isOwnVersion)
+        assertFailsWith<IOException> { files.replace(id, listOf("no header")) }
+        assertFailsWith<IOException> { files.replace(id, files.lines(second)) }
+    }
+
+    @Test
+    fun `a new game is never taken for an own version`() {
+        assertFalse(GameId("0abcdefgh-own").isOwnVersion)
+        assertTrue(GameId("0abcdefgh-own-own1").isOwnVersion)
     }
 
     @Test

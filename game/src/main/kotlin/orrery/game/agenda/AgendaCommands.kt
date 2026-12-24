@@ -59,23 +59,26 @@ private fun GameState.open(event: AgendaOpened): List<GameEvent> =
     if (agenda.open == null) listOf(event) else emptyList()
 
 /**
- * [seat] backs [choice]. The screen names the voter it showed, so that a second tap cannot vote for the next one.
- * Nothing when there are no votes or the vote would not count.
+ * [seat] backs [choice]. The screen names the voter it showed, so that a second tap cannot vote for the next one, and
+ * the agenda it showed as [on], as every act on the open agenda does. Nothing when there are no votes, the vote would
+ * not count or another agenda is open.
  */
-fun GameState.castVote(choice: Choice, votes: Int, seat: SeatId): List<GameEvent> =
-    if (votes > 0) counted(VoteCast(seat, settled(choice), votes)) else emptyList()
+fun GameState.castVote(choice: Choice, votes: Int, seat: SeatId, on: AgendaOnTable? = onTable()): List<GameEvent> =
+    if (votes > 0 && on == onTable()) counted(VoteCast(seat, settled(choice), votes)) else emptyList()
 
-/** [seat] abstains. Nothing when its vote would not count. */
-fun GameState.abstain(seat: SeatId): List<GameEvent> = counted(VoteCast(seat))
+/** [seat] abstains. Nothing when its vote would not count, or [on] is no longer open. */
+fun GameState.abstain(seat: SeatId, on: AgendaOnTable? = onTable()): List<GameEvent> =
+    if (on == onTable()) counted(VoteCast(seat)) else emptyList()
 
 /**
  * [seat]'s vote is now [votes] for [choice], or an abstention without a choice: votes added later, or a mistake put
  * right. Nothing when the seat has not voted or is out of the game, when that is its vote already, or for a choice
  * without votes.
  */
-fun GameState.changeVote(choice: Choice?, votes: Int, seat: SeatId): List<GameEvent> {
+fun GameState.changeVote(choice: Choice?, votes: Int, seat: SeatId, on: AgendaOnTable? = onTable()): List<GameEvent> {
     val cast = agenda.open?.votes?.find { it.seat == seat }
-    if (cast == null || !isPlaying(seat) || (choice != null && votes <= 0)) return emptyList()
+    if (on != onTable() || cast == null || !isPlaying(seat)) return emptyList()
+    if (choice != null && votes <= 0) return emptyList()
     val vote = VoteChanged(seat, choice?.let { settled(it) }, if (choice == null) 0 else votes)
     val same = cast.choice == vote.choice && cast.votes == vote.votes
     return if (!same && mayReplace(vote)) listOf(vote) else emptyList()
@@ -95,9 +98,10 @@ fun GameState.playRider(
     imperial: Boolean = false,
     name: String = "",
     bars: Boolean = false,
+    on: AgendaOnTable? = onTable(),
 ): List<GameEvent> {
     val open = agenda.open
-    if (open == null || !isPlaying(seat) || !isPossible(prediction)) return emptyList()
+    if (open == null || on != onTable() || !isPlaying(seat) || !isPossible(prediction)) return emptyList()
     val source = if (imperial) setup.ruleset.imperialRiderSource() else null
     val called = name.trim().ifEmpty { if (imperial) "Imperial Rider" else "" }
     val rider = Rider(seat, settled(prediction), called, source, barsVote = bars && !imperial)
@@ -111,11 +115,16 @@ fun GameState.playRider(
 /**
  * Ends the open agenda with [outcome], together with what that does to the laws and the score. [pointTo] is who
  * controls an elected planet, asked for when [needsPointFor] says so. Nothing when no agenda is open or the outcome
- * cannot be.
+ * cannot be, or the votes are no longer the [votes] the screen showed.
  */
-fun GameState.resolveAgenda(outcome: Choice, pointTo: SeatId? = null): List<GameEvent> {
+fun GameState.resolveAgenda(
+    outcome: Choice,
+    pointTo: SeatId? = null,
+    on: AgendaOnTable? = onTable(),
+    votes: List<Vote>? = agenda.open?.votes,
+): List<GameEvent> {
     val open = agenda.open
-    if (open == null || !isPossible(outcome)) return emptyList()
+    if (open == null || on != onTable() || votes != open.votes || !isPossible(outcome)) return emptyList()
     val result = settled(outcome)
     val voted = votedOn() ?: open
     val gone = lawsLeaving(voted, result).flatMap { leaving(it) }

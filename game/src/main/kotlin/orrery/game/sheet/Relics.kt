@@ -21,9 +21,12 @@ fun GameState.relicsFor(seat: SeatId): List<Relic> {
     return setup.ruleset.relics().filterNot { it.id in held }
 }
 
-/** Takes the relic from whoever had it; nothing when the seat has it already. */
-fun GameState.gainRelic(seat: SeatId, relic: RelicId): List<GameEvent> {
-    if (!isPlaying(seat) || relic in relicsOf(seat)) return emptyList()
+/**
+ * Takes the relic [from] whoever the screen showed it with; nothing when the seat has it already, or somebody else has
+ * it by now.
+ */
+fun GameState.gainRelic(seat: SeatId, relic: RelicId, from: SeatId? = relicHolder(relic)): List<GameEvent> {
+    if (from != relicHolder(relic) || !isPlaying(seat) || relic in relicsOf(seat)) return emptyList()
     return listOf(RelicGained(seat, relic)) + pointGained(seat, heldPoint(relic))
 }
 

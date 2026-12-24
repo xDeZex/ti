@@ -1,0 +1,94 @@
+package orrery.app.ui.share
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
+import orrery.app.Claims
+import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.Padded
+import orrery.app.ui.design.PrimaryButton
+import orrery.app.ui.design.SeatChips
+import orrery.app.ui.design.SecondaryButton
+import orrery.app.ui.design.Section
+import orrery.app.ui.design.grouped
+import orrery.app.wakesOnTouch
+import orrery.game.Seat
+import orrery.game.SeatId
+
+/** Asked once after joining a game. Whatever closes it is an answer, and it can be changed under Several devices. */
+@Composable
+fun SeatsPrompt(seats: List<Seat>, elsewhere: Set<SeatId>, onAnswer: (Set<SeatId>) -> Unit) {
+    var chosen by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    val answer = { onAnswer(chosen.map(::SeatId).toSet()) }
+    AlertDialog(
+        onDismissRequest = answer,
+        modifier = Modifier.wakesOnTouch().grouped(),
+        title = { Text(question()) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
+                Text("It says when it is their turn. Everyone can still tap everything.")
+                Seats(seats, chosen.map(::SeatId).toSet(), elsewhere) { now -> chosen = now.map { it.index } }
+            }
+        },
+        confirmButton = { PrimaryButton("Done", answer, enabled = chosen.isNotEmpty()) },
+        dismissButton = { SecondaryButton("Nobody", { onAnswer(emptySet()) }) },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    )
+}
+
+/** The same question, to be answered anew at any time. For [onAllowCalls] see [DevicesScreen]. */
+@Composable
+internal fun SeatsHere(
+    seats: List<Seat>,
+    claims: Claims,
+    onClaim: (Set<SeatId>) -> Unit,
+    modifier: Modifier,
+    onAllowCalls: (() -> Unit)?,
+) {
+    val silent = onAllowCalls.takeIf { claims.mine.isNotEmpty() }
+    Section(question(), modifier) {
+        Padded {
+            Seats(seats, claims.mine, claims.elsewhere, onClaim)
+            Paragraph(
+                when {
+                    claims.mine.isEmpty() -> "Nobody in particular: it is the shared table."
+
+                    silent != null ->
+                        "It says when it is their turn, but only while Orrery is open. Everyone can still tap everything."
+
+                    else -> "It says when it is their turn. Everyone can still tap everything."
+                },
+            )
+        }
+        silent?.let { ListRow("Allow notifications", it, support = "To be called while Orrery is not open") }
+    }
+}
+
+@Composable
+private fun Seats(seats: List<Seat>, mine: Set<SeatId>, elsewhere: Set<SeatId>, onChange: (Set<SeatId>) -> Unit) =
+    SeatChips(
+        seats,
+        { onChange(if (it.id in mine) mine - it.id else mine + it.id) },
+        chosen = mine,
+        hint = { "on another device".takeIf { _ -> it.id in elsewhere } },
+        description = { if (it.id in elsewhere) "${it.name}, on another device" else it.name },
+    )
+
+/** Android's own line between a phone and a tablet, whichever way it is held. */
+@Composable
+private fun question(): String {
+    val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
+    return "Who plays on this ${if (tablet) "tablet" else "phone"}?"
+}

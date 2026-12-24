@@ -1,0 +1,54 @@
+# Two emulators share one game over real sockets (tools/ci/pair.py), by hand or from a wp/sy branch.
+name: Pair
+on:
+  workflow_dispatch:
+  push:
+    branches: ['wp/sy*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pair-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          job: release
+      - name: Build the release with a throwaway key
+        # Above every release, or Home offers an update: a branch can have fewer commits than the newest one.
+        run: tools/ci/build-throwaway.sh 9999
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pair-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          overwrite: true
+
+  pair:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50 # the script gives up on its own after 25, with its report
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pair-apk
+          path: build/release
+      # Boots the first emulator; the script boots the second.
+      - uses: ./.github/actions/emulator-smoke
+        with:
+          script: tools/ci/pair.py
+          args: build/release/app-release.apk
+          artifact: pair
+          token: ${{ github.token }}

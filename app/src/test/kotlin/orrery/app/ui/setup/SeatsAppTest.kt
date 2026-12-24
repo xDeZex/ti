@@ -1,5 +1,6 @@
 package orrery.app.ui.setup
 
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -79,6 +80,24 @@ class SeatsAppTest {
         compose.onNodeWithText("Zed").assertDoesNotExist()
         compose.described("Name of player 2").performImeAction()
         assertEquals("Ben", state.nameOf(BEN))
+    }
+
+    @Test
+    fun `a name being typed stays in sight when the host is lost, and is committed once the game goes on`() {
+        show()
+        compose.tapAsShown("Tools")
+        compose.tapAsShown("Seats")
+        compose.openSeat(2, "Ben")
+        compose.described("Name of player 2").performTextReplacement("Zed")
+        compose.runOnIdle { app.session.freeze("The connection is lost.") }
+        compose.onNodeWithText("Not saved: Zed").assertExists()
+        assertEquals("Ben", state.nameOf(BEN))
+
+        compose.runOnIdle { app.session.open(app.session.state.value!!.id) }
+        compose.described("Name of player 2").assertTextContains("Zed")
+        compose.described("Name of player 2").performClick()
+        compose.described("Name of player 2").performImeAction()
+        assertEquals("Zed", state.nameOf(BEN))
     }
 
     @Test

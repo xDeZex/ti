@@ -48,6 +48,7 @@ import orrery.game.log.GameState
 import orrery.game.round.activeSeat
 import orrery.game.round.nextSeat
 import orrery.game.round.playableCards
+import orrery.game.round.turnId
 import orrery.game.score.points
 import orrery.game.setup.isEliminated
 import orrery.game.setup.seat
@@ -192,7 +193,7 @@ private fun EdgeTile(state: GameState, seat: Seat, now: Long, timer: RunningTime
             listOfNotNull(next, timeOf(state, seat.id, now, timer)).joinToString(" · ")
         },
         out = out,
-        below = if (seat.id == state.actingSeat()) ({ EdgeActs(state, seat.id, onAct) }) else null,
+        below = if (seat.id == state.actingSeat()) ({ EdgeActs(state, seat, onAct) }) else null,
     ) {
         Text(
             "${state.points(seat.id)}",
@@ -206,7 +207,7 @@ private fun EdgeTile(state: GameState, seat: Seat, now: Long, timer: RunningTime
 }
 
 @Composable
-private fun EdgeActs(state: GameState, seat: SeatId, onAct: (Command) -> Unit) {
+private fun EdgeActs(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
     val expanded = LocalExpanded.current
     val type = MaterialTheme.typography
     val gap = Arrangement.spacedBy(space())
@@ -215,10 +216,15 @@ private fun EdgeActs(state: GameState, seat: SeatId, onAct: (Command) -> Unit) {
     // A dock of its own: on the tile's ground a card to play could not be told from a text.
     val dock = Modifier.grouped().background(MaterialTheme.colorScheme.surfaceContainerLow)
     Column(dock.padding(start = side, end = side, top = space(), bottom = 8.dp), gap) {
-        val cards = state.playableCards(seat)
-        if (cards.isNotEmpty()) Row(row, gap) { Plays(cards, onAct, Modifier.fillMaxHeight(), numbers = expanded) }
+        val cards = state.playableCards(seat.id)
+        val turn = state.turnId()
+        if (cards.isNotEmpty()) {
+            Row(row, gap) {
+                Plays(cards, seat.id, onAct, Modifier.fillMaxHeight(), numbers = expanded)
+            }
+        }
         Row(row, gap) {
-            TurnEnd(seat, onAct, Modifier.fillMaxHeight(), if (expanded) type.headlineSmall else type.titleMedium)
+            TurnEnd(seat, turn, onAct, Modifier.fillMaxHeight(), if (expanded) type.headlineSmall else type.titleMedium)
         }
     }
 }

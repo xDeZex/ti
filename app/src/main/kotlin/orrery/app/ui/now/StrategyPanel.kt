@@ -72,7 +72,7 @@ private fun Picking(state: GameState, picker: Seat, onAct: (Command) -> Unit, bu
                             pair.forEach { card ->
                                 val take = unlessReadOnly {
                                     tick()
-                                    onAct { pick(card.id) }
+                                    onAct { pick(card.id, picker.id) }
                                 }
                                 CardChoice(state, card, Modifier.weight(1f), take)
                             }
@@ -144,9 +144,13 @@ private fun Picked(
         Section("Who has the 0 token?") {
             Padded {
                 val others = state.seatsPlaying().filter { it.id != state.zeroToken() }
-                SeatChips(others, { seat -> onAct { giveZeroToken(seat.id) } })
+                val from = state.zeroToken()
+                SeatChips(others, { seat -> onAct { giveZeroToken(seat.id, from) } })
             }
-            if (state.round.zeroToken != null) ListRow("Put it back", { onAct { giveZeroToken(null) } })
+            if (state.round.zeroToken != null) {
+                val from = state.zeroToken()
+                ListRow("Put it back", { onAct { giveZeroToken(null, from) } })
+            }
         }
     }
 }

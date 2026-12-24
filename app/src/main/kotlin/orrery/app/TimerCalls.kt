@@ -8,11 +8,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.LifecycleStartEffect
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import orrery.app.ui.design.untilNextSecond
 import orrery.game.clock.countdown
-import orrery.game.clock.timerSignal
 
 /** How far the time may be set back and the moment already reached still hold. */
 private const val SET_BACK = 5_000L
@@ -20,10 +20,16 @@ private const val SET_BACK = 5_000L
 /**
  * Calls out what the turn timer passes while the game is in sight, and tells [StayAwake] while it counts down. It looks
  * afresh whenever the game changes or comes back into sight, so only time passing in front of the players makes a
- * signal.
+ * signal. [ahead] is how far the game's time is ahead of the device's: when that is found out, or found to be another,
+ * no time has passed.
  */
 @Composable
-fun TimerCalls(session: SessionState, app: AppState) {
+internal fun TimerCalls(
+    session: SessionState,
+    app: AppState,
+    signaller: TimerSignaller,
+    ahead: () -> Long = { app.sharing.offset },
+) {
     val game = session.game
     val timed = !session.readOnly && game.clock.timer.rules != null
     val awake = LocalAwake.current
@@ -36,16 +42,22 @@ fun TimerCalls(session: SessionState, app: AppState) {
         reached.updateAndGet { if (now in it - SET_BACK..it) it else now }
     }
     LifecycleStartEffect(game, timed) {
-        var before = if (timed) game.countdown(now()) else null
+        var shift = ahead()
+        var looked = now()
+        var before = if (timed) game.countdown(looked) else null
 
         fun counting() = !game.clock.paused && (before?.left ?: 0) > 0
         awake.counting = counting()
         val watch = scope.launch {
             while (counting()) {
                 delay(before?.untilNextSecond() ?: break)
-                val after = game.countdown(now())
-                game.timerSignal(before, after)?.let {
-                    app.alarm.call(it, app.timerSignals)
+                val moved = ahead() - shift
+                if (abs(moved) > SET_BACK) before = game.countdown(looked + moved)
+                shift += moved
+                looked = now()
+                val after = game.countdown(looked)
+                signaller.signal(game, before, after)?.let {
+                    signaller.call(it)
                     awake.touched()
                 }
                 before = after

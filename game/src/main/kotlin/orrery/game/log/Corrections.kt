@@ -7,7 +7,9 @@ import orrery.game.event.PassedSet
 import orrery.game.event.PhaseEntered
 import orrery.game.event.TurnKept
 import orrery.game.round.Phase
+import orrery.game.round.TurnId
 import orrery.game.round.activeSeat
+import orrery.game.round.turnId
 import orrery.game.score.isOver
 import orrery.game.setup.isPlaying
 import orrery.game.setup.seatsPlaying
@@ -16,10 +18,11 @@ import orrery.game.setup.seatsPlaying
 
 /**
  * It is [seat]'s turn, in the action phase and unless it has passed. The turn starts afresh, so a strategy card still
- * being followed is closed.
+ * being followed is closed. Nothing once it is no longer the [turn] of [from], both as the screen
+ * showed them.
  */
-fun GameState.setActiveSeat(seat: SeatId): List<GameEvent> =
-    if (turnsCorrectable(seat) && seat !in round.passed && seat != activeSeat()) {
+fun GameState.setActiveSeat(seat: SeatId, from: SeatId? = activeSeat(), turn: TurnId = turnId()): List<GameEvent> =
+    if (from == activeSeat() && turn == turnId() && turnsCorrectable(seat) && seat !in round.passed && seat != from) {
         listOf(ActiveSeatSet(seat))
     } else {
         emptyList()

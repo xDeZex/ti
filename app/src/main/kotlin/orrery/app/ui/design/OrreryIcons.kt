@@ -91,6 +91,8 @@ object OrreryIcons {
     val Expedition = icon("Expedition", "M5 21V4h14l-3.5 4.5L19 13H5")
 
     /** A die. */
+    val Devices = icon("Devices", "M3 6h11v12H3z", "M17 9h4v11h-4z")
+
     val Games = icon(
         "Games",
         "M6.5 3h11a3.5 3.5 0 0 1 3.5 3.5v11a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17.5v-11A3.5 3.5 0 0 1 6.5 3z",

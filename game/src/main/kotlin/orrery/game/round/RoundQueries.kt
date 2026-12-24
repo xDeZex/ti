@@ -74,6 +74,12 @@ fun GameState.activeSeat(): SeatId? = when {
     else -> following(round.lastTurn).firstOrNull()
 }
 
+/** One turn of the game, to tell it from the next one, also where the same seat has that too. */
+data class TurnId(val round: Int, val ended: Int)
+
+/** The turn that is on, or comes next. */
+fun GameState.turnId(): TurnId = TurnId(round.number, round.turnsEnded)
+
 /** A turn of this round has ended or a card has been played in it, so whoever has the turn keeps it. */
 fun GameState.turnsBegun(): Boolean = round.turnsEnded > 0 || round.playedThisTurn
 
