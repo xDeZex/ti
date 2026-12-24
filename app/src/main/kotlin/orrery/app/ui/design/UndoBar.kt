@@ -30,10 +30,21 @@ import androidx.compose.ui.unit.dp
 /** Below this the two stand under each other, or neither could be read. */
 private val NarrowWidth = 280.dp
 
-/** Always in sight: undo replaces every "are you sure". [undo] and [redo] name the act, null when there is none. */
+/**
+ * Always in sight: undo replaces every "are you sure". [undo] and [redo] name the act, null when there is none. When
+ * another device has put another act there ([theirs]) it takes no taps for a moment; one's own taps may be quick.
+ */
 @Composable
-fun UndoBar(undo: String?, redo: String?, onUndo: () -> Unit, onRedo: () -> Unit, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxWidth().grouped().padding(horizontal = sideMargin() - 8.dp)) {
+fun UndoBar(
+    undo: String?,
+    redo: String?,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    modifier: Modifier = Modifier,
+    theirs: Boolean = LocalTheirs.current,
+) {
+    val busy = rememberGuard(undo to redo, if (theirs) THEIRS_MILLIS else 0)
+    BoxWithConstraints(modifier.fillMaxWidth().deaf(busy).grouped().padding(horizontal = sideMargin() - 8.dp)) {
         if (maxWidth < NarrowWidth) {
             Column {
                 Step("Undo", OrreryIcons.Undo, undo, onUndo, Modifier)

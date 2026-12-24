@@ -29,7 +29,7 @@ import orrery.galaxy.Atlas
 
 /**
  * [saved] is what [onDraft] was given last, so that the draft is there again. [draftFirst] opens on it, not the map,
- * and [seed] is what the setup form that asked for it gives a draft not yet touched.
+ * and so does a draft that is running; [seed] is what the setup form that asked for it gives a draft not yet touched.
  */
 @Composable
 fun GalaxyScreen(
@@ -42,14 +42,16 @@ fun GalaxyScreen(
     seed: DraftSeed? = null,
 ) {
     val atlas = remember(catalog) { Atlas(catalog) }
-    var drafting by rememberSaveable { mutableStateOf(draftFirst) }
+    // Whether the draft is what was opened, so that nothing of the galaxy was seen before it.
+    val direct = rememberSaveable { draftFirst || DraftState.read(saved)?.running == true }
+    var drafting by rememberSaveable { mutableStateOf(direct) }
     // Keeps each of the two while the other is in front of it.
     val kept = rememberSaveableStateHolder()
     if (drafting) {
         kept.SaveableStateProvider("draft") {
             val toMap = { drafting = false }
             // Back leads to what was seen before the draft: the map, or the screen that asked for the draft.
-            DraftScreen(atlas, saved, seed, onDraft, toMap, onBack = if (draftFirst) onBack else toMap) {
+            DraftScreen(atlas, saved, seed, onDraft, toMap, onBack = if (direct) onBack else toMap) {
                 onStartGame(it.table(catalog))
             }
         }

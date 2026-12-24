@@ -50,6 +50,8 @@ sealed interface SharingState {
         val problem: String? = null,
         val canTakeOver: Boolean = !connected,
         val unknown: Boolean = false,
+        /** The host has said that it shares on under another code, which only the players can bring. */
+        val newCode: Boolean = false,
         val waiting: Boolean = false,
         override val joining: Boolean = false,
     ) : SharingState

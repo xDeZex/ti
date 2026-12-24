@@ -2,6 +2,7 @@ package orrery.app.ui.design
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -57,38 +58,47 @@ fun SeatTile(
             else -> itemLine()
         },
     ) {
-        Column(verticalArrangement = Arrangement.SpaceBetween) {
-            Row(
-                Modifier.heightIn(min = touchTarget()).padding(horizontal = 16.dp, vertical = 8.dp),
-                Arrangement.spacedBy(12.dp),
-                Alignment.CenterVertically,
-            ) {
-                SeatGlyph(seat.color, Modifier.size(if (expanded) 40.dp else 28.dp))
-                Column(Modifier.weight(1f)) {
-                    val style = if (expanded) type.displaySmall else type.titleLarge
-                    Text(
-                        seat.name,
-                        // Beside an edge of the table a tile is narrow: smaller is better than cut.
-                        autoSize = TextAutoSize.StepBased(style.fontSize * 0.6f, style.fontSize, 1.sp),
-                        color = if (passed || out) colors.dim else colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = style,
-                    )
-                    val state = when {
-                        out -> "Eliminated"
-                        passed -> "Passed"
-                        next -> "Next"
-                        else -> null
+        BoxWithConstraints(propagateMinConstraints = true) {
+            // Beside a short edge of the table the glyph and the margins give way, so that the name is whole.
+            val narrow = maxWidth < if (expanded) NarrowExpanded else NarrowCompact
+            val glyph = if (expanded) 40.dp else 28.dp
+            Column(verticalArrangement = Arrangement.SpaceBetween) {
+                Row(
+                    Modifier.heightIn(min = touchTarget()).padding(if (narrow) 8.dp else 16.dp, 8.dp),
+                    Arrangement.spacedBy(if (narrow) 8.dp else 12.dp),
+                    Alignment.CenterVertically,
+                ) {
+                    SeatGlyph(seat.color, Modifier.size(if (narrow) glyph * 0.6f else glyph))
+                    Column(Modifier.weight(1f)) {
+                        val style = if (expanded) type.displaySmall else type.titleLarge
+                        Text(
+                            seat.name,
+                            // Beside an edge of the table a tile is narrow: smaller is better than cut.
+                            autoSize = TextAutoSize.StepBased(style.fontSize * 0.6f, style.fontSize, 1.sp),
+                            color = if (passed || out) colors.dim else colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = style,
+                        )
+                        val state = when {
+                            out -> "Eliminated"
+                            passed -> "Passed"
+                            next -> "Next"
+                            else -> null
+                        }
+                        if (state != null || detail != null) Standing(state, detail)
                     }
-                    if (state != null || detail != null) Standing(state, detail)
+                    trailing()
                 }
-                trailing()
+                below?.invoke()
             }
-            below?.invoke()
         }
     }
 }
+
+/** A tile narrower than this has no width to spare around a name. */
+private val NarrowExpanded = 320.dp
+private val NarrowCompact = 160.dp
 
 /** What holds for the seat, large, and the [detail] beside it, which is what gives way where the tile is narrow. */
 @Composable

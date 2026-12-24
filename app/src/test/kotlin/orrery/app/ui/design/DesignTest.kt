@@ -322,7 +322,7 @@ class DesignTest {
     @Composable
     private fun Turn(turn: Int, onEnd: () -> Unit) {
         val handover = rememberHandover(turn)
-        ActionPane(dock = { Acts(null) { PrimaryButton("End turn", onEnd) } }, busy = handover.moving) {
+        ActionPane(dock = { Acts(null) { PrimaryButton("End turn", onEnd) } }, busy = rememberGuard(turn)) {
             handover.content { Text("Player $it") }
         }
     }
@@ -336,12 +336,33 @@ class DesignTest {
         compose.mainClock.advanceTimeBy(FRAMES)
         assertEquals(2, turn)
         compose.tapAsShown("End turn")
-        compose.mainClock.advanceTimeBy(HANDOVER_MILLIS / 2L)
+        compose.mainClock.advanceTimeBy(HANDOVER_MILLIS * 2L)
         compose.tapAsShown("End turn")
         assertEquals(2, turn)
-        compose.mainClock.advanceTimeBy(HANDOVER_MILLIS + FRAMES)
+        compose.mainClock.advanceTimeBy(GUARD_MILLIS - HANDOVER_MILLIS * 2L + FRAMES)
         compose.tapAsShown("End turn")
         assertEquals(3, turn)
+    }
+
+    @Test
+    fun `undo waits after another device's act, and not after one's own`() {
+        var act by mutableIntStateOf(9)
+        var theirs by mutableStateOf(true)
+        show { UndoBar("act $act", null, { act-- }, {}, theirs = theirs) }
+        compose.mainClock.autoAdvance = false
+        act = 8
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(THEIRS_MILLIS * 3L / 5)
+        compose.tapAsShown("Undo: act 8")
+        assertEquals(8, act)
+        compose.mainClock.advanceTimeBy(THEIRS_MILLIS / 2L)
+        theirs = false
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(FRAMES)
+        compose.tapAsShown("Undo: act 8")
+        compose.mainClock.advanceTimeBy(FRAMES)
+        compose.tapAsShown("Undo: act 7")
+        assertEquals(6, act)
     }
 
     @Test

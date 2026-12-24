@@ -192,7 +192,7 @@ internal class ShipTile(
     val note: String? = null,
     /** A word that a tap can bring and that is wider than those of every ship: there is room for it from the start. */
     val widest: String? = null,
-    /** Whether a tap brings something that could hide it. */
+    /** Whether it comes into sight once it is [chosen], because something could hide it. */
     val keep: Boolean = false,
     val onTap: (() -> Unit)?,
 )

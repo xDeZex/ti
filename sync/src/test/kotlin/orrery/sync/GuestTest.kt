@@ -158,6 +158,13 @@ class GuestTest {
     }
 
     @Test
+    fun `word of a new code is heard while this device still offers its lines`() {
+        offer("b")
+        assertEquals(emptyList(), hears(Topic("newCode", "")))
+        assertEquals(listOf(Over(Parting.Closed, newCode = true)), hears(Bye(Parting.Closed)))
+    }
+
+    @Test
     fun `lines that came to the file while others were on their way are offered too`() {
         offer("b")
         file = file + "c"
@@ -364,7 +371,7 @@ class GuestTest {
         join()
         assertEquals(listOf(Shift(980)), guest.receive(Time(sent = 100, host = 1_100), now = 140))
         assertEquals(listOf(Shift(998)), guest.receive(Time(sent = 200, host = 1_200), now = 204))
-        assertEquals(listOf(Shift(998)), guest.receive(Time(sent = 300, host = 9_000), now = 400))
+        assertEquals(listOf(Shift(998)), guest.receive(Time(sent = 300, host = 1_390), now = 400))
         assertEquals(emptyList(), guest.receive(Time(sent = 900, host = 1_900), now = 800))
         assertEquals(emptyList(), guest.receive(Time(sent = 900, host = Long.MAX_VALUE), now = 900))
     }
@@ -426,5 +433,22 @@ class GuestTest {
             val steps = guest.receive(Welcome(id, 1, reign, can), now = 0)
             assertEquals(battles, (steps.first() as Joined).battles)
         }
+    }
+
+    @Test
+    fun `an answer that the others cannot account for tells that a clock was set, and they are forgotten`() {
+        join()
+        assertEquals(listOf(Shift(980)), guest.receive(Time(sent = 100, host = 1_100), now = 140))
+        // This device's clock goes five minutes on.
+        val later = guest.receive(Time(sent = 300_200, host = 1_200), now = 300_240)
+        assertEquals(listOf(Shift(-299_020)), later)
+        assertEquals(listOf(Shift(-299_020)), guest.receive(Time(sent = 300_300, host = 1_330), now = 300_400))
+    }
+
+    @Test
+    fun `a goodbye after word of a new code says so`() {
+        join()
+        assertEquals(emptyList(), receive(Topic("newCode", "")))
+        assertEquals(listOf(Over(Parting.Closed, newCode = true)), receive(Bye(Parting.Closed)))
     }
 }

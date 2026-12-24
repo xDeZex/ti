@@ -1645,7 +1645,10 @@ class SyncTest {
         guest.untilCutOff()
         val attempts = guest.network.attempts.get()
         while (guest.network.attempts.get() < attempts + 3) delay(5)
-        guest.app.session.state.first { "new code" in it?.problem.orEmpty() }
+        // It is not that the host has stopped, and taking its place would leave two games.
+        val said = assertNotNull(guest.shown.problem)
+        assertTrue("new code" in said && "stopped" !in said, said)
+        assertFalse(assertIs<SharingState.Following>(guest.sharing).canTakeOver)
         guest.assertTakesNoActs()
         host.play { endTurn(ANNA) }
         host.die()

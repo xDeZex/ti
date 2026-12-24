@@ -1,24 +1,30 @@
 package orrery.app.ui.combat
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
@@ -49,6 +55,11 @@ import orrery.combat.Cargo
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Side
+import orrery.combat.fight
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
+import orrery.testkit.BASE_GAME
+import orrery.testkit.Script
 import orrery.testkit.game
 
 @OptIn(ExperimentalTestApi::class)
@@ -388,6 +399,55 @@ class CombatScreenTest {
         fun top(description: String) = compose.onNodeWithContentDescription(description).getUnclippedBoundsInRoot().top
         val units = top("More: Attacker Fighter")
         Side.entries.forEach { assertTrue(top("${it.label} faction") < units, "${it.label} stands below the units") }
+    }
+
+    private var shown by mutableStateOf<@Composable () -> Unit>({})
+
+    /** Quick taps on one spot, as somebody makes who counts ships. */
+    private fun ComposeContentTestRule.tapTwiceWhere(description: String) {
+        val spot = onNodeWithContentDescription(description).fetchSemanticsNode().boundsInRoot.center
+        repeat(2) { onRoot().performTouchInput { click(spot) } }
+    }
+
+    @Test
+    fun `a stepper stays under the finger when a battle or the odds come, and a quick tap begins none`() {
+        compose.setContent { shown() }
+        for (face in CombatFace.entries) {
+            var matchup by mutableStateOf(Matchup(attacker = Party(counts = mapOf(UnitType.Dreadnought to 1))))
+            var begun = 0
+            shown = {
+                CombatScreen(Catalog.load(), matchup, { matchup = it }, onBack = {}, face = face, onFight = { begun++ })
+            }
+            compose.onNodeWithContentDescription("More: Defender Dreadnought").performScrollTo()
+            compose.tapTwiceWhere("More: Defender Dreadnought")
+            compose.waitForIdle()
+            assertEquals(2, matchup.defender.count(UnitType.Dreadnought), "$face")
+            assertEquals(0, begun)
+        }
+    }
+
+    @Test
+    fun `the first change beside a battle that was left moves no stepper either`() {
+        val fleets = fleets()
+        var matchup by mutableStateOf(fleets)
+        val battle = Course(checkNotNull(fleets.fight(Catalog.load(), seed = 1)))
+        shown = { CombatScreen(Catalog.load(), matchup, { matchup = it }, onBack = {}, battle = battle) }
+        compose.setContent { shown() }
+        compose.onNodeWithContentDescription("More: Defender Cruiser").performScrollTo()
+        compose.tapTwiceWhere("More: Defender Cruiser")
+        compose.waitForIdle()
+        assertEquals(4, matchup.defender.count(UnitType.Cruiser))
+        compose.onNodeWithText("Takes the place of the battle above").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp-port-420dpi")
+    fun `however many play, one row a side says who fights`() {
+        val seats = defaultSeats(8)
+        val app = Device().start(Script(createGame(seats, BASE_GAME)), Screen.Combat)
+        compose.setContent { Shell(app) }
+        fun top(what: String) = compose.onNodeWithContentDescription(what).getUnclippedBoundsInRoot().top
+        assertTrue(top("More: Attacker Dreadnought") - top("Attacker faction") < 400.dp)
     }
 
     @Test

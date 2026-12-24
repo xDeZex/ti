@@ -219,11 +219,15 @@ class Host(
 
     /**
      * Sharing ends for all, and with it who plays where; or it goes on elsewhere, at the addresses last [moved] to, when
-     * it is [outdated].
+     * it is [outdated]. With [newCode] the guests are told first that it goes on here, under another code.
      */
-    fun stop(outdated: Boolean = false): List<HostStep> {
+    fun stop(outdated: Boolean = false, newCode: Boolean = false): List<HostStep> {
         claims.clear()
-        return guests.toList().flatMap { part(it, if (outdated) Parting.Outdated else Parting.Closed) }
+        val word = Topic(NEW_CODE, "")
+        return guests.toList().flatMap {
+            val told = if (newCode) listOf(HostStep.Send(it, word)) else emptyList()
+            told + part(it, if (outdated) Parting.Outdated else Parting.Closed)
+        }
     }
 
     private fun part(guest: Int, why: Parting): List<HostStep> {

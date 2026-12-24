@@ -482,13 +482,13 @@ class Sharing(
     }
 
     /** With [successor] the others are told that the game goes on there. */
-    private fun endHosting(successor: List<String>? = null) {
+    private fun endHosting(successor: List<String>? = null, newCode: Boolean = false) {
         rivals?.cancel()
         rivals = null
         endRival()
         later.value = emptyList()
         hostlessSince = null
-        hosting?.end(successor)
+        hosting?.end(successor, newCode)
         hosting = null
     }
 
@@ -563,7 +563,7 @@ class Sharing(
             return
         }
         open.member = member
-        endHosting()
+        endHosting(newCode = true)
         _state.value = SharingState.Hosting(member.code, addresses = emptyList(), guests = 0)
         hostAgain()
     }
@@ -870,7 +870,8 @@ class Sharing(
             }
 
             end.next == GuestSide.Next.AskForCode -> {
-                session.freeze(SHUT_OUT + uncertain)
+                // A host that said so itself has been heard: a refusal adds nothing to it.
+                if (now?.newCode != true) session.freeze(SHUT_OUT + uncertain)
                 tryAgain()
             }
 
@@ -889,8 +890,16 @@ class Sharing(
 
     private fun cutOff(end: GuestSide.End) {
         val trying = end.next != GuestSide.Next.GiveUp
-        sayCutOff(end.words, trying)
-        _state.value = SharingState.Following(connected = false, trying = trying, joining = wanted != null)
+        // Its host shares on, so taking its place would leave two games.
+        val newCode = end.next == GuestSide.Next.NewCode
+        if (newCode) session.freeze(end.words + uncertain) else sayCutOff(end.words, trying)
+        _state.value = SharingState.Following(
+            connected = false,
+            trying = trying,
+            joining = wanted != null,
+            canTakeOver = !newCode,
+            newCode = newCode,
+        )
         if (trying) tryAgain() else stopLooking()
     }
 

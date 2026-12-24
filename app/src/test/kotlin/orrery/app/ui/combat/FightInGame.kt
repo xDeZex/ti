@@ -56,8 +56,8 @@ internal fun ComposeContentTestRule.fightInGame(matchup: Matchup) {
     }
     val app = Device().start(Script(createGame(seats, BASE_GAME)), Screen.Combat)
     setContent { Shell(app) }
-    tapDescribed("Attacker is Anna")
-    tapDescribed("Defender is Bartholomew the Great")
+    choose(Side.Attacker, "Anna")
+    choose(Side.Defender, "Bartholomew the Great")
     for ((side, party) in Side.entries.associateWith(matchup::party)) {
         party.counts.forEach { (type, count) ->
             // Not by touch: a small phone on its side shows too little of the units.
@@ -68,7 +68,13 @@ internal fun ComposeContentTestRule.fightInGame(matchup: Matchup) {
     tapAsShown("Start the battle")
 }
 
-/** The odds come when they are ready, and move what lies under them. What is tapped next must wait for them. */
+/** Says that [player] fights on [side], where the sides are entered. */
+internal fun ComposeContentTestRule.choose(side: Side, player: String) {
+    tapDescribed("${side.label} faction")
+    tapDescribed("${side.label} is $player")
+}
+
+/** The odds come when they are ready. */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeContentTestRule.awaitOdds() =
     waitUntilAtLeastOneExists(hasContentDescription("Attacker wins", substring = true), 10_000)

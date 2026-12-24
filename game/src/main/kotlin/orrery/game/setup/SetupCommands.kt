@@ -78,11 +78,14 @@ fun createGame(
     ruleset: RulesetConfig,
     speaker: SeatId = SeatId(0),
     timer: TimerRules? = null,
-): List<GameEvent> = listOfNotNull(GameCreated(seats, ruleset.bounded(), speaker), timer?.let(::TimerSet))
+): List<GameEvent> = listOfNotNull(
+    GameCreated(seats.map { it.copy(name = it.name.cut()) }, ruleset.bounded(), speaker),
+    timer?.let(::TimerSet),
+)
 
 /** Nothing for a blank name, or when the seat is no longer called [from]. */
 fun GameState.renameSeat(seat: SeatId, name: String, from: String? = seat(seat)?.name): List<GameEvent> =
-    editSeat(seat) { if (name.isBlank() || it.name != from) it else it.copy(name = name.trim()) }
+    editSeat(seat) { if (name.isBlank() || it.name != from) it else it.copy(name = name.trim().cut()) }
 
 /** A colour another seat has is allowed; `advise` speaks against it. */
 fun GameState.recolorSeat(seat: SeatId, color: PlayerColor): List<GameEvent> = editSeat(seat) { it.copy(color = color) }

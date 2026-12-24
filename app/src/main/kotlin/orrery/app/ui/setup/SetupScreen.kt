@@ -308,12 +308,14 @@ fun SetupScreen(
             )
         }
     } else {
-        val taken = draft.table.filter { it.id != seat.id }.mapNotNull { it.faction }.toSet()
-        val free = ruleset.factions(taken)
+        val others = draft.table.filter { it.id != seat.id }
+        val free = ruleset.factions(others.mapNotNull { it.faction }.toSet())
         FactionPicker(
             player = draft.players[seat.id.index].name,
             factions = free,
-            taken = ruleset.factions() - free.toSet(),
+            taken = (ruleset.factions() - free.toSet()).map { gone ->
+                gone to others.find { it.faction == gone.id }?.let { draft.players[it.id.index].name }
+            },
             chosen = seat.faction,
             onChoose = {
                 draft = draft.choose(seat.id, it, ruleset)

@@ -1,5 +1,6 @@
 package orrery.sync
 
+import kotlin.math.abs
 import orrery.game.GameId
 import orrery.game.SeatId
 import orrery.game.clock.stepTimes
@@ -48,14 +49,17 @@ sealed interface GuestStep {
     /** A second tap on a time came before the first one showed, which it was to add to, and came to nothing. */
     data object TooSoon : GuestStep
 
-    /** The connection is of no more use. [protocol] is the host's. */
-    data class Over(val why: Parting, val protocol: Int = PROTOCOL) : GuestStep
+    /** The connection is of no more use. [protocol] is the host's, which with [newCode] shares on under another code. */
+    data class Over(val why: Parting, val protocol: Int = PROTOCOL, val newCode: Boolean = false) : GuestStep
 }
 
 private const val MOST_TAPS = 32
 
 /** An answer that took longer says too little about the time. */
 private const val SLOWEST_ANSWER = 60_000L
+
+/** How far beyond what their ways there and back explain two answers differ before a clock was set in between. */
+private const val CLOCK_SLACK = 2_000L
 
 /** Old answers go, so that a clock that runs differently or was set is followed. */
 private const val ANSWERS_KEPT = 8
@@ -123,6 +127,7 @@ class Guest(
     private val waiting = ArrayDeque<Tap>()
     private var out: Out? = null
     private var nextId = 1
+    private var newCode = false
 
     /** Round trip and offset of the last answers. */
     private val answers = ArrayDeque<Pair<Long, Long>>()
@@ -165,12 +170,22 @@ class Guest(
 
     private fun told(topic: Topic): List<GuestStep> = when (topic.name) {
         ADDRESSES -> listOf(GuestStep.Reachable(topic.addresses()))
+
         CLAIMS -> listOfNotNull(topic.claims()?.let(GuestStep::Claimed))
+
         BATTLE -> listOf(GuestStep.Battle(topic.body))
+
+        NEW_CODE -> {
+            newCode = true
+            emptyList()
+        }
+
         else -> emptyList() // This app knows no other.
     }
 
     private fun later(stage: Stage.CatchingUp, topic: Topic): List<GuestStep> {
+        // The goodbye that follows it may come before this device has caught up.
+        if (topic.name == NEW_CODE) return told(topic)
         if (topic.name in setOf(ADDRESSES, CLAIMS, BATTLE)) stage.topics[topic.name] = topic
         return emptyList()
     }
@@ -351,13 +366,17 @@ class Guest(
     private fun timed(time: Time, now: Long): List<GuestStep> {
         val trip = now - time.sent
         if (trip !in 0..SLOWEST_ANSWER || time.host !in 0..LAST_TIME) return emptyList()
-        answers += trip to time.host - (time.sent + trip / 2)
+        val offset = time.host - (time.sent + trip / 2)
+        // Then what was heard before says nothing of the clocks as they are now.
+        val best = answers.minByOrNull { it.first }
+        if (best != null && abs(offset - best.second) > (trip + best.first) / 2 + CLOCK_SLACK) answers.clear()
+        answers += trip to offset
         if (answers.size > ANSWERS_KEPT) answers.removeFirst()
         return listOf(GuestStep.Shift(answers.minBy { it.first }.second))
     }
 
     private fun over(why: Parting, protocol: Int = PROTOCOL): List<GuestStep> {
         stage = Stage.Over
-        return listOf(GuestStep.Over(why, protocol))
+        return listOf(GuestStep.Over(why, protocol, newCode && why == Parting.Closed))
     }
 }

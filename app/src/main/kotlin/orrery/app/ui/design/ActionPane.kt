@@ -59,7 +59,7 @@ interface DockScope {
 
 /**
  * [content] scrolls, and what can be done now stays in reach in the [dock] below it. [hint] says what the dock waits
- * for; it is shown also without a dock. While [busy], as during a handover, the dock takes no taps, so that a double
+ * for; it is shown also without a dock. While [busy], as after a handover, the dock takes no taps, so that a double
  * tap cannot act for the next player. [head] stays above what scrolls: whose turn it is must not leave the screen.
  * Content that fits itself to the height it gets, such as a drawing, does not scroll ([scrolls]). A game that is only
  * looked at has neither dock nor hint, unless the dock only [leads] to another screen. [aside] is a small act that can be
@@ -230,7 +230,7 @@ private fun ActLine(modifier: Modifier, secondary: (@Composable () -> Unit)?, pr
 }
 
 /** Takes the taps before anything inside sees them. */
-private fun Modifier.deaf(busy: Boolean): Modifier = pointerInput(busy) {
+internal fun Modifier.deaf(busy: Boolean): Modifier = pointerInput(busy) {
     if (!busy) return@pointerInput
     awaitPointerEventScope {
         while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }

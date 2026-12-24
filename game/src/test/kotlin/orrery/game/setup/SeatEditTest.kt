@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import orrery.catalog.FactionId
 import orrery.game.PlayerColor
 import orrery.game.event.GameCreated
+import orrery.game.event.SeatEdited
 import orrery.game.log.Act
 import orrery.game.log.fold
 import orrery.game.log.summary
@@ -40,6 +41,16 @@ class SeatEditTest {
         val seats = created.seats.map { it.copy(name = "n".repeat(300_000)) }
         val imported = fold(CATALOG, listOf(Act(0, listOf(created.copy(seats = seats)))))
         assertEquals(List(3) { "n".repeat(40) }, imported.setup.seats.map { it.name })
+    }
+
+    @Test
+    fun `a new name is cut before it is written, and a change beyond the cut is none`() {
+        val long = "n".repeat(45)
+        val play = game(seats = 3) { act { renameSeat(BEN, long) } }
+        assertEquals("n".repeat(40), play.log.liveActs.last().events.filterIsInstance<SeatEdited>().single().name)
+        assertEquals(emptyList(), play.state.renameSeat(BEN, long + "m"))
+        val created = createGame(play.state.setup.seats.map { it.copy(name = long) }, BASE_GAME)
+        assertEquals(List(3) { "n".repeat(40) }, (created.single() as GameCreated).seats.map { it.name })
     }
 
     @Test

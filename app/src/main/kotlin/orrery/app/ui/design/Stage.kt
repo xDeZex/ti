@@ -278,7 +278,7 @@ fun TopBar(title: String, onBack: (() -> Unit)?, support: String? = null, action
     BarActions(actions)
 }
 
-/** Largest first, in sp: a long name takes the first in which it has its words whole on two lines. */
+/** Largest first, in sp: a long name takes the first in which it has its words whole on two lines, see [holds]. */
 @Composable
 private fun nameSizes(): List<Int> = when {
     LocalExpanded.current -> listOf(84, 64, 48)
@@ -287,6 +287,9 @@ private fun nameSizes(): List<Int> = when {
 }
 
 private val GlyphGap = 12.dp
+
+/** For a name with a word too long for [nameSizes], as beside the ring on a small phone: smaller before broken. */
+private val LastResort = listOf(28, 22, 18, 14)
 
 /**
  * Who the screen is about, to be read from across the table: glyph and name, which move when the [seat] changes, then
@@ -327,11 +330,11 @@ private fun StageName(seat: Seat) = BoxWithConstraints {
     fun fits(size: Int): Boolean {
         val room = constraints.maxWidth - with(density) { (glyph(size) + GlyphGap).roundToPx() }
         return room > 0 &&
-            seat.name.split(' ').all { measurer.width(it, style(size)) <= room } &&
-            measurer.measure(seat.name, style(size), constraints = Constraints(maxWidth = room)).lineCount <= 2
+            measurer.measure(seat.name, style(size), constraints = Constraints(maxWidth = room)).holds(2)
     }
 
-    val sizes = nameSizes()
+    val largest = nameSizes()
+    val sizes = largest + LastResort.filter { it < largest.last() }
     val size = sizes.firstOrNull(::fits) ?: sizes.last()
     Row(horizontalArrangement = Arrangement.spacedBy(GlyphGap), verticalAlignment = Alignment.CenterVertically) {
         SeatGlyph(seat.color, Modifier.size(glyph(size)))

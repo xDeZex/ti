@@ -11,7 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,18 +50,21 @@ import orrery.game.setup.seat
 
 private val Outcomes = listOf(AgendaOutcome.ForAgainst, AgendaOutcome.ElectPlayer, AgendaOutcome.ElectPlanet)
 
-/** While something is typed there is no dock, as what the keyboard leaves is for the field and what it finds. */
+/**
+ * While something is typed there is no dock, as what the keyboard leaves is for the field and what it finds. What is
+ * entered is for one agenda: the caller keys this by how many the round has had.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BetweenAgendas(state: GameState, onAct: (Command) -> Unit, busy: Boolean) {
     val resolved = state.agendasThisRound()
     val done = state.agendasDone()
-    var name by remember(resolved.size) { mutableStateOf("") }
-    var type by remember(resolved.size) { mutableStateOf(AgendaType.Directive) }
-    var kind by remember(resolved.size) { mutableStateOf(AgendaOutcome.ForAgainst) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var type by rememberSaveable { mutableStateOf(AgendaType.Directive) }
+    var kind by rememberSaveable { mutableStateOf(AgendaOutcome.ForAgainst) }
     // The form of an agenda that has no card, and one more agenda than a round has.
-    var unlisted by remember(resolved.size) { mutableStateOf(false) }
-    var another by remember(resolved.size) { mutableStateOf(false) }
+    var unlisted by rememberSaveable { mutableStateOf(false) }
+    var another by rememberSaveable { mutableStateOf(false) }
     BackHandler(unlisted || another) { if (unlisted) unlisted = false else another = false }
 
     val again = state.secondVote()

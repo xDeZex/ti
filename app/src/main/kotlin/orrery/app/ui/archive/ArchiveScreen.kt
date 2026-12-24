@@ -38,7 +38,9 @@ import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
+import orrery.app.ui.design.deaf
 import orrery.app.ui.design.grouped
+import orrery.app.ui.design.rememberGuard
 import orrery.app.ui.design.sideMargin
 import orrery.app.ui.design.tappable
 import orrery.catalog.Catalog
@@ -49,7 +51,9 @@ private val TextWidth = 640.dp
 
 @Composable
 fun ArchiveScreen(archive: Archive, catalog: Catalog, onOpen: (GameId) -> Unit, onBack: () -> Unit) = Window {
-    Column(Modifier.safeDrawingPadding()) {
+    // A delete moves what stood below under the finger that asked for it.
+    val moved = if (archive.games == null) false else rememberGuard(archive.deleted?.id)
+    Column(Modifier.safeDrawingPadding().deaf(moved)) {
         TopBar("Archive", onBack)
         Box(Modifier.weight(1f)) {
             ScrollingPane { expanded ->

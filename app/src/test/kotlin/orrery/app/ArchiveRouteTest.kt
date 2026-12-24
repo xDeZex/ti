@@ -37,6 +37,8 @@ internal class Picker :
     ActivityResultRegistry(),
     ActivityResultRegistryOwner {
     var picked: Uri? = null
+    var launched = 0
+        private set
     override val activityResultRegistry get() = this
 
     override fun <I, O> onLaunch(
@@ -45,6 +47,7 @@ internal class Picker :
         input: I,
         options: ActivityOptionsCompat?,
     ) {
+        launched++
         val result = if (picked == null) Activity.RESULT_CANCELED else Activity.RESULT_OK
         dispatchResult(requestCode, result, Intent().setData(picked))
     }

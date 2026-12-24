@@ -39,6 +39,7 @@ import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.ActsInBar
 import orrery.app.ui.design.BarStep
 import orrery.app.ui.design.DockScope
+import orrery.app.ui.design.HANDOVER_MILLIS
 import orrery.app.ui.design.HintLine
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
@@ -55,7 +56,7 @@ import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
 import orrery.app.ui.design.dim
 import orrery.app.ui.design.grouped
-import orrery.app.ui.design.rememberHandover
+import orrery.app.ui.design.rememberGuard
 import orrery.app.ui.design.sideMargin
 import orrery.catalog.Catalog
 import orrery.catalog.RollType
@@ -183,14 +184,16 @@ private fun Battle(
     // Where a tap comes back because the other side was faster, the hits are still placed as they were taken.
     var taken by remember { mutableStateOf<Pair<Any?, Losing>?>(null) }
     var losing by remember(asked) { mutableStateOf(taken?.takeIf { it.first == asked }?.second ?: fight.toLose()) }
+    // What was suggested is looked at before it is taken.
+    var sought by remember(asked) { mutableStateOf<Int?>(null) }
     var chosen by remember(asked) { mutableStateOf(emptySet<Int>()) }
     var playing by remember { mutableStateOf(false) }
     var player by remember(fight.stage()) { mutableStateOf<Side?>(null) }
     val canPlay = live && fight.canPlay
     LaunchedEffect(canPlay) { if (!canPlay) playing = false }
     // The next button stands where this one was, also when the dice come to lie: a double tap must not press both.
-    // The dice move with the system's animations off as well, and so this is needed then too.
-    val busy = rememberHandover(course to (moment is Moment.Rolling), DiceMotion).moving
+    // Shorter than elsewhere: "Show all" answers a second tap, and a step back takes nothing from anybody.
+    val busy = rememberGuard(course to (moment is Moment.Rolling), HANDOVER_MILLIS)
     val onFast = { fast: Boolean -> onCourse(course.copy(fast = fast)) }
     val awaited = hint(course, moment, losing, chosen, game)
     val hint = if (live || moment is Moment.Rolling) {
@@ -248,7 +251,12 @@ private fun Battle(
                 if (moment.hits == fight.room(moment.side)) {
                     null
                 } else {
-                    { SecondaryButton("Suggest", { losing = Losing(fight.suggestion(), left = 0) }) }
+                    {
+                        SecondaryButton("Suggest", {
+                            losing = Losing(fight.suggestion(), left = 0)
+                            sought = fight.firstHit(losing)
+                        })
+                    }
                 },
             ) {
                 val take = {
@@ -289,8 +297,13 @@ private fun Battle(
     val dock = acts.takeIf { live || moment is Moment.Rolling || moment is Moment.Over }
     val ships = @Composable {
         val tiles = when (moment) {
-            is Moment.Hit -> fight.losses(losing) { losing = it }
+            is Moment.Hit -> fight.losses(losing, sought) {
+                losing = it
+                sought = null
+            }
+
             is Moment.Choose -> fight.choices(moment.due, chosen) { chosen = it }
+
             else -> null
         }.takeIf { live }
         BothFleets(catalog, shown, course, moment, onCourse, tiles, game, sideways, retreat, live)
@@ -402,7 +415,10 @@ private fun hint(course: Course, moment: Moment, losing: Losing, chosen: Set<Int
                 it.text(course.now.field)
             }
 
-            losing.left == 0 -> "all hits placed"
+            // Nothing to change where they take all there is, and one hit follows the finger.
+            losing.left == 0 && (moment.hits == 1 || moment.hits == course.now.room(moment.side)) -> "all hits placed"
+
+            losing.left == 0 -> "all hits placed. Tap a chosen ${course.now.field.pieces(1)} to free it"
 
             // Ships that could have sustained were given up.
             course.now.accepts(
@@ -569,7 +585,8 @@ private fun Retreat(fight: Fight, modifier: Modifier, onAnnounce: (Side?) -> Uni
             })
             doubtful?.let { side ->
                 val against = fight.doubts(side).joinToString(" ") { it.text(fight.field) }
-                Doubt(against, { onAnnounce(side) }) { doubtful = null }
+                // It opens under what was tapped, which may be the last thing in sight.
+                Box(Modifier.keptInSight(true)) { Doubt(against, { onAnnounce(side) }) { doubtful = null } }
             }
         }
     }

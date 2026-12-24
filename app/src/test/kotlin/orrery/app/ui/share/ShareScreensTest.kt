@@ -3,20 +3,26 @@ package orrery.app.ui.share
 import android.app.Application
 import android.app.NotificationManager
 import android.provider.Settings
+import android.view.View
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -41,6 +47,7 @@ import orrery.app.SharingState
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.tap
+import orrery.app.typeOnPhone
 import orrery.game.GameId
 import orrery.game.clock.TimerRules
 import orrery.game.clock.bank
@@ -533,5 +540,31 @@ class ShareScreensTest {
             app.navigator.back()
         }
         compose.runOnIdle { assertEquals(0, nearby.searches) }
+    }
+
+    @Test
+    fun `why joining came to nothing stands above Join, with the keyboard put away`() {
+        val device = Device()
+        val app = device.start(game(seats = 3))
+        app.navigator.home()
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            Shell(app, sharing = sharing)
+        }
+        compose.tap("Join a game")
+        type("Address", "192.168.1.20:47800")
+        compose.onNodeWithContentDescription("Code").performScrollTo().performClick()
+        type("Code", "K7QM-2XRP")
+        compose.runOnIdle { view.typeOnPhone() }
+        compose.onNodeWithContentDescription("Code").performImeAction()
+        compose.onNodeWithContentDescription("Code").assertIsNotFocused()
+
+        becomes(SharingState.Alone("No device answers."))
+        val why = compose.onNodeWithText("No device answers.").assertIsDisplayed()
+        // In the dock, so no scrolling can hide it.
+        why.assert(!hasAnyAncestor(hasScrollAction()))
+        val problem = why.fetchSemanticsNode().boundsInRoot
+        assertTrue(problem.bottom <= button("Join").fetchSemanticsNode().boundsInRoot.top)
     }
 }

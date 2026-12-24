@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -19,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.PHONE
+import orrery.app.ui.design.LocalTheirs
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.Window
 import orrery.game.event.GameEvent
@@ -32,6 +34,7 @@ import orrery.testkit.game
 /** A game that goes on as it is played, and what the screen has sent for it. */
 private class Played(private val play: Script = game(seats = 3)) {
     private var state by mutableStateOf(play.state)
+    private var theirs by mutableStateOf(false)
     val sent = mutableListOf<GameEvent>()
     var ticks = 0
         private set
@@ -42,8 +45,16 @@ private class Played(private val play: Script = game(seats = 3)) {
         }
     }
 
+    /** What another device does in the same game. */
+    fun elsewhere(act: Script.() -> Unit) {
+        play.act()
+        state = play.state
+        theirs = true
+        Snapshot.sendApplyNotifications() // No frame of its own does that while the clock stands.
+    }
+
     fun showIn(compose: ComposeContentTestRule) = compose.setContent {
-        CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+        CompositionLocalProvider(LocalHapticFeedback provides haptics, LocalTheirs provides theirs) {
             OrreryTheme {
                 Window {
                     NowScreen(
@@ -52,6 +63,7 @@ private class Played(private val play: Script = game(seats = 3)) {
                             sent += state.command()
                             play.act(command)
                             state = play.state
+                            theirs = false
                         },
                         agenda = {},
                     )
@@ -78,14 +90,35 @@ class HandoverTest {
         endTurn()
         compose.mainClock.advanceTimeBy(50)
         compose.onNodeWithText("Next: Cleo").assertExists()
+        // The motion takes 200 ms, an unsure finger longer.
+        repeat(2) {
+            endTurn()
+            compose.mainClock.advanceTimeBy(200)
+            assertEquals(listOf<GameEvent>(TurnEnded(ANNA)), played.sent)
+        }
+
+        compose.mainClock.advanceTimeBy(150)
         endTurn()
         compose.mainClock.advanceTimeBy(50)
-        assertEquals(listOf<GameEvent>(TurnEnded(ANNA)), played.sent)
+        assertEquals(listOf<GameEvent>(TurnEnded(ANNA), TurnEnded(BEN)), played.sent)
+    }
+
+    @Test
+    fun `two devices that end the same turn end one`() {
+        played.showIn(compose)
+        compose.mainClock.autoAdvance = false
+        played.elsewhere { endTurn() }
+        compose.mainClock.advanceTimeBy(50)
+        compose.onNodeWithText("Next: Cleo").assertExists()
+        compose.mainClock.advanceTimeBy(750)
+        endTurn()
+        compose.mainClock.advanceTimeBy(50)
+        assertEquals(emptyList(), played.sent)
 
         compose.mainClock.advanceTimeBy(300)
         endTurn()
         compose.mainClock.advanceTimeBy(50)
-        assertEquals(listOf<GameEvent>(TurnEnded(ANNA), TurnEnded(BEN)), played.sent)
+        assertEquals(listOf<GameEvent>(TurnEnded(BEN)), played.sent)
     }
 
     @Test
@@ -122,15 +155,18 @@ class HandoverWithoutMotionTest {
     )
 
     @Test
-    fun `the next name is there at once, and so is its End turn`() {
+    fun `the next name is there at once, and a finger is no quicker for it`() {
         val played = Played()
         played.showIn(compose)
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText("End turn").performClick()
         compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithText("Next: Cleo").assertExists()
-        // The frames it takes to settle, far from the 200 ms of the motion.
-        repeat(4) { compose.mainClock.advanceTimeByFrame() }
+        compose.mainClock.advanceTimeBy(300)
+        compose.onNodeWithText("End turn").performClick()
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(listOf<GameEvent>(TurnEnded(ANNA)), played.sent)
+        compose.mainClock.advanceTimeBy(250)
         compose.onNodeWithText("End turn").performClick()
         compose.mainClock.advanceTimeByFrame()
         assertEquals(listOf<GameEvent>(TurnEnded(ANNA), TurnEnded(BEN)), played.sent)

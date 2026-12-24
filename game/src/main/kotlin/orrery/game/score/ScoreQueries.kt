@@ -248,8 +248,6 @@ private fun GameState.arrival(seat: SeatId): Arrival? {
     return Arrival(scoring, rider = false, place)
 }
 
-private const val PUBLIC_DECK = 10
-
 /** The stages of the public objectives agendas have added on top of the deck's ten, one for each. */
 fun GameState.extraPublicStages(): List<Int> = agenda.resolved.mapNotNull {
     setup.ruleset.extraPublicStage(it.agenda.card, forWon = it.outcome == Choice.For)
@@ -260,7 +258,17 @@ fun GameState.extraPublicStages(): List<Int> = agenda.resolved.mapNotNull {
  * lie open from setup: no reveal is to come.
  */
 fun GameState.deckSpent(): Boolean =
-    !setup.ruleset.publicsOpenFromSetup && score.revealed.size >= PUBLIC_DECK + extraPublicStages().size
+    !setup.ruleset.publicsOpenFromSetup && score.revealed.size >= setup.ruleset.publicDeck + extraPublicStages().size
+
+/**
+ * How many public objectives lie face up on the table by the rules and are not in the app: those of setup until they are
+ * entered, and any a round since has turned up unrecorded. Asked before the status phase's own reveal.
+ */
+fun GameState.publicsToTurnUp(): Int {
+    // Where all lie open from setup, an agenda has no card left to add.
+    val extras = if (setup.ruleset.publicsOpenFromSetup) 0 else extraPublicStages().size
+    return (setup.ruleset.publicsDue(round.number) + extras - score.revealed.size).coerceAtLeast(0)
+}
 
 /** The seat with the most points, the first in initiative among equals. */
 fun GameState.leader(): SeatId = initiativeOrder().maxByOrNull { points(it) } ?: speaker()

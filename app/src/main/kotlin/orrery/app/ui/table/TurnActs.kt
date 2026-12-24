@@ -17,7 +17,7 @@ import orrery.game.round.endTurn
 import orrery.game.round.pass
 import orrery.game.round.play
 
-/** The cards as equally wide tiles, with their [numbers] where there is room. */
+/** The cards as equally wide tiles, with their [numbers] where there is room, each taking [share] of the row. */
 @Composable
 internal fun RowScope.Plays(
     cards: List<StrategyCard>,
@@ -25,11 +25,12 @@ internal fun RowScope.Plays(
     onAct: (Command) -> Unit,
     modifier: Modifier = Modifier,
     numbers: Boolean = true,
+    share: Float = 1f,
 ) = cards.forEach { card ->
     ChoiceTile(
         "Play ${card.name}",
         { onAct { play(card.id, seat) } },
-        modifier.weight(1f),
+        modifier.weight(share),
         number = card.initiative.takeIf { numbers },
     )
 }

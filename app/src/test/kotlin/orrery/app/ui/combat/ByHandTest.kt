@@ -192,7 +192,7 @@ class ByHandTest {
         fun announce() = compose.onNode(hasText("Defender") and isSelectable()).performScrollTo().performClick()
         announce()
         assertNull(now.retreating)
-        compose.onNodeWithText("This retreat was stopped for the round.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("This retreat was stopped for the round.").assertIsDisplayed()
         assertRules()
         compose.tap("Cancel")
         gone("This retreat was stopped")

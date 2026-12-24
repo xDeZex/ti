@@ -44,6 +44,7 @@ import orrery.app.ui.design.StageHead
 import orrery.app.ui.design.concerns
 import orrery.app.ui.design.rememberHandover
 import orrery.app.ui.design.rememberTick
+import orrery.app.ui.design.tilesPerRow
 import orrery.app.ui.design.unlessReadOnly
 import orrery.game.Seat
 import orrery.game.SeatId
@@ -134,7 +135,7 @@ internal fun Ballot(
     val low = LocalLow.current && maxWidth >= RoomyWidth
     val perRow = when {
         low -> if (count > 4 && maxWidth >= LowWidthInThrees) 3 else 2
-        !roomy -> 2
+        !roomy -> tilesPerRow()
         count > MOST_IN_THREES -> 4
         count > 4 -> 3
         else -> 2

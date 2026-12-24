@@ -38,6 +38,8 @@ private val QUICKLY = 200.milliseconds
 
 private const val NOT_LET_IN =
     "The other device did not let this one in. Check the code: that device may have a new one by now."
+private const val HAS_NEW_CODE =
+    "The other device has a new code: scan its QR code again. Until then the game shows as it was and takes no taps."
 private const val NO_ADDRESS = "That is not an address: it looks like 192.168.1.20:47800."
 private const val TOO_SOON = "You tapped again before your first tap showed, so only the first one counted."
 
@@ -79,6 +81,9 @@ internal class GuestSide(
 
         /** As [TryAgain], but the players are to know what was in the way. */
         SayAndTryAgain,
+
+        /** The host has said that it has another code, which only the players can bring. */
+        NewCode,
 
         /** The same would only happen again. */
         GiveUp,
@@ -258,15 +263,28 @@ internal class GuestSide(
     private fun carryOut(step: GuestStep) {
         when (step) {
             is GuestStep.Send -> talk?.send(step.message)
+
             is GuestStep.Joined -> joined(step)
+
             is GuestStep.Add -> save { session.receive(step.lines, guest.wish) }
+
             is GuestStep.Shift -> onOffset(step.offset)
+
             is GuestStep.Reachable -> onReachable(step.addresses)
+
             is GuestStep.Claimed -> onClaimed(step.seats)
+
             is GuestStep.Battle -> onBattle(step.said)
+
             is GuestStep.Dropped -> session.tell(words(step.why))
+
             GuestStep.TooSoon -> session.tell(TOO_SOON)
-            is GuestStep.Over -> throw Failure(words(step, isIn), next(step.why))
+
+            is GuestStep.Over -> throw if (step.newCode) {
+                Failure(HAS_NEW_CODE, Next.NewCode)
+            } else {
+                Failure(words(step, isIn), next(step.why))
+            }
         }
     }
 

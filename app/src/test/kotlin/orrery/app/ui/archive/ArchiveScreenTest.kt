@@ -316,4 +316,28 @@ class ArchiveScreenTest {
     @Test
     @Config(qualifiers = TABLET)
     fun `no brass and nothing on the bare ground on a tablet either`() = audit()
+
+    @Test
+    fun `the second tap of a slow double tap on Delete reaches nothing that moved under it`() {
+        val app = Device().start()
+        app.save(running)
+        app.save(finished)
+        showArchive(app)
+        menu("Round 1")
+        compose.onNodeWithText("Delete").assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Delete").performClick()
+        compose.mainClock.advanceTimeBy(300)
+        compose.onNodeWithText("Round 1").assertDoesNotExist()
+        compose.onNodeWithText("Import games").performScrollTo()
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText("Import games").performClick()
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(0, picker.launched)
+
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Import games").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(1, picker.launched)
+    }
 }

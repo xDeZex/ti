@@ -146,6 +146,9 @@ class HostTest {
         assertEquals(parted(1, Parting.Outdated), host.stop(outdated = true))
         assertEquals(emptyList(), host.saved(listOf("d")))
         assertEquals(emptyList(), host.answer(1, 1, null))
+        join(3)
+        // A topic, which an older app passes over, so that the goodbye still means to it what it did.
+        assertEquals(listOf(Send(3, Topic("newCode", ""))) + parted(3, Parting.Closed), host.stop(newCode = true))
     }
 
     private fun rest(guest: Int, from: Int, vararg more: String, of: Int = from + more.size) =

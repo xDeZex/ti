@@ -34,7 +34,7 @@ import orrery.app.wakesOnTouch
  * opens it sits inside a scrolling column, and it takes the insets itself so that the keyboard does not cover it.
  * It is turned like what opened it, to face the same player. The [act] stays in reach below what scrolls, under a line
  * and a chevron while there is more to scroll to. A [long] sheet shows these without an act too. The [head] stays in
- * sight above what scrolls.
+ * sight above what scrolls. With the keyboard up in a low window, title, cross and act make room for what is typed.
  */
 @Composable
 fun Sheet(
@@ -50,24 +50,28 @@ fun Sheet(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        // Read in here: the keyboard comes up in this window.
+        val crowded = isCrowded()
         Box(Modifier.fillMaxSize().wakesOnTouch(), contentAlignment = Alignment.Center) {
             // The window fills the screen, so the platform sees no tap outside it.
             Box(Modifier.matchParentSize().pointerInput(onClose) { detectTapGestures { onClose() } })
             // The insets are the screen's sides, so they stay outside the turn.
-            TurnedAsOpener(Modifier.safeDrawingPadding().padding(16.dp)) {
+            TurnedAsOpener(Modifier.safeDrawingPadding().padding(if (crowded) 4.dp else 16.dp)) {
                 Surface(
                     Modifier.widthIn(max = 640.dp).fillMaxWidth().grouped(),
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            glyph?.invoke()
-                            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                            IconAction(OrreryIcons.Close, "Close", onClose)
+                    Column(Modifier.padding(if (crowded) 8.dp else 16.dp), Arrangement.spacedBy(8.dp)) {
+                        if (!crowded) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                glyph?.invoke()
+                                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                                IconAction(OrreryIcons.Close, "Close", onClose)
+                            }
                         }
                         head?.invoke()
                         val scroll = rememberScrollState()
@@ -76,7 +80,7 @@ fun Sheet(
                             Arrangement.spacedBy(16.dp),
                             content = content,
                         )
-                        if (long) {
+                        if (long && !crowded) {
                             // Its height is always there, so that nothing moves as the end is reached.
                             Box(Modifier.fillMaxWidth().height(12.dp), contentAlignment = Alignment.TopCenter) {
                                 if (scroll.canScrollForward) {
@@ -85,7 +89,7 @@ fun Sheet(
                                 }
                             }
                         }
-                        act?.invoke()
+                        if (!crowded) act?.invoke()
                     }
                 }
             }

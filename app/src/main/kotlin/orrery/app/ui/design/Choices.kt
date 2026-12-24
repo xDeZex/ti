@@ -49,6 +49,24 @@ private fun chipText(chosen: Boolean): TextStyle =
     MaterialTheme.typography.bodyLarge.copy(fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium)
 
 /**
+ * A name in a tile or a chip: rather a second line than much smaller, and smaller rather than a word broken. See
+ * [NameSize].
+ */
+@Composable
+internal fun WholeName(text: String, style: TextStyle, modifier: Modifier = Modifier) = Text(
+    text,
+    modifier,
+    autoSize = NameSize(style.fontSize, stacked = 1f, single = 0.85f),
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    style = style.forName(),
+)
+
+/** How many tiles of cards or players stand side by side: with large text one, or their words would not be whole. */
+@Composable
+fun tilesPerRow(): Int = if (isTextLarge()) 1 else 2
+
+/**
  * One of several game things to take or play. A card that somebody took has that [seat] on it, with its glyph; when it
  * cannot be taken any more it is sunk into the ground, but still reads.
  */
@@ -101,7 +119,7 @@ fun ChoiceTile(
     ) {
         if (number != null) Text("$number", faint, style = type.headlineMedium)
         Column(Modifier.weight(1f)) {
-            Text(title, faint, maxLines = 2, overflow = TextOverflow.Ellipsis, style = type.titleMedium)
+            WholeName(title, type.titleMedium, faint)
             if (support != null) Text(support, faint, style = type.bodyMedium)
             if (seat != null) {
                 Row(
@@ -109,7 +127,7 @@ fun ChoiceTile(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SeatGlyph(seat.color, Modifier.size(18.dp))
-                    Text(seat.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = type.bodyMedium)
+                    WholeName(seat.name, type.bodyMedium)
                 }
             }
         }
@@ -148,7 +166,7 @@ private fun Chip(
     Alignment.CenterVertically,
 ) {
     leading?.invoke()
-    Text(text, Modifier.weight(1f, fill = false), style = chipText(chosen))
+    WholeName(text, chipText(chosen), Modifier.weight(1f, fill = false))
     if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium)
     if (chosen) Icon(OrreryIcons.Tick, contentDescription = null, Modifier.size(18.dp))
 }

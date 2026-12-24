@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -24,7 +25,9 @@ import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageHead
 import orrery.app.ui.design.StageTitle
 import orrery.app.ui.design.rememberTick
+import orrery.app.ui.design.tilesPerRow
 import orrery.app.ui.design.unlessReadOnly
+import orrery.catalog.Objective
 import orrery.catalog.StrategyCard
 import orrery.game.Seat
 import orrery.game.SeatId
@@ -38,6 +41,8 @@ import orrery.game.round.picksToCome
 import orrery.game.round.speaker
 import orrery.game.round.startActionPhase
 import orrery.game.round.zeroToken
+import orrery.game.score.publicsToTurnUp
+import orrery.game.score.reveal as turnFaceUp
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 import orrery.game.setup.seatsPlaying
@@ -47,48 +52,93 @@ import orrery.game.setup.seatsPlaying
 internal fun StrategyPanel(
     state: GameState,
     onAct: (Command) -> Unit,
+    reveal: @Composable (onPick: (Objective) -> Unit, onClose: () -> Unit) -> Unit,
     onPlayer: ((SeatId) -> Unit)?,
     beside: Boolean,
     busy: Boolean,
 ) {
+    val setup = @Composable { SetupObjectives(state, onAct, reveal) }
     val picker = state.pickingSeat()?.let(state::seat)
-    if (picker != null) Picking(state, picker, onAct, busy) else Picked(state, onAct, onPlayer, beside, busy)
+    if (picker != null) {
+        Picking(state, picker, onAct, setup, busy)
+    } else {
+        Picked(state, onAct, onPlayer, setup, beside, busy)
+    }
+}
+
+/**
+ * The objectives that lie face up from setup, asked for in round 1 until they are in: scoring needs them. Quiet, as the
+ * table can as well do it later.
+ */
+@Composable
+private fun SetupObjectives(
+    state: GameState,
+    onAct: (Command) -> Unit,
+    reveal: @Composable (onPick: (Objective) -> Unit, onClose: () -> Unit) -> Unit,
+) {
+    // The number of cards face up when the search was asked for, which says which reveal it is.
+    var revealing by rememberSaveable { mutableStateOf<Int?>(null) }
+    val missing = state.publicsToTurnUp()
+    if (state.round.number != 1 || missing == 0 || LocalReadOnly.current) return
+    Section(null) {
+        ListRow(
+            if (missing == 1) "Turn up 1 objective" else "Turn up $missing objectives",
+            { revealing = state.score.revealed.size },
+            support = "Face up from setup, not entered yet",
+            trailing = { Chevron() },
+        )
+    }
+    revealing?.let { faceUp ->
+        reveal(
+            { card ->
+                revealing = null
+                onAct { turnFaceUp(card.id, faceUp) }
+            },
+            { revealing = null },
+        )
+    }
 }
 
 @Composable
-private fun Picking(state: GameState, picker: Seat, onAct: (Command) -> Unit, busy: Boolean) =
-    ActionPane(dock = null, hint = state.pickHint(picker), busy = busy) {
-        val tick = rememberTick()
-        val then = state.picksToCome().drop(1).joinToString { state.nameOf(it) }
-        val follows = if (then.isEmpty()) "last pick" else "then $then"
-        StageHead(
-            picker.doing("picks"),
-            support = "Speaker: ${state.nameOf(state.speaker())} · $follows",
-            next = null,
-        )
-        Section("Strategy cards") {
-            Padded {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    state.setup.ruleset.strategyCards().chunked(2).forEach { pair ->
-                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                            pair.forEach { card ->
-                                val take = unlessReadOnly {
-                                    tick()
-                                    onAct { pick(card.id, picker.id) }
-                                }
-                                CardChoice(state, card, Modifier.weight(1f), take)
+private fun Picking(
+    state: GameState,
+    picker: Seat,
+    onAct: (Command) -> Unit,
+    setup: @Composable () -> Unit,
+    busy: Boolean,
+) = ActionPane(dock = null, hint = state.pickHint(picker), busy = busy) {
+    val tick = rememberTick()
+    val then = state.picksToCome().drop(1).joinToString { state.nameOf(it) }
+    val follows = if (then.isEmpty()) "last pick" else "then $then"
+    StageHead(
+        picker.doing("picks"),
+        support = "Speaker: ${state.nameOf(state.speaker())} · $follows",
+        next = null,
+    )
+    Section("Strategy cards") {
+        Padded {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.setup.ruleset.strategyCards().chunked(tilesPerRow()).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { card ->
+                            val take = unlessReadOnly {
+                                tick()
+                                onAct { pick(card.id, picker.id) }
                             }
+                            CardChoice(state, card, Modifier.weight(1f), take)
                         }
                     }
                 }
             }
         }
-        if (!LocalReadOnly.current) {
-            Section("Leave early") {
-                ListRow("Start action phase", { onAct { startActionPhase() } }, trailing = { Chevron() })
-            }
+    }
+    setup()
+    if (!LocalReadOnly.current) {
+        Section("Leave early") {
+            ListRow("Start action phase", { onAct { startActionPhase() } }, trailing = { Chevron() })
         }
     }
+}
 
 private fun GameState.pickHint(picker: Seat) = if (picksGivenAway()) {
     "Checks and Balances: ${picker.name} picks for another; swap the cards after the last pick"
@@ -123,6 +173,7 @@ private fun Picked(
     state: GameState,
     onAct: (Command) -> Unit,
     onPlayer: ((SeatId) -> Unit)?,
+    setup: @Composable () -> Unit,
     beside: Boolean,
     busy: Boolean,
 ) = ActionPane(
@@ -134,6 +185,7 @@ private fun Picked(
     StageTitle("Turn order")
     // The stage is their title already.
     if (!beside) SeatOrder(state, onPlayer, title = null)
+    setup()
     var moving by remember(state) { mutableStateOf(false) }
     val left = state.setup.ruleset.strategyCards().filter { it.id !in state.round.picks }
     if (left.isNotEmpty() || !moving) {

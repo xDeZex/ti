@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Chevron
@@ -36,31 +38,40 @@ internal fun SheetView(
     onAbout: (FactionId) -> Unit,
 ) {
     val counters = @Composable { Counters(state, seat, onAct, beside = wide) }
-    val technologies = @Composable { Technologies(state, seat, onAct) }
-    val planets = @Composable { PlanetList(state, seat, onAct) }
-    val rest = @Composable {
-        state.faction(seat.id)?.let { faction ->
-            Section(null) { ListRow("About ${faction.name}", { onAbout(faction.id) }, trailing = { Chevron() }) }
+    // What moves to another place when the window changes keeps what is open in it.
+    val technologies = remember {
+        movableContentOf { now: GameState, of: Seat, act: (Command) -> Unit -> Technologies(now, of, act) }
+    }
+    val planets = remember {
+        movableContentOf { now: GameState, of: Seat, act: (Command) -> Unit -> PlanetList(now, of, act) }
+    }
+    val rest = remember {
+        movableContentOf { now: GameState, of: Seat, act: (Command) -> Unit, about: (FactionId) -> Unit ->
+            Column(verticalArrangement = Apart) {
+                now.faction(of.id)?.let { faction ->
+                    Section(null) { ListRow("About ${faction.name}", { about(faction.id) }, trailing = { Chevron() }) }
+                }
+                LeaderList(now, of, act)
+                RelicList(now, of, act)
+                NoteField(now, of, act)
+            }
         }
-        LeaderList(state, seat, onAct)
-        RelicList(state, seat, onAct)
-        NoteField(state, seat, onAct)
     }
     if (wide) {
         Row(Modifier.fillMaxWidth(), Apart) {
             Column(Modifier.weight(STEPPERS), Apart) {
                 counters()
-                planets()
+                planets(state, seat, onAct)
             }
             Column(Modifier.weight(1f), Apart) {
-                technologies()
-                rest()
+                technologies(state, seat, onAct)
+                rest(state, seat, onAct, onAbout)
             }
         }
     } else {
         counters()
-        technologies()
-        planets()
-        rest()
+        technologies(state, seat, onAct)
+        planets(state, seat, onAct)
+        rest(state, seat, onAct, onAbout)
     }
 }

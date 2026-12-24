@@ -36,6 +36,7 @@ import orrery.game.score.isCountedFromSheets
 import orrery.game.score.ledger
 import orrery.game.score.objectiveProgress
 import orrery.game.score.ownSecrets
+import orrery.game.score.publicsToTurnUp
 import orrery.game.score.reveal
 import orrery.game.score.revealedObjectives
 import orrery.game.score.scoredSecrets
@@ -83,15 +84,18 @@ private fun PublicSection(state: GameState, onAct: (Command) -> Unit, order: Lis
             }
             ObjectiveCard(state, card, order, onAct, remove.takeIf { editable && editing })
         }
-        if (scoringOnly || readOnly) {
-            if (cards.isEmpty()) Padded { Text("None face up yet", style = MaterialTheme.typography.bodyMedium) }
-        } else {
+        // The scoring step only makes up for cards that lie on the table already; the next one is its own step.
+        val missing = if (scoringOnly) state.publicsToTurnUp() else 0
+        if (!readOnly && (!scoringOnly || missing > 0)) {
             ListRow(
                 "Reveal an objective",
                 { revealing = state.score.revealed.size },
+                support = "$missing face up, not entered yet".takeIf { missing > 0 },
                 leading = { Icon(OrreryIcons.Add, contentDescription = null) },
                 trailing = { Chevron() },
             )
+        } else if (cards.isEmpty()) {
+            Padded { Text("None entered yet", style = MaterialTheme.typography.bodyMedium) }
         }
     }
     revealing?.let { faceUp ->

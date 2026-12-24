@@ -92,7 +92,9 @@ internal fun DraftPicks(
                         if (draft.picks.isEmpty() && onUndoNew != null) {
                             SecondaryButton("Undo new draft", onUndoNew)
                         } else {
-                            SecondaryButton("Undo", onUndo, enabled = draft.picks.isNotEmpty())
+                            val last = draft.lastPick()
+                            val says = if (last == null) "Undo" else "Undo: $last"
+                            SecondaryButton(says, onUndo, enabled = last != null)
                         }
                     }
                 },
@@ -196,6 +198,18 @@ private fun Choice(
         leading = taker?.let { { SeatGlyph(it.color) } },
         enabled = taker != null || draft.allows(pick),
     )
+}
+
+/** Who took what with the last pick, as Undo is to say it; null before the first. */
+internal fun Draft.lastPick(): String? {
+    val pick = picks.lastOrNull() ?: return null
+    val name = settings.name(checkNotNull(takenBy(pick)))
+    val what = when (pick) {
+        is SlicePick -> "slice ${pick.index + 1}"
+        is FactionPick -> pool.first { it.id == pick.id }.name
+        is PositionPick -> "position ${pick.position}"
+    }
+    return "$name took $what"
 }
 
 /** The faction's name, with whose home it plays on if that is another's. */

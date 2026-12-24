@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -71,71 +72,57 @@ fun PlayersScreen(
     initial: SeatId? = null,
     onAbout: (SeatId, FactionId) -> Unit = { _, _ -> },
 ) {
-    if (LocalExpanded.current) {
-        ListAndSheet(state, onAct, initial, onAbout)
-    } else {
-        ListThenSheet(state, onAct, initial, onAbout)
-    }
-}
-
-@Composable
-private fun ListThenSheet(
-    state: GameState,
-    onAct: (Command) -> Unit,
-    initial: SeatId?,
-    onAbout: (SeatId, FactionId) -> Unit,
-) {
+    // Null is the list alone, which a wide window shows with the first seat's sheet beside it.
     var open by rememberSaveable { mutableStateOf(initial?.index) }
-    val seat = open?.let { state.setup.seats.getOrNull(it) }
-    BackHandler(enabled = seat != null) { open = null }
-    if (seat == null) {
-        ScrollingPane {
-            Section(null) {
-                state.setup.seats.forEach { entry ->
-                    SeatRow(
-                        entry,
-                        state.standing(entry),
-                        support = state.holdings(entry),
-                        onClick = { open = entry.id.index },
-                        trailing = { Chevron() },
-                    )
-                }
+    val expanded = LocalExpanded.current
+    val seat = state.setup.seats.getOrNull(open ?: if (expanded) 0 else -1)
+    // The sheet stays where it is when the window changes, so that a tablet that is turned keeps what was open in it.
+    Row(Modifier.fillMaxSize()) {
+        if (expanded) Box(Modifier.weight(2f).fillMaxHeight()) { SeatList(state, seat?.id) { open = it.index } }
+        Box(Modifier.weight(3f).fillMaxHeight()) {
+            if (seat == null) {
+                SeatRows(state) { open = it.index }
+            } else {
+                BackHandler(enabled = !expanded) { open = null }
+                // A sheet that was looked at is the one to come back to.
+                SideEffect { open = seat.id.index }
+                key(seat.id) { SeatSheet(state, seat, onAct, onAbout, if (expanded) null else ({ open = null })) }
             }
         }
-    } else {
-        key(seat.id) { SeatSheet(state, seat, onAct, onAbout) { open = null } }
     }
 }
 
 @Composable
-private fun ListAndSheet(
-    state: GameState,
-    onAct: (Command) -> Unit,
-    initial: SeatId?,
-    onAbout: (SeatId, FactionId) -> Unit,
-) {
-    var open by rememberSaveable { mutableStateOf(initial?.index ?: 0) }
-    val seat = state.setup.seats.getOrNull(open) ?: return
-    Row(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(2f).fillMaxHeight()) {
-            ScrollingPane {
-                Section(null) {
-                    state.setup.seats.forEach { entry ->
-                        val shown = entry.id == seat.id
-                        // A SeatRow has no selected state of its own.
-                        val mark = if (shown) Modifier.shownMark(MaterialTheme.colorScheme.onSurface) else Modifier
-                        SeatRow(
-                            entry,
-                            state.standing(entry),
-                            mark.semantics { selected = shown },
-                            support = state.tradable(entry),
-                            onClick = { open = entry.id.index },
-                        )
-                    }
-                }
-            }
+private fun SeatRows(state: GameState, onOpen: (SeatId) -> Unit) = ScrollingPane {
+    Section(null) {
+        state.setup.seats.forEach { entry ->
+            SeatRow(
+                entry,
+                state.standing(entry),
+                support = state.holdings(entry),
+                onClick = { onOpen(entry.id) },
+                trailing = { Chevron() },
+            )
         }
-        Box(Modifier.weight(3f).fillMaxHeight()) { key(seat.id) { SeatSheet(state, seat, onAct, onAbout) } }
+    }
+}
+
+/** The seats beside a sheet, the one it is of marked. */
+@Composable
+private fun SeatList(state: GameState, shownSeat: SeatId?, onOpen: (SeatId) -> Unit) = ScrollingPane {
+    Section(null) {
+        state.setup.seats.forEach { entry ->
+            val shown = entry.id == shownSeat
+            // A SeatRow has no selected state of its own.
+            val mark = if (shown) Modifier.shownMark(MaterialTheme.colorScheme.onSurface) else Modifier
+            SeatRow(
+                entry,
+                state.standing(entry),
+                mark.semantics { selected = shown },
+                support = state.tradable(entry),
+                onClick = { onOpen(entry.id) },
+            )
+        }
     }
 }
 

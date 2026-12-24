@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.SearchField
 import orrery.app.ui.design.SeatGlyph
+import orrery.app.ui.design.WholeName
 import orrery.app.ui.design.tappable
 import orrery.app.ui.design.tile
 import orrery.catalog.Agenda
@@ -136,8 +137,11 @@ internal fun Choosing(
         }
 
         else -> {
-            var typed by remember(open) { mutableStateOf("") }
             val named = state.choices()
+            // A choice that was kept while the screen was away is shown again, or it could be cast unseen.
+            var typed by remember(open) {
+                mutableStateOf((chosen as? Choice.Named)?.takeIf { it !in named }?.name.orEmpty())
+            }
             named.chunked(perRow).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach {
@@ -197,7 +201,7 @@ internal fun Option(state: GameState, choice: Choice, selected: Boolean, modifie
             Alignment.CenterVertically,
         ) {
             if (choice is Choice.Player) state.seat(choice.seat)?.let { SeatGlyph(it.color) }
-            Text(state.word(choice), style = MaterialTheme.typography.titleLarge)
+            WholeName(state.word(choice), MaterialTheme.typography.titleLarge)
         }
         // In the corner, where it takes no width from a long name.
         if (selected) Icon(OrreryIcons.Tick, null, Modifier.align(Alignment.TopEnd).padding(4.dp).size(16.dp))

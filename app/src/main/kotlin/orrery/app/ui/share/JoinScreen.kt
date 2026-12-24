@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -59,6 +60,7 @@ fun JoinScreen(
     // All the addresses of what filled the address field: saveable only as an ArrayList.
     var known by rememberSaveable { mutableStateOf(ArrayList<String>()) }
     val codeFocus = remember { FocusRequester() }
+    val focus = LocalFocusManager.current
     // Found out here, before anything is ended for it.
     var noCode by remember { mutableStateOf(false) }
     fun fill(addresses: List<String>) {
@@ -76,10 +78,19 @@ fun JoinScreen(
     val filled = address.isNotBlank() && code.isNotBlank()
     fun join() {
         if (!filled || joining) return
+        // The keyboard goes, so that how it went can be seen.
+        focus.clearFocus()
         noCode = JoinCode.parse(code) == null
         val all = if (address == known.firstOrNull()) known else listOf(address.trim())
         if (!noCode) onJoin(all, code.trim())
     }
+    val problem = when (state) {
+        is SharingState.Alone -> state.problem
+        is SharingState.Following -> state.problem
+        is SharingState.Hosting, SharingState.Joining -> null
+    }
+    // Why the last try came to nothing.
+    val why = if (noCode) NO_CODE else problem
     Column(Modifier.safeDrawingPadding()) {
         val crowded = isCrowded()
         if (!crowded) TopBar("Join a game", onBack)
@@ -88,7 +99,11 @@ fun JoinScreen(
                 dock = if (crowded) {
                     null // the keyboard's Done joins
                 } else {
-                    { Acts(null) { PrimaryButton("Join", ::join, enabled = filled && !joining) } }
+                    {
+                        // Above the button that was tapped, where no keyboard or scrolling hides it.
+                        why?.let { Tiles { Problem(it, Modifier.weight(1f)) } }
+                        Acts(null) { PrimaryButton("Join", ::join, enabled = filled && !joining) }
+                    }
                 },
                 hint = when {
                     crowded -> null
@@ -98,12 +113,7 @@ fun JoinScreen(
                     else -> "Type the address and the code"
                 },
             ) {
-                val problem = when (state) {
-                    is SharingState.Alone -> state.problem
-                    is SharingState.Following -> state.problem
-                    is SharingState.Hosting, SharingState.Joining -> null
-                }
-                (if (noCode) NO_CODE else problem)?.let { Problem(it) }
+                if (crowded) why?.let { Problem(it) }
                 OnThisNetwork(
                     hosts,
                     {

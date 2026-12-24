@@ -9,6 +9,9 @@ import orrery.galaxy.DraftSettings
 import orrery.galaxy.PLAYERS
 import orrery.galaxy.Pick
 
+/** A slice, a faction and a position. */
+private const val PICKS_EACH = 3
+
 /** A draft that a new one replaced, so that it can be had back. */
 @Serializable
 internal data class Kept(val settings: DraftSettings, val picks: List<Pick>)
@@ -25,6 +28,9 @@ internal data class DraftState(
     /** What a setup form filled in last: as long as that is what is shown, another form may fill it in anew. */
     val fromForm: DraftSettings? = null,
 ) {
+    /** Started, and not every pick made. */
+    val running: Boolean get() = started && picks.size < PLAYERS * PICKS_EACH
+
     /** What the setup shows. */
     val setup: DraftSettings get() = editing ?: settings
 

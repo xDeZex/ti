@@ -378,9 +378,13 @@ internal fun summarize(state: GameState, event: RoundEvent): String = when (even
         "${state.nameOf(event.seat)} ${if (event.used) "used" else "skipped"} $card"
     }
 
-    is SecondariesClosed -> "Everyone's done"
+    is SecondariesClosed -> {
+        val card = state.round.strategicAction?.let { " with ${state.nameOf(it.card)}" }.orEmpty()
+        "Everyone's done$card"
+    }
 
-    is StatusStepDone -> event.step.text
+    // The first is ended by a button, and Undo says what was pressed.
+    is StatusStepDone -> if (event.step == StatusStep.ScoreObjectives) "Scoring done" else event.step.text
 
     is SpeakerSet -> "${state.nameOf(event.seat)} is speaker"
 

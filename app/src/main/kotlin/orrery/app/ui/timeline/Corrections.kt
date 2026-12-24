@@ -34,6 +34,7 @@ import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Stepper
 import orrery.app.ui.design.grouped
+import orrery.app.ui.design.tilesPerRow
 import orrery.catalog.StrategyCard
 import orrery.game.Seat
 import orrery.game.SeatId
@@ -48,6 +49,7 @@ import orrery.game.round.giveCard
 import orrery.game.round.giveSpeaker
 import orrery.game.round.giveZeroToken
 import orrery.game.round.putCardBack
+import orrery.game.round.replaceCard
 import orrery.game.round.speaker
 import orrery.game.round.speakerOwed
 import orrery.game.round.swapCards
@@ -114,6 +116,10 @@ private fun FormHead(title: String, onClose: () -> Unit) {
 @Composable
 private fun Points(state: GameState, onAct: (Command) -> Unit) {
     Note("A wrongly ticked objective is unticked on Score, so that it is no longer marked as scored.")
+    Note(
+        "The buttons here change the total only. To move a point with its reason, such as Custodians, go to Score, " +
+            "tap the player and use ⋮ on the point.",
+    )
     PointSteppers(state, onAct)
 }
 
@@ -288,7 +294,10 @@ private fun Cards(state: GameState, onAct: (Command) -> Unit) {
         hint = { state.outOfGame(it) },
         description = { "${card.name} to ${it.name}" },
     ) { onAct { giveCard(card.id, it.id, from = held?.id) } }
-    if (held == null) return
+    if (held == null) {
+        InPlaceOf(state, card, cards, onAct)
+        return
+    }
     // An eliminated seat takes no card, so it has nothing to swap either.
     val others = cards.mapNotNull { other ->
         holder(other)?.takeIf { it.id != held.id && state.isPlaying(held.id) && state.isPlaying(it.id) }
@@ -309,6 +318,27 @@ private fun Cards(state: GameState, onAct: (Command) -> Unit) {
         }
     }
     Section(null) { ListRow("Put ${card.name} back", { onAct { putCardBack(card.id, from = held.id) } }) }
+}
+
+/** [card], which nobody holds, for a card picked by mistake, which goes back. */
+@Composable
+private fun InPlaceOf(state: GameState, card: StrategyCard, cards: List<StrategyCard>, onAct: (Command) -> Unit) {
+    val held = cards.mapNotNull { other ->
+        state.round.picks[other.id]?.takeIf(state::isPlaying)?.let(state::seat)?.let { other to it }
+    }
+    if (held.isEmpty()) return
+    Section("Or give ${card.name} in place of") {
+        Tiles(held) { (wrong, seat), modifier ->
+            ChoiceTile(
+                wrong.name,
+                { onAct { replaceCard(wrong.id, card.id, from = seat.id) } },
+                modifier,
+                number = wrong.initiative,
+                seat = seat,
+                description = "${card.name} in place of ${wrong.name}",
+            )
+        }
+    }
 }
 
 @Composable
@@ -365,13 +395,14 @@ private fun Seats(
     }
 }
 
-/** Strategy cards, two to a line as on the board of the strategy phase. */
+/** Strategy cards, side by side as on the board of the strategy phase. */
 @Composable
 private fun <T> Tiles(items: List<T>, tile: @Composable (T, Modifier) -> Unit) = Padded {
-    items.chunked(2).forEach { line ->
+    val columns = tilesPerRow()
+    items.chunked(columns).forEach { line ->
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
             line.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) }
-            if (line.size == 1) Spacer(Modifier.weight(1f))
+            if (line.size < columns) Spacer(Modifier.weight(1f))
         }
     }
 }

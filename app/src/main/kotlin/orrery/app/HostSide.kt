@@ -222,10 +222,13 @@ internal class HostSide(
     /** Tells the one of this number again. */
     fun battleFor(guest: Int) = carryOut(host.battleFor(guest))
 
-    /** Says goodbye to all. With [successor], that the game goes on there, at these addresses. */
-    fun end(successor: List<String>? = null) {
+    /**
+     * Says goodbye to all. With [successor], that the game goes on there, at these addresses; with [newCode], that it
+     * goes on here under another code.
+     */
+    fun end(successor: List<String>? = null, newCode: Boolean = false) {
         successor?.let(::moved)
-        carryOut(host.stop(outdated = successor != null))
+        carryOut(host.stop(outdated = successor != null, newCode = newCode))
         // A device may be on its way in, between the code and its hello.
         talks.values.forEach(Talk::finish)
         door.close()

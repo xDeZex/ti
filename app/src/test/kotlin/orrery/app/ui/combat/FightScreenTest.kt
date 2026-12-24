@@ -143,7 +143,7 @@ class FightScreenTest {
         val name = "Attacker Dreadnought I #1"
         for ((state, left) in listOf(
             "sustains, takes 1 hit" to "1 hit to take",
-            "sustains and is destroyed, takes 2 hits" to "all hits placed",
+            "sustains and is destroyed, takes 2 hits" to "all hits placed. Tap a chosen ship to free it",
             "destroyed without sustaining, takes 1 hit" to "1 hit to take",
             "whole" to "2 hits to take",
         )) {
@@ -212,6 +212,18 @@ class FightScreenTest {
         ship("Attacker Cruiser I").assert(becomes("destroyed, takes 1 hit"))
         assertEquals(fight.rolled(), now)
         compose.onNodeWithText("Take 1 hit").assertIsEnabled()
+    }
+
+    @Test
+    fun `a single hit goes with the finger from one ship to another`() {
+        show { it.rolled().step == FightStep.TakeHits(Side.Attacker, 1) }
+        compose.tapAsShown("Attacker rolls 4 dice")
+        compose.tapAsShown("Defender rolls 3 dice")
+        compose.tapDescribed("Attacker Cruiser I #1")
+        compose.tapDescribed("Attacker Cruiser I #2")
+        ship("Attacker Cruiser I #1").assert(becomes("whole"))
+        ship("Attacker Cruiser I #2").assert(becomes("destroyed, takes 1 hit"))
+        compose.onNodeWithText("Attacker: all hits placed").assertIsDisplayed()
     }
 
     @Test

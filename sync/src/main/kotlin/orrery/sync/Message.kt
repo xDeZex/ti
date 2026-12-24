@@ -213,6 +213,12 @@ internal const val BATTLE = "battle"
 /** Whether a joined device can say [battle] to its host. What a host is told fits into its own messages too. */
 fun battleFits(battle: String): Boolean = Topic(BATTLE, battle).encode().size <= MAX_PROPOSAL
 
+/**
+ * The [Topic] that says, right before a goodbye, that the host shares on under a new code. A topic, because an app that
+ * does not know it passes it over, where it could not read a new [Parting].
+ */
+internal const val NEW_CODE = "newCode"
+
 /** Something beside the log, such as a battle. One whose [name] the app does not know is ignored. */
 @Serializable
 @SerialName("topic")

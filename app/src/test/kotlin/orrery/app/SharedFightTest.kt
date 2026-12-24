@@ -211,10 +211,10 @@ class SharedFightTest {
         val hit = AnnaOnBen.rolledUntil { it.step == FightStep.TakeHits(Side.Defender, hits = 2) }
         show(hit, Screen.Fight)
         compose.tapAsShown("Suggest")
-        compose.onNodeWithText("Ben (defender): all hits placed").assertExists()
+        compose.onNodeWithText("Ben (defender): all hits placed", substring = true).assertExists()
         val after = hit.elsewhere()
         change { others(after) }
-        compose.onNodeWithText("Ben (defender): all hits placed").assertExists()
+        compose.onNodeWithText("Ben (defender): all hits placed", substring = true).assertExists()
         change { others(after.act(after.now.playing(Side.Attacker, Play.AddHits(Side.Defender, 1)))) }
         compose.onNodeWithText("Ben (defender): 3 hits to take").assertExists()
     }
@@ -227,7 +227,7 @@ class SharedFightTest {
         compose.tapAsShown("Take 2 hits")
         // The other side was faster: what was taken goes again.
         change { others(hit.elsewhere()) }
-        compose.onNodeWithText("Ben (defender): all hits placed").assertExists()
+        compose.onNodeWithText("Ben (defender): all hits placed", substring = true).assertExists()
     }
 
     @Test

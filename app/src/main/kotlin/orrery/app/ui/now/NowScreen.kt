@@ -16,7 +16,7 @@ import orrery.app.ui.design.ReopenRow
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageHead
 import orrery.app.ui.design.TwoPanes
-import orrery.app.ui.design.rememberHandover
+import orrery.app.ui.design.rememberGuard
 import orrery.catalog.Objective
 import orrery.game.Seat
 import orrery.game.SeatId
@@ -35,8 +35,8 @@ import orrery.game.setup.seat
 /**
  * The act of this moment, or the winner once the game is over. [agenda] is the agenda phase's panel; it is given the
  * seat whose ballot lies open in a sheet, which the votes in the side pane set too. [scoring] what the
- * status phase scores with and [reveal] its search for the next card; [onScore] opens the score for a strategy card
- * that brings points. [onPlayer] opens a seat's sheet. [onSummary] leads on from a game that is over; where there is
+ * status phase scores with and [reveal] its search for a card, which round 1 also enters those of setup with; [onScore]
+ * opens the score for a strategy card that brings points. [onPlayer] opens a seat's sheet. [onSummary] leads on from a game that is over; where there is
  * nowhere to go, as in the table view, it is null, as is [onHome], which leaves such a game for Home. An expanded
  * window has a quiet pane beside it unless [side] is false.
  */
@@ -54,7 +54,7 @@ fun NowScreen(
     side: Boolean = true,
 ) {
     val beside = side && LocalExpanded.current
-    val busy = rememberHandover(state.moment()).moving
+    val busy = rememberGuard(state.moment())
     // A vote that is cast or changed closes the sheet.
     val balloting = remember(state.agenda.open) { mutableStateOf<SeatId?>(null) }
     val main = @Composable {
@@ -63,7 +63,7 @@ fun NowScreen(
             OverPanel(state, winner, onAct, onPlayer, onSummary, onHome, beside)
         } else {
             when (state.round.phase) {
-                Phase.Strategy -> StrategyPanel(state, onAct, onPlayer, beside, busy)
+                Phase.Strategy -> StrategyPanel(state, onAct, reveal, onPlayer, beside, busy)
                 Phase.Action -> ActionPanel(state, onAct, onScore, onPlayer, beside, busy)
                 Phase.Status -> StatusPanel(state, onAct, scoring, reveal, beside, busy)
                 Phase.Agenda -> agenda(balloting)

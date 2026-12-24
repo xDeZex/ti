@@ -28,6 +28,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import orrery.app.ui.design.ActsInBar
+import orrery.app.ui.design.GUARD_MILLIS
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalRail
@@ -35,8 +36,10 @@ import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.Segments
 import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
+import orrery.app.ui.design.deaf
 import orrery.app.ui.design.dim
 import orrery.app.ui.design.grouped
+import orrery.app.ui.design.rememberGuard
 import orrery.app.ui.design.sideMargin
 import orrery.catalog.Catalog
 import orrery.combat.Battlefield
@@ -159,7 +162,10 @@ fun CombatScreen(
             )
         }
     }
-    val screen = @Composable { Sides(catalog, matchup, face, onFace, card, change, game) }
+    // Where the card has grown over a stepper, a second tap on that must not begin a battle.
+    val grown = rememberGuard(listOf(back, begin, again).map { it != null }, GUARD_MILLIS)
+    val guarded = @Composable { Box(Modifier.deaf(grown)) { card() } }
+    val screen = @Composable { Sides(catalog, matchup, face, onFace, guarded, change, game) }
     if (onBack == null) {
         ActsInBar(acts)
         screen()
@@ -204,9 +210,8 @@ private fun Sides(
                     Fleets(catalog, matchup, onChange)
                 }
             }
-            Column(Modifier.weight(1f).fillMaxHeight().padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.widthIn(max = PaneWidth)) { result() }
-                Scrolling {
+            Column(Modifier.weight(1f).fillMaxHeight().padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
+                Scrolling(Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                         Side.entries.forEach {
                             SideOptions(catalog, matchup, it, onChange, Modifier.weight(1f))
@@ -215,6 +220,7 @@ private fun Sides(
                     Beforehand(catalog, matchup, onChange)
                     OddsOnly(catalog, matchup, face, onChange)
                 }
+                Box(Modifier.widthIn(max = PaneWidth)) { result() }
             }
         }
     } else if (LocalLow.current && LocalRail.current) {
@@ -233,10 +239,14 @@ private fun Sides(
             }
         }
     } else {
-        Column(Modifier.fillMaxSize().padding(horizontal = sideMargin()), Arrangement.spacedBy(8.dp)) {
+        // The card is below what is entered: it grows with the fleets, and the steppers must not move under a finger.
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = sideMargin()).padding(bottom = 8.dp),
+            Arrangement.spacedBy(8.dp),
+        ) {
             Switches(face, onFace, matchup, onChange)
+            Scrolling(Modifier.weight(1f)) { Entries(catalog, matchup, face, onChange, game) }
             result()
-            Scrolling { Entries(catalog, matchup, face, onChange, game) }
         }
     }
 }
@@ -285,8 +295,8 @@ private fun Field(matchup: Matchup, onChange: (Matchup) -> Unit) = Box(Modifier.
 }
 
 @Composable
-private fun Scrolling(top: Dp = 16.dp, content: @Composable () -> Unit) {
-    Column(Modifier.verticalScroll(rememberScrollState())) {
+private fun Scrolling(modifier: Modifier = Modifier, top: Dp = 16.dp, content: @Composable () -> Unit) {
+    Column(modifier.verticalScroll(rememberScrollState())) {
         Column(Modifier.widthIn(max = PaneWidth).padding(top = top, bottom = 16.dp), Arrangement.spacedBy(24.dp)) {
             content()
         }

@@ -142,4 +142,21 @@ class TypingTest {
         compose.runOnIdle { view.cover() }
         compose.onNodeWithText("Redo").assertIsDisplayed()
     }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun `on a phone on its side a sheet keeps its search in sight while it is typed in`() {
+        open(Screen.Score)
+        compose.tap("Reveal an objective")
+        compose.onNodeWithText("Search objectives").performScrollTo().performClick()
+        // As much of it as the keyboard of the emulator's phone takes on its side.
+        compose.runOnIdle { sheetView().cover(top = 63, keyboard = 737) }
+        compose.onNodeWithText("Search objectives").performTextInput("Corn")
+        val field = compose.onNodeWithText("Corn").assertIsDisplayed().fetchSemanticsNode()
+        val seen = with(field.layoutInfo.density) { field.boundsInRoot.height.toDp() }
+        assertTrue(seen >= 48.dp, "$seen of the field")
+        compose.shoot("typing-objective-sideways", compose.onNode(isDialog()))
+        compose.runOnIdle { sheetView().cover() }
+        compose.onNodeWithContentDescription("Close").assertIsDisplayed()
+    }
 }

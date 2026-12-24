@@ -114,6 +114,36 @@ class CorrectionsTest {
     }
 
     @Test
+    fun `a wrong card is put right in one tap, the one it replaces going back`() {
+        show(
+            game(seats = 3, startIn = Phase.Strategy) {
+                pick(1, 2, 3, 4, 5, 6)
+                startActionPhase()
+            },
+        )
+        compose.tap("Strategy cards")
+        compose.tapDescribed("Card Technology")
+        compose.tapDescribed("Technology in place of Leadership")
+
+        assertEquals(
+            listOf<List<GameEvent>>(
+                listOf(
+                    StrategyCardsSet(mapOf(StrategyCardId("technology") to ANNA, StrategyCardId("leadership") to null)),
+                ),
+            ),
+            sent,
+        )
+    }
+
+    @Test
+    fun `the points form says how to move a point with its reason`() {
+        show(game(seats = 3))
+
+        compose.tap("Points")
+        compose.onNodeWithText("tap the player", substring = true).assertExists()
+    }
+
+    @Test
     fun `outside the action phase turns are explained instead of offered`() {
         show(game(seats = 3, startIn = Phase.Strategy))
 

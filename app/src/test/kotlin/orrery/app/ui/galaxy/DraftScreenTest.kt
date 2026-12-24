@@ -41,6 +41,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.Device
 import orrery.app.PHONE
+import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.assertInReach
@@ -68,6 +69,9 @@ class DraftScreenTest {
     private fun shows(text: String) = compose.onNodeWithText(text).assertExists()
 
     private fun gone(text: String) = compose.onNodeWithText(text).assertDoesNotExist()
+
+    /** The draft's Undo, which names the pick it takes back. */
+    private fun undoPick() = compose.onNode(hasText("Undo: ", substring = true)).tapped()
 
     private fun pickNumber(number: Int) = shows("Pick $number of 18 · round ${(number - 1) / 6 + 1} of 3")
 
@@ -187,7 +191,7 @@ class DraftScreenTest {
         val row = compose.onNode(hasTestTag("pick") and hasText("Slice 1"))
         row.assertHasNoClickAction()
         compose.onNode(hasTestTag("pick") and hasText("Taken by", substring = true)).assertExists()
-        tap("Undo")
+        undoPick()
         pickNumber(1)
         row.assertIsEnabled()
     }
@@ -238,7 +242,7 @@ class DraftScreenTest {
         compose.onNode(xxchaRow).assertIsNotEnabled()
         compose.onAllNodes(hasTestTag("pick") and hasText("The Council Keleres", substring = true) and hasClickAction())
             .assertCountEquals(0)
-        tap("Undo")
+        undoPick()
         compose.onNodeWithText("Faction").performClick()
         compose.onNode(hasTestTag("pick") and hasText(XXCHA_KELERES)).assertIsEnabled()
         compose.onNode(xxchaRow).assertIsEnabled()
@@ -342,7 +346,7 @@ class DraftScreenTest {
         compose.pickFirst(1)
 
         gone("Undo new draft")
-        tap("Undo")
+        undoPick()
         pickNumber(1)
         gone("Undo new draft")
         compose.onNodeWithText("Undo").assertIsNotEnabled()
@@ -431,5 +435,31 @@ class DraftScreenTest {
         compose.pickFirst(18)
         compose.onNodeWithText(START_GAME).assertInReach()
         compose.assertScreenRules()
+    }
+
+    @Test
+    fun `the galaxy opens on a draft that is running, and back leaves it for home`() {
+        open()
+        startWithPicks(1)
+        systemBack()
+        systemBack()
+        tap("Galaxy and draft")
+        compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Pick 2 of 18 · round 1 of 3") }
+        systemBack()
+        shows("Galaxy and draft")
+        compose.onNodeWithText("Pick 2 of 18 · round 1 of 3").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(Screen.Home, app.navigator.current) }
+    }
+
+    @Test
+    fun `the draft's Undo says what it takes back`() {
+        open()
+        tap("Start draft")
+        compose.onNodeWithText("Undo").assertIsNotEnabled()
+        compose.choose("Position", "Position 3")
+        compose.onNode(hasText("Undo: ", substring = true))
+            .assert(hasText("took position 3", substring = true))
+            .performClick()
+        pickNumber(1)
     }
 }

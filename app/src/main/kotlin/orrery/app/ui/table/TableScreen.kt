@@ -28,7 +28,7 @@ import orrery.app.ui.design.TimerStrip
 import orrery.app.ui.design.UndoBar
 import orrery.app.ui.design.Window
 import orrery.app.ui.design.isCrowded
-import orrery.app.ui.design.rememberHandover
+import orrery.app.ui.design.rememberGuard
 import orrery.app.ui.design.rememberTimer
 import orrery.app.ui.design.sideMargin
 import orrery.game.SeatId
@@ -83,8 +83,8 @@ fun TableScreen(
     // A read-only game drops every act, so it offers no way to take one back.
     val undoBar = @Composable { if (!session.readOnly) UndoBar(session.undo, session.redo, onUndo, onRedo) }
     // The next player's button stands where the last one's stood, so a second tap must not act for them.
-    val moving = rememberHandover(game.moment()).moving
-    val onTurn = { command: Command -> if (!moving) onAct(command) }
+    val busy = rememberGuard(game.moment())
+    val onTurn = { command: Command -> if (!busy) onAct(command) }
     // Turning by hand moves the flat view's middle away from whoever has to act only until another has to.
     val actor = game.waitedFor()
     val turnWhenMoved = remember(actor) { look.turn }

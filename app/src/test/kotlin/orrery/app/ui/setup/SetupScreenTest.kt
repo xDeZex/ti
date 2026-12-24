@@ -169,7 +169,7 @@ class SetupScreenTest {
         compose.onNodeWithText("The Emirates of Hacan").assertExists()
         compose.onNodeWithText("The Federation of Sol").assertDoesNotExist()
         compose.onNodeWithText("Search").performTextReplacement("Sol")
-        compose.onNodeWithText("The Federation of Sol is taken.").assertExists()
+        compose.onNodeWithText("Player 1 has The Federation of Sol.").assertExists()
         compose.onNodeWithText("Search").performTextReplacement("")
         // The base game alone has no Keleres.
         compose.onNodeWithText("Keleres", substring = true).assertDoesNotExist()

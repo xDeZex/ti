@@ -279,7 +279,7 @@ private fun Round(state: GameState, now: Long) {
     // Between the tiles of an upright phone there is no width to spare.
     val margin = Modifier.padding(horizontal = if (expanded) 16.dp else 4.dp)
     FlowRow(margin, Arrangement.spacedBy(48.dp)) {
-        ActiveName(state, glance)
+        ActiveName(state, glance, shrinks = true)
         Text("Round ${state.round.number}", maxLines = 1, style = glance)
     }
     Text(clockLine(state, now), margin, style = if (expanded) type.headlineSmall else type.titleMedium)

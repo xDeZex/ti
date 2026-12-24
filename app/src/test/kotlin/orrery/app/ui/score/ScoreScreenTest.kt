@@ -228,7 +228,10 @@ class ScoreScreenTest {
 
     @Test
     fun `scoring only leaves the cards face up as they are`() {
-        val play = game(seats = 3) { reveal(ObjectiveId("corner")) }
+        val play = game(seats = 3) {
+            reveal(ObjectiveId("corner"))
+            reveal(ObjectiveId("develop"))
+        }
         compose.setContent {
             OrreryTheme { Window { ObjectiveBoard(play.state, {}, play.state.setup.seats, scoringOnly = true) } }
         }

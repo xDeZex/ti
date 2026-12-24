@@ -2,6 +2,7 @@ package orrery.app.ui.combat
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,17 +23,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Padded
+import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.ToggleChip
 import orrery.app.ui.design.grouped
 import orrery.app.ui.design.touchTarget
 import orrery.catalog.Catalog
-import orrery.catalog.FactionId
 import orrery.catalog.label
 import orrery.combat.Battlefield
 import orrery.combat.Matchup
@@ -60,8 +62,7 @@ internal fun SideSection(
     val party = matchup.party(side)
     val change = { it: Party -> onChange(matchup.with(side, it)) }
     Section(side.label, modifier) {
-        if (game != null) Padded { SeatPicker(game, side, party, change) }
-        FactionRow(catalog, side, party.faction) { change(party.copy(faction = it)) }
+        FighterRow(catalog, side, party, game, change)
     }
 }
 
@@ -145,24 +146,53 @@ internal fun SideOptions(
     }
 }
 
+/**
+ * Who fights on [side], in one row however many play: the units are what one came for. It opens the players of the
+ * [game] that have a faction, and below them every faction.
+ */
 @Composable
-private fun FactionRow(catalog: Catalog, side: Side, chosen: FactionId?, onChoose: (FactionId?) -> Unit) {
+private fun FighterRow(catalog: Catalog, side: Side, party: Party, game: GameState?, onChange: (Party) -> Unit) {
     val factions = remember(catalog) { catalog.combatFactions() }
+    val player = game?.playerOf(party)
+    val faction = factions[party.faction] ?: "Any faction"
     var open by remember { mutableStateOf(false) }
     Box {
         ListRow(
-            factions[chosen] ?: "Any faction",
+            player?.name ?: faction,
             { open = true },
-            Modifier.semantics { contentDescription = "${side.label} faction" },
+            Modifier.semantics {
+                contentDescription = "${side.label} faction"
+                stateDescription = listOfNotNull(player?.name, faction).joinToString()
+            },
+            support = faction.takeIf { player != null },
+            leading = player?.let { { SeatGlyph(it.color) } },
             trailing = { Chevron() },
         )
         DropdownMenu(open, onDismissRequest = { open = false }, Modifier.grouped()) {
+            game?.fighters()?.forEach { seat ->
+                val theirs = party.playedBy(game, seat.id)
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(seat.name)
+                            factions[theirs.faction]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        }
+                    },
+                    onClick = {
+                        open = false
+                        onChange(theirs)
+                    },
+                    Modifier.heightIn(min = touchTarget())
+                        .semantics { contentDescription = "${side.label} is ${seat.name}" },
+                    leadingIcon = { SeatGlyph(seat.color) },
+                )
+            }
             (listOf(null to "Any faction") + factions.toList()).forEach { (id, name) ->
                 DropdownMenuItem(
                     text = { Text(name) },
                     onClick = {
                         open = false
-                        onChoose(id)
+                        onChange(party.copy(faction = id))
                     },
                     Modifier.heightIn(min = touchTarget()),
                 )

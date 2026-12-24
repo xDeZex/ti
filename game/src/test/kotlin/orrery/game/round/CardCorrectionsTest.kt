@@ -36,6 +36,21 @@ class CardCorrectionsTest {
         .associate { it.initiative to (state.round.tradeGoods[it.id] ?: 0) }.filterValues { it > 0 }
 
     @Test
+    fun `a card nobody held takes the place of a wrong one`() {
+        val table = game(seats = 3, startIn = Phase.Strategy) {
+            pick(1, 2, 3, 4, 5, 6)
+            startActionPhase()
+        }
+
+        table.act { replaceCard(leadership, table.card(7)) }
+
+        assertEquals(ANNA, table.state.round.picks[table.card(7)])
+        assertEquals(null, table.state.round.picks[leadership])
+        assertEquals(emptyList(), table.state.replaceCard(diplomacy, table.card(7)))
+        assertEquals(emptyList(), table.state.replaceCard(leadership, table.card(8)))
+    }
+
+    @Test
     fun `before any turn has ended the first turn follows the new cards`() {
         val table = dealt()
 

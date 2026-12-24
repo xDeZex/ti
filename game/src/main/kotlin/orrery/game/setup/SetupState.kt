@@ -71,9 +71,9 @@ private const val LONGEST_NAME = 40
 
 /**
  * A name as the state holds it. An imported file can give one of any length, which would push everything else off the
- * screen. The log keeps it as written, so it is cut here rather than refused.
+ * screen. The log keeps it as written, so it is cut here rather than refused; a new name is cut before it is written.
  */
-private fun String.cut(): String = if (length <= LONGEST_NAME) {
+internal fun String.cut(): String = if (length <= LONGEST_NAME) {
     this
 } else {
     take(if (this[LONGEST_NAME - 1].isHighSurrogate()) LONGEST_NAME - 1 else LONGEST_NAME)

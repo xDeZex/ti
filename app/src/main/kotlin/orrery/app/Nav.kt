@@ -41,6 +41,7 @@ import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.FightScreen
 import orrery.app.ui.combat.untouchedSides
 import orrery.app.ui.design.LocalMine
+import orrery.app.ui.design.LocalTheirs
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.Remedy
@@ -446,7 +447,7 @@ private fun InGame(
     if (!claims.asked && !session.readOnly && !over && app.invitation == null) {
         SeatsPrompt(session.game.seatsPlaying(), claims.elsewhere, claim)
     }
-    CompositionLocalProvider(LocalMine provides claims.mine) {
+    CompositionLocalProvider(LocalMine provides claims.mine, LocalTheirs provides !session.here) {
         Played(screen, session, app, sharing, signaller, elsewhere, onSetUpAgain)
     }
 }
@@ -566,12 +567,17 @@ private class Visits(private var count: Int = 0) {
     }
 }
 
-/** A screen that back has left, or that a destination was gone to from, is forgotten. */
+/**
+ * A screen that back has left, or that a destination was gone to from, is forgotten; but Now is not, so that a vote half
+ * entered survives a look at the players.
+ */
 @Composable
 private fun rememberKept(game: GameId, navigator: Navigator): Kept {
     val states = rememberSaveableStateHolder()
     val visit = rememberSaveable(saver = Visits.Saver) { Visits() }.upTo(navigator)
-    val keys = navigator.screens.mapIndexed { depth, screen -> "${game.value} $visit $depth $screen" }
+    val keys = navigator.screens.mapIndexed { depth, screen ->
+        if (screen == Screen.Now) "${game.value} Now" else "${game.value} $visit $depth $screen"
+    }
     val known = remember { mutableSetOf<String>() }
     LaunchedEffect(keys) {
         (known - keys.toSet()).forEach(states::removeState)
@@ -579,8 +585,10 @@ private fun rememberKept(game: GameId, navigator: Navigator): Kept {
         known += keys
     }
     // Out here, because Table view takes the frame of the other screens away.
+    // Now has its own, as what is kept under one count is not found under another.
+    val topsOfNow = rememberSaveable { mutableIntStateOf(0) }
     val tops = rememberSaveable { mutableIntStateOf(0) }
-    return Kept(states, keys.last(), tops)
+    return Kept(states, keys.last(), if (navigator.screens.last() == Screen.Now) topsOfNow else tops)
 }
 
 /** What ends the game leads to Now from wherever it was asked for: the winner is there, and the way to the summary. */

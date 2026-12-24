@@ -67,8 +67,12 @@ internal fun DraftedMap(
         PullListSection(pull)
         Section(null) { ListRow("Change setup", onChangeSetup, trailing = { Chevron() }) }
     }
+    val last = draft.lastPick()
+    // Beside the brass one a phone has no room to say what it takes back, so the line above it does. A tablet's map
+    // has no height to give for that line.
+    val undo = if (LocalExpanded.current && last != null) "Undo: $last" else "Undo"
     val dock: @Composable DockScope.() -> Unit = {
-        Acts({ SecondaryButton("Undo", onUndo) }) {
+        Acts({ SecondaryButton(undo, onUndo) }) {
             PrimaryButton("Start a game with this draft", onStartGame)
         }
     }
@@ -86,7 +90,7 @@ internal fun DraftedMap(
         }
     } else {
         // The map is the result, so a narrow window shows it first.
-        ActionPane(dock) {
+        ActionPane(dock, hint = last?.let { "Undo takes back: $it" }) {
             title()
             board(Dp.Infinity)
             details()

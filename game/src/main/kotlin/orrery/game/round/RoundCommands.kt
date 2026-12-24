@@ -60,6 +60,20 @@ fun GameState.swapCards(
     }
 }
 
+/** A wrong pick put right: whoever holds [wrong] holds [card] instead, which nobody had. */
+fun GameState.replaceCard(
+    wrong: StrategyCardId,
+    card: StrategyCardId,
+    from: SeatId? = round.picks[wrong],
+): List<GameEvent> {
+    val seat = round.picks[wrong]
+    return if (seat == null || seat != from || card in round.picks || !isPlaying(seat)) {
+        emptyList()
+    } else {
+        setCards(mapOf(card to seat, wrong to null))
+    }
+}
+
 /** Once [turnsBegun], whoever has the turn keeps it. */
 private fun GameState.setCards(holders: Map<StrategyCardId, SeatId?>): List<GameEvent> {
     val cards = setup.ruleset.strategyCards().map { it.id }

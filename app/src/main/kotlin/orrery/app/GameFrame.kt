@@ -123,7 +123,7 @@ private fun Waiting() = Text(
 private fun Steps(session: SessionState, screen: Screen.InGame, bar: BarActs, onUndo: () -> Unit, onRedo: () -> Unit) {
     if (screen == Screen.Fight) {
         val step = bar.steps
-        UndoBar(step?.undo, redo = null, onUndo = { step?.onUndo?.invoke() }, onRedo = {})
+        UndoBar(step?.undo, redo = null, onUndo = { step?.onUndo?.invoke() }, onRedo = {}, theirs = false)
     } else if (!session.readOnly) {
         UndoBar(session.undo, session.redo, onUndo, onRedo)
     }

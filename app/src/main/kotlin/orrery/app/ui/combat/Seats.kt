@@ -1,12 +1,9 @@
 package orrery.app.ui.combat
 
-import androidx.compose.runtime.Composable
-import orrery.app.ui.design.SeatChips
 import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
 import orrery.combat.Matchup
 import orrery.combat.Party
-import orrery.combat.Side
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.frontier.hasBreakthrough
@@ -54,16 +51,5 @@ internal fun GameState.untouchedSides(): Matchup = activeSeat()?.takeIf { unitFa
 internal fun GameState.playerOf(party: Party): Seat? =
     party.faction?.let { faction -> setup.seats.filter { unitFaction(it.id) == faction }.singleOrNull() }
 
-/** Who fights on [side], one tap. A seat shows as chosen while the side has its faction. */
-@Composable
-internal fun SeatPicker(game: GameState, side: Side, party: Party, onChange: (Party) -> Unit) {
-    val seats = game.setup.seats
-    SeatChips(
-        seats,
-        { onChange(party.playedBy(game, it.id)) },
-        chosen = seats.filter { party.faction != null && game.unitFaction(it.id) == party.faction }
-            .map { it.id }
-            .toSet(),
-        description = { "${side.label} is ${it.name}" },
-    )
-}
+/** Whose units are known. A seat without a faction would show nowhere once it was chosen. */
+internal fun GameState.fighters(): List<Seat> = setup.seats.filter { unitFaction(it.id) != null }

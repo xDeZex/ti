@@ -3,9 +3,11 @@ package orrery.app.ui.combat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -27,6 +29,7 @@ import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.Side
 import orrery.game.event.ActiveSeatSet
 import orrery.game.event.PhaseEntered
 import orrery.game.round.Phase
@@ -60,6 +63,9 @@ class CombatSeatsTest {
     val compose = createComposeRule()
 
     private val chosen = Party(counts = mapOf(UnitType.Cruiser to 2), upgraded = setOf(UnitType.Cruiser), bonus = 1)
+
+    private fun ComposeContentTestRule.attackedBy(who: String) = onNodeWithContentDescription("Attacker faction")
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, who))
 
     @Test
     fun `an untracked seat sets its faction and keeps what was chosen by hand`() {
@@ -106,19 +112,19 @@ class CombatSeatsTest {
     }
 
     @Test
-    fun `one tap chooses who attacks and who defends`() {
+    fun `a player is chosen in the row of a side, which then names them`() {
         val play = table()
         play.tech(BEN, "dn2")
         var matchup by mutableStateOf(Matchup(attacker = chosen))
         compose.setContent { CombatScreen(CATALOG, matchup, onChange = { matchup = it }, game = play.state) }
 
-        compose.tapDescribed("Attacker is Anna")
-        compose.tapDescribed("Defender is Ben")
+        compose.choose(Side.Attacker, "Anna")
+        compose.choose(Side.Defender, "Ben")
 
         assertEquals(chosen.copy(faction = FactionId("sol")), matchup.attacker)
         assertEquals(FactionId("l1z1x"), matchup.defender.faction)
         assertEquals(setOf(UnitType.Dreadnought), matchup.defender.upgraded)
-        compose.onNodeWithContentDescription("Attacker is Anna").assertIsSelected()
+        compose.attackedBy("Anna, Federation of Sol")
     }
 
     @Test
@@ -127,10 +133,10 @@ class CombatSeatsTest {
         play.act { listOf(PhaseEntered(Phase.Action), ActiveSeatSet(BEN)) }
         val app = Device().start(play, Screen.Combat)
         compose.setContent { Shell(app) }
-        compose.onNodeWithContentDescription("Attacker is Ben").assertIsSelected()
+        compose.attackedBy("Ben, L1Z1X Mindnet")
 
         compose.fromMore("Clear")
-        compose.onNodeWithContentDescription("Attacker is Ben").assertIsNotSelected()
+        compose.attackedBy("Any faction")
     }
 
     @Test
@@ -143,18 +149,21 @@ class CombatSeatsTest {
     }
 
     @Test
-    fun `a game offers its seats`() {
+    fun `a game offers its players, but none that would not show`() {
         compose.setContent { Shell(Device().start(table(), Screen.Combat)) }
 
+        compose.tapDescribed("Attacker faction")
+        compose.onNodeWithContentDescription("Attacker is Cleo").assertDoesNotExist()
         compose.tapDescribed("Attacker is Anna")
 
-        compose.onNodeWithContentDescription("Attacker is Anna").assertIsSelected()
+        compose.attackedBy("Anna, Federation of Sol")
     }
 
     @Test
     fun `outside a game there are no seats to choose`() {
         compose.setContent { Shell(Device().start()) }
         compose.onNodeWithText("Combat").performClick()
+        compose.tapDescribed("Attacker faction")
 
         compose.onNodeWithContentDescription("Attacker is", substring = true).assertDoesNotExist()
     }

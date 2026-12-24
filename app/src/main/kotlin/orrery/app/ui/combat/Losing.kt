@@ -46,10 +46,11 @@ internal data class Losing(val losses: Losses, val left: Int) {
      * What the next tap on [ship] says about it in [fight]. Nobody has to sustain, so a ship that can may also be given
      * up for a single hit; that comes last, because it wastes what the ship could take. Where a rule speaks against
      * sustaining, that comes last instead. What takes more hits than there are is passed over, and where nothing else
-     * is left this changes nothing.
+     * is left this changes nothing. A single hit goes with the finger: to change one's mind takes one tap.
      */
     fun next(fight: Fight, ship: Ship): Losing {
         val due = fight.step as? FightStep.TakeHits ?: return this
+        if (due.hits == 1 && left == 0 && fate(ship) == Fate.Spared) return Losing(Losses(), left = 1).next(fight, ship)
         val fates = when {
             fight.sustainable(due.side).any { it.id == ship.id } -> Fate.entries
             fight.canSustain(ship) -> listOf(Fate.Spared, Fate.Lost, Fate.Sustains, Fate.SustainsAndLost)
@@ -65,8 +66,8 @@ internal data class Losing(val losses: Losses, val left: Int) {
 
 private const val DESTROYED = "destroyed"
 
-/** What becomes of each ship by the word of its owner, and how many hits it takes. */
-internal fun Fight.losses(losing: Losing, onLosing: (Losing) -> Unit): ShipTiles = tiles@{ ship ->
+/** What becomes of each ship by the word of its owner, and how many hits it takes. [sought] comes into sight. */
+internal fun Fight.losses(losing: Losing, sought: Int?, onLosing: (Losing) -> Unit): ShipTiles = tiles@{ ship ->
     val due = step as? FightStep.TakeHits
     if (due == null || !ship.stands) return@tiles null
     val fate = losing.fate(ship)
@@ -89,8 +90,14 @@ internal fun Fight.losses(losing: Losing, onLosing: (Losing) -> Unit): ShipTiles
         act = next.fate(ship).act(able),
         note = hits.takeIf { fate != Fate.Spared },
         widest = DESTROYED,
+        keep = ship.id == sought,
         onTap = { onLosing(next) }.takeIf { next != losing },
     )
+}
+
+/** The first ship from above that something happens to. */
+internal fun Fight.firstHit(losing: Losing): Int? = (step as? FightStep.TakeHits)?.let { due ->
+    squads(due.side).flatMap { it.ships }.firstOrNull { losing.fate(it) != Fate.Spared }?.id
 }
 
 /** In full, for who hears it. [able] is whether the ship could sustain. */

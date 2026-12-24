@@ -3,11 +3,12 @@ package orrery.app.ui.agenda
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import orrery.app.ui.design.LocalExpanded
-import orrery.app.ui.design.rememberHandover
+import orrery.app.ui.design.rememberGuard
 import orrery.app.ui.design.unlessReadOnly
 import orrery.game.SeatId
 import orrery.game.agenda.OpenAgenda
@@ -32,9 +33,10 @@ fun AgendaPanel(
 ) {
     val open = state.agenda.open
     // The dock holds another act in the same place once the vote moves on, so a second tap must not reach it.
-    val busy = rememberHandover(listOf<Any?>(open == null, state.voter(), state.agendasThisRound().size)).moving
+    val busy = rememberGuard(listOf(open == null, state.voter(), state.agendasThisRound().size))
     if (open == null) {
-        BetweenAgendas(state, onAct, busy)
+        // A key and no input of what is saved: that is brought back whatever its inputs were, also for the next agenda.
+        key(state.round.number, state.agendasThisRound().size) { BetweenAgendas(state, onAct, busy) }
     } else {
         OnTheTable(state, open, onAct, onAnyway, busy, balloting, beside = side && LocalExpanded.current)
     }

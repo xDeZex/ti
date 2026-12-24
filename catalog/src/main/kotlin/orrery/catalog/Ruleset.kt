@@ -230,6 +230,15 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
             it.effect?.publicsRevealed == GalacticEvent.PublicsRevealed.AllAtSetup
         }
 
+    /** The public objectives of the deck: five of each stage. */
+    val publicDeck: Int get() = 10
+
+    /**
+     * How many public objectives of the deck lie face up by the status phase of [round], before its own reveal: two from
+     * setup and one for each round gone by. A card an agenda adds comes on top of these.
+     */
+    fun publicsDue(round: Int): Int = if (publicsOpenFromSetup) publicDeck else minOf(round + 1, publicDeck)
+
     fun gameEnd(): GameEnd {
         val effect = galacticEventsInPlay().mapNotNull { it.effect }.find {
             it.gameEnds == GalacticEvent.GameEnds.EndOfStatusPhaseWithTargetReached &&

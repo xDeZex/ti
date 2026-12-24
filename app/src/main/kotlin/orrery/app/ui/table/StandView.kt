@@ -205,7 +205,8 @@ private fun TurnButtons(state: GameState, active: Seat, onAct: (Command) -> Unit
     val turn = state.turnId()
     if (LocalLow.current) {
         Row(dock.fillMaxWidth().padding(8.dp), gap, Alignment.CenterVertically) {
-            Plays(cards, active.id, onAct)
+            // On one line a card's name needs the width, and beside a second card its number gives way too.
+            Plays(cards, active.id, onAct, numbers = cards.size == 1, share = 2f)
             TurnEnd(active, turn, onAct, Modifier, type.titleLarge)
         }
     } else {
