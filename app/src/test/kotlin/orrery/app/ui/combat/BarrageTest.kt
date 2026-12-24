@@ -215,7 +215,10 @@ class BarrageTest {
         compose.tapAsShown("Attacker rolls 4 barrage dice")
         compose.tapAsShown("Play a card")
         compose.onNodeWithText("Rolls in round 1").assertIsDisplayed()
-        compose.onNodeWithText("Hits of the barrage").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(
+            "Cancel hits of the barrage on the ",
+            substring = true,
+        ).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Attacker: dice of the barrage to change").performScrollTo().assertIsDisplayed()
     }
 
@@ -226,7 +229,7 @@ class BarrageTest {
         compose.tapAsShown("Defender rolls 1 die")
         compose.tapAsShown("Play a card")
         compose.onNodeWithText("Rolls in round 2").assertIsDisplayed()
-        compose.onNodeWithText("Hits of round 1").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Hits").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Attacker: dice of round 1 to change").performScrollTo().assertIsDisplayed()
     }
 }

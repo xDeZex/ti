@@ -22,23 +22,10 @@ import orrery.combat.Side.Defender
 
 private val barrage = setOf(AntiFighterBarrage)
 
-private fun fight(attacker: Party, defender: Party, seed: Long = 1) =
-    checkNotNull(Matchup(attacker = attacker, defender = defender).fight(catalog, seed))
-
 private fun Party.upgraded(type: UnitType) = copy(upgraded = setOf(type))
-
-private fun Fight.ids(side: Side, type: UnitType) =
-    squads(side).filter { it.card.type == type }.flatMap { it.ships }.map { it.id }
 
 private fun Fight.standing(side: Side, type: UnitType) =
     squads(side).filter { it.card.type == type }.sumOf { it.standing }
-
-private fun Fight.play(play: Play): Fight {
-    assertTrue(fits(play), "$play fits")
-    return perform(FightCommand.Play(round, plays.size, play.on, play)).also {
-        assertEquals(it, Json.decodeFromString(Json.encodeToString(it)))
-    }
-}
 
 /** The barrage of the attacker alone, with these [faces]. */
 private fun Fight.barrage(vararg faces: Int): Fight {
@@ -80,7 +67,7 @@ class BarrageTest {
         assertEquals(FightStep.Choose(Attacker, Aftermath.Raid, Defender, ships = 1), two.step)
         assertFalse(two.canAnnounce)
         val (first, second) = two.choosable().map { it.id }
-        val command = FightCommand.Choose(1, Attacker, setOf(second), two.plays.size)
+        val command = FightCommand.Choose(two.moment, Attacker, Aftermath.Raid, setOf(second))
         assertEquals(two, two.perform(command.copy(side = Defender)))
         val after = two.perform(command)
         assertEquals(after, after.perform(command))
@@ -106,6 +93,49 @@ class BarrageTest {
     }
 
     @Test
+    fun `a hit taken away and given back kills as many fighters as before`() {
+        val rolled = fight(party(Destroyer to 1), party(Fighter to 5, Carrier to 1)).sure(Attacker).roll()
+        assertEquals(3, rolled.standing(Defender, Fighter))
+        val less = rolled.play(Play.ChangeDie(Attacker, 0, -30))
+        assertEquals(4, less.standing(Defender, Fighter))
+        assertEquals(3, less.play(Play.ChangeDie(Attacker, 0, 30)).standing(Defender, Fighter))
+    }
+
+    @Test
+    fun `fighters that join after a barrage are never shot by it`() {
+        val rolled = fight(party(Destroyer to 2), party(Fighter to 1, Carrier to 1)).sure(Attacker).roll()
+        val fighter = rolled.arrival(Defender, Fighter)
+        val joined = rolled.play(Play.Add(Defender, fighter, 3))
+        assertEquals(3, joined.standing(Defender, Fighter))
+        assertEquals(3, joined.play(Play.CancelHits(Defender, 1)).standing(Defender, Fighter))
+        assertEquals(4, joined.play(Play.CancelHits(Defender, 4)).standing(Defender, Fighter))
+        val cancelled = rolled.play(Play.CancelHits(Defender, 1))
+        assertEquals(3, cancelled.play(Play.Add(Defender, fighter, 3)).standing(Defender, Fighter))
+    }
+
+    @Test
+    fun `the choice of Raid Formation stands after a card that has nothing to do with it`() {
+        val fleet = party(Destroyer to 2).of("argent").upgraded(Destroyer)
+        val due = fight(fleet, party(Dreadnought to 3, Fighter to 1)).sure(Attacker).roll()
+            .play(Play.CancelHits(Defender, 4))
+        val ship = due.choosable().last().id
+        val chosen = due.perform(FightCommand.Choose(due.moment, Attacker, Aftermath.Raid, setOf(ship)))
+        assertEquals(FightStep.Roll(Attacker), chosen.step)
+        val after = chosen.play(Play.Bonus(Attacker, 1))
+        assertEquals(FightStep.Roll(Attacker), after.step)
+        assertEquals(chosen.defender, after.defender)
+    }
+
+    @Test
+    fun `a bonus for the barrage fits until its exchange is over`() {
+        val start = fight(party(Destroyer to 1), party(Cruiser to 1))
+        val bonus = Play.Bonus(Attacker, 1, barrage)
+        assertTrue(start.fits(bonus))
+        assertTrue(start.roll().fits(bonus))
+        assertFalse(start.roll().roll().fits(bonus))
+    }
+
+    @Test
     fun `only a side with a barrage rolls one, in the first round alone`() {
         val fleets = party(Cruiser to 3, Fighter to 1) to party(Destroyer to 1, Dreadnought to 2)
         val start = fight(fleets.first, fleets.second)
@@ -124,11 +154,11 @@ class BarrageTest {
     @Test
     fun `a second tap on the barrage is no combat roll`() {
         val start = fight(party(Destroyer to 1), party(Cruiser to 1))
-        val roll = FightCommand.Roll(1, Attacker, AntiFighterBarrage)
+        val roll = FightCommand.Roll(0, Attacker, AntiFighterBarrage)
         val rolled = start.perform(roll)
         assertEquals(FightStep.Roll(Attacker), rolled.step)
         assertEquals(rolled, rolled.perform(roll))
-        assertEquals(start, start.perform(FightCommand.Roll(1, Attacker)))
+        assertEquals(start, start.perform(FightCommand.Roll(0, Attacker)))
     }
 
     @Test
@@ -182,6 +212,14 @@ class BarrageTest {
         val joined = start.play(Play.Add(Attacker, destroyer))
         assertEquals(FightStep.Roll(Attacker, AntiFighterBarrage), joined.step)
         assertEquals(listOf(CombatWindow.StartOfSpaceCombat), joined.open)
+        // Hits that are owed at the time do not cost it.
+        val owed = start.play(Play.AddHits(Defender, 1))
+        val during = owed.play(Play.Add(Attacker, destroyer))
+        assertEquals(FightStep.Roll(Attacker, AntiFighterBarrage), during.take(during.suggestion()).step)
+        val after = owed.take(owed.suggestion()).play(Play.Add(Attacker, destroyer))
+        assertEquals(FightStep.Roll(Attacker, AntiFighterBarrage), after.step)
+        val more = after.play(Play.AddHits(Defender, 1))
+        assertEquals(Ending.Won(Attacker), more.take(more.suggestion()).ending)
         val late = start.roll().play(Play.Add(Attacker, destroyer))
         assertEquals(FightStep.Roll(Defender), late.step, "after a roll it is too late")
     }
@@ -198,8 +236,8 @@ class BarrageTest {
     @Test
     fun `check 10, a defender who leaves bars the attacker and still rolls`() {
         val start = fight(party(Cruiser to 1), party(Dreadnought to 1))
-        val leaving = start.perform(FightCommand.Announce(1, Defender, leaves = true))
-        assertEquals(leaving, leaving.perform(FightCommand.Announce(1, Attacker, leaves = true)))
+        val leaving = start.perform(FightCommand.Announce(0, Defender, leaves = true))
+        assertEquals(leaving, leaving.perform(FightCommand.Announce(leaving.moment, Attacker, leaves = true)))
         assertEquals(1, leaving.roll().roll().salvo(Defender)?.dice?.size)
     }
 

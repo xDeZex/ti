@@ -78,12 +78,19 @@ data class Course internal constructor(
     /** [commands] as one act, which one step back undoes. */
     fun act(vararg commands: FightCommand): Course = then(CourseAct.Commands(commands.toList()))
 
+    /** The same for commands that follow one from the other. Each is made for the state that the last one leads to. */
+    internal fun actInTurn(commands: List<(Fight) -> FightCommand>): Course {
+        val made = mutableListOf<FightCommand>()
+        commands.fold(now) { fight, command -> fight.perform(command(fight).also { made += it }) }
+        return act(*made.toTypedArray())
+    }
+
     /** An act that changes nothing is none. */
     private fun then(act: CourseAct): Course = copy(acts = acts + act, forward = true).takeIf { it.now != now } ?: this
 
     /** What is left of the round's rolls, as one act. */
-    fun rollRound(): Course = act(
-        *now.steps.filterIsInstance<FightStep.Roll>().map(now::rolling).toTypedArray(),
+    fun rollRound(): Course = actInTurn(
+        now.steps.filterIsInstance<FightStep.Roll>().map { due -> { it.rolling(due) } },
     )
 
     fun stepBack(): Course = if (canStepBack) copy(acts = acts.dropLast(1), forward = false) else this

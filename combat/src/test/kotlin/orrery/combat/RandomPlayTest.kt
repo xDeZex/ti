@@ -1,0 +1,141 @@
+package orrery.combat
+
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import orrery.catalog.RollType
+import orrery.catalog.RollType.AntiFighterBarrage
+import orrery.catalog.UnitType.Carrier
+import orrery.catalog.UnitType.Destroyer
+import orrery.catalog.UnitType.Dreadnought
+import orrery.catalog.UnitType.Fighter
+import orrery.catalog.UnitType.Flagship
+
+private const val BATTLES = 900
+private const val ACTS_WITH_PLAYS = 60
+
+/** Whatever is played and however it is answered: no hit is lost, nothing acts twice, and every battle ends. */
+class RandomPlayTest {
+    private val setups = listOf(
+        party(Destroyer to 3, Dreadnought to 2, Fighter to 3).of("argent").using("da") to
+            party(Destroyer to 1, Dreadnought to 2, Carrier to 1, Fighter to 4),
+        party(Flagship to 1, Dreadnought to 2, Fighter to 3).of("letnev").using("nes", "da") to
+            party(Flagship to 1, Destroyer to 1, Dreadnought to 1, Fighter to 3).of("yin").using("da"),
+        party(Flagship to 1, Dreadnought to 2, Fighter to 2).of("l1z1x").using("da") to
+            party(Flagship to 1, Dreadnought to 2, Fighter to 3).of("mentak"),
+    )
+
+    @Test
+    fun `battles answered by the advice stay sound`() = (1..BATTLES).forEach { battle(it, advised = true) }
+
+    @Test
+    fun `battles answered against the advice stay sound`() = (1..BATTLES).forEach { battle(it, advised = false) }
+
+    private fun battle(seed: Int, advised: Boolean) {
+        val random = Random(seed)
+        val (one, two) = setups[seed % setups.size]
+        val start = if (random.nextBoolean()) fight(one, two, seed.toLong()) else fight(two, one, seed.toLong())
+        val log = mutableListOf<FightCommand>()
+        var now = start
+        for (act in 1..500) {
+            if (now.step == null && act > ACTS_WITH_PLAYS) break
+            val play = if (act < ACTS_WITH_PLAYS) now.randomPlay(random).takeIf(now::fits) else null
+            val isPlayed = play != null && (now.step == null || random.nextInt(3) == 0)
+            val command = when {
+                isPlayed -> FightCommand.Play(now.moment, play.on, play)
+                now.step == null -> continue
+                else -> now.answer(random, advised)
+            }
+            val next = now.perform(command)
+            val where = "seed $seed, act $act, $command"
+            assertNotEquals(now, next, where)
+            assertEquals(next, next.perform(command), "a second tap, $where")
+            assertEquals(next, Json.decodeFromString(Json.encodeToString(next)), where)
+            next.assertAccounted(where)
+            if (isPlayed && play is Play.AddHits) {
+                assertEquals(now.openHits(play.on) + play.hits, next.openHits(play.on), "added on top, $where")
+            }
+            log += command
+            now = next
+        }
+        assertNotNull(now.ending, "seed $seed ends")
+        val sent = log.map { Json.decodeFromString<FightCommand>(Json.encodeToString<FightCommand>(it)) }
+        assertEquals(now, sent.fold(start, Fight::perform), "seed $seed, played again")
+    }
+
+    private fun Fight.assertAccounted(where: String) {
+        val isAsked = exchange.handedOut != null && ending == null
+        if (isAsked) assertEquals(owed(), due(), where)
+        for (side in Side.entries) {
+            if (exchange.handedOut != null && due().none { it.side == side }) assertEquals(0, openHits(side), where)
+            assertAllThere(side, where)
+        }
+        val isShot = isAsked && exchanged.lastOrNull()?.roll == AntiFighterBarrage &&
+            FightStep.Settle(Side.Defender, Aftermath.Barrage) !in steps
+        if (isShot) Side.entries.forEach { assertShot(it, where) }
+    }
+
+    /** Every hit that was made on [side] is somewhere, but for those that a card has cancelled. */
+    private fun Fight.assertAllThere(side: Side, where: String) {
+        val played = exchange.replies.filterIsInstance<Reply.Played>().filter { it.side == side }.map { it.play }
+        val made = exchanged.filter { it.side == side.enemy }.sumOf { it.hits } +
+            played.filterIsInstance<Play.AddHits>().sumOf { it.hits }
+        val cancelled = played.filterIsInstance<Play.CancelHits>().sumOf { it.hits }
+        val there = tally(side).run { barrage + open.total + wasted + answers.values.sumOf { it.hits } }
+        assertTrue(there in made - cancelled..made, "$there of $made hits less $cancelled, $where")
+    }
+
+    private fun Fight.assertShot(side: Side, where: String) {
+        val shot = exchange.replies.filterIsInstance<Reply.Followed>()
+            .filter { it.side == side && it.effect == Aftermath.Barrage }.sumOf { it.ships.size }
+        val late = joinedSinceTheHits()
+        val left = squads(side).filter { it.card.type == Fighter }.flatMap { it.ships }
+            .count { it.stands && it.id !in late }
+        assertTrue(shot == barrageOn(side) || (shot < barrageOn(side) && left == 0), "a barrage, $where")
+    }
+
+    private fun Fight.answer(random: Random, advised: Boolean): FightCommand = when (val due = checkNotNull(step)) {
+        is FightStep.Roll -> FightCommand.Roll(moment, due.side, due.roll)
+
+        is FightStep.TakeHits -> FightCommand.Take(moment, due.side, losses(due.side, random, advised))
+
+        is FightStep.Choose -> {
+            val ships = generateSequence { choosable().shuffled(random).take(due.ships).map { it.id }.toSet() }
+            FightCommand.Choose(moment, due.side, due.effect, ships.first(::acceptsChoice))
+        }
+
+        is FightStep.Settle, is FightStep.Window -> error("never waited for")
+    }
+
+    /** Any answer that is taken, not the one that is offered. */
+    private fun Fight.losses(side: Side, random: Random, advised: Boolean): Losses {
+        fun some(ships: List<Ship>, oneIn: Int) = ships.filter { random.nextInt(oneIn) == 0 }.map { it.id }.toSet()
+        val able = if (advised) sustainable(side) else damageable(side)
+        return generateSequence { Losses(some(able, oneIn = 2), some(standing(side), oneIn = 3)) }.take(60)
+            .firstOrNull { accepts(it) && (!advised || advice(it).isEmpty()) } ?: suggestion()
+    }
+
+    private fun Fight.randomPlay(random: Random): Play {
+        val side = Side.entries.random(random)
+        fun some(ships: List<Ship>) = ships.filter { random.nextInt(4) == 0 }.map { it.id }.toSet()
+        val roll = if (random.nextInt(3) == 0) AntiFighterBarrage else RollType.Combat
+        return when (random.nextInt(14)) {
+            0 -> Play.Bonus(side, random.nextInt(-3, 4), setOf(roll), wholeBattle = random.nextBoolean())
+            1 -> Play.Reroll(side, setOf(random.nextInt(6)))
+            2 -> Play.ChangeDie(side, random.nextInt(6), if (random.nextBoolean()) 20 else -20)
+            3 -> Play.ExtraDie(side, standing(side).randomOrNull(random)?.id ?: 0, roll)
+            4 -> Play.CancelHits(side, random.nextInt(1, 4))
+            5, 6 -> Play.AddHits(side, random.nextInt(1, 4), random.nextBoolean())
+            7, 8 -> Play.DirectHit(side, directHitOn(side).randomOrNull(random)?.ship?.id ?: 0)
+            9 -> Play.Destroy(side, some(standing(side)))
+            10 -> Play.Add(side, catalog.arrivals(this, side).random(random))
+            11 -> Play.Repair(side, some(repairable(side)))
+            12 -> Play.Retreat(side, random.nextBoolean())
+            else -> Play.Remove(side, some(standing(side)))
+        }
+    }
+}

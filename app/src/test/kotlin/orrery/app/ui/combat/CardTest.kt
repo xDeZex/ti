@@ -191,13 +191,28 @@ class CardTest {
         compose.onNodeWithText("Round 2").assertIsDisplayed()
         compose.tapAsShown("Play a card")
         compose.onNode(hasText("Defender") and isSelectable() and hasAnyAncestor(isDialog())).performClick()
-        compose.tapDescribedAsShown("Cancel hits on the defender: 1")
+        compose.tapDescribedAsShown("Cancel hits of round 1 on the defender: 1")
         told("1 hit on the defender cancelled. Back to round 1. Defender chooses anew which ships take 1 hit.")
         told("1 cancelled")
         compose.tapAsShown("Play a card")
         compose.tapDescribedAsShown("Cancel hits on the defender: 1")
         assertEquals(List(3) { ShipState.Whole }, states(Side.Defender))
         assertEquals(2, now.round)
+    }
+
+    @Test
+    fun `hits added once a round is over are owed in the next, and its dice do not count them`() {
+        show(sure(Cruiser to 1), hopeless(Cruiser to 4))
+        rollBoth()
+        takeAsSuggested()
+        compose.tapAsShown("Play a card")
+        compose.onNode(hasText("Attacker") and isSelectable() and hasAnyAncestor(isDialog())).performClick()
+        compose.tapDescribed("Add hits on the defender: 1")
+        compose.onNodeWithText("Round 2").assertIsDisplayed()
+        told("1 hit more on the defender.")
+        told("Defender: 1 hit to place")
+        gone("Back to")
+        gone("1 added")
     }
 
     @Test

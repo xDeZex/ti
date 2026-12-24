@@ -192,18 +192,28 @@ private fun DirectHits(fight: Fight, on: Side, targets: List<DirectHitTarget>, o
     }
 
 @Composable
-private fun Hits(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section(
-    "Hits" + fight.past()?.let {
-        " of $it"
-    }.orEmpty(),
-) {
+private fun Hits(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section("Hits") {
     var shipsFirst by remember { mutableStateOf(false) }
     val most = fight.cancellable(by)
     if (most == 0) {
         ListRow("No hits on ${by.the} to cancel", null)
     } else {
         val some = listOf(1, 2, 3).filter { it < most }
-        Amounts("Cancel hits on ${by.the}", (some + most).map { if (it == most && it > 1) "All $it" else "$it" }) {
+        // Those that are owed now go first.
+        val past = fight.past().takeIf { fight.steps.none { it is FightStep.TakeHits && it.side == by } }
+        val which = past?.let { " of $it" }.orEmpty()
+        Amounts(
+            "Cancel hits$which on ${by.the}",
+            (some + most).map {
+                if (it == most &&
+                    it > 1
+                ) {
+                    "All $it"
+                } else {
+                    "$it"
+                }
+            },
+        ) {
             onPlay(Play.CancelHits(by, (some + most)[it]))
         }
     }

@@ -5,9 +5,9 @@ import orrery.catalog.label
 import orrery.combat.Aftermath
 import orrery.combat.Fight
 import orrery.combat.FightAdvice
-import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Play
+import orrery.combat.PlayedCard
 import orrery.combat.Reply
 import orrery.combat.Rollers
 import orrery.combat.Ship
@@ -23,8 +23,8 @@ internal val Side.enemy get() = Side.entries.first { it != this }
 internal val Side.the get() = "the ${label.lowercase()}"
 
 /** The last act of a battle, when that was a [command]: the battle stood at [before], and is [now] here. */
-internal class Played(private val before: Fight, private val now: Fight, private val command: FightCommand.Play) {
-    val play: Play get() = command.play
+internal class Played(private val before: Fight, private val now: Fight, private val card: PlayedCard) {
+    val play: Play get() = card.play
 
     /** The side whose dice it was about. */
     val dice: Side?
@@ -34,7 +34,7 @@ internal class Played(private val before: Fight, private val now: Fight, private
         }
 
     /** What it did, and where that leaves the battle when it is not where it was. */
-    fun told(): String = (listOf(before.told(play).by(command.card)) + consequences()).joinToString(" ") { "$it." }
+    fun told(): String = (listOf(before.told(play).by(card.card)) + consequences()).joinToString(" ") { "$it." }
 
     private fun consequences(): List<String> {
         val back = now.round < before.round
@@ -83,13 +83,16 @@ private fun Course.followed(): List<String> {
 
 /** All that has followed the dice on the table by itself. */
 private fun Fight.following(): List<String> {
-    val replies = exchange.replies.filterIsInstance<Reply.Followed>()
+    // One that found no ship is no news.
+    val replies = exchange.replies.filterIsInstance<Reply.Followed>().filter { it.ships.isNotEmpty() }
     return Side.entries.flatMap(::barrageOn) +
         replies.mapNotNull { reply ->
             val ships = named(reply.side, reply.ships)
             when (reply.effect) {
                 Aftermath.Repair -> "${reply.side.label} repairs $ships"
+
                 Aftermath.SelfRepair -> "$ships of ${reply.side.the} repairs itself"
+
                 // The last stands with how it ended.
                 Aftermath.Barrage, Aftermath.Raid, Aftermath.Explosion, Aftermath.Capacity -> null
             }
@@ -139,21 +142,21 @@ internal fun Course.played(): Played? {
     val led = beforeNames()
     if (!led.canStepBack) return null
     val before = led.stepBack().now
-    val command = now.plays.lastOrNull()?.takeIf { now.plays.size == before.plays.size + 1 } ?: return null
-    return Played(before, now, command)
+    val card = now.plays.lastOrNull()?.takeIf { now.plays.size == before.plays.size + 1 } ?: return null
+    return Played(before, now, card)
 }
 
 /** With the name of the [card], where it has one and does not say it anyway. */
 private fun String.by(card: String?) = if (card == null || startsWith(card)) this else "$card: $this"
 
 /** A card that was played, and what it did in words. */
-internal class Logged(val command: FightCommand.Play, val text: String)
+internal class Logged(val card: PlayedCard, val text: String)
 
 /** Every play of the battle, in order. */
 internal fun Course.logged(): List<Logged> {
     // Each in the last state that has not had it: the battle may have been started over, or be known only from later on.
     val before = states().associateBy { it.plays.size }
-    return now.plays.mapIndexed { at, command -> Logged(command, (before[at] ?: now).told(command.play)) }
+    return now.plays.mapIndexed { at, card -> Logged(card, (before[at] ?: now).told(card.play)) }
 }
 
 /** What [play] does to this battle, which has not had it yet. */
@@ -215,14 +218,23 @@ private fun Fight.named(side: Side, ships: Set<Int>): String = squads(side).flat
 internal fun Squad.nameOf(ship: Ship): String =
     if (ships.size == 1) card.name else "${card.name} #${ships.indexOfFirst { it.id == ship.id } + 1}"
 
+private fun isOnHits(play: Play) = play is Play.AddHits || play is Play.CancelHits
+
 /** What was done to the hits that [side] rolled, once its dice were counted: "2 cancelled, 1 added". */
 internal fun Fight.changesToHits(side: Side): String? {
     val salvo = changeable(side) ?: return null
     var left = salvo.hits
     var cancelled = 0
     var added = 0
-    exchange.replies.filterIsInstance<Reply.Played>().filter { it.side == side.enemy }.forEach { reply ->
-        when (val play = reply.play) {
+    val onHits = exchange.replies.filterIsInstance<Reply.Played>().map { it.play }.filter(::isOnHits)
+    // The replies know no round, but the same plays do.
+    val rounds = plays.filter { isOnHits(it.play) }.takeLast(onHits.size).map { it.round }
+    // Hits that came once the round was over are none of these dice, unless the battle went back to them.
+    val counted = onHits.zip(rounds).filter { (play, on) ->
+        play.on == side.enemy && (play is Play.CancelHits || on <= salvo.round || round <= salvo.round)
+    }
+    counted.forEach { (play) ->
+        when (play) {
             is Play.AddHits -> {
                 added += play.hits
                 left += play.hits
@@ -253,5 +265,4 @@ internal val FightAdvice.text: String
     }
 
 /** The ships of [side] that are left, by kind. */
-internal fun Fight.standingSquads(side: Side): List<Squad> =
-    squads(side).filter { squad -> squad.standing > 0 }
+internal fun Fight.standingSquads(side: Side): List<Squad> = squads(side).filter { squad -> squad.standing > 0 }

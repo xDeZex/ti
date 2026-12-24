@@ -21,12 +21,6 @@ import orrery.combat.Side.Attacker
 import orrery.combat.Side.Defender
 
 /** A bonus this large makes every die hit, or none. */
-private fun Party.sure() = copy(bonus = 10)
-private fun Party.hopeless() = copy(bonus = -10)
-
-private fun fight(attacker: Party, defender: Party, seed: Long = 1) =
-    checkNotNull(Matchup(attacker = attacker, defender = defender).fight(catalog, seed))
-
 private fun Fight.rollBoth() = roll().roll()
 
 private fun Fight.squad(side: Side, type: UnitType) = squads(side).single { it.card.type == type }
@@ -94,11 +88,11 @@ class FightTest {
     }
 
     @Test
-    fun `the same state always rolls the same and the next roll has a new seed`() {
+    fun `the same state always rolls the same, and another seed something else`() {
         val fight = fight(party(Cruiser to 5), party(Cruiser to 5), seed = 7)
         val rolled = fight.roll()
         assertEquals(rolled, fight.roll())
-        assertNotEquals(fight.seed, rolled.seed)
+        assertEquals(fight.seed, rolled.seed)
         val faces = (0L..20).map { fight.copy(seed = it).roll().salvo(Attacker)?.dice?.map(RolledDie::face) }
         assertTrue(faces.distinct().size > 1)
         assertTrue(faces.all { dice -> checkNotNull(dice).all { it in 1..10 } })

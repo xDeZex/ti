@@ -27,13 +27,6 @@ private fun Fight.left(side: Side, type: UnitType) = units(side, type).sumOf { i
 
 private fun Fight.removed(side: Side, type: UnitType) = units(side, type).sumOf { it.removed }
 
-private fun Fight.play(play: Play): Fight {
-    assertTrue(fits(play), "$play fits")
-    return perform(FightCommand.Play(round, plays.size, play.on, play)).also {
-        assertEquals(it, Json.decodeFromString(Json.encodeToString(it)))
-    }
-}
-
 /** [party] attacks one cruiser, which is destroyed after [losses] of its own. */
 private fun won(party: Party, vararg losses: UnitType, against: Party = party(Cruiser to 1).carrying(nothing)): Fight {
     val start = checkNotNull(Matchup(attacker = party, defender = against).fight(catalog, seed = 1))
@@ -45,7 +38,7 @@ private fun won(party: Party, vararg losses: UnitType, against: Party = party(Cr
 }
 
 private fun Fight.choose(ships: Collection<Int>) =
-    perform(FightCommand.Choose(round, Attacker, ships.toSet(), plays.size))
+    perform(FightCommand.Choose(moment, Attacker, Aftermath.Capacity, ships.toSet()))
 
 class CapacityTest {
     @Test
@@ -164,7 +157,7 @@ class CapacityTest {
             Matchup(attacker = party(Cruiser to 1, Fighter to 1).copy(cargo = nothing), defender = fleet)
                 .fight(catalog, seed = 1),
         )
-        val leaving = start.perform(FightCommand.Announce(1, Defender, leaves = true)).playOneRound()
+        val leaving = start.perform(FightCommand.Announce(start.moment, Defender, leaves = true)).playOneRound()
         assertEquals(Ending.Retreated(Defender), leaving.ending)
         val lost = leaving.units(Defender, Fighter).single().lost
         assertEquals(4 - lost - 2, leaving.removed(Defender, Fighter))

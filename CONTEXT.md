@@ -25,6 +25,7 @@ The code uses these words.
 | Squad | The ships of one kind on one side of a fight, each with its own state |
 | Salvo | The dice one side rolled in one round |
 | Exchange | The last roll of a fight and all that came of it. Until somebody rolls again, all of it can still change |
+| Moment | The number of a state of a fight, one more with every command that did something. A command names the one it was made for, and does nothing at any other |
 | Aftermath | What the cards in play do to ships in a fight without anyone playing them: a barrage's losses, a repair, an explosion. Only which ship is ever asked for |
 | Hold | What one side has in space that something must carry, and what can: fighters, ground forces, the room of ships and of an own space dock. It matters only when the fighting is over |
 | Play | What a card or an ability does to a fight, entered by hand; every one is kept in the fight |

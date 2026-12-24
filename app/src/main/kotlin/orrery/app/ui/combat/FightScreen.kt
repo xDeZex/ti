@@ -132,7 +132,7 @@ private fun Battle(
     val sideways = LocalLow.current && maxWidth >= BesideWidth
     val fight = course.now
     // A card that is given its name changes nothing on the table.
-    val table = remember(fight) { fight.copy(plays = fight.plays.map { it.copy(card = null) }) }
+    val table = remember(fight) { fight.copy(plays = fight.plays.map { it.copy(card = null) }, moment = 0) }
     val press = remember { MutableInteractionSource() }
     val held by press.collectIsPressedAsState()
     // The dice of the last round are taken up with the first touch, and do not lie down again.
@@ -365,7 +365,7 @@ private fun BothFleets(
         )
     }
     if (moment is Moment.Ready && fight.canAnnounce) {
-        Retreat(fight) { onCourse(course.act(*fight.announcing(it).toTypedArray())) }
+        Retreat(fight) { onCourse(course.actInTurn(announcing(it))) }
     }
     val leftOut = remember(catalog, fight.matchup) {
         catalog.notPlayed(fight.matchup) + listOfNotNull(fight.matchup.rounds?.let { "Stop after round $it" })
@@ -449,4 +449,4 @@ private fun Retreat(fight: Fight, onAnnounce: (Side?) -> Unit) = Section("Retrea
 }
 
 /** What speaks against the retreat of [side]. */
-private fun Fight.doubts(side: Side) = announcing(side).flatMap(::advice)
+private fun Fight.doubts(side: Side) = announcing(side).flatMap { advice(it(this)) }

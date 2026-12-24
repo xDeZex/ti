@@ -53,7 +53,7 @@ class CombatantsTest {
     private fun Combatants.act(game: GameId? = null, act: (Course) -> Course) =
         play(game, act(checkNotNull(battle(game))))
 
-    private fun Course.roll() = act(FightCommand.Roll(now.round, (now.step as FightStep.Roll).side))
+    private fun Course.roll() = act(FightCommand.Roll(now.moment, (now.step as FightStep.Roll).side))
 
     @Test
     fun `a killed battle goes on after a roll, while hits are owed, after a step back and after a start over`() {

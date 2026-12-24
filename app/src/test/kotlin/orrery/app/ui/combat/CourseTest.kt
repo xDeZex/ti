@@ -28,8 +28,8 @@ class CourseTest {
     private val start: Fight = checkNotNull(fleets.fight(CATALOG, seed = 3))
 
     private fun Course.next(): Course = when (val step = checkNotNull(now.step)) {
-        is FightStep.Roll -> act(FightCommand.Roll(now.round, step.side))
-        is FightStep.TakeHits -> act(FightCommand.Take(now.round, step.side, now.suggestion(), now.plays.size))
+        is FightStep.Roll -> act(FightCommand.Roll(now.moment, step.side))
+        is FightStep.TakeHits -> act(FightCommand.Take(now.moment, step.side, now.suggestion()))
         is FightStep.Choose, is FightStep.Settle, is FightStep.Window -> error("this battle never waits for it")
     }
 
@@ -66,7 +66,7 @@ class CourseTest {
     @Test
     fun `an act that changes nothing is no step`() {
         val rolled = Course(start).next()
-        assertEquals(rolled, rolled.act(FightCommand.Roll(round = 9, side = Side.Attacker)))
+        assertEquals(rolled, rolled.act(FightCommand.Roll(moment = 9, side = Side.Attacker)))
     }
 
     /** What is left of [course] when its acts are lost: no past, but it is fought on, and that is kept again. */

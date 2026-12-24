@@ -17,12 +17,7 @@ val Fight.canPlay: Boolean get() = ending != Ending.Draw
 fun Fight.changeable(side: Side): Salvo? = if (canPlay) exchanged.lastOrNull { it.side == side } else null
 
 /** How many hits on [side] can still be cancelled, those it has taken included. */
-fun Fight.cancellable(side: Side): Int = if (canPlay) {
-    val answered = answers(side).filter { it.directHit }.sumOf { absorbed(side, it.losses) }
-    barrageOn(side) + maxOf(hitsOn(side).total - answered, 0)
-} else {
-    0
-}
+fun Fight.cancellable(side: Side): Int = if (canPlay) tally(side).cancellable else 0
 
 fun Fight.canAddHits(side: Side): Boolean = canPlay && standing(side).isNotEmpty()
 
@@ -33,7 +28,7 @@ fun Fight.extraDieFor(side: Side, roll: RollType = RollType.Combat): List<Ship> 
     val lies = lying(side)?.roll == roll
     // A barrage comes once.
     if (roll != RollType.Combat && !lies && FightStep.Roll(side, roll) !in steps) return emptyList()
-    val rolling = if (lies) exchange.began(side) else squads(side)
+    val rolling = if (lies) shipsWhenRolled(checkNotNull(lying(side))) else squads(side)
     return rolling.filter { it.card.rolls(roll) }.flatMap { it.ships }.filter { it.stands }
 }
 
@@ -80,7 +75,7 @@ fun Fight.canBlockRetreat(side: Side): Boolean = canPlay && retreating == side
 fun Fight.fits(play: Play): Boolean {
     val on = play.on
     return canPlay && when (play) {
-        is Play.Bonus -> play.amount != 0 && play.rolls.isNotEmpty() && fits(on, play.ships)
+        is Play.Bonus -> play.amount != 0 && play.rolls.any { matters(on, it) } && fits(on, play.ships)
 
         is Play.Reroll -> play.dice.isNotEmpty() &&
             changeable(on)?.dice?.indices?.toSet().orEmpty().containsAll(play.dice)
@@ -110,6 +105,11 @@ fun Fight.fits(play: Play): Boolean {
         is Play.Draw -> ending == null
     }
 }
+
+/** Whether dice of this kind lie, or can still come. Combat rolls always can. */
+private fun Fight.matters(side: Side, roll: RollType): Boolean = roll == RollType.Combat ||
+    lying(side)?.roll == roll || FightStep.Roll(side, roll) in steps ||
+    (roll == RollType.AntiFighterBarrage && barrageCanCome)
 
 private fun Fight.fits(side: Side, ships: Rollers): Boolean = when (ships) {
     Rollers.All -> true

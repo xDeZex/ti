@@ -22,14 +22,10 @@ import orrery.app.StillTheme
 import orrery.catalog.CombatModifierId
 import orrery.catalog.UnitType
 import orrery.combat.Cargo
-import orrery.combat.FightCommand
 import orrery.combat.Matchup
 import orrery.combat.Party
-import orrery.combat.Play
 import orrery.combat.ShipState
-import orrery.combat.Side
 import orrery.combat.fight
-import orrery.combat.standing
 import orrery.testkit.CATALOG
 
 @RunWith(RobolectricTestRunner::class)
@@ -69,23 +65,35 @@ class ChoosingTest {
 
     @Test
     fun `after the end the owner says what is left without room`() {
-        val fleets = Matchup(
-            attacker = Party(
-                counts = mapOf(UnitType.Dreadnought to 1, UnitType.Fighter to 1),
-                cargo = Cargo(infantry = 1),
-            ),
-            defender = Party(counts = mapOf(UnitType.Cruiser to 1, UnitType.Fighter to 1)),
-        )
-        val start = checkNotNull(fleets.fight(CATALOG, seed = 1))
-        val gone = Play.Destroy(Side.Defender, start.standing(Side.Defender).map { it.id }.toSet())
-        var course by mutableStateOf(Course(start.perform(FightCommand.Play(1, 0, Side.Attacker, gone))))
-        compose.setContent {
-            StillTheme { FightScreen(CATALOG, course, { course = it }, seed = { 99 }, onDone = {}, onBack = {}) }
-        }
+        showWon(Party(counts = mapOf(UnitType.Dreadnought to 1, UnitType.Fighter to 1), cargo = Cargo(infantry = 1)))
+        compose.onNodeWithText("Attacker: 1 unit without room to remove").assertExists()
         compose.onNodeWithContentDescription("Attacker Infantry I").performScrollTo().performClick()
         compose.onNode(hasText("Remove 1 unit without room") and hasClickAction()).performClick()
         compose.onNodeWithText("Attacker wins").assertExists()
         compose.onNodeWithText("Attacker has no room for 1 Infantry I", substring = true).assertExists()
+    }
+
+    @Test
+    fun `what a space dock does not help has to be among them`() {
+        showWon(crowded)
+        (1..3).forEach {
+            compose.onNodeWithContentDescription("Attacker Fighter I #$it").performScrollTo().performClick()
+        }
+        compose.onNodeWithText("Attacker: 2 or more of them have to be ground forces").assertExists()
+        compose.onNode(hasText("Remove 3 units without room") and hasClickAction()).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `where nobody said what a side carries, the end asks it to look`() {
+        showWon(crowded.copy(cargo = null))
+        compose.onNodeWithText("Attacker: see what the ships left can carry", substring = true).assertExists()
+    }
+
+    private fun showWon(attacker: Party) {
+        var course by mutableStateOf(Course(attacker.won()))
+        compose.setContent {
+            StillTheme { FightScreen(CATALOG, course, { course = it }, seed = { 99 }, onDone = {}, onBack = {}) }
+        }
     }
 
     private fun isRepairButton() = hasText("Repair 1 ship") and hasClickAction()

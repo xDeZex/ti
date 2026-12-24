@@ -175,7 +175,8 @@ class FightShots {
             }
             course.takeIf {
                 it.now.step is FightStep.Roll && it.now.directHitOn(Side.Defender).size == 2 &&
-                    it.now.defender.all { squad -> squad.lost <= 2 }
+                    it.now.defender.all { squad -> squad.lost <= 2 } &&
+                    it.now.attacker.all { squad -> squad.standing > 0 }
             }
         }
     }
@@ -528,6 +529,34 @@ class FightShots {
     @Test
     @Config(qualifiers = TABLET)
     fun changedDieOnTablet() = changedDie("fight-die-changed-tablet")
+
+    /** The battle is won, and more is left than there is room for. */
+    private fun crowdedAtTheEnd(name: String) {
+        course = Course(crowded.won())
+        show()
+        (1..2).forEach { compose.tapDescribed("Attacker Fighter I #$it") }
+        compose.shoot("fight-room-$name")
+        compose.tapDescribed("Attacker Fighter I #2")
+        (1..2).forEach { compose.tapDescribed("Attacker Infantry I #$it") }
+        compose.tapAsShown("Remove 3 units without room")
+        compose.shoot("fight-room-over-$name")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun crowdedOnPhone() = crowdedAtTheEnd("phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun crowdedOnPhoneLargeText() = crowdedAtTheEnd("phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun crowdedOnPhoneSideways() = crowdedAtTheEnd("phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun crowdedOnTablet() = crowdedAtTheEnd("tablet")
 
     private fun kindBonus(name: String) = inSheet(name) {
         compose.onNode(hasText("Fighter") and isSelectable()).performScrollTo().performClick()

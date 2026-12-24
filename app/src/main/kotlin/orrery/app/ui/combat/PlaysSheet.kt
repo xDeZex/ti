@@ -41,16 +41,16 @@ internal fun PlaysSheet(catalog: Catalog, course: Course, onName: (FightCommand.
     val asked = naming?.let(plays::getOrNull)
     if (asked == null) {
         Sheet("Cards played", onClose, long = true) {
-            plays.withIndex().groupBy { it.value.command.round }.forEach { (round, played) ->
+            plays.withIndex().groupBy { it.value.card.round }.forEach { (round, played) ->
                 Section("Round $round") {
                     played.forEach { (at, play) ->
                         ListRow(
                             play.text,
                             {
-                                typed = play.command.card.orEmpty()
+                                typed = play.card.card.orEmpty()
                                 naming = at
                             },
-                            support = "${play.command.side.label} · ${play.command.card ?: "card not named"}",
+                            support = "${play.card.side.label} · ${play.card.card ?: "card not named"}",
                             trailing = { Chevron() },
                         )
                     }
@@ -69,7 +69,7 @@ internal fun PlaysSheet(catalog: Catalog, course: Course, onName: (FightCommand.
         ) {
             Text(asked.text, style = MaterialTheme.typography.bodyLarge)
             SearchField("Card or ability", typed) { typed = it.take(LONGEST) }
-            val used = plays.mapNotNull { it.command.card }.distinct()
+            val used = plays.mapNotNull { it.card.card }.distinct()
             val offered = remember(typed, used) { catalog.cardNames(typed, used) }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

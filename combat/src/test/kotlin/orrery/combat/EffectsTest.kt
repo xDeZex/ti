@@ -6,6 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
+import orrery.catalog.CombatWindow
 import orrery.catalog.UnitType
 import orrery.catalog.UnitType.Carrier
 import orrery.catalog.UnitType.Cruiser
@@ -17,24 +18,10 @@ import orrery.catalog.UnitType.WarSun
 import orrery.combat.Side.Attacker
 import orrery.combat.Side.Defender
 
-private fun Party.sure() = copy(bonus = 10)
-private fun Party.hopeless() = copy(bonus = -10)
-
-private fun fight(attacker: Party, defender: Party) =
-    checkNotNull(Matchup(attacker = attacker, defender = defender).fight(catalog, seed = 1))
-
-private fun Fight.ids(side: Side, type: UnitType) =
-    squads(side).filter { it.card.type == type }.flatMap { it.ships }.map { it.id }
-
 private fun Fight.standing(side: Side, type: UnitType) =
     squads(side).filter { it.card.type == type }.sumOf { it.standing }
 
 private fun Fight.needs(side: Side) = dice(side).map { it.second }
-
-private fun Fight.play(play: Play): Fight {
-    assertTrue(fits(play), "$play fits")
-    return perform(FightCommand.Play(round, plays.size, play.on, play))
-}
 
 /** What the cards in play do by themselves, against the checks of the rules' summary and the odds. */
 class EffectsTest {
@@ -129,7 +116,7 @@ class EffectsTest {
     @Test
     fun `check 14, a roll taken back and done again shows the same faces`() {
         val start = fight(party(Flagship to 1).of("letnev").using("munitions", "letnevagent"), party(Cruiser to 5))
-        val roll = FightCommand.Roll(1, Attacker)
+        val roll = FightCommand.Roll(0, Attacker)
         assertEquals(start.perform(roll), start.perform(roll))
     }
 
@@ -208,8 +195,9 @@ class EffectsTest {
         val hit = after.play(Play.DirectHit(Attacker, one))
         assertEquals(FightStep.TakeHits(Attacker, 1), hit.step)
         assertEquals(1, hit.standing(Attacker, Cruiser))
-        // The second dreadnought has a hit to spare.
-        assertEquals(2, rolled.take(rolled.suggestion()).play(Play.AddHits(Attacker, 1)).round)
+        // A sustain cancels hits that are there, and none that comes later.
+        val both = rolled.take(rolled.suggestion()).play(Play.AddHits(Attacker, 1))
+        assertEquals(listOf(FightStep.TakeHits(Attacker, 1)), both.due())
     }
 
     @Test
@@ -225,6 +213,11 @@ class EffectsTest {
         val anyway = Losses(sustained = lost.ids(Defender, Dreadnought).take(2).toSet())
         assertEquals(listOf(FightAdvice.SustainForbidden), lost.advice(anyway))
         assertTrue(lost.accepts(anyway), "advised against, not blocked")
+        // One that joins between the rolls does so as well.
+        val half = fight(mentak.copy(counts = mapOf(Cruiser to 1)), party(Dreadnought to 3).sure()).roll()
+        val joined = half.play(Play.Add(Attacker, half.arrival(Attacker, Flagship))).roll()
+        val gone = joined.take(Losses(destroyed = joined.standing(Attacker).map { it.id }.toSet()))
+        assertEquals(3, gone.room(Defender))
     }
 
     @Test
@@ -243,19 +236,99 @@ class EffectsTest {
         val (one, two) = due.choosable().map { it.id }
         assertFalse(due.acceptsChoice(setOf(one, two)))
         assertFalse(due.acceptsChoice(emptySet()))
-        val command = FightCommand.Choose(1, Attacker, setOf(two), seen = 0)
+        val command = FightCommand.Choose(due.moment, Attacker, Aftermath.Repair, setOf(two))
         val sent = Json.decodeFromString<FightCommand>(Json.encodeToString<FightCommand>(command))
         val after = due.perform(sent)
         assertEquals(2, after.round)
         assertEquals(after, after.perform(command), "a second tap")
         assertEquals(after, Json.decodeFromString(Json.encodeToString(after)))
         assertEquals(ShipState.Whole, after.attacker.single().ships.single { it.id == two }.state)
-        // More hits come in: the choice is open again.
-        val back = after.play(Play.AddHits(Attacker, 1))
-        assertEquals(FightStep.TakeHits(Attacker, 1), back.step)
-        assertEquals(3, back.attacker.single().damaged)
+        // Hits that come after it leave the repair alone.
+        val more = after.play(Play.AddHits(Attacker, 1))
+        assertEquals(FightStep.TakeHits(Attacker, 1), more.step)
+        assertEquals(2, more.round)
+        assertEquals(after.attacker, more.attacker)
+        // One hit less in the round itself, and the choice is open again.
+        val back = after.play(Play.CancelHits(Attacker, 1))
+        assertEquals(FightStep.Choose(Attacker, Aftermath.Repair, Attacker, ships = 1), back.step)
+        assertEquals(1, back.round)
         // A play that leaves one to choose from chooses it.
         assertEquals(2, due.play(Play.Repair(Attacker, setOf(one))).round)
+    }
+
+    @Test
+    fun `Duranium Armor repairs no ship that sustained in the round, whichever roll it was`() {
+        val start = fight(party(Cruiser to 2).hopeless(), party(Dreadnought to 1).sure().using("da"))
+            .play(Play.AddHits(Defender, 1))
+        val next = start.take(start.suggestion()).playOneRound()
+        assertEquals(2, next.round)
+        assertEquals(1, next.defender.single().damaged)
+    }
+
+    @Test
+    fun `a ship that Duranium Armor repaired can sustain a hit that comes after`() {
+        val fleet = party(Dreadnought to 1, Fighter to 1).hopeless().using("da").copy(damaged = mapOf(Dreadnought to 1))
+        val rolled = fight(fleet, party(Cruiser to 1).sure()).roll().roll()
+        val next = rolled.take(Losses(destroyed = rolled.ids(Attacker, Fighter).toSet()))
+        assertEquals(2, next.round)
+        assertEquals(1, next.attacker.first().whole)
+        val hit = next.play(Play.AddHits(Attacker, 1))
+        assertEquals(hit.ids(Attacker, Dreadnought), hit.sustainable(Attacker).map { it.id })
+    }
+
+    @Test
+    fun `the round is finished when a card removes the last enemy ship between the rolls`() {
+        val armour = party(Dreadnought to 1).using("da").copy(damaged = mapOf(Dreadnought to 1))
+        val half = fight(armour, party(Cruiser to 1)).roll()
+        assertEquals(FightStep.Roll(Defender), half.step)
+        val won = half.play(Play.Destroy(Defender, half.ids(Defender, Cruiser).toSet()))
+        assertEquals(Ending.Won(Attacker), won.ending)
+        assertEquals(1, won.attacker.single().whole)
+        assertTrue(CombatWindow.EndOfSpaceRound in won.open)
+        val back = won.play(Play.Add(Defender, won.arrival(Defender, Cruiser)))
+        assertEquals(FightStep.Roll(Defender), back.step)
+        assertEquals(half.attacker, back.attacker)
+    }
+
+    @Test
+    fun `an answer against the Mentak flagship leaves the hits it did not take`() {
+        val rolled = fight(
+            party(Flagship to 1, Cruiser to 1).of("mentak").sure(),
+            party(Dreadnought to 1, Fighter to 1).hopeless(),
+        ).roll().roll()
+        val ship = rolled.ids(Defender, Dreadnought).single()
+        val fighter = rolled.ids(Defender, Fighter).single()
+        val part = rolled.take(Losses(setOf(ship), setOf(fighter)))
+        assertEquals(FightStep.TakeHits(Defender, 1), part.step)
+        assertEquals(Ending.Won(Attacker), part.take(part.suggestion()).ending)
+        val whole = Losses(setOf(ship), setOf(ship, fighter))
+        assertTrue(rolled.accepts(whole))
+        assertEquals(Ending.Won(Attacker), rolled.take(whole).ending)
+    }
+
+    @Test
+    fun `a die more after losses is rolled as the ships stood`() {
+        val l1z1x = fight(
+            party(Flagship to 1, Dreadnought to 1).of("l1z1x").sure(),
+            party(Carrier to 3, Fighter to 3).sure(),
+        ).roll().roll()
+        val ships = (l1z1x.ids(Attacker, Flagship) + l1z1x.ids(Attacker, Dreadnought)).toSet()
+        val heavy = l1z1x.take(Losses(ships, ships)).play(Play.ExtraDie(Attacker, ships.last()))
+        assertTrue(checkNotNull(heavy.changeable(Attacker)).dice.all { it.nonFighterFirst })
+
+        val sardakk = fight(party(Flagship to 1, Cruiser to 1).of("sardakk"), party(Cruiser to 9)).roll()
+        val cruiser = sardakk.ids(Attacker, Cruiser).single()
+        val alone = sardakk.play(Play.Destroy(Attacker, sardakk.ids(Attacker, Flagship).toSet()))
+            .play(Play.ExtraDie(Attacker, cruiser))
+        val needs = checkNotNull(alone.changeable(Attacker)).dice.filter { it.ship == cruiser }.map { it.needs }
+        assertEquals(2, needs.size)
+        assertEquals(1, needs.distinct().size)
+    }
+
+    @Test
+    fun `dice that hit only by a natural 9 or 10 are no stalemate`() {
+        val jolnar = party(Flagship to 1).of("jolnar").copy(bonus = -4)
+        assertNull(fight(jolnar, party(Fighter to 1).hopeless()).ending)
     }
 
     @Test

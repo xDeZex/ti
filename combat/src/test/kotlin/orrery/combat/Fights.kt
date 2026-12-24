@@ -1,7 +1,9 @@
 package orrery.combat
 
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
 import orrery.catalog.Catalog
 import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
@@ -28,6 +30,33 @@ fun Odds.assertOdds(win: Double, draw: Double, lose: Double, undecided: Double =
     assertEquals(undecided, this.undecided, within, "undecided")
 }
 
+fun fight(attacker: Party, defender: Party, seed: Long = 1): Fight =
+    checkNotNull(Matchup(attacker = attacker, defender = defender).fight(catalog, seed))
+
+/** A bonus this large makes every die hit, or none. */
+fun Party.sure() = copy(bonus = 10)
+fun Party.hopeless() = copy(bonus = -10)
+
+fun Fight.ids(side: Side, type: UnitType) =
+    squads(side).filter { it.card.type == type }.flatMap { it.ships }.map { it.id }
+
+/** What is due, of the hits that wait for an answer. */
+fun Fight.due() = steps.filterIsInstance<FightStep.TakeHits>()
+
+fun Fight.arrival(side: Side, type: UnitType) = catalog.arrivals(this, side).single { it.type == type }
+
+/** Plays it, and checks that a second tap does nothing and that command and state survive being saved. */
+fun Fight.play(play: Play, by: Side = play.on.enemy): Fight {
+    assertTrue(fits(play), "$play fits")
+    val command = FightCommand.Play(moment, by, play)
+    val after = perform(command)
+    assertNotEquals(this, after)
+    assertEquals(after, perform(Json.decodeFromString<FightCommand>(Json.encodeToString<FightCommand>(command))))
+    assertEquals(after, after.perform(command), "a second tap")
+    assertEquals(after, Json.decodeFromString(Json.encodeToString(after)))
+    return after
+}
+
 /** With the last dice thrown showing these [faces], heaviest ship first. */
 fun Fight.showing(vararg faces: Int): Fight {
     val last = salvos.last()
@@ -40,7 +69,7 @@ fun Fight.showing(vararg faces: Int): Fight {
 fun Fight.next(): Fight = when (val due = step) {
     is FightStep.Roll -> roll()
     is FightStep.TakeHits -> take(suggestion())
-    is FightStep.Choose -> perform(FightCommand.Choose(round, due.side, suggestedChoice(), plays.size))
+    is FightStep.Choose -> perform(FightCommand.Choose(moment, due.side, due.effect, suggestedChoice()))
     is FightStep.Settle, is FightStep.Window, null -> error("nothing is waited for")
 }
 

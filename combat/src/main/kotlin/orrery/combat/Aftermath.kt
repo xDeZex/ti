@@ -58,7 +58,8 @@ fun Fight.acceptsChoice(ships: Set<Int>): Boolean {
 
 /** The ships of side [on] that [effect] can work on, the best first. */
 private fun Fight.eligible(on: Side, effect: Aftermath): List<Ship> {
-    val spent = sustained(on)
+    val spent = sustainedInRound(on)
+    val late = joinedSinceTheHits()
     return when (effect) {
         Aftermath.Repair -> squads(on).flatMap { it.ships }
             .filter { it.state == ShipState.Damaged && it.id !in spent }
@@ -70,14 +71,19 @@ private fun Fight.eligible(on: Side, effect: Aftermath): List<Ship> {
         Aftermath.Explosion -> squads(on).flatMap { it.ships }.filter { it.stands }
 
         Aftermath.Barrage -> squads(on).filter { it.card.type == UnitType.Fighter }.flatMap { it.ships }
-            .filter { it.stands }
+            .filter { it.stands && it.id !in late }
 
         Aftermath.Raid -> squads(on).filter { it.card.abilities.sustainDamage }.flatMap { it.ships }
-            .filter { it.state == ShipState.Whole }
+            .filter { it.state == ShipState.Whole && it.id !in late }
 
         Aftermath.Capacity -> tooMany(on)
     }
 }
+
+/** The ships that came when the hits were already handed out. A barrage has not shot at them. */
+internal fun Fight.joinedSinceTheHits(): Set<Int> = exchange.replies.drop(exchange.handedOut?.replies ?: 0)
+    .filterIsInstance<Reply.Played>()
+    .flatMap { reply -> List((reply.play as? Play.Add)?.count ?: 0) { reply.arrival + it } }.toSet()
 
 /** How many ships of side [on] it works on. */
 private fun Fight.reach(on: Side, effect: Aftermath): Int = when (effect) {
@@ -139,12 +145,9 @@ internal fun Fight.choose(ships: Set<Int>): Fight {
 }
 
 private fun Fight.followed(on: Side, effect: Aftermath, ships: List<Ship>): Fight =
-    if (ships.isEmpty()) this else replying(exchange.replies + Reply.Followed(on, effect, ships.map { it.id }.toSet()))
-
-/** A round starts: ships that repair themselves do. */
-internal fun Fight.selfRepaired(): Fight = Side.entries.fold(this) { fight, side ->
-    fight.followed(side, Aftermath.SelfRepair, fight.eligible(side, Aftermath.SelfRepair))
-}
+    Reply.Followed(on, effect, ships.map { it.id }.toSet()).let { reply ->
+        if (ships.isEmpty()) with(reply) else replying(exchange.replies + reply)
+    }
 
 /** Whether a ship was destroyed since the last roll that has yet to take the others with it. */
 internal val Fight.explodes: Boolean get() = Side.entries.any { side ->
