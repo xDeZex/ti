@@ -219,7 +219,7 @@ private fun OutcomeRow(state: GameState, choice: Choice, onRecord: (Choice) -> U
 }
 
 @Composable
-private fun WhoControls(state: GameState, planet: Choice, onPoint: (SeatId?) -> Unit, onClose: () -> Unit) =
+internal fun WhoControls(state: GameState, planet: Choice, onPoint: (SeatId?) -> Unit, onClose: () -> Unit) =
     Section("Who controls ${state.word(planet)}?", action = { IconAction(OrreryIcons.Close, "Close", onClose) }) {
         Padded { SeatChips(state.seatsPlaying(), { onPoint(it.id) }) }
         ListRow("Nobody", { onPoint(null) })

@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,7 +44,7 @@ import orrery.app.ui.design.ActsInBar
 import orrery.app.ui.design.BarStep
 import orrery.app.ui.design.DockScope
 import orrery.app.ui.design.HANDOVER_MILLIS
-import orrery.app.ui.design.HintLine
+import orrery.app.ui.design.HintOrAbove
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.MenuAct
@@ -169,6 +171,7 @@ private val Reserved = 340.dp
 private val BesideWidth = 480.dp
 
 /** The screen under its bar. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Battle(
     catalog: Catalog,
@@ -241,7 +244,7 @@ private fun Battle(
     // The way to it, for who thinks of it: below the ships it is out of sight. A low and narrow dock has no width.
     val leads = live && moment.canAnnounce(fight) && (!LocalLow.current || sideways)
     val ground = remember(fight) { fight.landing(catalog) }
-    val land: (() -> Unit)? = if (onLand != null && ground != null && moment is Moment.Over) {
+    val land: (() -> Unit)? = if (live && onLand != null && ground != null && moment is Moment.Over) {
         { onLand(ground) }
     } else {
         null
@@ -252,15 +255,18 @@ private fun Battle(
         null
     } else {
         {
-            if (landsAside && land != null) TextAction(LAND, land)
-            if (leads) {
-                TextAction("Retreat", { scope.launch { retreat.bringIntoView() } })
+            // Large text in a narrow window leaves them no single line.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                if (landsAside && land != null) TextAction(LAND, land)
+                if (leads) {
+                    TextAction("Retreat", { scope.launch { retreat.bringIntoView() } })
+                }
+                TextAction("Play a card", {
+                    // Nobody plays on dice that have not been seen.
+                    tumbles.values.forEach { it.finish() }
+                    playing = true
+                })
             }
-            TextAction("Play a card", {
-                // Nobody plays on dice that have not been seen.
-                tumbles.values.forEach { it.finish() }
-                playing = true
-            })
         }
     }
 
@@ -330,16 +336,12 @@ private fun Battle(
             is Moment.Over -> {
                 // Other dice lead nowhere else when it was over before any.
                 val again = live && (fight.salvos.isNotEmpty() || course.canStepBack)
-                val button = land.takeUnless { landsAside }
-                val other: (@Composable () -> Unit)? = if (!again && button == null) {
-                    null
+                // A line of its own: beside Done its words have no room.
+                if (land != null && !landsAside) SecondaryButton(LAND, land, Modifier.fillMaxWidth())
+                val other: (@Composable () -> Unit)? = if (again) {
+                    { SecondaryButton("Fight again", onAgain) }
                 } else {
-                    {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (button != null) SecondaryButton(LAND, button, Modifier.fillMaxWidth())
-                            if (again) SecondaryButton("Fight again", onAgain, Modifier.fillMaxWidth())
-                        }
-                    }
+                    null
                 }
                 Acts(other) { PrimaryButton("Done", onDone) }
             }
@@ -380,9 +382,9 @@ private fun Battle(
                 ).fillMaxHeight().padding(start = sideMargin(), top = 8.dp, end = 8.dp, bottom = 8.dp),
             )
             Box(Modifier.weight(1f)) {
-                Column {
+                val line = @Composable { modifier: Modifier ->
                     if (aside != null || (!live && hint != null)) {
-                        HintLine(aside ?: {}, Modifier.grouped().padding(start = sideMargin(), end = 4.dp)) {
+                        HintOrAbove(aside ?: {}, modifier.grouped()) {
                             when {
                                 hint == null -> Unit
                                 live -> Awaited(hint, moment.asked, fight, game)
@@ -390,7 +392,15 @@ private fun Battle(
                             }
                         }
                     }
-                    ActionPane(dock = dock, busy = busy, leads = true, edge = 0.dp) { ships() }
+                }
+                Column {
+                    // Large text leaves no height for a line that stays, so there it scrolls with the ships.
+                    val pinned = !isTextLarge()
+                    if (pinned) line(Modifier.padding(start = sideMargin(), end = 4.dp))
+                    ActionPane(dock = dock, busy = busy, leads = true, edge = 0.dp) {
+                        if (!pinned) line(Modifier)
+                        ships()
+                    }
                 }
             }
         }

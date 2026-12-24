@@ -89,7 +89,9 @@ fun Corrections(state: GameState, onAct: (Command) -> Unit) {
             Section(null) {
                 Form.entries.forEach { ListRow(it.title, { form = it }, trailing = { Chevron() }) }
             }
-            Note("Objectives are ticked and unticked on Score; technologies and planets are on Players.")
+            Note(
+                "Objectives are ticked and unticked on Score; technologies and planets are on Players, laws and their votes on Laws.",
+            )
             return@Column
         }
         FormHead(if (open == Form.Cards) "${open.title}, round ${state.round.number}" else open.title) { form = null }

@@ -43,7 +43,12 @@ data class OpenAgenda(
     val riders: List<Rider> = emptyList(),
 )
 
-data class Resolution(val round: Int, val agenda: OpenAgenda, val outcome: Choice) {
+data class Resolution(
+    val round: Int,
+    val agenda: OpenAgenda,
+    val outcome: Choice,
+    val effect: VoteEffect = VoteEffect(),
+) {
     val name: String get() = agenda.name
     val votes: List<Vote> get() = agenda.votes
 }
@@ -96,7 +101,9 @@ internal fun reduce(state: GameState, event: AgendaEvent, at: Long): AgendaState
         }
 
         is AgendaResolved -> if (open != null && state.isPossible(event.outcome)) {
-            val resolution = Resolution(state.round.number, open, event.outcome)
+            val voted = state.votedOn() ?: open
+            val resolution =
+                Resolution(state.round.number, open, event.outcome, VoteEffect(voted.card, voted.type))
             agenda.copy(open = null, resolved = agenda.resolved + resolution)
         } else {
             agenda

@@ -168,9 +168,7 @@ internal fun GameState.pointOf(law: Law): VpSource? =
     law.card?.let(setup.ruleset::agenda)?.vpSourceId?.let(VpSource::Named)
 
 /** The round the table passed [law] in, whoever holds it since. One that was never voted on has the round it came in. */
-fun GameState.passedIn(law: Law): Int = agenda.resolved.lastOrNull {
-    it.round <= law.round && it.agenda.card == law.card && it.name.equals(law.name, ignoreCase = true)
-}?.round ?: law.round
+fun GameState.passedIn(law: Law): Int = votedIn(law)?.round ?: law.round
 
 /** Whether a law in play has whoever picks a strategy card give it to another player. */
 fun GameState.picksGivenAway(): Boolean =
@@ -220,8 +218,13 @@ internal fun GameState.scoredByAnyone(): List<String> =
  */
 fun GameState.suggestions(typed: String): List<String> {
     val open = agenda.open ?: return emptyList()
+    return electable(open).filter { it.contains(typed.trim(), ignoreCase = true) }
+}
+
+/** Every name [open] can elect; empty where it elects none. */
+internal fun GameState.electable(open: OpenAgenda): List<String> {
     val rules = setup.ruleset
-    val names = when (open.kind) {
+    return when (open.kind) {
         AgendaOutcome.ElectPlanet -> electablePlanets(openCard(open))
 
         AgendaOutcome.ElectStrategyCard -> rules.strategyCards().map { it.name }
@@ -237,7 +240,6 @@ fun GameState.suggestions(typed: String): List<String> {
         AgendaOutcome.HiddenAgenda,
         -> emptyList()
     }
-    return names.filter { it.contains(typed.trim(), ignoreCase = true) }
 }
 
 /** The planets [card] lets the table elect, by name; without a card, any planet. Stations and planet cards never count. */

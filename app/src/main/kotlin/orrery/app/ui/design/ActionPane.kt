@@ -136,50 +136,47 @@ private fun Dock(
     } else {
         Column(around, gap) {
             val said = @Composable { if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium) }
-            if (aside != null) HintOrAbove(aside, said) else said()
+            if (aside != null) HintOrAbove(aside, hint = said) else said()
             if (dock != null) HighDock.dock()
         }
     }
 }
 
-/** The [hint], and at its end the act [aside], which stands in the same place without one. */
-@Composable
-internal fun HintLine(aside: @Composable () -> Unit, modifier: Modifier = Modifier, hint: @Composable () -> Unit) =
-    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { hint() }
-        aside()
-    }
-
 /**
- * As [HintLine], unless [aside] leaves the hint so little width that it would be higher than it and take less than
- * half the line: then the hint has a line of its own, above.
+ * The [hint], and at its end the act [aside], which stands in the same place without one. Where [aside] leaves the
+ * hint so little width that it would be higher than it and take less than half the line, the hint has a line of its
+ * own, above.
  */
 @Composable
-private fun HintOrAbove(aside: @Composable () -> Unit, hint: @Composable () -> Unit) = Layout(
-    contents = listOf(
-        hint,
-        {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                aside()
-            }
-        },
-    ),
-    modifier = Modifier.fillMaxWidth(),
-) { (said, acts), constraints ->
-    val width = constraints.maxWidth
-    val gap = 8.dp.roundToPx()
-    val act = acts.single().measure(Constraints(maxWidth = width))
-    val left = (width - act.width - gap).coerceAtLeast(0)
-    val words = said.singleOrNull()
-    val beside = words == null || left >= width / 2 || words.maxIntrinsicHeight(left) <= act.height
-    val text = words?.measure(Constraints(maxWidth = if (beside) left else width))
-    val above = if (beside) 0 else text!!.height
-    val line = if (beside) maxOf(text?.height ?: 0, act.height) else act.height
-    layout(width, above + line) {
-        text?.placeRelative(0, if (beside) Alignment.CenterVertically.align(text.height, line) else 0)
-        act.placeRelative(width - act.width, above + Alignment.CenterVertically.align(act.height, line))
+internal fun HintOrAbove(aside: @Composable () -> Unit, modifier: Modifier = Modifier, hint: @Composable () -> Unit) =
+    Layout(
+        contents = listOf(
+            hint,
+            {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    aside()
+                }
+            },
+        ),
+        modifier = modifier.fillMaxWidth(),
+    ) { (said, acts), constraints ->
+        val width = constraints.maxWidth
+        val gap = 8.dp.roundToPx()
+        val act = acts.single().measure(Constraints(maxWidth = width))
+        val left = (width - act.width - gap).coerceAtLeast(0)
+        val words = said.singleOrNull()
+        val beside = words == null || left >= width / 2 || words.maxIntrinsicHeight(left) <= act.height
+        val text = words?.measure(Constraints(maxWidth = if (beside) left else width))
+        val above = if (beside) 0 else text!!.height
+        val line = if (beside) maxOf(text?.height ?: 0, act.height) else act.height
+        layout(width, above + line) {
+            text?.placeRelative(0, if (beside) Alignment.CenterVertically.align(text.height, line) else 0)
+            act.placeRelative(width - act.width, above + Alignment.CenterVertically.align(act.height, line))
+        }
     }
-}
 
 private object HighDock : DockScope {
     @Composable

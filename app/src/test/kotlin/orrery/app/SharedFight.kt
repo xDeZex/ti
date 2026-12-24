@@ -6,7 +6,9 @@ import kotlinx.coroutines.Job
 import orrery.app.platform.TcpNetwork
 import orrery.app.platform.secureRandom
 import orrery.app.ui.combat.Course
+import orrery.app.ui.combat.courseJson
 import orrery.app.ui.combat.rolling
+import orrery.app.ui.combat.shared
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.combat.Fight
@@ -71,6 +73,15 @@ internal fun AppState.others(course: Course?) {
     battles.open(game)
     battles.play(course, seen = battles.of(game)?.course)
     check(combat.battle(game) === course)
+}
+
+/** What another device says to this one: the battle is now [course], or put away. */
+internal fun AppState.elsewhere(course: Course?) {
+    val battles = checkNotNull(combat.shared)
+    val shown = checkNotNull(battles.of(session.state.value?.id))
+    val text = course?.let { courseJson.encodeToString(checkNotNull(it.shared())) }
+    val battle = SharedBattle(Stamp(Reign(0, ""), 0, "${shown.id}+"), BATTLE_VERSION, text)
+    battles.told(from = 1, BattleWord(battle, shown.id).encode())
 }
 
 /** The device that orders the battle is out of reach. */

@@ -4,13 +4,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.taking
 import orrery.catalog.FactionId
@@ -26,6 +30,7 @@ import orrery.testkit.CATALOG
 private const val LAND = "Land on a planet"
 
 /** From a space battle that was won to the invasion. */
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
 class LandingTest {
@@ -83,6 +88,69 @@ class LandingTest {
 
         assertNull(app.combat.battle(id))
         assertEquals(Battlefield.Ground, app.combat.matchup(id).field)
+    }
+
+    private fun followsTheHost(): AppState {
+        val app = device.startShared(fleets.foughtOut(), Screen.Fight)
+        compose.setContent {
+            Shell(app, sharing = FakeSharing(SharingState.Following(connected = true), Claims(mine = setOf(BEN))))
+        }
+        compose.onNodeWithText(LAND).assertIsDisplayed()
+        return app
+    }
+
+    @Test
+    fun `no landing is offered from a result that another battle has taken the place of`() {
+        val app = followsTheHost()
+        compose.runOnIdle { app.elsewhere(Course(checkNotNull(AnnaOnBen.fight(CATALOG, 2)))) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Done").assertIsDisplayed()
+        assertEquals(false, shows(LAND))
+    }
+
+    @Test
+    fun `no landing is offered where the device that orders the battle cannot be reached`() {
+        val app = followsTheHost()
+        compose.runOnIdle { app.cutOff() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Done").assertIsDisplayed()
+        assertEquals(false, shows(LAND))
+    }
+
+    private fun showsTheResult() {
+        // In a game, where the way round the app takes from the width.
+        val app = device.start(gameOfFactions(), Screen.Combat)
+        app.combat.begin(checkNotNull(app.session.state.value).id, fleets.foughtOut())
+        app.navigator.open(Screen.Fight)
+        compose.setContent { Shell(app) }
+    }
+
+    @Test
+    @Config(qualifiers = SMALL_PHONE, fontScale = 1.3f)
+    fun `the way to the landing is written whole on a small phone`() {
+        showsTheResult()
+        compose.assertWordsWhole(LAND)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = LARGEST_TEXT)
+    fun `it is whole with the largest text`() {
+        showsTheResult()
+        compose.assertWordsWhole(LAND)
+    }
+
+    @Test
+    @Config(qualifiers = SMALL_PHONE_SIDEWAYS, fontScale = LARGEST_TEXT)
+    fun `on a small phone on its side the acts beside it keep their size`() {
+        showsTheResult()
+        // The height holds one line of them; the rest is a scroll away, and none is squeezed.
+        listOf(LAND, "Play a card").forEach {
+            val act = compose.onNodeWithText(it)
+            val node = act.fetchSemanticsNode()
+            val least = with(node.layoutInfo.density) { 47.5.dp.toPx() }
+            assertTrue(node.size.width >= least, "$it is ${node.size}")
+            act.performScrollTo().assertInReach()
+        }
     }
 
     @Test

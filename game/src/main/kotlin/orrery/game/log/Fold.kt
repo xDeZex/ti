@@ -2,6 +2,7 @@ package orrery.game.log
 
 import orrery.catalog.Catalog
 import orrery.game.agenda.advise as adviseAgenda
+import orrery.game.agenda.following
 import orrery.game.agenda.handover
 import orrery.game.agenda.reduce as reduceAgenda
 import orrery.game.agenda.summarize as summarizeAgenda
@@ -49,6 +50,7 @@ fun fold(catalog: Catalog, log: GameLog): GameState = replay(catalog, log)
 /** The state after one more act; gives the same as folding the whole log again. */
 operator fun GameState.plus(act: Act): GameState =
     act.events.fold(copy(clock = takeIn(this, act))) { state, event -> state.after(event, act.at) }
+        .let { it.copy(agenda = it.agenda.following(this, act.events)) }
 
 /** The state once [events] are done too; for a command that has to know what they lead to. */
 internal fun GameState.after(events: List<GameEvent>): GameState =

@@ -25,16 +25,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.FightScreen
-import orrery.app.ui.combat.courseJson
 import orrery.app.ui.combat.due
 import orrery.app.ui.combat.playing
-import orrery.app.ui.combat.shared
 import orrery.app.ui.combat.taking
 import orrery.combat.FightStep
 import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.damageable
-import orrery.sync.Reign
 import orrery.testkit.BEN
 import orrery.testkit.CATALOG
 
@@ -129,15 +126,6 @@ class SharedFightTest {
         compose.onNode(hasText("Take ", substring = true) and hasClickAction()).performClick()
         compose.waitForIdle()
         assertEquals(false, app.combat.battle(app.session.state.value?.id)?.now?.waitsForHits(Side.Defender))
-    }
-
-    /** What another device says to this one. */
-    private fun AppState.elsewhere(course: Course?) {
-        val battles = checkNotNull(combat.shared)
-        val shown = checkNotNull(battles.of(session.state.value?.id))
-        val text = course?.let { courseJson.encodeToString(checkNotNull(it.shared())) }
-        val battle = SharedBattle(Stamp(Reign(0, ""), 0, "${shown.id}+"), BATTLE_VERSION, text)
-        battles.told(from = 1, BattleWord(battle, shown.id).encode())
     }
 
     @Test

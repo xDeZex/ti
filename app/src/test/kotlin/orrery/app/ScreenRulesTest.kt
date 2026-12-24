@@ -1046,10 +1046,18 @@ private fun laws(): List<Sight> {
             resolve(Choice.Player(BEN))
         }
     }
+    val gone = inGame(Screen.Laws) {
+        inAgenda {
+            openCard("regulations")
+            resolve(Choice.Against)
+        }
+    }
     return listOf(
         Sight("none", inGame(Screen.Laws)),
         Sight("one in play", some),
         Sight("the menu of a law", some) { openRowMenu() },
+        Sight("one voted down", gone),
+        Sight("its vote put right", gone) { tap("Fleet Regulations") },
     )
 }
 

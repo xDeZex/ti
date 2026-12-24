@@ -1,6 +1,9 @@
 package orrery.app.ui.agenda
 
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +26,7 @@ import orrery.testkit.BEN
 import orrery.testkit.agendaPhase
 import orrery.testkit.game
 import orrery.testkit.openAgenda
+import orrery.testkit.openCard
 import orrery.testkit.resolve
 
 @RunWith(RobolectricTestRunner::class)
@@ -31,23 +35,34 @@ class LawsShots {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun shoot(name: String, theme: Theme? = null) {
+    private fun shoot(name: String, theme: Theme? = null, correct: Boolean = false) {
         val play = game(seats = 6) {
             agendaPhase()
             act { openAgenda(agendaCards("Minister of War").first()) }
             resolve(Choice.Player(BEN))
             openAgenda("House rule", AgendaType.Law, AgendaOutcome.ForAgainst)
             resolve(Choice.For)
+            openCard("regulations")
+            resolve(Choice.Against)
         }
         val app = Device().start(play, Screen.Laws)
         theme?.let(app::chooseTheme)
         compose.setContent { Shell(app) }
-        compose.shoot(name)
+        if (correct) {
+            compose.onNodeWithText("Fleet Regulations").performClick()
+            compose.shoot(name, compose.onNode(isDialog()))
+        } else {
+            compose.shoot(name)
+        }
     }
 
     @Test
     @Config(qualifiers = PHONE)
     fun phone() = shoot("laws-phone")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun correctPhone() = shoot("laws-correct-phone", correct = true)
 
     @Test
     @Config(qualifiers = TABLET)

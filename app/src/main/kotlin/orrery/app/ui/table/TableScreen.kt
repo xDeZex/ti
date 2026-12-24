@@ -93,19 +93,19 @@ fun TableScreen(
     val turnWhenMoved = remember(actor) { look.turn }
     val byHand = look.turn - turnWhenMoved
     // Outside the turns no seats are drawn, so a shift of them shows nothing: while it is done, the ring stands there.
-    var seating by remember(actor) { mutableStateOf(false) }
+    var seating by remember(actor, game.moment()) { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val room = hasRoomToLieFlat(maxWidth, maxHeight)
         val flat = look.flat && room
         val controls = @Composable { way: Boolean, rest: Boolean, tight: Boolean ->
             val change = { new: TableLook ->
-                if (new.shift != look.shift) seating = true
+                if (new.shift != look.shift && !game.isTurn()) seating = true
                 onLook(new)
             }
             Controls(game, onAct, theme, onTheme, look, change, onBack, room, way, rest, tight)
         }
         val inside = Modifier.fillMaxSize().safeDrawingPadding()
-        val done = { seating = false }.takeIf { seating && !game.isTurn() }
+        val done = { seating = false }.takeIf { seating }
         if (flat && (game.isTurn() || done != null) && !paused) {
             BoxWithConstraints(inside) {
                 Faces(turnsToFace(game, actor, look.shift, wide = maxWidth >= maxHeight))

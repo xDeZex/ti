@@ -92,7 +92,7 @@ class AgendaTest {
         val votes = listOf(Vote(BEN, Choice.For, 4), Vote(CLEO, Choice.Against, 1), Vote(ANNA, null, 0))
         assertEquals(
             listOf(Resolution(1, OpenAgenda("Mutiny", votes = votes), Choice.For)),
-            play.state.agendasThisRound(),
+            play.state.agendasThisRound().map { it.copy(effect = VoteEffect()) },
         )
         assertNull(play.state.agenda.open)
         play.nextRound()
