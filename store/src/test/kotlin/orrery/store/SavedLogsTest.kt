@@ -19,6 +19,9 @@ import orrery.catalog.VpSourceId
 import orrery.game.GameId
 import orrery.game.PlayerColor
 import orrery.game.agenda.Choice
+import orrery.game.clock.TimerRules
+import orrery.game.clock.bank
+import orrery.game.clock.countdown
 import orrery.game.log.GameLog
 import orrery.game.log.GameState
 import orrery.game.log.fold
@@ -41,7 +44,8 @@ import orrery.testkit.FINN
 
 /**
  * Games as released versions wrote them: each file in `logs/` was made by that tag's own code, and is never edited.
- * What that version showed is written down here, and every later version has to show the same. Clock times are left out.
+ * What that version showed is written down here, and every later version has to show the same. Clock times are left
+ * out, but not the turn timer's banks.
  */
 class SavedLogsTest {
     private val files = GameFiles(FileSystem.RESOURCES, "/logs".toPath())
@@ -58,7 +62,7 @@ class SavedLogsTest {
     @Test
     fun `every saved log has its expectations here`() {
         assertEquals(
-            listOf("v23-evening", "v28-evening", "v34-edge", "v34-evening"),
+            listOf("v165-timer", "v23-evening", "v28-evening", "v34-edge", "v34-evening"),
             files.ids().map { it.value }.sorted(),
         )
     }
@@ -183,5 +187,23 @@ class SavedLogsTest {
         assertEquals("Keep it", game.agenda.open?.name)
         assertEquals(listOf(Choice.Against), game.agenda.open?.riders?.map { it.prediction })
         assertEquals(listOf("Which planet" to Choice.Named("Bereg")), game.agenda.laws.map { it.name to it.elected })
+    }
+
+    @Test
+    fun `a game of v165 on the turn timer, with banks changed, clocks restarted, undo and a pause`() {
+        val (log, _) = load("v165-timer")
+        // The timer counts the time to and from undo and redo too, so it needs every record.
+        val game = fold(CATALOG, log)
+        val last = 5_481_000L
+
+        assertEquals(30, log.liveActs.size)
+        assertEquals(2, game.round.number)
+        assertEquals(Phase.Strategy, game.round.phase)
+        assertEquals(TimerRules(120_000, 60_000, 240_000, 300_000, 60_000), game.clock.timer.rules)
+        assertEquals(listOf(257_000L, 266_000L, 84_000L), listOf(ANNA, BEN, CLEO).map { game.bank(it, last) })
+        val cleo = game.countdown(last + 90_000)
+        assertEquals(CLEO, cleo?.decision?.seat)
+        assertEquals(0, cleo?.allowance)
+        assertEquals(54_000, cleo?.bank)
     }
 }
