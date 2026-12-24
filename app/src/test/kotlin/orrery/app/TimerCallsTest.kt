@@ -410,4 +410,18 @@ class TimerCallsTest {
         pass(SECOND)
         assertEquals(1 to listOf(TimerSignal.Nearly), ticks to device.alarm.signals)
     }
+
+    @Test
+    fun `without a timer, too, a second absence leaves the first one in question`() {
+        play(rules = null)
+        pass(MINUTE)
+        leave()
+        pass(12 * 60 * MINUTE)
+        comeBack()
+        compose.onNodeWithText("Away for 12 h 00. Count that time?").assertIsDisplayed()
+        leave()
+        pass(9 * 60 * MINUTE)
+        comeBack()
+        compose.onNodeWithText("Away for 21 h 00. Count that time?").assertIsDisplayed()
+    }
 }

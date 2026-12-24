@@ -32,6 +32,7 @@ import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.TwoPanes
 import orrery.app.ui.design.Window
 import orrery.app.ui.design.grouped
+import orrery.app.ui.design.isCrowded
 import orrery.app.ui.design.touchTarget
 import orrery.game.log.Advice
 
@@ -52,20 +53,25 @@ internal fun SetupForm(
     after: @Composable () -> Unit,
 ) = Window {
     Column(Modifier.safeDrawingPadding()) {
-        TopBar("New game", onBack, support, acts)
+        val crowded = isCrowded()
+        if (!crowded) TopBar("New game", onBack, support, acts)
         Box(Modifier.weight(1f)) {
             TwoPanes(side = players) {
                 ActionPane(
-                    dock = {
-                        if (failure != null || advice.isNotEmpty()) {
-                            Tiles {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    failure?.let { Problem(it) }
-                                    advice.forEach { Text(it.text, style = MaterialTheme.typography.bodyMedium) }
+                    dock = if (crowded) {
+                        null
+                    } else {
+                        {
+                            if (failure != null || advice.isNotEmpty()) {
+                                Tiles {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        failure?.let { Problem(it) }
+                                        advice.forEach { Text(it.text, style = MaterialTheme.typography.bodyMedium) }
+                                    }
                                 }
                             }
+                            Acts(secondary = null) { PrimaryButton("Start", onStart) }
                         }
-                        Acts(secondary = null) { PrimaryButton("Start", onStart) }
                     },
                 ) { expanded ->
                     before()

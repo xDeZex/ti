@@ -33,9 +33,12 @@ import orrery.store.Theme
 @Composable
 internal fun clockLine(state: GameState, now: Long): String {
     val phase = state.round.phase
-    val battery = lowBattery()?.let { "Battery $it %" }
-    return listOfNotNull("${phase.name} ${spell(state.phaseTime(phase, now))}", battery).joinToString(" · ")
+    return withBattery("${phase.name} ${spell(state.phaseTime(phase, now))}")
 }
+
+@Composable
+private fun withBattery(line: String): String =
+    listOfNotNull(line, lowBattery()?.let { "Battery $it %" }).joinToString(" · ")
 
 /**
  * Where the evening is, and the [controls]: beside it where the window is wide, under it on an upright phone. The
@@ -55,7 +58,7 @@ internal fun TableBar(
             round = state.round.number,
             phases = phases.map { it.name },
             current = phases.indexOf(state.round.phase),
-            note = if (paused) "Paused" else clockLine(state, now),
+            note = if (paused) withBattery("Paused") else clockLine(state, now),
         )
     }
     if (LocalExpanded.current || LocalLow.current) {

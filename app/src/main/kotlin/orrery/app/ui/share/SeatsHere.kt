@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import orrery.app.Claims
+import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
@@ -46,6 +47,12 @@ fun SeatsPrompt(seats: List<Seat>, elsewhere: Set<SeatId>, onAnswer: (Set<SeatId
         dismissButton = { SecondaryButton("Nobody", { onAnswer(emptySet()) }) },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     )
+}
+
+/** Leads to the question below from where it may be looked for first. */
+@Composable
+fun SeatsElsewhere(onOpen: () -> Unit) = Section(null) {
+    ListRow(question(), onOpen, support = "Under Several devices", trailing = { Chevron() })
 }
 
 /** The same question, to be answered anew at any time. For [onAllowCalls] see [DevicesScreen]. */
@@ -86,9 +93,9 @@ private fun Seats(seats: List<Seat>, mine: Set<SeatId>, elsewhere: Set<SeatId>, 
         description = { if (it.id in elsewhere) "${it.name}, on another device" else it.name },
     )
 
+@Composable
+private fun question(): String = "Who plays on this ${deviceWord()}?"
+
 /** Android's own line between a phone and a tablet, whichever way it is held. */
 @Composable
-private fun question(): String {
-    val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
-    return "Who plays on this ${if (tablet) "tablet" else "phone"}?"
-}
+internal fun deviceWord(): String = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) "tablet" else "phone"

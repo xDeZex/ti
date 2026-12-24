@@ -65,8 +65,8 @@ class Updater(
 
     private var looking = false
 
-    /** Someone is waiting for the answer, so a failure must be told. */
-    private var asked = false
+    /** What stood when somebody asked for the check that runs, whose failure must be told; null while nobody waits. */
+    private var asked: UpdateState? = null
 
     /** For every app start: shows the known offer and checks once a day. Tries again when that fails, then is silent. */
     suspend fun start() {
@@ -84,17 +84,18 @@ class Updater(
         return try {
             val (known, due) = withContext(io) { knownOffer() to checkIsDue() }
             if (known != null && _state.value == UpdateState.Idle) _state.value = UpdateState.Available(known)
-            if (due || asked) look() else true
+            if (known != null && asked == UpdateState.Idle) asked = UpdateState.Available(known)
+            if (due || asked != null) look() else true
         } finally {
             looking = false
-            asked = false
+            asked = null
         }
     }
 
     /** For the user's request: always ends in an answer or a reason. */
     suspend fun check() {
         if (installingOrDownloading()) return
-        asked = true
+        if (asked == null) asked = _state.value
         _state.value = UpdateState.Checking
         if (looking) return // the running check now answers the user
         looking = true
@@ -102,7 +103,7 @@ class Updater(
             look()
         } finally {
             looking = false
-            asked = false
+            asked = null
         }
     }
 
@@ -162,20 +163,22 @@ class Updater(
 
     /** False when it failed and nobody was told. */
     private suspend fun look(): Boolean {
-        val before = _state.value
+        val start = _state.value
         val result = try {
             withContext(io) { fetchOffer() }?.let(UpdateState::Available) ?: UpdateState.UpToDate
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // Whatever it is: an app that crashes while it looks for its update can never be repaired by one.
-            UpdateState.Failed("The check failed: ${reason(e)}.", release = null)
+            val still = asked?.offer()
+            UpdateState.Failed("The check failed: ${reason(e)}.", still?.release, still)
         }
-        val silent = !asked && result is UpdateState.Failed
+        val silent = asked == null && result is UpdateState.Failed
+        val overtaken = asked == null && _state.value != start
         // The same offer again does not undo the download.
-        if (before is UpdateState.ReadyToInstall && result == UpdateState.Available(before.release)) return true
-        val overtaken = !asked && _state.value != before
-        if (!silent && !overtaken) _state.value = result
+        val downloaded = ((asked ?: start).offer() as? UpdateState.ReadyToInstall)
+            ?.takeIf { result == UpdateState.Available(it.release) }
+        if (!silent && !overtaken) _state.value = downloaded ?: result
         return !silent
     }
 
@@ -247,6 +250,9 @@ class Updater(
         if (body.hash.hex() != release.sha256.lowercase()) throw IOException("the file is not the published one")
     }
 }
+
+/** What is on offer, whatever has become of a check since. */
+private fun UpdateState.offer(): UpdateState? = (this as? UpdateState.Failed)?.still ?: takeIf { it.release != null }
 
 private fun reason(e: Exception): String = when (e) {
     is UnknownHostException, is ConnectException, is NoRouteToHostException, is SocketTimeoutException ->

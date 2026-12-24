@@ -25,10 +25,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import orrery.app.Archive
 import orrery.app.GameEntry
 import orrery.app.LongerCopy
@@ -147,9 +143,7 @@ private fun UndoDelete(entry: GameEntry, onRestore: (GameId) -> Unit) {
 
 private fun GameEntry.title(): String = title { winner, round -> "Finished in round $round, $winner won" }
 
-private fun GameEntry.played(): String? = lastPlayed?.let { "Last played ${time(it)}" }
-
-private fun GameEntry.described(): String = listOfNotNull(title(), standings, played()).joinToString(". ")
+private fun GameEntry.described(): String = listOfNotNull(title(), standings, played).joinToString(". ")
 
 @Composable
 private fun Games(
@@ -175,7 +169,7 @@ private fun SavedGame(
         entry.title(),
         open.takeIf { entry.game != null },
         leading = entry.winner?.let { { SeatGlyph(it.color) } },
-        support = listOfNotNull(entry.standings, entry.played()).joinToString("\n").ifEmpty { null },
+        support = listOfNotNull(entry.standings, entry.played).joinToString("\n").ifEmpty { null },
         trailing = {
             RowMenu(
                 // Every row has the same menu, so they are told apart by what the row says.
@@ -190,7 +184,3 @@ private fun SavedGame(
 }
 
 private fun Modifier.named(name: String) = semantics { contentDescription = name }
-
-private val TIME = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
-
-private fun time(at: Long): String = TIME.format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))

@@ -27,6 +27,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import orrery.app.wakesOnTouch
 
 /**
  * Lies over the screen on a scrim; the cross, back and a tap beside it close it. A window of its own, because what
@@ -47,7 +48,7 @@ fun Sheet(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().wakesOnTouch(), contentAlignment = Alignment.Center) {
             // The window fills the screen, so the platform sees no tap outside it.
             Box(Modifier.matchParentSize().pointerInput(onClose) { detectTapGestures { onClose() } })
             // The insets are the screen's sides, so they stay outside the turn.

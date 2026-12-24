@@ -1,7 +1,10 @@
 package orrery.app.ui.design
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -23,6 +26,11 @@ val LocalRail = compositionLocalOf { false }
 
 /** Whether the window is too low to stack things in, as that of a phone on its side. */
 val LocalLow = compositionLocalOf { false }
+
+/** Whether the keyboard is up in a low window: what it leaves has room for the field alone, and for no bar or dock. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun isCrowded(): Boolean = WindowInsets.isImeVisible && LocalLow.current
 
 /** See [touchTarget]. */
 internal val LocalTouchTarget = compositionLocalOf { 48.dp }

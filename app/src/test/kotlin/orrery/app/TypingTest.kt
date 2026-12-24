@@ -11,12 +11,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import orrery.testkit.agendaPhase
 import orrery.testkit.game
 
 /** Typing in a game on a phone: what the keyboard leaves belongs to the field and what it finds. */
@@ -78,5 +81,65 @@ class TypingTest {
         compose.onNodeWithText("Corn").assertIsDisplayed()
         compose.onNodeWithText("Corner the Market · stage 1").assertIsDisplayed()
         compose.shoot("typing-objective-phone", compose.onNode(isDialog()))
+    }
+
+    /** As much of the field as a finger and an eye need is left between the status bar and the keyboard. */
+    private fun assertRoomToType(field: String) {
+        val node = compose.onNodeWithContentDescription(field).performScrollTo().fetchSemanticsNode()
+        val seen = with(node.layoutInfo.density) { node.boundsInRoot.height.toDp() }
+        assertTrue(seen >= 48.dp, "$seen of $field")
+    }
+
+    private fun typeSideways(field: String) {
+        compose.onNodeWithContentDescription(field).performScrollTo().performClick()
+        compose.runOnIdle { view.cover(top = 63, keyboard = 550) }
+        compose.waitForIdle()
+    }
+
+    private fun openOutsideAGame(row: String) {
+        val app = Device().start()
+        compose.setContent {
+            view = LocalView.current
+            Shell(app)
+        }
+        compose.tap(row)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun `on a phone on its side the address of a host is in sight while it is typed`() {
+        openOutsideAGame("Join a game")
+        typeSideways("Address")
+        assertRoomToType("Address")
+        compose.onNodeWithText("Join a game").assertDoesNotExist()
+        compose.runOnIdle { view.cover() }
+        compose.onNodeWithText("Join a game").assertIsDisplayed()
+        compose.pinned("Join").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun `on a phone on its side a player's name is in sight while it is typed`() {
+        openOutsideAGame("New game")
+        compose.openSeat(1)
+        typeSideways("Name of player 1")
+        assertRoomToType("Name of player 1")
+        compose.onNodeWithText("New game").assertDoesNotExist()
+        compose.runOnIdle { view.cover() }
+        compose.pinned("Start").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the table view makes room for the keyboard as well`() {
+        val app = Device().start(game(seats = 6) { agendaPhase() }, Screen.Table)
+        compose.setContent {
+            view = LocalView.current
+            Shell(app)
+        }
+        compose.onNodeWithText("Redo").assertIsDisplayed()
+        type("Card or name", "Minister")
+        compose.onNodeWithText("Redo").assertDoesNotExist()
+        compose.runOnIdle { view.cover() }
+        compose.onNodeWithText("Redo").assertIsDisplayed()
     }
 }

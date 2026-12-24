@@ -10,6 +10,9 @@ import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.setup.defaultSeats
 
+/** What a setup form gives a new draft: the names typed, empty where none is, and the boxes. */
+data class DraftSeed(val names: List<String>, val pok: Boolean, val thundersEdge: Boolean)
+
 /** The table a finished draft gives a new game: what the galaxy hands to setup. */
 data class DraftedTable(val seats: List<Seat>, val speaker: SeatId, val config: RulesetConfig)
 

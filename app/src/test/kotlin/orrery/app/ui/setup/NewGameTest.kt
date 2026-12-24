@@ -8,9 +8,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -71,7 +74,10 @@ class NewGameTest {
         app
     }
 
-    private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    private fun back() {
+        compose.waitForIdle()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    }
 
     private fun field(number: Int) = compose.onNodeWithContentDescription("Name of player $number")
 
@@ -186,6 +192,36 @@ class NewGameTest {
         compose.runOnIdle { assertEquals(Screen.Setup, app.navigator.current) }
         compose.onNodeWithText("Zed").assertExists()
     }
+
+    @Test
+    fun `a new draft takes the form's names, and the row says that it is for six`() {
+        val app = open()
+        compose.onNodeWithContentDescription("4 players").performClick()
+        type(1, "Zed")
+        compose.onNodeWithText("For 6 players, not 4").assertExists()
+        compose.tap("Draft map, factions and seats")
+        compose.waitForDraft()
+        compose.onNode(hasSetTextAction() and hasText("Zed")).assertExists()
+
+        // Untouched in the draft, so the form as it is now fills it in again.
+        back()
+        compose.openSeat(1, "Zed")
+        field(1).performScrollTo().performTextReplacement("Ada")
+        compose.tap("Draft map, factions and seats")
+        compose.waitForDraft()
+        compose.onNode(hasSetTextAction() and hasText("Ada")).assertExists()
+
+        // Once a name is typed in the draft it keeps its own.
+        compose.onNode(hasSetTextAction() and hasText("Ada")).performTextReplacement("Cleo")
+        back()
+        compose.tap("Draft map, factions and seats")
+        compose.waitForDraft()
+        compose.onNode(hasSetTextAction() and hasText("Cleo")).assertExists()
+        compose.runOnIdle { assertEquals(Screen.Galaxy, app.navigator.current) }
+    }
+
+    private fun ComposeContentTestRule.waitForDraft() =
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Start draft").fetchSemanticsNodes().isNotEmpty() }
 
     private fun audit() {
         compose.waitForIdle()

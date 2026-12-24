@@ -3,7 +3,10 @@ package orrery.app
 import android.content.Intent
 import android.os.BatteryManager
 import android.os.Looper
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -11,6 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
 class LowBatteryTest {
@@ -63,5 +67,14 @@ class LowBatteryTest {
         watch()
         report(-1)
         shows(null)
+    }
+
+    @Test
+    fun `a paused table view still shows it`() {
+        report(9)
+        val app = Device().start(game(seats = 3), Screen.Table)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Pause").performClick()
+        compose.onNodeWithText("Paused · Battery 9 %").assertIsDisplayed()
     }
 }

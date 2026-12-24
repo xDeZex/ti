@@ -45,10 +45,13 @@ internal fun DraftedMap(
     val pull = remember(map) { map.pullList(atlas, result.aside) }
     val selection = rememberBoardSelection(atlas) { map.spaces[it] }
     val tile = selection.tile
+    val homes = remember(draft) {
+        (0 until PLAYERS).associate { checkNotNull(draft.hand(it).position) to draft.settings.seat(it) }
+    }
 
     val title: @Composable () -> Unit = { StageTitle("Draft complete") }
     val board: @Composable (Dp) -> Unit = { maxHeight ->
-        HexBoard(map, atlas, selection, maxHeight)
+        HexBoard(map, atlas, selection, maxHeight, homes = homes)
     }
     val details: @Composable () -> Unit = {
         if (tile != null) TileDetails(tile, onClose = { selection.position = null })

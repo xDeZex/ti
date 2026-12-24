@@ -59,7 +59,9 @@ private fun nextAct(state: UpdateState, onCheck: () -> Unit, onUpdate: () -> Uni
 
         is UpdateState.ReadyToInstall -> "Install ${state.release.versionName}" to onUpdate
 
-        is UpdateState.Failed -> "Try again" to if (state.release == null) onCheck else onUpdate
+        is UpdateState.Failed ->
+            state.still?.let { nextAct(it, onCheck, onUpdate) }
+                ?: ("Try again" to if (state.release == null) onCheck else onUpdate)
 
         UpdateState.Idle,
         UpdateState.Checking,

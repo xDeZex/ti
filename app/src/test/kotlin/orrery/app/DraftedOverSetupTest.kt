@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.ui.galaxy.finishDraft
+import orrery.app.ui.galaxy.hasNode
 import orrery.app.ui.galaxy.openDraft
 
 @RunWith(RobolectricTestRunner::class)
@@ -50,5 +52,26 @@ class DraftedOverSetupTest {
         compose.runOnUiThread { app.navigator.home() }
         compose.tap("New game")
         compose.onNodeWithText("Zed").assertExists()
+    }
+
+    @Test
+    fun `back from a drafted setup and back again keeps what was changed since`() {
+        compose.setContent { key(app) { Shell(app) } }
+        compose.tap("New game")
+        compose.tap("Draft map, factions and seats")
+        compose.waitUntil(timeoutMillis = 10_000) { compose.hasNode("Start draft") }
+        compose.finishDraft()
+        compose.onNodeWithText("Start a game with this draft").performClick()
+        compose.onNodeWithContentDescription("14 points").performScrollTo().performClick()
+
+        // Back to the draft, and back to the form the draft was asked for from.
+        repeat(2) { back() }
+        compose.onNodeWithContentDescription("14 points").performScrollTo().assertIsSelected()
+    }
+
+    private fun back() {
+        compose.waitForIdle()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
     }
 }

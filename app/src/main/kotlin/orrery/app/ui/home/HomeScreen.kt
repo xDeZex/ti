@@ -36,12 +36,15 @@ import orrery.game.setup.seat
 /** How many games other than the one to continue are listed here; the archive has them all. */
 private const val OTHERS = 3
 
-/** [newVersion] is the version on offer, if any. [afterCrash] says that this start left a game closed after a crash. */
+/**
+ * [games] is null until the files have been read. [newVersion] is the version on offer, if any. [afterCrash] says that
+ * this start left a game closed after a crash.
+ */
 @Composable
 fun HomeScreen(
     appName: String,
     versionName: String,
-    games: List<GameEntry>,
+    games: List<GameEntry>?,
     newVersion: String?,
     onNewGame: () -> Unit,
     onOpen: (GameId) -> Unit,
@@ -53,7 +56,7 @@ fun HomeScreen(
     onAbout: () -> Unit,
     afterCrash: Boolean = false,
 ) {
-    val recent = games.sortedByDescending { it.lastPlayed }
+    val recent = games.orEmpty().sortedByDescending { it.lastPlayed }
     val current = recent.firstOrNull { it.isRunning }
     val others = recent.filter { it !== current }.sortedBy { it.rank }.take(OTHERS)
 
@@ -78,7 +81,7 @@ fun HomeScreen(
         }
     }
     val otherGames = @Composable {
-        Section("Other games") {
+        Section(if (others.isEmpty()) "Saved games" else "Other games") {
             others.forEach { GameRow(it, onOpen) }
             Link("All in the archive", onArchive)
         }
@@ -98,14 +101,19 @@ fun HomeScreen(
     }
     Page { expanded ->
         header()
+        // What would stand here depends on the games; anything shown before them would move under the finger.
+        if (games == null) return@Page
         if (expanded) {
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(24.dp)) {
                     start()
                     without()
+                }
+                // The version and an update stand here, where they are seen without scrolling.
+                Column(Modifier.weight(1f), Arrangement.spacedBy(24.dp)) {
+                    otherGames()
                     version()
                 }
-                Column(Modifier.weight(1f)) { otherGames() }
             }
         } else {
             start()
@@ -131,6 +139,7 @@ private fun Continue(entry: GameEntry, onOpen: (GameId) -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 game.standings().forEach { Marked(it.seat, "${it.seat.name} ${it.points}") }
             }
+            entry.played?.let { Text(it, style = type.bodyMedium) }
             PrimaryButton("Continue", { onOpen(entry.id) }, Modifier.fillMaxWidth())
         }
     }
@@ -169,7 +178,7 @@ private fun GameRow(entry: GameEntry, onOpen: (GameId) -> Unit) {
     ListRow(
         entry.title { name, round -> "$name won, round $round" },
         onClick = if (game == null) null else ({ onOpen(entry.id) }),
-        support = entry.standings,
+        support = listOfNotNull(entry.standings, entry.played).joinToString("\n").ifEmpty { null },
         leading = entry.winner?.let { { SeatGlyph(it.color) } },
         trailing = if (game == null) null else ({ Chevron() }),
         enabled = game != null,

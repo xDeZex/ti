@@ -18,6 +18,7 @@ import orrery.catalog.Catalog
 import orrery.catalog.RulesetConfig
 import orrery.game.GameId
 import orrery.game.Seat
+import orrery.game.SeatId
 import orrery.game.clock.TimerRules
 import orrery.game.event.GameCreated
 import orrery.game.event.GameEvent
@@ -32,6 +33,7 @@ import orrery.store.GameFiles
 import orrery.store.Imported
 import orrery.store.LeftSight
 import orrery.store.MembershipFile
+import orrery.store.PlayingOn
 import orrery.store.SavedGame
 import orrery.store.SettingsFile
 import orrery.store.TableLook
@@ -119,6 +121,10 @@ class AppState(
     var timerSignals by mutableStateOf(TimerSignals())
         private set
 
+    /** Where the table has said "Keep playing". */
+    var playingOn by mutableStateOf<PlayingOn?>(null)
+        private set
+
     /** The start followed a crash and no game has been opened since. */
     var afterCrash by mutableStateOf(false)
         private set
@@ -147,6 +153,7 @@ class AppState(
         table = last.table
         lastTimer = last.lastTimer
         timerSignals = last.timerSignals
+        playingOn = last.playingOn
         // A start that follows a crash opens no game: what made the app fail, drawing it for one, could do so at every
         // start, and only from Home can the updater be reached. A crash is answered once.
         afterCrash = crashedAt != 0L && crashedAt != last.answeredCrash
@@ -196,6 +203,12 @@ class AppState(
     fun chooseTimerSignals(chosen: TimerSignals) {
         timerSignals = chosen
         settings.update { it.copy(timerSignals = chosen) }
+    }
+
+    /** The table plays on although [seat] would win [game]; null when that no longer holds. */
+    fun playOn(game: GameId, seat: SeatId?) {
+        playingOn = seat?.let { PlayingOn(game, it) }
+        settings.update { it.copy(playingOn = playingOn) }
     }
 
     /** See [orrery.store.Settings.leftSight]. */
@@ -268,6 +281,15 @@ class AppState(
     }
 
     private fun open(id: GameId): Boolean = sharing.open(id).also { if (!it) unopened = unopened + id }
+
+    /** To New game, filled in with [form], and the open game, which is to be set up anew, to the deleted ones. */
+    suspend fun setUpAgain(form: String, io: CoroutineDispatcher) {
+        val id = session.state.value?.id ?: return
+        keepSetupDraft(form)
+        navigator.home()
+        navigator.open(Screen.Setup)
+        delete(id, io)
+    }
 
     /** The open game is closed and forgotten before its file goes. [restore] takes this back. */
     suspend fun delete(id: GameId, io: CoroutineDispatcher) {

@@ -29,6 +29,7 @@ import orrery.app.ui.design.StageBar
 import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.UndoBar
 import orrery.app.ui.design.Window
+import orrery.app.ui.design.isCrowded
 import orrery.game.log.GameState
 import orrery.game.round.Phase
 import orrery.game.score.custodiansTaken
@@ -46,6 +47,7 @@ private val DESTINATIONS =
  * @param timer the countdown, and what else goes on now, under the bar on top, or in it where the window is low
  * @param remedy what can be done about the session's problem
  * @param onOpen opens a tool from Now's bar, so that back returns to Now
+ * @param onHome leaves the game for Home, from Now's bar
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -57,6 +59,7 @@ fun GameFrame(
     onRedo: () -> Unit,
     destination: Screen.Destination = screen as? Screen.Destination ?: Screen.Tools,
     onOpen: (Screen.InGame) -> Unit = {},
+    onHome: () -> Unit = {},
     onBack: () -> Unit = {},
     timer: @Composable () -> Unit = {},
     remedy: Remedy? = null,
@@ -71,11 +74,11 @@ fun GameFrame(
         val rail = LocalRail.current
         val typing = WindowInsets.isImeVisible
         // A low window has no height left over for a bar while the keyboard is up.
-        val crowded = typing && LocalLow.current
+        val crowded = isCrowded()
         Row(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (rail) destinations()
             Column(Modifier.weight(1f)) {
-                val top = @Composable { TopOfGame(session.game, screen, bar, onOpen, onBack) }
+                val top = @Composable { TopOfGame(session.game, screen, bar, onOpen, onHome, onBack) }
                 if (LocalLow.current) {
                     if (!crowded) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -103,6 +106,7 @@ private fun TopOfGame(
     screen: Screen.InGame,
     bar: BarActs,
     onOpen: (Screen.InGame) -> Unit,
+    onHome: () -> Unit,
     onBack: () -> Unit,
 ) {
     val round = game.round.number
@@ -117,7 +121,7 @@ private fun TopOfGame(
             phases = phases.map { it.name },
             current = phases.indexOf(phase),
             note = "Paused".takeIf { game.clock.paused && !game.isOver() },
-            actions = if (screen == Screen.Now) lookUps(onOpen) else emptyList(),
+            actions = if (screen == Screen.Now) lookUps(onOpen, onHome) else emptyList(),
         )
     }
 }
@@ -127,12 +131,13 @@ internal fun stagePhases(game: GameState): List<Phase> =
     Phase.entries.filter { it != Phase.Agenda || game.round.phase == it || game.custodiansTaken() }
 
 /** What the table reaches for in the middle of a turn, one tap from Now. */
-private fun lookUps(onOpen: (Screen.InGame) -> Unit) = listOf(
+private fun lookUps(onOpen: (Screen.InGame) -> Unit, onHome: () -> Unit) = listOf(
     MenuAct("Table view", OrreryIcons.Table) { onOpen(Screen.Table) },
     MenuAct("Combat odds", OrreryIcons.Combat) { onOpen(Screen.Combat) },
     MenuAct("Rules", OrreryIcons.Rules) { onOpen(Screen.Reference) },
     // Where a mistake is noticed is usually here, and what puts it right is there.
     MenuAct("Timeline", OrreryIcons.Timeline) { onOpen(Screen.Timeline) },
+    MenuAct("All games", OrreryIcons.Games) { onHome() },
 )
 
 /** The name of the Expedition screen in a game that has events and no expedition. */

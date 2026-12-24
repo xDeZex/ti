@@ -91,6 +91,13 @@ class ClaimsScreensTest {
     }
 
     @Test
+    fun `Seats of a shared game leads to where a device's player is chosen`() {
+        show(Claims(), state = HOSTING, screen = Screen.Seats)
+        compose.onNodeWithText("Who plays on this phone?").performClick()
+        compose.onNodeWithText("Nobody in particular", substring = true).assertExists()
+    }
+
+    @Test
     fun `who plays here is changed under Several devices, on the host too`() {
         val (_, sharing) = show(Claims(mine = setOf(BEN)), state = HOSTING, screen = Screen.Devices)
         compose.onNodeWithContentDescription("Cleo").performScrollTo().performClick()

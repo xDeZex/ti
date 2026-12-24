@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -15,8 +16,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -32,6 +35,7 @@ import orrery.app.TABLET
 import orrery.app.assertWhole
 import orrery.app.cover
 import orrery.app.described
+import orrery.app.fromMore
 import orrery.app.openSeat
 import orrery.app.seatRow
 import orrery.app.tap
@@ -48,6 +52,7 @@ import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.event.GameCreated
 import orrery.game.event.GameEvent
+import orrery.game.setup.defaultSeats
 import orrery.testkit.CATALOG
 
 @RunWith(RobolectricTestRunner::class)
@@ -98,6 +103,31 @@ class SetupScreenTest {
         assertEquals(14, created.ruleset.vpTarget)
     }
 
+    private fun typed(number: Int) =
+        compose.described("Name of player $number").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    @Test
+    fun `a seat without a name has an empty field, also after it moved, and a typed one is kept`() {
+        compose.tapDescribed("3 players")
+        open(1)
+        assertEquals("", typed(1))
+        compose.described("Name of player 1").performImeAction()
+        assertEquals("", typed(2))
+        compose.described("Name of player 2").performTextReplacement("Ben")
+        compose.described("Move player 2 up").performClick()
+        assertEquals("Ben", typed(1))
+        open(2)
+        assertEquals("", typed(2))
+        start()
+        assertEquals(listOf("Ben", "Player 2", "Player 3"), created.seats.map { it.name })
+    }
+
+    @Test
+    fun `a form an older version kept has its default names emptied`() {
+        val older = SetupDraft(seats = defaultSeats(8)).renamed(SeatId(1), "Ben")
+        assertEquals(SetupDraft().renamed(SeatId(1), "Ben"), SetupDraft.read(older.write(), CATALOG))
+    }
+
     @Test
     fun `what was entered survives the death of the process`() {
         compose.tapDescribed("4 players")
@@ -138,6 +168,9 @@ class SetupScreenTest {
         compose.described("Faction of player 2: none").performClick()
         compose.onNodeWithText("The Emirates of Hacan").assertExists()
         compose.onNodeWithText("The Federation of Sol").assertDoesNotExist()
+        compose.onNodeWithText("Search").performTextReplacement("Sol")
+        compose.onNodeWithText("The Federation of Sol is taken.").assertExists()
+        compose.onNodeWithText("Search").performTextReplacement("")
         // The base game alone has no Keleres.
         compose.onNodeWithText("Keleres", substring = true).assertDoesNotExist()
     }
@@ -269,6 +302,30 @@ class SetupScreenTest {
         start()
         val taken = created.seats.mapNotNull { it.faction }.map { id -> CATALOG.factions.single { it.id == id }.name }
         assertEquals(listOf(dealt.first()), taken)
+    }
+
+    @Test
+    fun `random factions can be undone, and what was chosen by hand and typed since stays`() {
+        pick(1, "Federation of Sol")
+        draw("Random factions")
+        open(2)
+        compose.described("Name of player 2").performTextReplacement("Ben")
+        compose.fromMore("Undo random factions")
+        start()
+        assertEquals(listOf(FactionId("sol")), created.seats.mapNotNull { it.faction })
+        assertEquals("Ben", created.seats[1].name)
+    }
+
+    @Test
+    fun `a dealt offer comes back when the faction picked from it is cleared`() {
+        val ruleset = Ruleset(SetupDraft().config, CATALOG)
+        val dealt = SetupDraft().offer(2, ruleset, Random(1))
+        val first = dealt.table.first()
+        val offered = dealt.offered(first, ruleset)
+        val picked = dealt.choose(first.id, offered.last().id, ruleset)
+        assertEquals(emptyList(), picked.offered(picked.table.first(), ruleset))
+        val cleared = picked.choose(first.id, null, ruleset)
+        assertEquals(offered, cleared.offered(cleared.table.first(), ruleset))
     }
 
     @Test

@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -104,6 +107,20 @@ class InvitationTest {
             assertEquals(Screen.Join, app.navigator.current)
             assertEquals(null, app.invitation)
         }
+    }
+
+    @Test
+    fun `a join from a link that comes to nothing is one tap to try again, at every address of the link`() {
+        val app = show(Device().start())
+        val other = "10.0.0.7:47800"
+        compose.runOnIdle { app.invite("$LINK,$other") }
+        compose.onNodeWithText("Join the game").performClick()
+        compose.runOnIdle { sharing.state.value = SharingState.Alone("The host does not answer.") }
+
+        compose.onNodeWithContentDescription("Address").assertTextContains(AT)
+        compose.onNodeWithContentDescription("Code").assertTextContains("K7QM-2XRP")
+        compose.onNode(hasText("Join") and hasClickAction()).performClick()
+        compose.runOnIdle { assertEquals(List(2) { "join $AT,$other K7QM-2XRP" }, sharing.asked) }
     }
 
     @Test

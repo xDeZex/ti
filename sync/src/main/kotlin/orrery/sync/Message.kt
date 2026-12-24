@@ -7,7 +7,7 @@ import orrery.game.SeatId
 import orrery.game.event.GameEvent
 
 /** Raised when a device with the old number would misunderstand one with the new. */
-const val PROTOCOL = 1
+const val PROTOCOL = 2
 
 /** What travels between two devices that have proved to each other that they know the code. */
 @Serializable

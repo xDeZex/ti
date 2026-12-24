@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import kotlin.test.assertEquals
 import okio.Path.Companion.toPath
@@ -23,11 +25,16 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.ui.combat.awaitOdds
+import orrery.catalog.ObjectiveId
+import orrery.game.agenda.abstain
+import orrery.game.agenda.onTable
+import orrery.game.agenda.voter
 import orrery.game.round.Phase
 import orrery.store.Theme
 import orrery.testkit.BEN
 import orrery.testkit.agendaPhase
 import orrery.testkit.game
+import orrery.testkit.openAgenda
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
@@ -141,6 +148,27 @@ class NavTest {
     }
 
     @Test
+    fun `All games is in the menu of Now`() {
+        app = device.start(game(seats = 3))
+        show()
+        compose.fromMore("All games")
+        compose.runOnIdle { assertEquals(Screen.Home, app.navigator.current) }
+    }
+
+    @Test
+    fun `a finished game's Now leads to All games`() {
+        app = device.start(
+            game(seats = 3) {
+                points(BEN, 10)
+                endGame(BEN)
+            },
+        )
+        show()
+        compose.tap("All games")
+        compose.runOnIdle { assertEquals(Screen.Home, app.navigator.current) }
+    }
+
+    @Test
     fun `a game that is still running has no way to a summary on Now`() {
         app = device.start(game(seats = 3))
         show()
@@ -190,6 +218,19 @@ class NavTest {
 
         compose.back()
         compose.runOnIdle { assertEquals(Screen.Home, app.navigator.current) }
+    }
+
+    @Test
+    fun `Several devices is in sight in Tools without scrolling`() = sharingInSight()
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `so it is on a tablet`() = sharingInSight()
+
+    private fun sharingInSight() {
+        app = device.start(game(seats = 3), Screen.Tools)
+        show()
+        compose.onNodeWithText("Several devices").assertInReach()
     }
 
     @Test
@@ -418,5 +459,99 @@ class NavTest {
         compose.onNodeWithText("About").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("New game").assertIsDisplayed()
+    }
+
+    private fun goBack() {
+        compose.waitForIdle() // What the tap before it opened is there by then.
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    }
+
+    @Test
+    fun `back ends the edit mode of the objectives before it leaves the screen`() {
+        app = device.start(game(seats = 3) { reveal(ObjectiveId("corner")) }, Screen.Score)
+        show()
+        compose.tap("Edit")
+        goBack()
+        compose.onNodeWithText("Done").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(Screen.Score, app.navigator.current) }
+        goBack()
+        compose.runOnIdle { assertEquals(Screen.Now, app.navigator.current) }
+    }
+
+    @Test
+    fun `back closes the choice of who has the 0 token before it leaves the game`() {
+        app = device.start(game(seats = 3, startIn = Phase.Strategy) { pick(1, 2, 4, 8, 3, 5) })
+        show()
+        compose.tap("0 token: nobody")
+        goBack()
+        compose.onNodeWithText("0 token: nobody").assertExists()
+        compose.onAllNodesWithText("Who has the 0 token?").assertCountEquals(0)
+        compose.runOnIdle { assertEquals(Screen.Now, app.navigator.current) }
+    }
+
+    @Test
+    fun `a look at the rules leaves a vote as far as it was entered`() {
+        app = device.start(
+            game(seats = 3) {
+                agendaPhase()
+                openAgenda("First")
+            },
+        )
+        show()
+        compose.onNodeWithText("Choose an outcome").assertExists()
+        compose.tap("For")
+        compose.onNodeWithText("Choose an outcome").assertDoesNotExist()
+        compose.runOnIdle { app.navigator.open(Screen.Reference) }
+        compose.waitForIdle()
+        goBack()
+        compose.onNodeWithText("Cast").assertExists()
+        compose.onNodeWithText("Choose an outcome").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a vote half entered is not the next voter's`() {
+        app = device.start(
+            game(seats = 3) {
+                agendaPhase()
+                openAgenda("First")
+            },
+        )
+        show()
+        compose.tap("For")
+        compose.runOnIdle {
+            app.navigator.open(Screen.Reference)
+            val game = app.session.state.value!!.game
+            val voter = checkNotNull(game.voter())
+            app.session.perform { abstain(voter, game.onTable()) }
+        }
+        compose.waitForIdle()
+        goBack()
+        compose.onNodeWithText("Choose an outcome").assertExists()
+    }
+
+    @Test
+    fun `a look at the odds leaves the open sheet of a player open, and another destination closes it`() {
+        app = device.start(game(seats = 3), Screen.Players)
+        show()
+        compose.tap("Anna")
+        compose.runOnIdle { app.navigator.open(Screen.Laws) }
+        compose.waitForIdle()
+        goBack()
+        compose.onNodeWithContentDescription("Back").assertExists()
+
+        compose.onNodeWithText("Score").performClick()
+        compose.onNodeWithText("Players").performClick()
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a tool left with back opens afresh`() {
+        app = device.start(game(seats = 3))
+        show()
+        compose.runOnIdle { app.navigator.open(Screen.Reference) }
+        compose.onNodeWithText("Search").performTextInput("Meca")
+        goBack()
+        compose.runOnIdle { app.navigator.open(Screen.Reference) }
+        compose.onAllNodesWithText("Meca").assertCountEquals(0)
     }
 }

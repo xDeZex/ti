@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import orrery.app.Nearby
 import orrery.app.NearbyHost
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.Padded
 import orrery.app.ui.design.Section
 
 /** The hosts that can be seen, searched for only while this is shown and the app is in front. */
@@ -29,11 +30,11 @@ fun hostsNearby(nearby: Nearby): List<NearbyHost> {
     return hosts
 }
 
-/** The games found on the network. Nothing is known of them but where they are. With none there is nothing to see. */
+/** The games found on the network, or that they are looked for. Nothing is known of them but where they are. */
 @Composable
 fun OnThisNetwork(hosts: List<NearbyHost>, onPick: (address: String) -> Unit, modifier: Modifier = Modifier) {
-    if (hosts.isEmpty()) return
     Section("On this network", modifier) {
+        if (hosts.isEmpty()) Padded { Paragraph("Looking for games on this Wi-Fi") }
         hosts.forEachIndexed { index, host ->
             val name = if (hosts.size == 1) "A game on this network" else "Game ${index + 1} on this network"
             ListRow(name, { onPick(host.addresses.first()) })

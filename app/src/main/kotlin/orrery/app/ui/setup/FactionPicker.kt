@@ -23,12 +23,17 @@ internal fun FactionPicker(
     onChoose: (FactionId?) -> Unit,
     onBack: () -> Unit,
     onRandom: (() -> Unit)? = null,
+    /** Those another player's choice rules out, for a search to say so. */
+    taken: List<Faction> = emptyList(),
     inGame: Boolean = false,
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     val wanted = search.trim()
+    val asked = { faction: Faction ->
+        faction.name.contains(wanted, ignoreCase = true) || faction.shortName.contains(wanted, ignoreCase = true)
+    }
     val found = factions
-        .filter { it.name.contains(wanted, ignoreCase = true) || it.shortName.contains(wanted, ignoreCase = true) }
+        .filter(asked)
         .sortedBy { it.name.removePrefix("The ") }
     Picker("Faction of $player", onBack, inGame) {
         val none = chosen != null && wanted.isEmpty()
@@ -40,7 +45,9 @@ internal fun FactionPicker(
         }
         Section(null) { Padded { SearchField("Search", search) { search = it } } }
         if (found.isEmpty()) {
-            Text("No faction by that name.", style = MaterialTheme.typography.bodyLarge)
+            val other = taken.find(asked)
+            val why = if (other == null) "No faction by that name." else "${other.name} is taken."
+            Text(why, style = MaterialTheme.typography.bodyLarge)
         } else {
             Section(null) {
                 found.forEach { faction ->

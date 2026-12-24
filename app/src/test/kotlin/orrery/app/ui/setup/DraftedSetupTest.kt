@@ -22,8 +22,10 @@ import orrery.app.fromMore
 import orrery.app.openSeat
 import orrery.app.shoot
 import orrery.catalog.FactionId
+import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
 import orrery.game.SeatId
+import orrery.game.clock.TimerRules
 import orrery.game.event.GameCreated
 import orrery.game.event.GameEvent
 import orrery.game.setup.defaultSeats
@@ -110,6 +112,28 @@ class DraftedSetupTest {
     }
 
     @Test
+    fun `points, events and time entered in setup survive a draft, as far as its boxes allow`() {
+        val boxes = RulesetConfig(true, true, vpTarget = 14, galacticEvents = emptySet())
+        val event = Ruleset(boxes, CATALOG).galacticEvents().first().id
+        val entered = SetupDraft(config = boxes.copy(galacticEvents = setOf(event)), timer = TimerRules.Default)
+        val both = table.copy(config = table.config.copy(thundersEdge = true))
+        val taken = entered.drafted(both, CATALOG)
+        assertEquals(entered.config, taken.config)
+        assertEquals(TimerRules.Default, taken.timer)
+        val without = entered.drafted(table, CATALOG)
+        assertEquals(14, without.config.vpTarget)
+        assertEquals(emptySet(), without.config.galacticEvents)
+    }
+
+    @Test
+    fun `a draft taken before does not fill the form in again`() {
+        val changed = SetupDraft().drafted(table, CATALOG).renamed(SeatId(0), "Zed")
+        assertEquals(changed, changed.drafted(table, CATALOG))
+        val another = table.copy(speaker = SeatId(3))
+        assertEquals(SeatId(3), changed.drafted(another, CATALOG).speaker)
+    }
+
+    @Test
     fun `the earlier form is kept aside and can be had back, and that can be taken back`() {
         open(saved = earlier.write())
         compose.waitForIdle()
@@ -147,7 +171,7 @@ class DraftedSetupTest {
 
     @Test
     fun `the same drafted form opened again keeps what it pushed aside`() {
-        val saved = SetupDraft().drafted(table).copy(replaced = earlier)
+        val saved = SetupDraft().drafted(table, CATALOG).copy(replaced = earlier)
         open(saved = saved.write())
         compose.waitForIdle()
         assertEquals(saved, form())
@@ -155,7 +179,8 @@ class DraftedSetupTest {
 
     @Test
     fun `a drafted form that was changed is kept aside whole`() {
-        val changed = SetupDraft().drafted(table).copy(count = 5, replaced = earlier)
+        val before = table.copy(speaker = SeatId(0)) // another draft than the one that comes now
+        val changed = SetupDraft().drafted(before, CATALOG).copy(count = 5, replaced = earlier)
         open(saved = changed.write())
         compose.waitForIdle()
         assertEquals(changed, form().replaced)
@@ -174,7 +199,7 @@ class DraftedSetupTest {
         open(saved = earlier.write())
         start()
         compose.waitForIdle()
-        assertEquals(SetupDraft().drafted(table).copy(replaced = earlier), form())
+        assertEquals(SetupDraft().drafted(table, CATALOG).copy(replaced = earlier), form())
     }
 
     @Test

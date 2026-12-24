@@ -42,12 +42,14 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import kotlin.math.abs
 import kotlin.math.sqrt
+import orrery.app.ui.design.SeatGlyph
 import orrery.catalog.SystemType
 import orrery.galaxy.Atlas
 import orrery.galaxy.GalaxyMap
 import orrery.galaxy.Space
 import orrery.galaxy.Tile
 import orrery.galaxy.seatAt
+import orrery.game.Seat
 
 private val Sqrt3 = sqrt(3f)
 
@@ -73,7 +75,7 @@ private object HexShape : Shape {
 
 /**
  * The map as large as the width and [maxHeight] allow, its centre in the middle. A hex with a known tile
- * can be tapped; [selected] is the board position that is marked.
+ * can be tapped; [selected] is the board position that is marked. [homes] says who sits at which home, by its number.
  */
 @Composable
 internal fun HexMap(
@@ -83,6 +85,7 @@ internal fun HexMap(
     onSelect: (Int) -> Unit,
     maxHeight: Dp,
     modifier: Modifier = Modifier,
+    homes: Map<Int, Seat> = emptyMap(),
 ) {
     // Offsets of the hex centres from the middle, in radii.
     val across = { space: Space -> 1.5f * space.hex.q }
@@ -94,10 +97,12 @@ internal fun HexMap(
         val radius = min(maxWidth / columns, maxHeight / rows)
         Box(Modifier.size(radius * columns, radius * rows)) {
             map.spaces.forEach { space ->
+                val seat = map.seatAt(space.index, atlas)
                 HexSpace(
                     space,
                     tile = space.tile?.let { atlas[it] },
-                    seat = map.seatAt(space.index, atlas),
+                    seat = seat,
+                    player = homes[seat],
                     radius = radius,
                     selected = space.index == selected,
                     onSelect = { onSelect(space.index) },
@@ -116,6 +121,7 @@ private fun HexSpace(
     space: Space,
     tile: Tile?,
     seat: Int?,
+    player: Seat?,
     radius: Dp,
     selected: Boolean,
     onSelect: () -> Unit,
@@ -137,7 +143,7 @@ private fun HexSpace(
         tile == null -> "tile $id, not in the catalog"
         else -> (listOf("tile $id") + planets).joinToString()
     }
-    val content = listOfNotNull(home, system).joinToString()
+    val content = listOfNotNull(home, player?.name, system).joinToString()
 
     // A panel that opens may cover the tapped hex; scroll it back once the new layout is in place.
     val inView = remember { BringIntoViewRequester() }
@@ -182,10 +188,17 @@ private fun HexSpace(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        home?.let { Label(it, min(radius * 0.3f, 16.dp), if (id == null) colors.onSurface else ink) }
+        val written = if (id == null) colors.onSurface else ink
+        if (player != null) {
+            // Who lives here matters more than the planets, which the tile's details name.
+            SeatGlyph(player.color, Modifier.size(min(radius * 0.5f, 28.dp)))
+            Label(player.name, min(radius * 0.3f, 16.dp), written)
+        } else {
+            home?.let { Label(it, min(radius * 0.3f, 16.dp), written) }
+        }
         if (id != null) {
             Label(if (tile == null) "$id ?" else id, min(radius * 0.32f, 18.dp), ink)
-            if (radius >= NamesFrom) planets.forEach { Label(it, min(radius * 0.24f, 14.dp), ink) }
+            if (radius >= NamesFrom && player == null) planets.forEach { Label(it, min(radius * 0.24f, 14.dp), ink) }
         }
     }
 }

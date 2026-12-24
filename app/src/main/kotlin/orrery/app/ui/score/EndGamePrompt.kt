@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +23,7 @@ import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.grouped
 import orrery.app.wakesOnTouch
+import orrery.game.SeatId
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.score.LevelSeat
@@ -39,20 +40,32 @@ import orrery.game.setup.seat
 
 /**
  * Asks to end the game once a seat would win it. "Keep playing" holds until another seat would, or none; meanwhile the
- * score has the way to end it. Taking an end back counts as "Keep playing".
+ * score has the way to end it. [declined] is the seat it was said for, as [onDecline] was told last. Taking an end back
+ * counts as "Keep playing", but only once it is taken back: looking at a finished game says nothing.
  */
 @Composable
-fun EndGamePrompt(state: GameState, onAct: (Command) -> Unit) {
+fun EndGamePrompt(state: GameState, onAct: (Command) -> Unit, declined: SeatId?, onDecline: (SeatId?) -> Unit) {
     val contender = state.contender()
-    var declined by rememberSaveable { mutableStateOf<Int?>(null) }
     val over = state.isOver()
     val onReopening = if (over) state.contenderOnReopening() else null
-    LaunchedEffect(over, onReopening) { if (over) declined = onReopening?.index }
-    LaunchedEffect(contender) { if (!over && contender?.index != declined) declined = null }
-    if (contender == null || contender.index == declined) return
+    var reopening by remember { mutableStateOf<SeatId?>(null) }
+    LaunchedEffect(over, onReopening, contender) {
+        val takenBack = reopening
+        when {
+            over -> reopening = onReopening
+
+            takenBack != null -> {
+                onDecline(takenBack)
+                reopening = null
+            }
+
+            declined != null && contender != declined -> onDecline(null)
+        }
+    }
+    if (contender == null || contender == declined || contender == reopening) return
     val level = state.levelAtEnd()
     val choices = state.winnerChoices()
-    val keepPlaying = { declined = contender.index }
+    val keepPlaying = { onDecline(contender) }
     val seat = state.seat(contender) ?: return
     AlertDialog(
         onDismissRequest = keepPlaying,

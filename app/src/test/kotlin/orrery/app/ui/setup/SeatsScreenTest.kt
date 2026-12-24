@@ -55,11 +55,11 @@ class SeatsScreenTest {
     fun open() = compose.setContent {
         OrreryTheme {
             Window {
-                SeatsScreen(state) { command ->
+                SeatsScreen(state, onAct = { command ->
                     sent += play.state.command()
                     play.act(command)
                     state = play.state
-                }
+                })
             }
         }
     }

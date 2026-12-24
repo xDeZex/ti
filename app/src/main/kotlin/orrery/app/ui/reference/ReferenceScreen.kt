@@ -39,10 +39,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import orrery.app.ui.design.IconAction
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalExpanded
-import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.SearchField
 import orrery.app.ui.design.ToggleChip
 import orrery.app.ui.design.TopBar
@@ -64,7 +62,8 @@ private val ListWidth = 420.dp
 private val TextWidth = 640.dp
 
 /**
- * [catalog] is null while the facts load. Without [onBack] the surrounding shell leads away.
+ * [catalog] is null while the facts load. Without [onBack] the surrounding shell leads away, and its arrow is system
+ * back, which closes an open entry first.
  * With the [ruleset] of a game, what is not part of it is marked, never hidden.
  */
 @Composable
@@ -115,8 +114,6 @@ fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ru
         openId = null
     }
 
-    // In a game the frame has the window and the top bar, whose arrow leaves; an entry then has a cross of its own.
-    val inGame = onBack == null
     val body: @Composable () -> Unit = {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val margin = Modifier.padding(horizontal = if (LocalExpanded.current) 24.dp else 16.dp, vertical = 16.dp)
@@ -135,14 +132,7 @@ fun ReferenceScreen(catalog: Catalog?, onBack: (() -> Unit)? = null, ruleset: Ru
                 list(margin.widthIn(max = TextWidth).fillMaxSize())
             } else {
                 BackHandler(onBack = close)
-                Column(margin.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
-                    if (inGame) {
-                        Row(Modifier.widthIn(max = TextWidth).fillMaxWidth().grouped(), Arrangement.End) {
-                            IconAction(OrreryIcons.Close, "Close", close)
-                        }
-                    }
-                    Detail(open, open.key in outside)
-                }
+                Column(margin.fillMaxSize()) { Detail(open, open.key in outside) }
             }
         }
     }

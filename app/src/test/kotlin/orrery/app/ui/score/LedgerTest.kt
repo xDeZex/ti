@@ -225,4 +225,21 @@ class LedgerTest {
         compose.tap("Reopen game")
         sent(play.state.reopenGame())
     }
+
+    @Test
+    fun `back closes advice over the ledger, and the ledger after that`() {
+        val app = Device().start(game(seats = 3) { act { addPoints(ANNA, VpSourceId("custodians")) } }, Screen.Score)
+        compose.setContent { Shell(app) }
+        compose.tapDescribed("2. Ben 0")
+        compose.tapDescribed("Custodians token +1")
+        compose.onNodeWithText("Anyway").assertIsDisplayed()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Anyway").assertDoesNotExist()
+        compose.onNodeWithText("Points from").assertExists()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Points from").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(Screen.Score, app.navigator.current) }
+    }
 }

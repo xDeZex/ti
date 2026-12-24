@@ -40,9 +40,17 @@ import orrery.game.setup.recolorSeat
 import orrery.game.setup.renameSeat
 import orrery.game.setup.setFaction
 
-/** Changes to who sits where, and to what is played, while the game is on. */
+/**
+ * Changes to who sits where, and to what is played, while the game is on. [onSetUpAgain] is there while nothing has been
+ * played, and leads back to New game for what cannot be changed here. [aside] stands above the players.
+ */
 @Composable
-fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
+fun SeatsScreen(
+    state: GameState,
+    onAct: (Command) -> Unit,
+    onSetUpAgain: (() -> Unit)? = null,
+    aside: @Composable () -> Unit = {},
+) {
     var open by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var picking by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var listing by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
@@ -61,6 +69,17 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
 
     val readOnly = LocalReadOnly.current
     val players: @Composable () -> Unit = {
+        if (onSetUpAgain != null) {
+            Section(null) {
+                ListRow(
+                    "Back to setup",
+                    { then(onSetUpAgain) },
+                    support = "To change the players, their order or the speaker. " +
+                        "This game is deleted, and the archive can bring it back.",
+                    trailing = { Chevron() },
+                )
+            }
+        }
         Section("Players") {
             seats.forEach { seat ->
                 val index = seat.id.index
@@ -138,6 +157,7 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
         pages.SaveableStateProvider("form") {
             TwoPanes(side = { game() }) {
                 ScrollingPane { expanded ->
+                    aside()
                     players()
                     if (!expanded) game()
                 }
@@ -196,7 +216,7 @@ private fun SeatEditor(seat: Seat, onRename: (String) -> Unit, onColor: (PlayerC
     }
     NameAndColor(seat, onColor) {
         NameInput(
-            typed ?: seat.name,
+            typed ?: seat.typedName(),
             seat,
             onName = { typed = it },
             modifier = Modifier.onFocusChanged { if (!it.isFocused) commit(draft) },

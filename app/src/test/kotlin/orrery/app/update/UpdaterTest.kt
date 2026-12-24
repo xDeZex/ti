@@ -129,6 +129,40 @@ class UpdaterTest {
     }
 
     @Test
+    fun `an asked check that fails leaves the offer standing`() = runTest {
+        publish(release(57))
+        val updater = updater()
+        updater.check()
+        goOffline()
+        repeat(2) {
+            updater.check()
+            val failed = assertIs<UpdateState.Failed>(updater.state.value)
+            assertEquals("The check failed: no connection to GitHub.", failed.reason)
+            assertEquals(release(57), failed.release)
+            assertEquals(UpdateState.Available(release(57)), failed.still)
+        }
+        updater.update()
+        assertEquals(listOf(APK), installer.installed)
+    }
+
+    @Test
+    fun `an asked check leaves the download as it is, offline and when it finds the same release`() = runTest {
+        publish(release(57))
+        val updater = updater(mayClose = { false })
+        updater.check()
+        updater.update()
+        goOffline()
+        updater.check()
+        assertEquals(
+            UpdateState.ReadyToInstall(release(57)),
+            assertIs<UpdateState.Failed>(updater.state.value).still,
+        )
+        publish(release(57))
+        updater.check()
+        assertEquals(UpdateState.ReadyToInstall(release(57)), updater.state.value)
+    }
+
+    @Test
     fun `an asked check says when the description is malformed`() = runTest {
         http.respond(LATEST_RELEASE_URL, "{\"versionCode\":".encodeUtf8())
         val updater = updater()

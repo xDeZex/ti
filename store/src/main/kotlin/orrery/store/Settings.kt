@@ -10,6 +10,7 @@ import okio.Path
 import orrery.catalog.RulesetConfig
 import orrery.game.GameId
 import orrery.game.Seat
+import orrery.game.SeatId
 import orrery.game.clock.TimerRules
 
 /** Night is the look; Day is for lamp glare on a screen that lies flat. */
@@ -39,6 +40,10 @@ data class TimerSignals(val sound: Boolean = true, val vibration: Boolean = true
 @Serializable
 data class LeftSight(val game: GameId, val at: Long)
 
+/** The table plays on in [game] although [seat] would win it. */
+@Serializable
+data class PlayingOn(val game: GameId, val seat: SeatId)
+
 /**
  * @property lastUpdateCheck when an update check last succeeded, in epoch milliseconds; 0 for never
  * @property lastGame the game that was open
@@ -52,6 +57,7 @@ data class LeftSight(val game: GameId, val at: Long)
  * @property galaxyDraft the galaxy draft as it stands, as the galaxy screen wrote it down
  * @property lastTimer what the turn timer of the game that was started last allowed; null when it had none
  * @property leftSight kept for a game with a turn timer, as Android may kill the app, until it needs no answer
+ * @property playingOn the latest "Keep playing", so that it is not asked again; null when it no longer holds
  */
 @Serializable
 data class Settings(
@@ -68,6 +74,7 @@ data class Settings(
     val lastTimer: TimerRules? = null,
     val timerSignals: TimerSignals = TimerSignals(),
     val leftSight: LeftSight? = null,
+    val playingOn: PlayingOn? = null,
 )
 
 /** Use one per file: it keeps changes from different threads from undoing each other. */
@@ -89,14 +96,13 @@ class SettingsFile(private val fileSystem: FileSystem, private val path: Path) {
         Settings()
     }
 
-    /** Replaces the file in one step, so a killed process leaves the old or the new one whole. */
-    fun write(settings: Settings) {
-        val directory = checkNotNull(path.parent) { "$path has no directory" }
-        val temporary = directory / "${path.name}.tmp"
-        fileSystem.createDirectories(directory)
-        fileSystem.write(temporary) { writeUtf8(json.encodeToString(settings)) }
-        fileSystem.atomicMove(temporary, path)
-    }
+    /**
+     * Replaces the file in one step and on the disk itself, so a killed process or a flat battery leaves the old or the
+     * new one whole.
+     *
+     * @throws okio.IOException when it cannot be saved; the file is then as it was
+     */
+    fun write(settings: Settings) = fileSystem.replace(path, json.encodeToString(settings))
 
     private companion object {
         // A value a newer app chose, such as a theme, falls back to its default alone, not every setting with it.

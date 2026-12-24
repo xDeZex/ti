@@ -17,7 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.serialization.json.Json
 import orrery.app.ui.design.NumberPad
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SecondaryButton
@@ -37,6 +39,7 @@ import orrery.game.agenda.Choice
 import orrery.game.agenda.OpenAgenda
 import orrery.game.agenda.Vote
 import orrery.game.agenda.factionVotes
+import orrery.game.agenda.onTable
 import orrery.game.agenda.oneVoteEach
 import orrery.game.agenda.votesFromPlanets
 import orrery.game.log.GameState
@@ -63,9 +66,23 @@ internal class BallotDraft(cast: Vote?, private val fromPlanets: Int?, val basis
     fun type(padded: Int) {
         typed = if (typed == null) typedOver(votes, padded) else padded
     }
+
+    companion object {
+        /** What was made up for another [vote] is not brought back. */
+        fun saver(vote: String, cast: Vote?, fromPlanets: Int?, basis: String?) = listSaver<BallotDraft, String?>(
+            save = { listOf(vote, Json.encodeToString(it.choice), it.typed?.toString()) },
+            restore = { (of, choice, typed) ->
+                if (of != vote) return@listSaver null
+                BallotDraft(cast, fromPlanets, basis).also {
+                    it.choice = choice?.let { text -> Json.decodeFromString<Choice?>(text) }
+                    it.typed = typed?.toInt()
+                }
+            },
+        )
+    }
 }
 
-/** Starts over with each voter, after each vote and after an undo. */
+/** Starts over with each voter, after each vote and after an undo, and is still there after a look at a tool. */
 @Composable
 internal fun rememberBallotDraft(state: GameState, open: OpenAgenda, voter: SeatId, cast: Vote?): BallotDraft {
     val fromPlanets = state.votesFromPlanets(voter)
@@ -74,7 +91,10 @@ internal fun rememberBallotDraft(state: GameState, open: OpenAgenda, voter: Seat
     } else {
         fromPlanets?.let { basisOf(it, state.factionVotes(voter)) }
     }
-    return remember(open, voter, cast, fromPlanets, basis) { BallotDraft(cast, fromPlanets, basis) }
+    val vote = listOf(state.onTable(), open, voter, cast, fromPlanets, basis).toString()
+    return rememberSaveable(vote, saver = BallotDraft.saver(vote, cast, fromPlanets, basis)) {
+        BallotDraft(cast, fromPlanets, basis)
+    }
 }
 
 private fun basisOf(votes: Int, added: Int) = if (added == 0 || votes == 0) {

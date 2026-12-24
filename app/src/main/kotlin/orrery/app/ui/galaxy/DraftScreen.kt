@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlin.random.Random
+import orrery.app.DraftSeed
 import orrery.app.ui.design.Window
 import orrery.galaxy.Atlas
 import orrery.galaxy.Draft
@@ -33,13 +34,15 @@ internal fun DraftSettings.seat(player: Int): Seat = defaultSeats(PLAYERS)[playe
 internal fun DraftScreen(
     atlas: Atlas,
     saved: String?,
+    seed: DraftSeed?,
     onDraft: (String) -> Unit,
     onMap: () -> Unit,
     onBack: () -> Unit,
     onStartGame: (Draft) -> Unit,
 ) {
     var state by rememberSaveable(stateSaver = DraftState.Saver) {
-        mutableStateOf(DraftState.read(saved) ?: DraftState(DraftSettings(newSeed())))
+        val kept = DraftState.read(saved) ?: DraftState(DraftSettings(newSeed()))
+        mutableStateOf(seed?.let(kept::filled) ?: kept)
     }
     // Kept as it goes, so that neither leaving nor a killed process loses it.
     LaunchedEffect(state) { onDraft(state.write()) }

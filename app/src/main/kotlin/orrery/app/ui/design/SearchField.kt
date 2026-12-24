@@ -63,6 +63,7 @@ fun SearchField(label: String, query: String, onQuery: (String) -> Unit) {
             .bringIntoViewRequester(sight)
             .onFocusChanged { focused = it.isFocused },
         label = { Text(label) },
+        trailingIcon = if (query.isEmpty()) null else ({ TextAction("Clear", { onQuery("") }) }),
         singleLine = true,
         colors = fieldColors(),
     )

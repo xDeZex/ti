@@ -41,7 +41,7 @@ class EncodingTest {
 
     @Test
     fun `of a newer app's message what it takes to answer is read`() {
-        assertEquals(Hello(2), host("""{"t":"hello","protocol":2,"wants":"more"}"""))
+        assertEquals(Hello(PROTOCOL + 1), host("""{"t":"hello","protocol":${PROTOCOL + 1},"wants":"more"}"""))
         val event = """{"t":"propose","id":4,"base":7,"wish":{"t":"do","events":[{"t":"later"}]}}"""
         assertEquals(Propose(4, 7, Unreadable), host(event))
         assertEquals(Propose(4, 7, Unreadable), host(event.replace("later\"", "turnEnded\",\"seat\":0,\"new\":1")))
@@ -59,14 +59,14 @@ class EncodingTest {
             """{"t":7}""",
             """{"t":{}}""",
             """{"t":"hello"}""",
-            """{"t":"hello","protocol":1,"wants":"more"}""",
+            """{"t":"hello","protocol":$PROTOCOL,"wants":"more"}""",
             """{"t":"propose","id":4}""",
             """{"t":"welcome","game":"one","lines":1,"reign":{"term":1,"host":"h"}}""",
             "[".repeat(50_000),
             """{"t":"topic","name":"a","body":"${"x".repeat(MAX_PROPOSAL)}"}""",
         )
         broken.forEach { assertNull(host(it), it.take(50)) }
-        assertNull(readToGuest("""{"t":"hello","protocol":1}""".encodeUtf8()))
+        assertNull(readToGuest("""{"t":"hello","protocol":$PROTOCOL}""".encodeUtf8()))
         assertNull(readToGuest("[".repeat(500_000).encodeUtf8()))
     }
 
@@ -79,7 +79,7 @@ class EncodingTest {
             """{"t":""" + "[".repeat(many),
             """{"a":${"[".repeat(many)}""",
             """{"a":""".repeat(many / 5),
-            """{"a":${"[".repeat(many)}${"]".repeat(many)},"t":"hello","protocol":2}""",
+            """{"a":${"[".repeat(many)}${"]".repeat(many)},"t":"hello","protocol":${PROTOCOL + 1}}""",
             """{"t":"propose","id":4,"base":7,"wish":{"a":${"[".repeat(many)}""",
         )
         deep.forEach {

@@ -1,5 +1,6 @@
 package orrery.app.ui.now
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -148,6 +149,7 @@ private fun Picked(
         }
     }
     if (moving) {
+        BackHandler { moving = false }
         Section("Who has the 0 token?") {
             Padded {
                 val others = state.seatsPlaying().filter { it.id != state.zeroToken() }

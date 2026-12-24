@@ -1,6 +1,9 @@
 package orrery.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.setValue
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -119,6 +122,13 @@ sealed interface Screen {
 class Navigator(start: List<Screen> = listOf(Screen.Home), private val onChange: (List<Screen>) -> Unit = {}) {
     private val stack = mutableStateListOf<Screen>().apply { addAll(start.ifEmpty { listOf(Screen.Home) }) }
 
+    /** From home to the visible screen. */
+    val screens: List<Screen> get() = stack
+
+    /** How often a destination was gone to: each time its screen and those over it start afresh. */
+    var visits by mutableIntStateOf(0)
+        private set
+
     val current: Screen get() = stack.last()
     val canGoBack: Boolean get() = stack.size > 1
 
@@ -136,6 +146,7 @@ class Navigator(start: List<Screen> = listOf(Screen.Home), private val onChange:
 
     /** To a destination of a game. Back leads from it to Now, and from Now home. */
     fun switchTo(destination: Screen.InGame) = change {
+        visits++
         stack.removeRange(1, stack.size)
         stack.add(Screen.Now)
         if (destination != Screen.Now) stack.add(destination)

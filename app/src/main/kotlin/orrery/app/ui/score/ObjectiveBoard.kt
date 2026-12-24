@@ -1,5 +1,6 @@
 package orrery.app.ui.score
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Icon
@@ -69,6 +70,7 @@ private fun PublicSection(state: GameState, onAct: (Command) -> Unit, order: Lis
     // Removing is rare and takes points with it, so its buttons stay off the cards until asked for.
     val readOnly = LocalReadOnly.current
     val editable = !readOnly && !scoringOnly && state.score.revealed.isNotEmpty()
+    if (editable && editing) BackHandler { editing = false }
     Section(
         "Public objectives",
         action = if (editable) ({ TextAction(if (editing) "Done" else "Edit", { editing = !editing }) }) else null,

@@ -115,14 +115,14 @@ private fun Hosting(
     }
     Section("How to join", column) {
         Padded {
-            Paragraph("Install Orrery on the other phone. Then point its camera at the QR code and open the link.")
+            Paragraph("Install Orrery on the other device. Then point its camera at the QR code and open the link.")
             Paragraph("If the camera offers no link: Home, Join a game. Type an address from here and the code.")
         }
     }
     here()
     Section(null, column) {
         ListRow("New code", { renewing = true }, support = "Shuts out who does not get it")
-        ListRow("Stop sharing", onStop)
+        ListRow("Stop sharing", onStop, support = "Disconnects the others until it is shared again")
     }
 }
 

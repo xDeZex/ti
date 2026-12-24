@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,28 +84,31 @@ internal fun DraftPicks(
     }
 
     TwoPanes(side = { Players(draft, turn) }) {
-        ActionPane(
-            dock = {
-                Acts(null) {
-                    if (draft.picks.isEmpty() && onUndoNew != null) {
-                        SecondaryButton("Undo new draft", onUndoNew)
-                    } else {
-                        SecondaryButton("Undo", onUndo, enabled = draft.picks.isNotEmpty())
+        // Each pick has a list of its own, at its top and not where the player before left it.
+        key(draft.picks.size) {
+            ActionPane(
+                dock = {
+                    Acts(null) {
+                        if (draft.picks.isEmpty() && onUndoNew != null) {
+                            SecondaryButton("Undo new draft", onUndoNew)
+                        } else {
+                            SecondaryButton("Undo", onUndo, enabled = draft.picks.isNotEmpty())
+                        }
                     }
+                },
+                hint = "$name picks: $open",
+                head = if (low) null else head,
+            ) { expanded ->
+                // A low window has no height to keep it in sight and still show what there is to take.
+                if (low) head()
+                when (kind) {
+                    Kind.Slice -> SliceChoices(atlas, draft, take)
+                    Kind.Faction -> FactionChoices(draft, take)
+                    Kind.Position -> PositionChoices(draft, take)
                 }
-            },
-            hint = "$name picks: $open",
-            head = if (low) null else head,
-        ) { expanded ->
-            // A low window has no height to keep it in sight and still show what there is to take.
-            if (low) head()
-            when (kind) {
-                Kind.Slice -> SliceChoices(atlas, draft, take)
-                Kind.Faction -> FactionChoices(draft, take)
-                Kind.Position -> PositionChoices(draft, take)
+                if (!expanded) Players(draft, turn)
+                Section(null) { ListRow("Change setup", onChangeSetup, trailing = { Chevron() }) }
             }
-            if (!expanded) Players(draft, turn)
-            Section(null) { ListRow("Change setup", onChangeSetup, trailing = { Chevron() }) }
         }
     }
 }

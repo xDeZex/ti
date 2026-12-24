@@ -34,19 +34,25 @@ import orrery.app.ui.design.Section
 import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
 import orrery.app.ui.design.fieldColors
+import orrery.app.ui.design.isCrowded
 import orrery.app.ui.design.tappable
+import orrery.sync.Invitation
 import orrery.sync.JoinCode
 
-/** The host's address, typed or picked from [hosts], and its code. What was typed stays when joining comes to nothing. */
+/**
+ * The host's address, typed or picked from [hosts], and its code. What was typed stays when joining comes to nothing.
+ * An [invitation] that was said yes to is filled in, so that trying it again takes one tap.
+ */
 @Composable
 fun JoinScreen(
     state: SharingState,
     onJoin: (address: String, code: String) -> Unit,
     onBack: () -> Unit,
     hosts: List<NearbyHost> = emptyList(),
+    invitation: Invitation? = null,
 ) = Window {
-    var address by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
+    var address by rememberSaveable(invitation) { mutableStateOf(invitation?.addresses?.first().orEmpty()) }
+    var code by rememberSaveable(invitation) { mutableStateOf(invitation?.code?.toString().orEmpty()) }
     val codeFocus = remember { FocusRequester() }
     // Found out here, before anything is ended for it.
     var noCode by remember { mutableStateOf(false) }
@@ -58,11 +64,17 @@ fun JoinScreen(
         if (!noCode) onJoin(address.trim(), code.trim())
     }
     Column(Modifier.safeDrawingPadding()) {
-        TopBar("Join a game", onBack)
+        val crowded = isCrowded()
+        if (!crowded) TopBar("Join a game", onBack)
         Box(Modifier.weight(1f)) {
             ActionPane(
-                dock = { Acts(null) { PrimaryButton("Join", ::join, enabled = filled && !joining) } },
+                dock = if (crowded) {
+                    null // the keyboard's Done joins
+                } else {
+                    { Acts(null) { PrimaryButton("Join", ::join, enabled = filled && !joining) } }
+                },
                 hint = when {
+                    crowded -> null
                     joining -> "Joining…"
                     filled -> null
                     address.isNotBlank() -> "Type the code"
@@ -85,7 +97,7 @@ fun JoinScreen(
                 )
                 Section(null, Modifier.widthIn(max = ColumnWidth)) {
                     Padded {
-                        Paragraph("Quickest: point this phone's camera at the QR code on the other device.")
+                        Paragraph("Quickest: point this ${deviceWord()}'s camera at the QR code on the other device.")
                         Paragraph("Or type both from there: Tools, Several devices.")
                         Field(
                             "Address",

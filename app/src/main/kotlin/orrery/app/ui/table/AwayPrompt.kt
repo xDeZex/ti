@@ -90,8 +90,8 @@ fun AwayPrompt(
         if (timed && away == 0L) forgetLeft(current.id)
         onStopOrDispose {
             val timedNow = current.game.clock.timer.rules != null
-            // With a timer an open question keeps its moment: leaving again does not answer it.
-            val open = timedNow && away != 0L
+            // An open question keeps its moment: leaving again does not answer it.
+            val open = away != 0L
             val left = clock.now()
             if (!open) leftAt = left
             // Disposed while still in sight, the players went elsewhere in the app: that is measured from the last tap.

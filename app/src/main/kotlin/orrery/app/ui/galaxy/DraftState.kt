@@ -3,7 +3,10 @@ package orrery.app.ui.galaxy
 import androidx.compose.runtime.saveable.Saver
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import orrery.app.DraftSeed
+import orrery.galaxy.Boxes
 import orrery.galaxy.DraftSettings
+import orrery.galaxy.PLAYERS
 import orrery.galaxy.Pick
 
 /** A draft that a new one replaced, so that it can be had back. */
@@ -19,12 +22,26 @@ internal data class DraftState(
     /** The setup shown over a started draft, which stays as it is until another one is started. */
     val editing: DraftSettings? = null,
     val previous: Kept? = null,
+    /** What a setup form filled in last: as long as that is what is shown, another form may fill it in anew. */
+    val fromForm: DraftSettings? = null,
 ) {
     /** What the setup shows. */
     val setup: DraftSettings get() = editing ?: settings
 
     /** Whether the setup over a started draft would deal another one; names are not dealt. */
     val dealsAnew: Boolean get() = editing != null && editing.copy(names = settings.names) != settings
+
+    /** With the names and boxes of a setup form, unless a draft was started or anything here was set by hand. */
+    fun filled(form: DraftSeed): DraftState {
+        val untouched = settings == DraftSettings(settings.seed) || settings == fromForm
+        if (started || picks.isNotEmpty() || !untouched) return this
+        val names = List(PLAYERS) { form.names.getOrElse(it) { "" } }
+        val to = settings.copy(
+            names = if (names.all(String::isEmpty)) emptyList() else names,
+            boxes = Boxes(form.pok, form.thundersEdge),
+        )
+        return copy(settings = to, fromForm = to)
+    }
 
     fun change(to: DraftSettings): DraftState = if (started) copy(editing = to) else copy(settings = to)
 

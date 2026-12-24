@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,6 +20,7 @@ import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.described
 import orrery.app.openSeat
+import orrery.app.seatRow
 import orrery.app.tapAsShown
 import orrery.catalog.FactionId
 import orrery.game.PlayerColor
@@ -51,6 +53,31 @@ class SeatsAppTest {
         compose.openSeat(1, "Anna")
         compose.described("Setup checklist of player 1").performClick()
         compose.onNodeWithText("Jord").assertExists()
+    }
+
+    @Test
+    fun `a game in which nothing is played yet leads back to its form, and is deleted`() {
+        val device = Device()
+        val fresh = device.start(game(seats = 3))
+        compose.setContent { Shell(fresh) }
+        compose.tapAsShown("Tools")
+        compose.tapAsShown("Seats")
+        compose.tapAsShown("Back to setup")
+        compose.waitForIdle()
+
+        compose.onNodeWithText("3 players · 10 points").assertExists()
+        compose.seatRow("Anna").assertExists()
+        assertEquals(Screen.Setup, fresh.navigator.current)
+        assertEquals(emptyList(), fresh.savedGames())
+        assertNotNull(fresh.lastDeleted())
+    }
+
+    @Test
+    fun `once anything is recorded there is no way back to setup`() {
+        show()
+        compose.tapAsShown("Tools")
+        compose.tapAsShown("Seats")
+        compose.onNodeWithText("Back to setup").assertDoesNotExist()
     }
 
     @Test

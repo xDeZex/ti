@@ -5,25 +5,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasImeAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.input.ImeAction
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -187,6 +193,25 @@ class DraftScreenTest {
     }
 
     @Test
+    fun `the keyboard's Next walks the draft's names`() {
+        open()
+        compose.onNode(hasSetTextAction() and hasText("Player 1")).assert(hasImeAction(ImeAction.Next))
+        compose.onNode(hasSetTextAction() and hasText("Player 6")).assert(hasImeAction(ImeAction.Done))
+    }
+
+    @Test
+    fun `each pick starts at the top of its list`() {
+        open()
+        tap("Start draft")
+        compose.onNodeWithText("Faction").performClick()
+        compose.onAllNodes(openPick).onLast().tapped()
+
+        val scrolled = compose.onNode(hasScrollAction()).fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+        compose.runOnIdle { assertEquals(0f, scrolled.value()) }
+    }
+
+    @Test
     fun `factions are rows, one under the other`() {
         open()
         tap("Start draft")
@@ -344,6 +369,7 @@ class DraftScreenTest {
 
         shows("Draft complete")
         shows("Copy map string")
+        compose.onAllNodesWithContentDescription("Home 1, Player", substring = true).assertCountEquals(1)
         compose.onNodeWithContentDescription("Centre: tile 112", substring = true).assertExists()
         compose.onNodeWithText("Also put beside the map: tile 82a", substring = true).assertExists()
         compose.onNodeWithText("Tiles to take out:", substring = true).assertExists()

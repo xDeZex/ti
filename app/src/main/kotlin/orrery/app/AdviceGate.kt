@@ -75,9 +75,9 @@ fun AdviceGate(
                 LocalTable provides table,
                 LocalFacing provides facing,
             ) { content(act) }
-            // After the content, so that back closes the sheet and not the screen under it.
-            BackHandler(enabled = shown != null) { waiting.drop() }
             if (shown != null) {
+                // Put up with the sheet: of two handlers the later one has back, and a ledger opened first has its own.
+                BackHandler { waiting.drop() }
                 TurnedTo(facing.quarterTurns) {
                     AdviceSheet(
                         shown.advice,

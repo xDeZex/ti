@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import orrery.app.DraftSeed
 import orrery.app.DraftedTable
 import orrery.app.table
 import orrery.app.ui.design.LocalLow
@@ -26,7 +27,10 @@ import orrery.app.ui.design.sideMargin
 import orrery.catalog.Catalog
 import orrery.galaxy.Atlas
 
-/** [saved] is what [onDraft] was given last, so that the draft is there again. [draftFirst] opens on it, not the map. */
+/**
+ * [saved] is what [onDraft] was given last, so that the draft is there again. [draftFirst] opens on it, not the map,
+ * and [seed] is what the setup form that asked for it gives a draft not yet touched.
+ */
 @Composable
 fun GalaxyScreen(
     catalog: Catalog,
@@ -35,6 +39,7 @@ fun GalaxyScreen(
     onDraft: (String) -> Unit = {},
     onStartGame: (DraftedTable) -> Unit = {},
     draftFirst: Boolean = false,
+    seed: DraftSeed? = null,
 ) {
     val atlas = remember(catalog) { Atlas(catalog) }
     var drafting by rememberSaveable { mutableStateOf(draftFirst) }
@@ -44,7 +49,7 @@ fun GalaxyScreen(
         kept.SaveableStateProvider("draft") {
             val toMap = { drafting = false }
             // Back leads to what was seen before the draft: the map, or the screen that asked for the draft.
-            DraftScreen(atlas, saved, onDraft, toMap, onBack = if (draftFirst) onBack else toMap) {
+            DraftScreen(atlas, saved, seed, onDraft, toMap, onBack = if (draftFirst) onBack else toMap) {
                 onStartGame(it.table(catalog))
             }
         }

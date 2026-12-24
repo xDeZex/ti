@@ -17,6 +17,7 @@ import orrery.app.ui.design.HeldAct
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.LocalTable
 import orrery.app.ui.design.Table
+import orrery.app.wakesOnTouch
 import orrery.game.log.Command
 import orrery.game.log.GameState
 
@@ -48,7 +49,7 @@ internal fun Advised(
                 held.advice,
                 onAnyway = { waiting.take(table)?.let(onAnyway) },
                 onCancel = waiting::drop,
-                Modifier.padding(16.dp).widthIn(max = 560.dp),
+                Modifier.wakesOnTouch().padding(16.dp).widthIn(max = 560.dp),
             )
         }
     }

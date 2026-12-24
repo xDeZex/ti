@@ -2,12 +2,15 @@ package orrery.store
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import okio.IOException
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import orrery.game.PlayerColor
 import orrery.game.Seat
 import orrery.game.SeatId
+import orrery.testkit.FlakyFileSystem
 
 class SettingsFileTest {
     private val fileSystem = FakeFileSystem()
@@ -25,6 +28,12 @@ class SettingsFileTest {
         file.write(Settings(lastUpdateCheck = 42))
         assertEquals(Settings(lastUpdateCheck = 42), file.read())
         assertEquals(listOf(path), fileSystem.list("/data".toPath()))
+    }
+
+    @Test
+    fun `a write that does not reach the disk is told`() {
+        val flaky = FlakyFileSystem(fileSystem).apply { failingFlushes = 1 }
+        assertFailsWith<IOException> { SettingsFile(flaky, path).write(Settings()) }
     }
 
     @Test

@@ -3,8 +3,11 @@ package orrery.app.ui.table
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +27,7 @@ import orrery.app.ui.design.Rotated
 import orrery.app.ui.design.TimerStrip
 import orrery.app.ui.design.UndoBar
 import orrery.app.ui.design.Window
+import orrery.app.ui.design.isCrowded
 import orrery.app.ui.design.rememberHandover
 import orrery.app.ui.design.rememberTimer
 import orrery.app.ui.design.sideMargin
@@ -52,6 +56,7 @@ private val FlatHeight = 560.dp
  * takes its place whenever there is something else to do. A window too small to lie flat stands, whatever [look] says.
  * [remedy] is what can be done about the problem. [clock] is for the time per seat, [theme] and [onTheme] for the switch against lamp glare.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TableScreen(
     session: SessionState,
@@ -111,10 +116,12 @@ fun TableScreen(
                                     TimerStrip(timer, large = true, onAct, pausable = false)
                                 }
                             }
-                            TableBar(game, now, paused, strip) { controls(true, true) }
+                            // The keyboard's room is for the field and what it finds.
+                            if (!isCrowded()) TableBar(game, now, paused, strip) { controls(true, true) }
                             problem()
                             // The turn has the points beside it, and a low window has no line to spare.
-                            if (!paused && !game.isTurn() && !game.isOver() && !LocalLow.current) Points(game)
+                            val between = !paused && !game.isTurn() && !game.isOver()
+                            if (between && !LocalLow.current) Points(game)
                             Box(Modifier.weight(1f)) {
                                 when {
                                     paused -> PausedView(onAct)
@@ -122,7 +129,7 @@ fun TableScreen(
                                     else -> panel()
                                 }
                             }
-                            undoBar()
+                            if (!WindowInsets.isImeVisible) undoBar()
                         }
                     }
                 }

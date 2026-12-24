@@ -15,6 +15,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import kotlin.test.assertEquals
 import org.junit.Rule
@@ -199,5 +200,19 @@ class StayAwakeTest {
         wait(121)
         compose.onNodeWithText("Shown").assertIsDisplayed()
         assertEquals(bright, brightness())
+    }
+
+    @Test
+    fun `a touch in a sheet restores the brightness`() {
+        show(Screen.Score)
+        compose.onNodeWithText("Reveal an objective").performScrollTo().performClick()
+        wait(121)
+        assertEquals(dimmed, brightness())
+
+        compose.onNodeWithText("Search objectives").performTouchInput { click() }
+
+        assertEquals(bright, brightness())
+        wait(121)
+        assertEquals(dimmed, brightness())
     }
 }

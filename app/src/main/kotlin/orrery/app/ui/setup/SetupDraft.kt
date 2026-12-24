@@ -29,13 +29,15 @@ import orrery.game.setup.recolored
 import orrery.game.setup.sameGroup
 import orrery.game.setup.withFaction
 
+private fun List<Seat>.unnamed(): List<Seat> = map { it.copy(name = it.typedName()) }
+
 /** The game being set up, as far as it has been entered. */
 @Serializable
 internal data class SetupDraft(
     val count: Int = 6,
     val config: RulesetConfig = RulesetConfig(false, false, vpTarget = DEFAULT_VP_TARGET, galacticEvents = emptySet()),
-    /** All eight, so that a name survives a lower count chosen by mistake. */
-    val seats: List<Seat> = defaultSeats(SEAT_COUNTS.last),
+    /** All eight, so that a name survives a lower count chosen by mistake. The name is empty while none is typed. */
+    val seats: List<Seat> = defaultSeats(SEAT_COUNTS.last).unnamed(),
     val speaker: SeatId = SeatId(0),
     /** "Pick from N": what was dealt to a seat that has not chosen yet. */
     val offers: Map<SeatId, List<FactionId>> = emptyMap(),
@@ -47,16 +49,18 @@ internal data class SetupDraft(
     val replaced: SetupDraft? = null,
     /** Whether it was last time's group that pushed [replaced] aside, and not a draft. */
     val afterGroup: Boolean = false,
+    /** The finished draft this form has taken, so that the same one does not fill it in again over later changes. */
+    val took: String? = null,
 ) {
     /** Whether anything is entered; what is kept aside does not count. */
     val entered: Boolean get() = form() != SetupDraft()
 
-    private fun form(): SetupDraft = copy(replaced = null, afterGroup = false)
+    private fun form(): SetupDraft = copy(replaced = null, afterGroup = false, took = null)
 
     /** The seats of the players at the table. */
     val table: List<Seat> get() = seats.take(count)
 
-    /** [table] as the game gets it: an emptied name is the default one again. */
+    /** [table] as the game gets it: a seat without a name has the default one of its place. */
     val players: List<Seat>
         get() = table.zip(defaultSeats(count)) { seat, unnamed ->
             seat.copy(name = seat.name.trim().ifEmpty { unnamed.name })
@@ -79,23 +83,30 @@ internal data class SetupDraft(
     }
 
     /**
-     * What a finished draft gave: its players, factions, speaker and boxes, with this form kept in [replaced]. This
-     * form itself when it already is just that.
+     * What a finished draft gave: its players, factions, speaker and boxes, with this form kept in [replaced]. What
+     * the draft does not decide, points, events and time, stays. This form itself when it has taken this draft before,
+     * whatever was changed since, or already is just that.
      */
-    fun drafted(from: DraftedTable): SetupDraft {
-        // The draft knows nothing of the time, so that stays.
-        val form = SetupDraft(timer = timer).sitting(from.seats, from.speaker).copy(config = from.config)
-        if (form() == form) return this
-        return form.copy(replaced = if (entered) this else replaced, afterGroup = false)
+    fun drafted(from: DraftedTable, catalog: Catalog): SetupDraft {
+        val draft = from.toString()
+        if (took == draft) return this
+        val events = Ruleset(from.config, catalog).galacticEvents().map { it.id }.toSet()
+        val boxes = from.config.copy(
+            vpTarget = config.vpTarget,
+            galacticEvents = config.galacticEvents intersect events,
+        )
+        val form = SetupDraft(timer = timer).sitting(from.seats, from.speaker).copy(config = boxes)
+        if (form() == form) return copy(took = draft)
+        return form.copy(replaced = if (entered) this else replaced, afterGroup = false, took = draft)
     }
 
     /** [again] in the first places; places beyond them get the colours left. */
     private fun sitting(again: List<Seat>, speaker: SeatId): SetupDraft {
         val colors = PlayerColor.entries - again.map { it.color }.toSet()
-        val rest = defaultSeats(SEAT_COUNTS.last).drop(again.size)
+        val rest = defaultSeats(SEAT_COUNTS.last).unnamed().drop(again.size)
         return copy(
             count = again.size.coerceIn(SEAT_COUNTS),
-            seats = again + rest.zip(colors) { seat, color -> seat.copy(color = color) } +
+            seats = again.unnamed() + rest.zip(colors) { seat, color -> seat.copy(color = color) } +
                 rest.drop(colors.size),
             speaker = speaker,
             offers = emptyMap(),
@@ -149,12 +160,12 @@ internal data class SetupDraft(
         return offers[seat.id].orEmpty().mapNotNull { open[it] }
     }
 
+    /** What was dealt to the seat is kept, and is on offer again once it has no faction. */
     fun choose(seat: SeatId, faction: FactionId?, ruleset: Ruleset): SetupDraft =
-        copy(seats = seats.withFaction(seat, faction, ruleset), offers = offers - seat, shelved = shelved - seat)
+        copy(seats = seats.withFaction(seat, faction, ruleset), shelved = shelved - seat)
 
     fun random(seat: SeatId, ruleset: Ruleset, random: Random): SetupDraft =
-        dealt(table.randomFaction(seat, ruleset, random), ruleset)
-            .copy(offers = offers - seat, shelved = shelved - seat)
+        dealt(table.randomFaction(seat, ruleset, random), ruleset).copy(shelved = shelved - seat)
 
     /** A random faction for every player without one. */
     fun randomRest(ruleset: Ruleset, random: Random): SetupDraft =
@@ -162,6 +173,13 @@ internal data class SetupDraft(
 
     fun offer(perSeat: Int, ruleset: Ruleset, random: Random): SetupDraft =
         copy(offers = table.factionOffers(perSeat, ruleset, random))
+
+    /** The factions, and what is on offer or shelved, as they were in [before], everything else as it is. */
+    fun factionsOf(before: SetupDraft): SetupDraft = copy(
+        seats = seats.zip(before.seats) { seat, then -> seat.copy(faction = then.faction) },
+        offers = before.offers,
+        shelved = before.shelved,
+    )
 
     /** The seats away from the table give up what [table] now holds. */
     private fun dealt(table: List<Seat>, ruleset: Ruleset): SetupDraft = withTable(table).let {
@@ -181,6 +199,10 @@ internal data class SetupDraft(
             coerceInputValues = true
         }
 
+        /** The form that creates a game of this table, for one that is to be set up again. */
+        fun of(seats: List<Seat>, speaker: SeatId, config: RulesetConfig, timer: TimerRules?): SetupDraft =
+            SetupDraft(config = config, timer = timer).sitting(seats, speaker)
+
         /** What [write] wrote, fit for [catalog]; null when there is nothing, or nothing setup can show. */
         fun read(text: String?, catalog: Catalog): SetupDraft? {
             val draft = try {
@@ -195,8 +217,8 @@ internal data class SetupDraft(
         private fun SetupDraft.fit(catalog: Catalog): SetupDraft? {
             val whole = count in SEAT_COUNTS && seats.map { it.id.index } == (0 until SEAT_COUNTS.last).toList()
             if (!whole) return null
-            // A faction this version does not have is given up.
-            return copy(seats = seats.playable(Ruleset(config, catalog)), replaced = replaced?.fit(catalog))
+            // A faction this version does not have is given up. An older version wrote default names out as typed ones.
+            return copy(seats = seats.unnamed().playable(Ruleset(config, catalog)), replaced = replaced?.fit(catalog))
         }
     }
 }

@@ -1,5 +1,9 @@
 package orrery.app
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import orrery.game.GameId
 import orrery.game.Seat
 import orrery.game.log.GameState
@@ -7,6 +11,8 @@ import orrery.game.score.standings
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 import orrery.store.isOwnVersion
+
+private val TIME = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
 
 /**
  * A saved game in a list. [game] is null when nothing of the game can be read. [lastPlayed] is in epoch milliseconds,
@@ -19,6 +25,10 @@ data class GameEntry(val id: GameId, val game: GameState?, val lastPlayed: Long?
 
     /** Every seat with its points, best first. */
     val standings: String? get() = game?.standings()?.joinToString(", ") { "${it.seat.name} ${it.points}" }
+
+    /** When it was last played, as a list says it; null when no record could be read. */
+    val played: String? get() = lastPlayed?.let(Instant::ofEpochMilli)
+        ?.let { "Last played ${TIME.format(it.atZone(ZoneId.systemDefault()))}" }
 
     /** Kept when this device's copy of a shared game had gone another way. The others go on in the shared one. */
     val isOwnVersion: Boolean get() = id.isOwnVersion

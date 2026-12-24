@@ -198,16 +198,16 @@ Home ─ Continue ────────────────────�
 
 | Screen | What it is | On | Off | What says where you are |
 |---|---|---|---|---|
-| Home | The games, and what works without one | app start, "All games" | Continue, New game, a row | "Round 2 · Action, Cleo's turn" on the running game |
+| Home | The games, each with when it was last played, and what works without one; only the name until the saved games are read | app start, "All games" | Continue, New game, a row | "Round 2 · Action, Cleo's turn" on the running game |
 | New game | One form, seats in table order | Home | Start; back keeps the form | Title; "6 players · 10 points" |
-| Now | The act of this moment | first destination, always the place back leads to | the brass button moves the evening on | StageBar and the stage name |
+| Now | The act of this moment | first destination, always the place back leads to | the brass button moves the evening on; "All games" in its bar, and as a row once the game is over | StageBar and the stage name |
 | Score | The standings and why | destination | another destination | StageBar |
 | Players | Each player's sheet | destination; a row in the turn order | same; back to the list | StageBar; the glyph and name stay in the sheet's header |
 | Tools | Everything looked up or rarely done | destination | a row | StageBar |
-| Join a game | The address and code of a host, typed; scanning with the camera is named | a row on Home, or a confirmed link | Join, and the game that is joined is shown; back | Title |
-| Several devices | Whether the game is shared, the code and QR code to join it, and who plays on this device | Tools | back; Share this game, New code, Stop sharing, Host from here and Leave stay on it | TopBar with round and phase |
+| Join a game | The address and code of a host, typed or from the invitation said yes to; the games found on the network, or that they are looked for; scanning with the camera is named | a row on Home, or a confirmed link | Join, and the game that is joined is shown; back | Title |
+| Several devices | Whether the game is shared, the code and QR code to join it, and who plays on this device | Tools, at the top beside Table view; a row on Seats of a shared game | back; Share this game, New code, Stop sharing, Host from here and Leave stay on it | TopBar with round and phase |
 | Timer | The turn timer's exceptions: the times, a bank put right, a clock started again, sound and vibration. Nothing in a game leads here by itself | the timer strip; Tools | back returns to the screen it came from | TopBar with round and phase |
-| Combat, Reference | Look-ups | Now's bar; Tools | back returns to the screen they came from | TopBar with round and phase |
+| Combat, Reference | Look-ups | Now's bar; Tools | back returns to the screen they came from; in Reference an open entry that fills the screen closes first, by the arrow too | TopBar with round and phase |
 | Timeline | What happened, what was recorded wrong, and the summary | Now's bar; Tools; "Game summary" | back returns to the screen it came from | TopBar with round and phase |
 | Battle | A space battle rolled out by the two who fight it, on one device or on those that share the game | "Fight it out" in the result of Combat; in a shared game the row "Battle" on Now | Done; back keeps the battle for "Continue the battle" or "See how it ended", also after a restart | TopBar, in a game with round and phase; the battle's own round above the dice |
 | Table view | Now for the middle of the table | Now's bar; Tools | "Leave table view", back | StageBar in Stand, round and phase in Flat's middle |
@@ -222,7 +222,10 @@ Rules of movement:
 - After joining a game for the first time a dialog asks "Who plays on this phone?". "Nobody", back and a tap beside it are answers too, and it does not come again for that game.
 - The question whether to count the time away says who had the move. A tap beside it does not answer it, because counted time cannot be taken back; back does.
 - **System back** closes the innermost thing first: menu, sheet, picker, edit mode, detail, then screen. Every sub-view with a cross or arrow has a matching `BackHandler`.
+- A tool opened over a screen leaves that screen as it was: back finds the open sheet and the half-entered vote again. Going to a destination starts it afresh.
 - Tapping the destination you are on returns to its top (closes a ledger or sheet).
+- "Keep playing" holds for that game until another seat would win it or none, also after the game was left and after a restart.
+- While the keyboard is up the undo bar and the destinations make room, in table view too, and in a low window the bars and the dock of New game and Join a game as well.
 - The agenda stop appears in the stage bar once the custodians are taken, or when the phase is Agenda anyway. Before that a round has three stops.
 - "End game" leads to Now, where the winner and "Game summary" are, from whichever screen it was tapped on. In table view it leaves table view.
 - A game paused in table view shows "Paused" in the stage bar everywhere.
@@ -257,6 +260,11 @@ What a picture does not tell:
 - **Shared, somebody else's turn:** the act stays where it is and works, but is tonal and names its player, so that nobody ends a turn by habit. A device on which nobody in particular plays looks like a single one.
 - **Agenda:** the outcome just recorded stands above the next search; seeing it takes no extra tap.
 - **Score, taking an objective back:** in the round it was scored a second tap on the name is free. In a later round a sheet names that round, with "Anyway": a scored objective stays scored, and the card still shows its ticks.
+- **New game after a draft:** the finished draft fills the form in once. It gives players, factions, speaker and boxes; the points, the galactic events its boxes allow and the time stay as entered. Coming back to the form, or starting from the same draft again, keeps what was changed since.
+- **New game, names:** a seat without one has an empty field; its row and the field's hint say "Player N".
+- **Drawing lots:** "Random factions" is taken back by "Undo random factions" in the menu (R13). What "Pick from N" dealt is offered again when the seat's faction is cleared.
+- **Draft from New game:** the row says that a draft is for 6 players. The form's names and boxes fill a draft in which nothing was started or set by hand. Each pick starts at the top of its list, and the finished map names the players on their homes.
+- **Seats, "Back to setup":** only while nothing but the game's creation is recorded, and the game is neither shared nor read-only. It opens New game filled in with this table and deletes the game, which the archive can bring back.
 - **"Adjust by hand"** is the last group of a seat's ledger, not on Score.
 - **Score:** "End the game" stays as a row once somebody chose to play on; it is the only way left to end the game. Where it is offered because the deck is spent, it comes only once a card is due and none is left, not when the last one is turned up.
 - **Game over, a score that changed:** where the winner no longer has what made them one, "Reopen game" stands on Now under their name, with what they have now. Nothing reopens by itself, and a winner the score bears out has the way back on Score alone. Taking an end back, by that row or by undo, counts as "Keep playing": the question does not come again for the same seat.

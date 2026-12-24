@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import kotlin.random.Random
+import orrery.app.DraftSeed
 import orrery.app.DraftedTable
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
@@ -35,6 +36,7 @@ import orrery.app.ui.design.TimerOptions
 import orrery.catalog.Catalog
 import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
+import orrery.galaxy.PLAYERS
 import orrery.game.Seat
 import orrery.game.clock.TimerRules
 import orrery.game.event.GameEvent
@@ -51,8 +53,9 @@ private val OFFERS = listOf(2, 3)
  * that is not known, and [lastTimer] what its turn timer allowed, null when it had none. [saved] is what [onDraft]
  * was given last, so that what was entered is there again; [onDraft] hears null when nothing is entered. [drafted]
  * fills the form in from a finished galaxy draft; the form in [saved] is then kept aside, and is what [onDraft] hears
- * last once the game starts. [onDraftFirst] goes to the draft. [beforeStart] is given what starts the game, for when
- * nothing stands in the way of it.
+ * last once the game starts; [onDrafted] hears that the form has taken it. [onDraftFirst] goes to the draft, with
+ * what it can take from the form. [beforeStart] is given what starts the game, for when nothing stands in the way of
+ * it.
  */
 @Composable
 fun SetupScreen(
@@ -65,18 +68,22 @@ fun SetupScreen(
     onDraft: (String?) -> Unit = {},
     drafted: DraftedTable? = null,
     lastConfig: RulesetConfig? = null,
-    onDraftFirst: () -> Unit = {},
+    onDraftFirst: (DraftSeed) -> Unit = {},
+    onDrafted: () -> Unit = {},
     lastTimer: TimerRules? = null,
     beforeStart: (start: () -> Unit) -> Unit = { it() },
 ) {
     var draft by rememberSaveable(stateSaver = SetupDraft.Saver) {
         val kept = SetupDraft.read(saved, catalog) ?: SetupDraft()
-        mutableStateOf(drafted?.let(kept::drafted) ?: kept)
+        mutableStateOf(drafted?.let { kept.drafted(it, catalog) } ?: kept)
     }
     // Kept as it is entered, so that neither leaving nor a killed process loses it.
     LaunchedEffect(draft) { onDraft(draft.takeIf { it != SetupDraft() }?.write()) }
+    // Once taken into the form it is done with, or coming back here would fill it in over what was changed since.
+    LaunchedEffect(drafted) { if (drafted != null) onDrafted() }
     var startedOver by remember { mutableStateOf<SetupDraft?>(null) }
     var switchedOff by remember { mutableStateOf<TimerRules?>(null) } // what the timer's switch gives back
+    var dealt by remember { mutableStateOf<Pair<SetupDraft, SetupDraft>?>(null) } // before and after random factions
     var wentBack by remember { mutableStateOf<SetupDraft?>(null) } // the form left for the one that was kept aside
     var open by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
     var picking by rememberSaveable { mutableStateOf<Int?>(null) } // the seat's index
@@ -117,6 +124,12 @@ fun SetupScreen(
             )
         } else if (before != null) {
             add(MenuAct("Undo start over") { draft = before })
+        }
+        // Offered until a faction is changed; what else was entered since stays.
+        dealt?.let { (before, after) ->
+            if (draft.factionsOf(after) == draft) {
+                add(MenuAct("Undo random factions") { draft = draft.factionsOf(before) })
+            }
         }
         val left = wentBack
         if (left != null && draft == left.replaced) {
@@ -163,7 +176,11 @@ fun SetupScreen(
     val players: @Composable () -> Unit = {
         val lots = listOf(
             MenuAct("Random speaker") { draft = draft.copy(speaker = randomSpeaker(draft.count, random)) },
-            MenuAct("Random factions") { draft = draft.randomRest(ruleset, random) },
+            MenuAct("Random factions") {
+                val before = draft
+                draft = draft.randomRest(ruleset, random)
+                dealt = before to draft
+            },
         ) + OFFERS.map { MenuAct("Pick from $it") { draft = draft.offer(it, ruleset, random) } }
         Section("Players", action = { DrawLots(lots) }) {
             Padded { Text("Clockwise around the table", style = MaterialTheme.typography.bodyMedium) }
@@ -273,16 +290,30 @@ fun SetupScreen(
                 },
                 after = {
                     Section("Rather draft?") {
-                        ListRow("Draft map, factions and seats", onDraftFirst, trailing = { Chevron() })
+                        val seed = DraftSeed(
+                            draft.table.map { it.name.trim() },
+                            draft.config.pok,
+                            draft.config.thundersEdge,
+                        )
+                        ListRow(
+                            "Draft map, factions and seats",
+                            { onDraftFirst(seed) },
+                            support = "For $PLAYERS players".let {
+                                if (draft.count == PLAYERS) it else "$it, not ${draft.count}"
+                            },
+                            trailing = { Chevron() },
+                        )
                     }
                 },
             )
         }
     } else {
         val taken = draft.table.filter { it.id != seat.id }.mapNotNull { it.faction }.toSet()
+        val free = ruleset.factions(taken)
         FactionPicker(
             player = draft.players[seat.id.index].name,
-            factions = ruleset.factions(taken),
+            factions = free,
+            taken = ruleset.factions() - free.toSet(),
             chosen = seat.faction,
             onChoose = {
                 draft = draft.choose(seat.id, it, ruleset)

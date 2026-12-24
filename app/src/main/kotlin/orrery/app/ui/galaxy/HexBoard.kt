@@ -16,6 +16,7 @@ import orrery.galaxy.Atlas
 import orrery.galaxy.GalaxyMap
 import orrery.galaxy.Space
 import orrery.galaxy.Tile
+import orrery.game.Seat
 
 /** The board position that is marked, and the [tile] there whose details are shown. */
 internal class BoardSelection(state: MutableState<Int?>, val tile: Tile?) {
@@ -39,8 +40,9 @@ internal fun HexBoard(
     selection: BoardSelection,
     maxHeight: Dp,
     modifier: Modifier = Modifier,
+    homes: Map<Int, Seat> = emptyMap(),
 ) {
     Box(modifier.grouped()) {
-        HexMap(map, atlas, selection.position, { selection.position = it }, maxHeight, Modifier.fillMaxWidth())
+        HexMap(map, atlas, selection.position, { selection.position = it }, maxHeight, Modifier.fillMaxWidth(), homes)
     }
 }

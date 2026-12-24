@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import orrery.app.ui.design.ActionPane
+import orrery.app.ui.design.Chevron
+import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.PrimaryButton
@@ -35,7 +37,8 @@ import orrery.game.setup.seat
  * seat whose ballot lies open in a sheet, which the votes in the side pane set too. [scoring] what the
  * status phase scores with and [reveal] its search for the next card; [onScore] opens the score for a strategy card
  * that brings points. [onPlayer] opens a seat's sheet. [onSummary] leads on from a game that is over; where there is
- * nowhere to go, as in the table view, it is null. An expanded window has a quiet pane beside it unless [side] is false.
+ * nowhere to go, as in the table view, it is null, as is [onHome], which leaves such a game for Home. An expanded
+ * window has a quiet pane beside it unless [side] is false.
  */
 @Composable
 fun NowScreen(
@@ -47,6 +50,7 @@ fun NowScreen(
     onScore: () -> Unit = {},
     onPlayer: ((SeatId) -> Unit)? = null,
     onSummary: (() -> Unit)? = null,
+    onHome: (() -> Unit)? = null,
     side: Boolean = true,
 ) {
     val beside = side && LocalExpanded.current
@@ -56,7 +60,7 @@ fun NowScreen(
     val main = @Composable {
         val winner = state.score.winner?.let(state::seat)
         if (winner != null) {
-            OverPanel(state, winner, onAct, onPlayer, onSummary, beside)
+            OverPanel(state, winner, onAct, onPlayer, onSummary, onHome, beside)
         } else {
             when (state.round.phase) {
                 Phase.Strategy -> StrategyPanel(state, onAct, onPlayer, beside, busy)
@@ -105,6 +109,7 @@ private fun OverPanel(
     onAct: (Command) -> Unit,
     onPlayer: ((SeatId) -> Unit)?,
     onSummary: (() -> Unit)?,
+    onHome: (() -> Unit)?,
     beside: Boolean,
 ) = ActionPane(
     dock = if (onSummary != null) {
@@ -117,4 +122,9 @@ private fun OverPanel(
     StageHead(winner.doing("has won"), support = state.factionName(winner.id), next = null)
     if (!LocalReadOnly.current && !state.winnerStands()) Section("Game") { ReopenRow(state, winner, onAct) }
     if (!beside) SeatOrder(state, onPlayer)
+    if (onHome != null) {
+        Section(null) {
+            ListRow("All games", onHome, support = "Back to Home; this game is kept", trailing = { Chevron() })
+        }
+    }
 }

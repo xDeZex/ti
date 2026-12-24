@@ -15,6 +15,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ActionPane
@@ -104,6 +106,10 @@ private fun Players(settings: DraftSettings, onChange: (DraftSettings) -> Unit) 
                     modifier = Modifier.weight(1f).tappable(),
                     label = { Text("Player ${player + 1}") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = if (player == PLAYERS - 1) ImeAction.Done else ImeAction.Next,
+                    ),
                     colors = fieldColors(),
                 )
             }

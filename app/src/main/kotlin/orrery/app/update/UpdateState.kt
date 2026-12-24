@@ -20,6 +20,9 @@ sealed interface UpdateState {
     /** Android has the APK. It ends this process when it replaces the app, so success is never seen here. */
     data class Installing(override val release: Release) : UpdateState
 
-    /** [reason] is a sentence for the user. Without a [release] it was the check that failed. */
-    data class Failed(val reason: String, override val release: Release?) : UpdateState
+    /**
+     * [reason] is a sentence for the user. When it was a check that failed, [still] is the offer from before it, which
+     * stands; without one there is no [release].
+     */
+    data class Failed(val reason: String, override val release: Release?, val still: UpdateState? = null) : UpdateState
 }

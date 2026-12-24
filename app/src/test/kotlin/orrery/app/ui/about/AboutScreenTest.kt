@@ -88,4 +88,13 @@ class AboutScreenTest {
         compose.onNodeWithText("Try again").performClick()
         assertEquals(listOf("check", "update"), taps)
     }
+
+    @Test
+    fun `after a failed check the download can still be installed`() {
+        update = UpdateState.Failed("No luck.", release(57), still = UpdateState.ReadyToInstall(release(57)))
+        compose.onNodeWithText("No luck.").assertIsDisplayed()
+        compose.onNodeWithText("Install 0.57").performClick()
+        compose.onNodeWithText("Check for updates").performClick()
+        assertEquals(listOf("update", "check"), taps)
+    }
 }

@@ -161,7 +161,11 @@ class StaleTapTest {
     @Test
     fun `the prompt does not end the game for one who is no longer there`() {
         val play = game(seats = 3) { points(ANNA, 10) }
-        compose.setContent { OrreryTheme { Window { EndGamePrompt(play.state, { sent += it }) } } }
+        compose.setContent {
+            OrreryTheme {
+                Window { EndGamePrompt(play.state, { sent += it }, declined = null, onDecline = {}) }
+            }
+        }
         compose.onNodeWithText("End game").performClick()
 
         assertEquals(emptyList(), play.tapLandsAfter { act { adjustPoints(ANNA, -1) } })

@@ -29,6 +29,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -163,9 +164,10 @@ fun Shell(
     onUpdate: () -> Unit = {},
     sharing: SharingActs = app.sharing,
     nearby: Nearby = app.nearby,
+    io: CoroutineDispatcher = Dispatchers.Unconfined,
 ) {
     StillTheme(day = app.theme == Theme.Day) {
-        OrreryApp("Orrery", "0.56", app, update, Dispatchers.Unconfined, onCheck, onUpdate, sharing, nearby)
+        OrreryApp("Orrery", "0.56", app, update, io, onCheck, onUpdate, sharing, nearby)
     }
 }
 

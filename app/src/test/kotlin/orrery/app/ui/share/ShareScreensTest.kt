@@ -38,6 +38,7 @@ import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.SharingState
 import orrery.app.Shell
+import orrery.app.TABLET
 import orrery.app.tap
 import orrery.game.GameId
 import orrery.game.clock.TimerRules
@@ -94,6 +95,7 @@ class ShareScreensTest {
         compose.onNodeWithText("192.168.1.20:47800").assertIsDisplayed()
         compose.onNodeWithText("2 devices connected").assertIsDisplayed()
         compose.onNodeWithText("Share this game").assertDoesNotExist()
+        compose.onNodeWithText("Disconnects the others until it is shared again").assertExists()
         compose.tap("Stop sharing")
         asked("host", "stop")
     }
@@ -455,13 +457,22 @@ class ShareScreensTest {
     }
 
     @Test
-    fun `several games are numbered, and with none nothing is said of the network`() {
+    fun `several games are numbered, and with none it says that it looks`() {
         val nearby = FakeNearby()
         joinScreen(nearby)
-        compose.onNodeWithText("On this network").assertDoesNotExist()
+        compose.onNodeWithText("On this network").assertIsDisplayed()
+        compose.onNodeWithText("Looking for games on this Wi-Fi").assertIsDisplayed()
         compose.runOnIdle { nearby.hosts.value = listOf(found("192.168.1.20:47800"), found("192.168.1.21:47800")) }
+        compose.onNodeWithText("Looking for games on this Wi-Fi").assertDoesNotExist()
         compose.onNodeWithText("Game 2 on this network").performClick()
         compose.onNodeWithContentDescription("Address").assertTextContains("192.168.1.21:47800")
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `a tablet is not told to point this phone's camera`() {
+        joinScreen(FakeNearby())
+        compose.onNodeWithText("point this tablet's camera", substring = true).assertExists()
     }
 
     @Test

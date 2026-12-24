@@ -3,6 +3,7 @@ package orrery.app.ui.reference
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -71,15 +72,18 @@ class ReferenceScreenTest {
     }
 
     @Test
-    fun `in a game a cross closes an entry`() {
+    fun `in a game the arrow closes an entry as from home, and the search stays`() {
         val app = Device().start(game(seats = 3) {}, Screen.Reference)
         compose.setContent { Shell(app) }
         search("leadership")
         compose.onNodeWithText("Leadership").performClick()
 
-        compose.onNodeWithContentDescription("Close").performClick()
-        compose.onNode(hasSetTextAction()).assertIsDisplayed()
-        compose.onNodeWithContentDescription("Close").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNode(hasSetTextAction()).assertTextContains("leadership")
+        compose.onNodeWithText("Leadership").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
     }
 
     @Test
@@ -145,6 +149,16 @@ class ReferenceScreenTest {
         // The kinds stand above the boxes, whose row may go on as well.
         compose.onAllNodesWithContentDescription("First filters").onFirst().performClick()
         compose.onNodeWithText("Strategy cards").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a search is cleared by one tap`() {
+        compose.setContent { Shell(Device().start()) }
+        compose.onNodeWithText("Reference").performClick()
+        compose.onNodeWithText("Clear").assertDoesNotExist()
+        search("zzzz")
+        compose.onNodeWithText("Clear").performClick()
+        compose.onNodeWithText("Leadership").assertIsDisplayed()
     }
 
     @Test

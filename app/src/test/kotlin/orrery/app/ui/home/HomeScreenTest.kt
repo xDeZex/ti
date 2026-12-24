@@ -1,14 +1,18 @@
 package orrery.app.ui.home
 
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CoroutineDispatcher
 import okio.ForwardingFileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -21,6 +25,7 @@ import org.robolectric.annotation.Config
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Shell
+import orrery.app.TABLET
 import orrery.app.assertInReach
 import orrery.app.assertScreenRules
 import orrery.app.ui.design.Brass
@@ -46,6 +51,27 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `until the games are read, no way to start is offered that they would push aside`() {
+        val device = Device()
+        device.start(game(seats = 3) { points(BEN, 4) }).navigator.home()
+        val app = device.start()
+        val reads = ArrayDeque<Runnable>()
+        val held = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                reads += block
+            }
+        }
+        compose.setContent { Shell(app, io = held) }
+        compose.onNodeWithText("Orrery").assertIsDisplayed()
+        compose.onNodeWithText("New game").assertDoesNotExist()
+        compose.onNodeWithText("Join a game").assertDoesNotExist()
+
+        compose.runOnIdle { while (reads.isNotEmpty()) reads.removeFirst().run() }
+        compose.onNodeWithText("Continue").assertIsDisplayed()
+        compose.onNodeWithText("New game").assertIsDisplayed()
+    }
+
+    @Test
     fun `a running game is opened by Continue`() {
         val device = Device()
         device.start(game(seats = 3) { points(BEN, 4) }).navigator.home()
@@ -53,6 +79,7 @@ class HomeScreenTest {
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Ben 4").assertIsDisplayed()
         compose.onNodeWithText("Anna's turn").assertIsDisplayed()
+        compose.onNodeWithText("Last played ", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Continue").performClick()
         compose.onNodeWithText("End turn").assertIsDisplayed()
     }
@@ -173,11 +200,31 @@ class HomeScreenTest {
         val app = device.start()
         compose.setContent { Shell(app) }
 
+        // The one to continue and the three below it say when they were played.
+        compose.onAllNodesWithText("Last played ", substring = true).assertCountEquals(4)
+
         val tops = listOf("Other games", "Ben 3, Anna 0, Cleo 0", "Ben 2, Anna 0, Cleo 0", "Ben 1, Anna 0, Cleo 0")
-            .map { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
+            .map { compose.onNodeWithText(it, substring = true).fetchSemanticsNode().positionInRoot.y }
         assertEquals(tops.sorted(), tops)
         compose.onNodeWithText("Ben won, round 1").assertDoesNotExist()
         compose.onNodeWithText("All in the archive").assertExists()
+    }
+
+    @Test
+    fun `before the first game nothing is called other games`() {
+        compose.setContent { Shell(Device().start()) }
+        compose.onNodeWithText("Saved games").assertExists()
+        compose.onNodeWithText("Other games").assertDoesNotExist()
+        compose.onNodeWithText("All in the archive").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `a tablet shows an update without scrolling`() {
+        val device = Device()
+        device.start(game(seats = 3) { points(BEN, 4) }).navigator.home()
+        compose.setContent { Shell(device.start(), UpdateState.Available(release(57))) }
+        compose.onNodeWithText("Update available: 0.57").assertInReach()
     }
 
     @Test

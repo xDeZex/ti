@@ -38,6 +38,9 @@ import orrery.app.ui.design.tappable
 import orrery.app.ui.design.touchTarget
 import orrery.game.PlayerColor
 import orrery.game.Seat
+import orrery.game.SeatId
+import orrery.game.setup.SEAT_COUNTS
+import orrery.game.setup.defaultSeats
 
 /**
  * One seat in a list of them, a child of a section: a row that opens in place. [under] stays below the row, open or
@@ -103,7 +106,12 @@ internal fun ChecklistRow(number: Int, onChecklist: () -> Unit) = ListRow(
     trailing = { Chevron() },
 )
 
-/** The field a player's name is typed into. */
+/** What a field shows of this seat's name: nothing of the default one, which would have to be erased first. */
+internal fun Seat.typedName(): String = name.takeUnless { it == defaultName(id) }.orEmpty()
+
+private fun defaultName(seat: SeatId): String = defaultSeats(SEAT_COUNTS.last)[seat.index].name
+
+/** The field a player's name is typed into; empty, it says what the player is called without one. */
 @Composable
 internal fun NameInput(
     name: String,
@@ -119,6 +127,7 @@ internal fun NameInput(
         onName,
         modifier.fillMaxWidth().tappable().semantics { contentDescription = description },
         label = { Text("Name") },
+        placeholder = { Text(defaultName(seat.id)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = imeAction),
         keyboardActions = keyboardActions,
