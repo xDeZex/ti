@@ -33,7 +33,13 @@ class RandomPlayTest {
             .copy(cargo = Cargo(infantry = 7, mechs = 1, spaceDock = true)) to
             party(Destroyer to 2, Dreadnought to 1, Carrier to 1, Fighter to 5).of("mentak")
                 .copy(cargo = Cargo(infantry = 4, spaceDock = true)),
-        party(Flagship to 1, Dreadnought to 2, Carrier to 1, Fighter to 3, Pds to 2).of("xxcha").using("ps", "gls")
+        party(
+            Flagship to 1,
+            Dreadnought to 2,
+            Carrier to 1,
+            Fighter to 3,
+            Pds to 2,
+        ).of("xxcha").using("ps", "gls", "asc")
             .copy(cargo = Cargo(infantry = 2)) to
             party(Flagship to 1, Dreadnought to 1, Carrier to 1, Fighter to 4, Pds to 3).of("letnev")
                 .using("mjets", "nes", "da").copy(cargo = Cargo(infantry = 1, spaceDock = true)),
@@ -83,12 +89,26 @@ class RandomPlayTest {
             if (isPlayed && play is Play.AddHits) {
                 assertEquals(now.openHits(play.on) + play.hits, next.openHits(play.on), "added on top, $where")
             }
+            now.assertCannonFollowed(command, next, where)
             log += command
             now = next
         }
         assertNotNull(now.ending, "seed $seed ends")
         val sent = log.map { Json.decodeFromString<FightCommand>(Json.encodeToString<FightCommand>(it)) }
         assertEquals(now, sent.fold(start, Fight::perform), "seed $seed, played again")
+    }
+
+    /** Before the combat a side that was hit keeps only what it has room for, and nobody wins what never began. */
+    private fun Fight.assertCannonFollowed(command: FightCommand, next: Fight, where: String) {
+        val play = (command as? FightCommand.Play)?.play
+        val side = (command as? FightCommand.Take)?.side ?: (play as? Play.DirectHit)?.on ?: return
+        val isAssaulted = next.exchange.replies
+            .any { it is Reply.Followed && it.effect == Aftermath.Assault && it.ships.isNotEmpty() }
+        val isBefore = if (play == null) fought == 0 else answers(side).last().round == 0
+        if (ending != null || !isBefore || isAssaulted) return
+        assertTrue(next.ending !is Ending.Won, "won without a combat, $where")
+        val hold = next.hold(side)
+        if (next.step is FightStep.Roll && hold.isKnown) assertEquals(0, hold.over, "no room for them, $where")
     }
 
     private fun Fight.assertAccounted(where: String) {

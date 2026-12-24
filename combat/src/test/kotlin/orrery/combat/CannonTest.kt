@@ -81,6 +81,65 @@ class CannonTest {
         assertAgrees("only cannon", Matchup(attacker = party(Cruiser to 1), defender = party(Pds to 3)))
     }
 
+    /** The first cannon make one hit, a dreadnought sustains it, and all that follows by itself has come. */
+    private fun sustained(own: Party): Fight {
+        val hit = fight(party(Cruiser to 2, Pds to 1), own).fire(10)
+        return hit.sustain(Defender, hit.ids(Defender, Dreadnought).first())
+    }
+
+    private fun Fight.directHit() = play(Play.DirectHit(Defender, ids(Defender, Dreadnought).first()))
+
+    @Test
+    fun `Direct Hit on the last ship in cannon fire leaves no combat`() {
+        val before = sustained(party(Dreadnought to 1))
+        assertEquals(FightStep.Roll(Attacker), before.step)
+        assertEquals(Ending.NoCombat(Attacker), before.directHit().ending)
+    }
+
+    @Test
+    fun `Direct Hit in cannon fire is followed by what a loss is followed by`() {
+        for (guns in 0..1) {
+            val own = party(Dreadnought to 1, Cruiser to 1, Fighter to 1, Pds to guns).copy(cargo = Cargo())
+            val after = sustained(own).directHit()
+            assertEquals(0, after.standing(Defender, Fighter), "nothing carries it")
+            assertEquals(guns == 1, after.step == FightStep.Roll(Defender, SpaceCannon))
+        }
+        // With two ships left, Assault Cannon is silent after all.
+        val before = sustained(party(Dreadnought to 1, Cruiser to 2).using("asc"))
+        assertEquals(1, before.standing(Attacker, Cruiser))
+        assertEquals(2, before.directHit().standing(Attacker, Cruiser))
+    }
+
+    @Test
+    fun `hits added while cannon are due leave nothing without room`() {
+        val own = party(Carrier to 1, Cruiser to 1, Fighter to 2, Pds to 1).copy(cargo = Cargo())
+        val waiting = listOf(fight(party(Cruiser to 2), own), fight(party(Cruiser to 2, Pds to 1), own).fire(1))
+        for (due in waiting) {
+            assertEquals(FightStep.Roll(Defender, SpaceCannon), due.step)
+            val after = due.play(Play.AddHits(Defender, 1)).lose(Defender, Carrier)
+            assertEquals(0, after.standing(Defender, Fighter))
+            assertEquals(FightStep.Roll(Defender, SpaceCannon), after.step)
+        }
+    }
+
+    @Test
+    fun `hits added to the side that fired are checked too, also when its dice change later`() {
+        val own = party(Carrier to 1, Cruiser to 1, Fighter to 2, Pds to 1).copy(cargo = Cargo())
+        val missed = fight(own, party(Cruiser to 2, Pds to 1)).fire(1)
+        val after = missed.play(Play.AddHits(Attacker, 1)).lose(Attacker, Carrier)
+        assertEquals(0, after.standing(Attacker, Fighter))
+        val hit = after.play(Play.ChangeDie(Attacker, 0, 9))
+        assertEquals(FightStep.TakeHits(Defender, 1), hit.step)
+        assertEquals(0, hit.lose(Defender, Cruiser).standing(Attacker, Fighter))
+    }
+
+    @Test
+    fun `where nobody said what is carried, a side with hits added has to look`() {
+        val own = party(Carrier to 1, Cruiser to 1, Fighter to 2, Pds to 1)
+        val after = fight(party(Cruiser to 2), own).play(Play.AddHits(Defender, 1)).lose(Defender, Carrier)
+        assertEquals(listOf(Defender), after.holdsToCheck())
+    }
+
     @Test
     fun `the attacker is finished before the defender fires, and what is lost by then does not`() {
         val start = fight(party(Cruiser to 2, Pds to 1), party(Flagship to 1, Cruiser to 1, Pds to 1).of("xxcha"))

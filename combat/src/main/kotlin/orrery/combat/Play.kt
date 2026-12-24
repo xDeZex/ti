@@ -64,7 +64,13 @@ sealed interface Play {
     @SerialName("cancelHits")
     data class CancelHits(override val on: Side, val hits: Int) : Play
 
-    /** [hits] more for [on] to take; with [nonFighterFirst] fighters take them only when no other ship is left. */
+    /**
+     * [hits] more for [on] to take; with [nonFighterFirst] fighters take them only when no other ship is left.
+     *
+     * While space cannon are due they count as cannon fire: what has no room then goes at once, and a side without
+     * ships leaves no combat. After that, or where neither side has cannon, they belong to the first round, since
+     * abilities at its start make hits too. What a third player's cannon do there is followed up by hand, with [Remove].
+     */
     @Serializable
     @SerialName("addHits")
     data class AddHits(override val on: Side, val hits: Int, val nonFighterFirst: Boolean = false) : Play

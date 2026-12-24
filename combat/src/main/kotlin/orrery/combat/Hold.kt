@@ -79,14 +79,18 @@ internal fun Fight.tooMany(side: Side): List<Ship> {
 /**
  * The sides that may have lost fighters or ground forces for want of room, though nobody said what they carry: the
  * players have to see to it. A side without ships has nothing left to see to. That is when the battle is over, and
- * after space cannon fire until somebody rolls again.
+ * after hits before the combat until somebody rolls again.
  */
 fun Fight.holdsToCheck(): List<Side> = Side.entries.filter { side ->
     val hold = hold(side)
     val lostRoom = squads(side).any { it.lost > 0 && it.card.capacity > 0 }
     !hold.isKnown && squads(side).any { it.standing > 0 } && when (ending) {
-        null -> lostRoom && side == shotAt
+        null -> lostRoom && (side == shotAt || wasChecked(side))
         Ending.Stalemate -> false
         else -> lostRoom || hold.over > 0
     }
 }
+
+/** Whether hits on [side] before the combat were followed by a look at its room, since the last roll. */
+private fun Fight.wasChecked(side: Side) =
+    exchange.replies.any { it is Reply.Followed && it.side == side && it.effect == Aftermath.Capacity }

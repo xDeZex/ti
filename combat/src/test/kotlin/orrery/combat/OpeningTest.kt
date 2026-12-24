@@ -78,6 +78,20 @@ class OpeningTest {
     }
 
     @Test
+    fun `Direct Hit on a ship that Assault Cannon has counted`() {
+        val start = fight(party(Cruiser to 2, Carrier to 1), party(Dreadnought to 1, Cruiser to 2).using("asc"))
+        val asked = FightStep.Choose(Attacker, Aftermath.Assault, Attacker, 1)
+        assertEquals(asked, start.step)
+        val (dreadnought) = start.ids(Defender, Dreadnought)
+        val hit = start.play(Play.AddHits(Defender, 1))
+        val sustained = hit.perform(FightCommand.Take(hit.moment, Defender, Losses(sustained = setOf(dreadnought))))
+        assertEquals(asked, sustained.step)
+        val after = sustained.choose(start.ids(Attacker, Carrier).single()).play(Play.DirectHit(Defender, dreadnought))
+        assertEquals(1, after.standing(Attacker, Carrier), "two ships are too few")
+        assertEquals(FightStep.Roll(Attacker), after.step)
+    }
+
+    @Test
     fun `the battle is over at once when Assault Cannon takes the last ship`() {
         val start = fight(party(Cruiser to 3).using("asc"), party(Cruiser to 1))
         assertEquals(Ending.Won(Attacker), start.ending)

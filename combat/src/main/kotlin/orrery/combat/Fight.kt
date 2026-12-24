@@ -285,10 +285,18 @@ data class Fight(
     }
 
     /** Hands the hits to their owners, the attacker's first, before the steps that are left. */
-    private fun handOut(): Fight = copy(
-        steps = owed() + steps,
-        exchange = exchange.copy(handedOut = HandedOut(round, retreating, steps, exchange.replies.size)),
-    ).proceed()
+    private fun handOut(): Fight {
+        val due = owed()
+        val rest = checksOfRoom(due.map { it.side }) + steps
+        return copy(
+            steps = due + rest,
+            exchange = exchange.copy(handedOut = HandedOut(round, retreating, rest, exchange.replies.size)),
+        ).proceed()
+    }
+
+    /** After hits on these [sides] before the combat what has no room goes at once, whoever made them. */
+    private fun checksOfRoom(sides: List<Side>): List<FightStep> =
+        if (hasBegun) emptyList() else sides.map { FightStep.Settle(it, Aftermath.Capacity) }.filterNot { it in steps }
 
     /** Neither side can ever hit as things are. */
     private val isHarmless: Boolean get() = Side.entries.all { side -> toRoll(side).none { it.canHit } } &&
@@ -464,8 +472,9 @@ data class Fight(
         if (play !is Play.DirectHit) return false
         val answer = before.exchange.replies.indexOfLast { it is Reply.Took && it.side == play.on }
         val losses = (before.exchange.replies[answer] as Reply.Took).losses
-        // The other losses of that answer are chosen anew.
-        return losses != Losses(setOf(play.ship)) && before.isSettled(answer)
+        // The other losses of that answer are chosen anew. Without any, it matters where the ships were counted since.
+        val counted = before.exchange.replies.drop(answer + 1).any { it is Reply.Followed && it.effect in countsShips }
+        return counted || (losses != Losses(setOf(play.ship)) && before.isSettled(answer))
     }
 
     private fun rolledOn(side: Side): Hits {
@@ -479,7 +488,8 @@ data class Fight(
         val due = owed()
         val rest = steps.filterNot { it is FightStep.TakeHits }
         val interrupts = due.isNotEmpty() && step !is FightStep.TakeHits
-        return copy(steps = due + (if (interrupts) roundOpened() else emptyList()) + rest)
+        val opened = if (interrupts) roundOpened() else emptyList()
+        return copy(steps = due + checksOfRoom(due.map { it.side }) + opened + rest)
     }
 
     /** The windows at the start of a round that are open. After an answer they open again. */
@@ -501,7 +511,8 @@ data class Fight(
             RollType.Combat -> CombatWindow.AfterSpaceRoll.takeIf { owed.isNotEmpty() }
             RollType.Bombardment, null -> null
         }
-        return back.copy(steps = owed + out.rest, open = listOfNotNull(window)).proceed()
+        val hit = Side.entries.filter { side -> owed.any { it.side == side } || back.answers(side).isNotEmpty() }
+        return back.copy(steps = owed + back.checksOfRoom(hit) + out.rest, open = listOfNotNull(window)).proceed()
     }
 
     /** A roll was passed over since a side had no ship left. It has one again, and rolls. */
@@ -649,6 +660,9 @@ data class Fight(
 /** What was still to come when a battle ended, and how many replies its [Exchange] had by then. */
 @Serializable
 data class Left(val steps: List<FightStep>, val replies: Int)
+
+/** What follows from how many ships there are, before the first round of combat. */
+private val countsShips = setOf(Aftermath.Capacity, Aftermath.Assault)
 
 private val roundStart = setOf(
     CombatWindow.StartOfSpaceCombat,
