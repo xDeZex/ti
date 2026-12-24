@@ -5,6 +5,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import orrery.app.ui.combat.Course
+import orrery.app.ui.combat.playing
+import orrery.combat.Play
+import orrery.combat.Side
+import orrery.game.GameId
 import orrery.game.SeatId
 import orrery.game.round.Phase
 import orrery.testkit.ANNA
@@ -119,6 +124,45 @@ class CallsTest {
         val ben = Device(game(seats = 3), setOf(BEN))
         assertNotNull(ben.sees { endTurn() })
         assertNull(ben.sees { endGame(ANNA) })
+    }
+
+    private fun shown(course: Course?, id: String, here: Boolean = false, kept: Boolean = false) =
+        SharedBattles.Shown(GameId("one"), id, course, unreadable = false, here, kept)
+
+    @Test
+    fun `the battle calls whoever has to place hits, once, and nobody for a roll`() {
+        val game = gameOfFactions().state
+        val begun = AnnaOnBen.rolledUntil { it.salvos.isEmpty() }
+        val hit = AnnaOnBen.rolledUntil { it.waitsForHits(Side.Defender) }
+        val more = hit.act(hit.now.playing(Side.Attacker, Play.AddHits(Side.Defender, 1)))
+        val ben = setOf(BEN)
+        assertNull(battleCallAfter(null, null, shown(begun, "a"), game, setOf(ANNA, BEN)))
+        val call = assertNotNull(battleCallAfter(null, shown(begun, "a"), shown(hit, "b"), game, ben))
+        val still = assertNotNull(battleCallAfter(call, shown(hit, "b"), shown(more, "c"), game, ben))
+        assertEquals(call.key, still.key, "one more hit is no new call")
+        assertNotEquals(call.words, still.words)
+        assertNull(battleCallAfter(call, shown(hit, "b"), shown(null, "c"), game, ben))
+        assertNull(battleCallAfter(null, shown(begun, "a"), shown(hit, "b"), game, setOf(ANNA)))
+        assertNull(battleCallAfter(null, shown(begun, "a"), shown(hit, "b", here = true), game, ben))
+        assertNotNull(battleCallAfter(null, null, shown(hit, "b"), game, ben), "what came while this one was away")
+        assertNull(battleCallAfter(null, null, shown(hit, "b", kept = true), game, ben), "it called before the restart")
+        val again = assertNotNull(battleCallAfter(null, shown(begun, "a"), shown(hit, "d"), game, ben))
+        assertNotEquals(call.key, again.key, "after a step back it is another one")
+    }
+
+    @Test
+    fun `a turn that was felt is not felt again when a battle in it has called`() {
+        val turn = Call("turn", "Ben: your turn")
+        val battle = Call("battle", "Ben: 1 hit to place in the battle")
+        val first = oneCall(null, null, null, turn, null)
+        assertEquals(turn, first)
+        val second = oneCall(first, turn, null, turn, battle)
+        assertEquals(battle, second)
+        val third = oneCall(second, turn, battle, turn, null)
+        assertEquals(Call(battle.key, turn.words), third)
+        assertNull(oneCall(third, turn, null, null, null))
+        val next = Call("next", "Ben: your turn")
+        assertEquals(next, oneCall(battle, null, battle, next, battle))
     }
 
     /** In the action phase with these cards picked, the first of them by Anna. */

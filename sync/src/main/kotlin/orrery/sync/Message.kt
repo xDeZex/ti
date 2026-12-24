@@ -205,6 +205,15 @@ internal fun Topic.claims(): Set<SeatId>? {
     return if (seats.all { it in 0 until MOST_SEATS }) seats.filterNotNull().map(::SeatId).toSet() else null
 }
 
+/**
+ * The [Topic] about the battle that is fought in the game. What stands in it is the app's affair: a host passes it on as
+ * it is, so it can hold one that its own app does not know.
+ */
+internal const val BATTLE = "battle"
+
+/** Whether a joined device can say [battle] to its host. What a host is told fits into its own messages too. */
+fun battleFits(battle: String): Boolean = Topic(BATTLE, battle).encode().size <= MAX_PROPOSAL
+
 /** Something beside the log, such as a battle. One whose [name] the app does not know is ignored. */
 @Serializable
 @SerialName("topic")

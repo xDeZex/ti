@@ -12,7 +12,7 @@ How phones and a tablet share one game. The binding design; what is built so far
 | Who has which seat, who is the shared table | In memory at the host; each device keeps its own claim in `sharing.json` and says it again when it connects | Each device for itself |
 | The host's time | An offset each device measures | The host's clock |
 | What a device is to a game: host, follower or neither, with the code, the reign, the offset, the addresses and the claimed seats | `sharing.json`, on each device for itself | The device's user, by Share, Join, Leave and Stop |
-| A battle being fought (later) | In memory at the host, with a revision of its own; never in the log | The host orders it |
+| A battle being fought | `battles/<id>.json`, on every device; never in the log | The host orders it |
 | Look, theme, which screen is open | Each device | Nobody else |
 
 Claims are not events: they are about devices and not about the game, and a new event would make every older app read-only.
@@ -175,9 +175,29 @@ Product rule 7 of [ARCHITECTURE.md](ARCHITECTURE.md#product-rules) decides what 
 - When it is somebody else's turn, the stage says whose, and the act for them is there but not brass ("End Ben's turn"). The same goes for a vote ("Cast Ben's vote") and for closing the secondaries of a card that somebody else played, where the device's own players stand first.
 - A device without a claim behaves as a single device does today.
 
-## Battles, later
+## Battles
 
-A battle has its state outside the log, so it gets a channel of its own beside it, a `Topic` message that apps without battles ignore, and each side says at the start what it can do: the same connection, the same rule (proposal with a base revision, the host orders, everyone gets the result), another topic. Its steps must be data, which the engine's few steps can be; the host draws the seed. Each side can then choose its losses on the device that claims it, or both do it on one, as at the table. Choices that are made at the same time and kept hidden go to the host, which holds the early one, and are shown when both are in. Whatever the battle leaves in the log stays an ordinary act.
+A battle in a shared game is on every device in it, and any of them can do any part of it: each side places its hits and plays its cards on its own phone, or both do it on one, as at the table. No step waits for a particular phone. It leaves nothing in the log. A game that is not shared, and the odds opened from Home, have their battle on the one device, as they always had.
+
+**What travels** is the whole battle, over the same connection as the `Topic` "battle": the fleets, the seed and the acts since. Every state and every die follows from these on each device, so dice are drawn once, by the device that begins the battle or starts it over. A mark of where it stands goes with it: a device that comes to something else, because its rules or cards are others, does not show it.
+
+**The host orders, and need not understand.** A device that acts sends what the battle is after the act, with the id of the state it acted on. The host takes it only if that is still the state, gives it the next number and says it to everyone; so what is late or meant for a line of play that was left counts for nothing. It is the whole state and not a command, as a proposal for the log is, for three reasons. The moment numbers of a battle come round again after a step back, but an id never does. A step back, another start and putting the battle away need no words of their own. And a host whose app has another version of battles can still order, keep and hand on one that it cannot show.
+
+- **The stamp** of a state is the reign it was ordered in, a number that counts on through all battles of the game, steps back included, and the id. The greater reign is later, then the greater number.
+- **A tap shows at once** on the device where it is made, and counts when the host says it back. No false die can show in between. If somebody was faster, the screen goes to what holds and says so, unless both did the same.
+- **One battle at a time** for each game. Anyone may begin, step back, start over or put it away. One that is begun takes the place of the one before, and the row that begins it says so; of two begun at once the first counts.
+- **Every device keeps the last state** it heard of, in `battles/<id>.json`, also that there is none, so that a battle that was put away does not come back.
+- **Joining and coming back:** the host says where the battle stands behind the lines of the game, and before that the device takes no act in it. Dice that fell in the meantime lie still.
+- **The host restarts, or another takes over:** each goes on from what it kept. If a device that connects knows of a later state, it brings it, and the host takes it. What an old host did alone after somebody took over has the lower reign and gives way.
+- **A host with an older app** shares no battles. A host says in its Welcome that it `can` ("battle"); under one that does not, each device has its battle to itself, as in a game that is not shared, and one line there says that the sharing device needs a newer Orrery. A battle that was shared until then goes on from its last state on each device alone. Under the next host that can, the one that went furthest is the battle of all; one begun meanwhile is, if there is no other.
+- **Cut off:** the battle is shown and takes no act, as the game does, and says so in one line. A tap that was on its way may or may not have counted, and the game says that with its other taps. After Leave, or Stop sharing, it goes on alone; whoever joins again gets that of the others.
+- **A battle that a device had to itself** goes to the game when that is shared, if the device showed it until then; one that was hidden behind the game of another device does not, nor by a takeover. It gets the number right after what the device knows of, in the same reign, so a battle that others had under a later host wins over it. It stays in the device's own file until the host has it and it goes on, or a joined device hears that the host has it. If it did not become that of all, it is there again when the game is this device's alone and has no other battle. One that others could not follow, being too large or without the acts it came from ([ARCHITECTURE.md](ARCHITECTURE.md#promises-to-saved-games)), stays there from the start, and the device says so.
+- **Another version of battles** (`BATTLE_VERSION`): the odds say that there is one that this app cannot show, and that beginning another takes its place.
+- **Limits:** a battle has to fit into a proposal (128 KiB), with everything said about it. Since every device plays all of it from the start, it has at most 200 acts, 10 of a unit on a side (30 fighters or infantry; the steppers of the odds end there), 60 ships that join, and 16,000 dice in all (`Limits.kt`). That is looked at before any of it is played. Where the fights before the last start over make it too much, they are left behind, and can no longer be stepped back to. An act that is too much even so does not count, and the screen says so; nor does a battle with larger fleets begin. A body that cannot be read, has impossible numbers or does not come to its mark changes nothing: the host answers it with what holds, a joined device ignores it, and the connection stays.
+
+**Nobody's screen is taken over.** While a battle is on, Now has a row that leads to it. On the phone of a player who has to place hits or choose ships it says so ("Ben: 2 hits to place"), and only then does the phone call, once: whoever has the dice at hand rolls for either side. Which seat a side is, is known by its faction; without that nobody is called. An act for somebody else's player is not brass. A device that shares the game and is started again does not call for what already waited. Whoever still looks at how it ended when another puts it away, or begins a new one, keeps it until they tap Done; whoever was fighting one that another puts away is told so. The sheet for a card and hits that are being placed stay while the other side acts, unless there are other hits to place.
+
+Choices that are made at the same time and kept hidden have no place yet. They would go to the host, which holds the early one, and be shown when both are in.
 
 ## Parts
 
@@ -204,9 +224,9 @@ The core: host, join by typed address and code or by the QR code's link, play fr
 - Taking over (`Sharing.takeOver`), hearing of a later host (`HostStep.Later`), bringing the host what it lacks (`Rest`, `HostStep.Take`), keeping the own version (`GameFiles.keepOwnVersion`) and the new code, as under [Coming and going](#coming-and-going).
 - **Claims** travel as the `Topic` "claims", whose body is the indices of the seats, "0,3". A device says its own to the host whenever it has connected; the host tells each device those of all the others, and again when they change or a device is gone. What cannot be read changes nothing, and a seat the game does not have is nobody's. `Claims` (`app.sharing.claims`) is what the screens see, and `LocalMine` what they put forward by.
 - **Calls** (`Calls.kt`, `app.calls`) are worked out from the game before and after a change and the claimed seats: a turn, a pick, a secondary to answer, a vote. There is none for what was done on the device itself, one after a reconnect however much was missed, and it ends as soon as the game waits for it no longer. A device that is cut off keeps the call it had. `TickOnCall` makes it felt while the app can be seen.
-- What an app can do beside the log (`can`) travels already and leads to nothing yet.
+- **Battles:** `SharedBattles` in `:app` holds the state and decides what counts, for the host and for a joined device; `Combatants` in front of it is what the screens use, shared or not. `SharedCourse` is the battle as it travels, `SharedBattle` what is said of it. For `:sync` it is only text: `HostStep.Battle`, `GuestStep.Battle`. `BattleSyncTest` plays it over real sockets.
+- What an app can do beside the log (`can`) travels in both directions. The host says "battle" there, which `Membership.battles` keeps for when it is out of reach; a joined device says nothing yet.
 
 Not yet, and what that means until then:
 
-- **Battles** are fought on one device, and only what they leave in the log is shared; see [Battles, later](#battles-later).
 - **The permission for the local network** is not asked for. It must be before the app targets SDK 37; see [What Android asks for](#what-android-asks-for).

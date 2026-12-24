@@ -70,13 +70,14 @@ import orrery.combat.fits
  * What a card can do to the battle, for whatever the app does not play by itself. Everything that can be done stands
  * here at any moment; only the order goes by what lies on the table for all to see, and never by who may hold what. A
  * tap plays it at once, since a step back undoes it; only dice and ships are chosen first, one of the two at a time.
+ * The battle may go on under it, by the other side's device: then it stays, but what was chosen could be something else.
  */
 @Composable
 internal fun CardSheet(catalog: Catalog, fight: Fight, onPlay: (FightCommand.Play) -> Unit, onClose: () -> Unit) {
     var by by remember { mutableStateOf(fight.likelyPlayer()) }
-    var chosen by remember { mutableStateOf(Play.Reroll(by, emptySet())) }
-    var picked by remember { mutableStateOf(Picked(by)) }
-    var advised by remember { mutableStateOf<FightCommand.Play?>(null) }
+    var chosen by remember(fight) { mutableStateOf(Play.Reroll(by, emptySet())) }
+    var picked by remember(fight) { mutableStateOf(Picked(by)) }
+    var advised by remember(fight) { mutableStateOf<FightCommand.Play?>(null) }
     val play = { play: Play ->
         val command = fight.playing(by, play)
         if (fight.advice(command).isEmpty()) onPlay(command) else advised = command

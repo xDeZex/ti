@@ -30,6 +30,9 @@ sealed interface HostStep {
 
     /** The [seats] that joined devices have claimed. */
     data class Claimed(val seats: Set<SeatId>) : HostStep
+
+    /** What a joined device says about the battle, and [Host.battle] is to be told of what becomes of it. */
+    data class Battle(val from: Int, val said: String) : HostStep
 }
 
 /**
@@ -38,6 +41,7 @@ sealed interface HostStep {
  * @param lines the game's file
  * @param hash the same for the same lines on every device
  * @param addresses where this device can be reached, which every guest is told
+ * @param battles whether this app shares the battle too, which every guest is told
  */
 class Host(
     private val game: GameId,
@@ -45,6 +49,7 @@ class Host(
     lines: List<String>,
     private val hash: (List<String>) -> String,
     private var addresses: List<String> = emptyList(),
+    private val battles: Boolean = false,
 ) {
     private val lines = lines.toMutableList()
     private val guests = mutableSetOf<Int>()
@@ -60,6 +65,9 @@ class Host(
     /** Who plays on this device, and on each joined one that has said so. */
     private var mine = emptySet<SeatId>()
     private val claims = mutableMapOf<Int, Set<SeatId>>()
+
+    /** What every device is told about the battle; null before there is anything to say. */
+    private var battle: String? = null
 
     /** What the game takes up on its way to a guest, in bytes, which are at least as many as its characters. */
     var size = lines.sumOf(::lineSize)
@@ -78,6 +86,7 @@ class Host(
         message is Rest -> offered(from, message)
         message is AskTime -> listOf(HostStep.Send(from, Time(message.sent, now)))
         message is Topic && message.name == CLAIMS -> message.claims()?.let { claimed(from, it) } ?: emptyList()
+        message is Topic && message.name == BATTLE -> listOf(HostStep.Battle(from, message.body))
         else -> emptyList() // A topic this app does not know.
     }
 
@@ -91,11 +100,23 @@ class Host(
         }
         val apart = copy != null && !(copy.lines in 1..lines.size && hash(lines.take(copy.lines)) == copy.hash)
         guests += guest
-        return listOf(HostStep.Send(guest, Welcome(game, lines.size, reign, apart = apart))) +
+        val can = if (battles) listOf(BATTLE) else emptyList()
+        return listOf(HostStep.Send(guest, Welcome(game, lines.size, reign, can, apart))) +
             lines.inMessages(if (copy == null || apart) 0 else copy.lines, ::Lines).map { HostStep.Send(guest, it) } +
             whereabouts(guest) +
-            listOfNotNull(claimsFor(guest).takeIf { it.isNotEmpty() }?.let { HostStep.Send(guest, claimsTopic(it)) })
+            listOfNotNull(claimsFor(guest).takeIf { it.isNotEmpty() }?.let { HostStep.Send(guest, claimsTopic(it)) }) +
+            battleFor(guest)
     }
+
+    /** How the battle stands from now on: [said] to all, and to whoever joins later. */
+    fun battle(said: String): List<HostStep> {
+        battle = said
+        return guests.flatMap(::battleFor)
+    }
+
+    /** Says again how it stands, to a [guest] whose own word came to nothing. */
+    fun battleFor(guest: Int): List<HostStep> =
+        listOfNotNull(battle?.takeIf { guest in guests }?.let { HostStep.Send(guest, Topic(BATTLE, it)) })
 
     /** The seats that some other device than that of [guest] has claimed. */
     private fun claimsFor(guest: Int): Set<SeatId> = mine + (claims - guest).values.flatten()

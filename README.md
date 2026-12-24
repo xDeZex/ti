@@ -84,7 +84,7 @@ A tablet in the middle and a phone for each player, or just two phones: they can
 2. On the others, point the camera at the QR code. If the camera offers no link: **Join a game** on the home screen, and tap the game or type the address and the code.
 3. Say who plays on each phone. It then calls that player when it is their turn. Everyone can still tap everything.
 
-If the device that shares the game leaves, another can go on with **Host from here**. A battle stays on the device it is fought on.
+If the device that shares the game leaves, another can go on with **Host from here**. A battle fought in a shared game is on all of them too, and each side can do its part on its own phone; for that every device needs a version of Orrery newer than 0.197.
 
 ## Good to know
 

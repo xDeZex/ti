@@ -139,7 +139,7 @@ class HostTest {
         join(1)
         join(2)
         assertEquals(listOf(Send(1, Time(5, 99))), host.receive(1, AskTime(5), now = 99))
-        assertEquals(emptyList(), host.receive(1, Topic("battle", "{}"), now = 0))
+        assertEquals(emptyList(), host.receive(1, Topic("weather", "{}"), now = 0))
         host.gone(2)
         assertEquals(parted(1, Parting.Closed), host.stop())
         join(1)
@@ -208,6 +208,19 @@ class HostTest {
         assertEquals(listOf(Send(1, Declined)), host.receive(1, Rest(32, listOf(step), 33), now = 0))
     }
 
+    @Test
+    fun `it passes on what is said of the battle, and tells it to whoever joins, behind the lines`() {
+        join(1)
+        assertEquals(listOf(HostStep.Battle(1, "{}")), host.receive(1, Topic("battle", "{}"), now = 0))
+        assertEquals(emptyList(), host.battleFor(1), "nothing has come of it yet")
+        val all = Topic("battle", "one")
+        assertEquals(listOf(Send(1, all)), host.battle("one"))
+        assertEquals(Send(2, all), join(2).last())
+        assertEquals(listOf(Send(1, all)), host.battleFor(1))
+        assertEquals(emptyList(), host.battleFor(7))
+        assertEquals(parted(7, Parting.Unreadable), host.receive(7, all, now = 0))
+    }
+
     private fun told(guest: Int, seats: String) = Send(guest, Topic("claims", seats))
 
     private fun claims(guest: Int, seats: String) = host.receive(guest, Topic("claims", seats), now = 0)
@@ -247,5 +260,13 @@ class HostTest {
     fun `whoever has not joined claims nothing`() {
         host.receive(7, Topic("claims", "1"), now = 0)
         assertEquals(listOf(Send(1, Welcome(id, 4, reign)), Send(1, Lines(0, lines))), join(1))
+    }
+
+    @Test
+    fun `whoever joins hears whether the host shares battles`() {
+        fun welcome(battles: Boolean) = Host(id, reign, lines, ::hashOf, battles = battles)
+            .receive(1, Hello(PROTOCOL), now = 0).firstNotNullOf { (it as? HostStep.Send)?.message as? Welcome }
+        assertEquals(listOf("battle"), welcome(battles = true).can)
+        assertEquals(emptyList(), welcome(battles = false).can)
     }
 }

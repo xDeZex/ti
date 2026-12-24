@@ -42,6 +42,9 @@ import orrery.store.statistics
 import orrery.sync.Invitation
 import orrery.sync.InvitationLink
 
+/** So many that no two states of a battle ever have the same. */
+private const val BATTLE_ID_BYTES = 8
+
 /** What the screens show and change. Building it resumes where the last process stopped, and reads files. */
 class AppState(
     val catalog: Catalog,
@@ -50,6 +53,8 @@ class AppState(
     private val members: MembershipFile,
     private val settings: SettingsFile,
     battle: BattleFile,
+    /** Where the battle of each shared game is kept. */
+    sharedBattle: (GameId) -> BattleFile,
     /** The device's own; see [AppState.clock]. */
     clock: Clock,
     /** What chance decides, a new game's id or a faction, is drawn from this. */
@@ -67,13 +72,28 @@ class AppState(
     val clock: Clock = if (means == null) clock else Clock { clock.now() + sharedOffset() }
     val session = GameSession(files, this.clock, catalog)
     val nearby: Nearby = means?.nearby ?: Nearby.None
-    val sharing = Sharing(session, files, members, device, clock = this.clock, means = means, onJoined = ::joined)
+    val combat = Combatants(
+        battle,
+        means?.takeIf {
+            it.battles
+        }?.let { SharedBattles(catalog, sharedBattle, id = { it.secret(BATTLE_ID_BYTES).hex() }, session::tell) },
+    )
+    val sharing =
+        Sharing(
+            session,
+            files,
+            members,
+            device,
+            clock = this.clock,
+            means = means,
+            combat = combat,
+            onJoined = ::joined,
+        )
 
     /** When the game waits for a player of this device; null while it does not. */
     val calls: StateFlow<Call?> =
-        means?.let { callsOf(session.state, sharing.claims, it.scope) } ?: MutableStateFlow(null)
+        means?.let { callsOf(session.state, sharing.claims, combat.shared, it.scope) } ?: MutableStateFlow(null)
     val navigator: Navigator
-    val combat = Combatants(battle)
 
     /** How the whole app looks. */
     var theme by mutableStateOf(Theme.Night)
@@ -258,6 +278,7 @@ class AppState(
         withContext(io) {
             files.trash(id)
             noteSharing { members.trashed(id) }
+            combat.shared?.remove(id)
         }
         unopened = unopened - id
     }

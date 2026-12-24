@@ -39,6 +39,7 @@ enum class Role {
  * @property claims whose players play on this device; empty for the shared table, null until somebody has said
  * @property lostAt the time of the game when the connection to the host was lost; 0 while there is one, and when that is
  *   not known because the process died first
+ * @property battles whether the host shares the battle too, as it said last; an app before that says nothing
  */
 @Serializable
 data class Membership(
@@ -51,6 +52,7 @@ data class Membership(
     val port: Int = 0,
     val claims: List<SeatId>? = null,
     val lostAt: Long = 0,
+    val battles: Boolean = false,
 )
 
 /**

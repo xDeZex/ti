@@ -43,7 +43,7 @@ private val DESTINATIONS =
  * what it finds.
  *
  * @param destination the one that is marked: [screen] itself, or what the tool on it was opened from
- * @param timer the countdown under the bar on top, or in it where the window is low
+ * @param timer the countdown, and what else goes on now, under the bar on top, or in it where the window is low
  * @param remedy what can be done about the session's problem
  * @param onOpen opens a tool from Now's bar, so that back returns to Now
  */

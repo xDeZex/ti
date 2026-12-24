@@ -87,6 +87,7 @@ internal fun Fleets(catalog: Catalog, matchup: Matchup, onChange: (Matchup) -> U
                                 name = "${side.label} ${type.label}",
                                 value = "${party.count(type)}",
                                 canLower = party.count(type) > 0,
+                                canRaise = party.count(type) < type.most,
                                 onStep = { onChange(matchup.with(side, party.with(type, party.count(type) + it))) },
                                 note = card.dice(matchup.field),
                             )
@@ -130,6 +131,7 @@ internal fun CombatStepper(
     name: String,
     value: String,
     canLower: Boolean = true,
+    canRaise: Boolean = true,
     onStep: (Int) -> Unit,
     note: String = "",
     valueWidth: Dp = CountWidth,
@@ -141,6 +143,6 @@ internal fun CombatStepper(
             Text(value, style = MaterialTheme.typography.titleLarge)
             if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall)
         }
-        Key("+", { onStep(1) }, key, description = "More: $name")
+        Key("+", { onStep(1) }, key, canRaise, "More: $name")
     }
 }

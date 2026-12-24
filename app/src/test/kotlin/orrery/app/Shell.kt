@@ -110,6 +110,7 @@ class Device {
         members = MembershipFile(fileSystem, "/files/sharing.json".toPath()),
         settings = SettingsFile(fileSystem, "/files/settings.json".toPath()),
         battle = BattleFile(fileSystem, "/files/battle.json".toPath()),
+        sharedBattle = { BattleFile(fileSystem, "/files/battles/${it.value}.json".toPath()) },
         clock = clock,
         random = Random(1),
         alarm = alarm,
@@ -126,7 +127,12 @@ class Device {
     }
 
     /** A process that has [play] open on [screen], from the first act on the clock where there is a [timer]. */
-    fun start(play: Script, screen: Screen.InGame = Screen.Now, timer: TimerRules? = null) = start().also { app ->
+    fun start(
+        play: Script,
+        screen: Screen.InGame = Screen.Now,
+        timer: TimerRules? = null,
+        means: SharingMeans? = null,
+    ) = start(means = means).also { app ->
         app.navigator.home()
         app.startGame(play.log.liveActs.first().events + listOfNotNull(timer?.let(::TimerSet)))
         play.log.liveActs.drop(1).forEach { app.session.perform { it.events } }

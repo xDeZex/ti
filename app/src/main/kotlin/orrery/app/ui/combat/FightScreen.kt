@@ -59,6 +59,7 @@ import orrery.catalog.Catalog
 import orrery.catalog.RollType
 import orrery.combat.Aftermath
 import orrery.combat.Fight
+import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Losses
 import orrery.combat.Play
@@ -66,6 +67,7 @@ import orrery.combat.Side
 import orrery.combat.acceptsChoice
 import orrery.combat.advice
 import orrery.combat.canPlay
+import orrery.combat.choosable
 import orrery.combat.combatFactions
 import orrery.combat.room
 import orrery.combat.suggestedChoice
@@ -76,6 +78,9 @@ import orrery.game.log.GameState
  * [game] the frame has that bar.
  *
  * @param seed what the dice of another battle come from
+ * @param live false where it can only be looked at and left: the device that orders the battle cannot be reached, or
+ *   somebody else has put it away
+ * @param note one line on that, or on who else sees the battle
  */
 @Composable
 fun FightScreen(
@@ -86,28 +91,30 @@ fun FightScreen(
     onDone: () -> Unit,
     onBack: (() -> Unit)? = null,
     game: GameState? = null,
+    live: Boolean = true,
+    note: String? = null,
 ) {
     val again = { onCourse(course.again(seed())) }
     var logOpen by remember { mutableStateOf(false) }
     val acts = listOfNotNull(
-        MenuAct("Step back") { onCourse(course.stepBack()) }.takeIf { course.canStepBack },
-        MenuAct("Cards played") { logOpen = true }.takeIf { course.now.plays.any { it.isCard } },
-        MenuAct("Start over", run = again).takeIf { course.now.salvos.isNotEmpty() },
+        MenuAct("Step back") { onCourse(course.stepBack()) }.takeIf { live && course.canStepBack },
+        MenuAct("Cards played") { logOpen = true }.takeIf { live && course.now.plays.any { it.isCard } },
+        MenuAct("Start over", run = again).takeIf { live && course.now.salvos.isNotEmpty() },
     )
     // Within the window, which says how large things to tap are.
     val log = @Composable {
-        if (logOpen) PlaysSheet(catalog, course, { onCourse(course.act(it)) }, { logOpen = false })
+        if (logOpen && live) PlaysSheet(catalog, course, { onCourse(course.act(it)) }, { logOpen = false })
     }
     if (onBack == null) {
         ActsInBar(acts)
         log()
-        Battle(catalog, course, onCourse, again, onDone, game)
+        Battle(catalog, course, onCourse, again, onDone, game, live, note)
     } else {
         Window {
             Column(Modifier.safeDrawingPadding()) {
                 TopBar("Battle", onBack, actions = acts)
                 log()
-                Battle(catalog, course, onCourse, again, onDone, game)
+                Battle(catalog, course, onCourse, again, onDone, game, live, note)
             }
         }
     }
@@ -128,6 +135,8 @@ private fun Battle(
     onAgain: () -> Unit,
     onDone: () -> Unit,
     game: GameState?,
+    live: Boolean,
+    note: String?,
 ) = BoxWithConstraints {
     // However many dice there are, they leave the dock its place.
     val highest = (maxHeight - Reserved).coerceAtLeast(0.dp)
@@ -156,19 +165,27 @@ private fun Battle(
     val told = remember(course) { course.told() }.takeIf { moment !is Moment.Rolling }
     // Ships that are lost, come back or go would give away what the dice will show.
     val shown = if (moment is Moment.Rolling) remember(course) { course.beforeNames().stepBack().now } else fight
-    var losing by remember(table) { mutableStateOf(fight.toLose()) }
-    var chosen by remember(table) { mutableStateOf(emptySet<Int>()) }
-    // It closes by itself when the battle goes on under it.
-    var playing by remember(fight) { mutableStateOf(false) }
+    // What the other side does meanwhile, perhaps on a device of its own, takes nothing away that is chosen here.
+    val asked = fight.asked()
+    var losing by remember(asked) { mutableStateOf(fight.toLose()) }
+    var chosen by remember(asked) { mutableStateOf(emptySet<Int>()) }
+    var playing by remember { mutableStateOf(false) }
+    val canPlay = live && fight.canPlay
+    LaunchedEffect(canPlay) { if (!canPlay) playing = false }
     // The next button stands where this one was, also when the dice come to lie: a double tap must not press both.
     val busy = rememberHandover(course to (moment is Moment.Rolling)).moving
     val onFast = { fast: Boolean -> onCourse(course.copy(fast = fast)) }
-    val hint = hint(course, moment, losing, chosen)
+    val hint = if (live || moment is Moment.Rolling) {
+        hint(course, moment, losing, chosen)
+    } else {
+        listOfNotNull(hint(course, moment, losing, chosen).takeIf { moment !is Moment.Ready }, note)
+            .joinToString("\n").ifEmpty { null }
+    }
     val retreat = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     // The way to it, for who thinks of it: below the ships it is out of sight. A low and narrow dock has no width.
-    val leads = moment.canAnnounce(fight) && (!LocalLow.current || sideways)
-    val aside: (@Composable () -> Unit)? = if (!fight.canPlay) {
+    val leads = live && moment.canAnnounce(fight) && (!LocalLow.current || sideways)
+    val aside: (@Composable () -> Unit)? = if (!canPlay) {
         null
     } else {
         {
@@ -183,7 +200,7 @@ private fun Battle(
         }
     }
 
-    val dock: @Composable DockScope.() -> Unit = {
+    val acts: @Composable DockScope.() -> Unit = {
         when (moment) {
             is Moment.Rolling -> Acts(null) {
                 SecondaryButton("Show all", { tumbles.values.forEach { it.finish() } })
@@ -199,10 +216,11 @@ private fun Battle(
                 }
             } else {
                 Acts(leaveOut(course, onCourse, moment)) {
-                    PrimaryButton(
+                    ActButton(
                         "${moment.side.label} rolls ${dice(fight.dice(moment.side).size, moment.roll)}",
                         { onCourse(course.act(fight.rolling(moment.due))) },
-                        interactionSource = press,
+                        brass = concerns(moment.side, fight, game),
+                        press = press,
                     )
                 }
             }
@@ -219,38 +237,44 @@ private fun Battle(
                 if (losing.isAgainstTheRules(fight)) {
                     SecondaryButton("Take ${hitsText(moment.hits)} anyway", { onCourse(course.act(take)) })
                 } else {
-                    PrimaryButton(
+                    ActButton(
                         "Take ${hitsText(moment.hits)}",
                         { onCourse(course.act(take)) },
+                        brass = concerns(moment.side, fight, game),
                         enabled = fight.accepts(losing.losses),
                     )
                 }
             }
 
             is Moment.Choose -> Acts({ SecondaryButton("Suggest", { chosen = fight.suggestedChoice() }) }) {
-                PrimaryButton(
+                ActButton(
                     moment.due.said(),
                     { onCourse(course.act(fight.choosing(moment.due, chosen))) },
+                    brass = concerns(moment.due.side, fight, game),
                     enabled = fight.acceptsChoice(chosen),
                 )
             }
 
             is Moment.Over -> {
                 // Other dice lead nowhere else when it was over before any.
-                val again = fight.salvos.isNotEmpty() || course.canStepBack
+                val again = live && (fight.salvos.isNotEmpty() || course.canStepBack)
                 Acts(if (again) ({ SecondaryButton("Fight again", onAgain) }) else null) {
                     PrimaryButton("Done", onDone)
                 }
             }
         }
     }
+    // Nothing here leads on where the battle does not go on, but dice still come to rest, and an end is left behind.
+    val dock = acts.takeIf { live || moment is Moment.Rolling || moment is Moment.Over }
     val ships = @Composable {
         val tiles = when (moment) {
             is Moment.Hit -> fight.losses(losing) { losing = it }
             is Moment.Choose -> fight.choices(moment.due, chosen) { chosen = it }
             else -> null
-        }
-        BothFleets(catalog, shown, course, moment, onCourse, tiles, game, sideways, retreat)
+        }.takeIf { live }
+        BothFleets(catalog, shown, course, moment, onCourse, tiles, game, sideways, retreat, live)
+        // Where nothing leads on it stands in the place of what does.
+        if (live && note != null) Quiet(note)
     }
     // The battle changes nothing in the game, so it can be fought beside one that is only looked at: the dock leads.
     if (sideways) {
@@ -271,9 +295,13 @@ private fun Battle(
             )
             Box(Modifier.weight(1f)) {
                 Column {
-                    if (aside != null) {
-                        HintLine(aside, Modifier.grouped().padding(start = sideMargin(), end = 4.dp)) {
-                            if (hint != null) Awaited(hint, moment.asked, fight, game)
+                    if (aside != null || (!live && hint != null)) {
+                        HintLine(aside ?: {}, Modifier.grouped().padding(start = sideMargin(), end = 4.dp)) {
+                            when {
+                                hint == null -> Unit
+                                live -> Awaited(hint, moment.asked, fight, game)
+                                else -> Text(hint, style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                     ActionPane(dock = dock, busy = busy, leads = true, edge = 0.dp) { ships() }
@@ -305,7 +333,36 @@ private fun Battle(
             aside = aside,
         ) { ships() }
     }
-    if (playing) CardSheet(catalog, fight, { onCourse(course.act(it)) }, { playing = false })
+    if (playing && canPlay) {
+        val onPlay = { play: FightCommand.Play ->
+            val after = course.act(play)
+            onCourse(after)
+            // One that does nothing leaves it open.
+            if (after !== course) playing = false
+        }
+        CardSheet(catalog, fight, onPlay, { playing = false })
+    }
+}
+
+/** What the owner of ships has to say about them now: while it is the same, so is what they have said of it. */
+private fun Fight.asked(): Any? = when (val due = step) {
+    is FightStep.TakeHits -> listOf(seed, round, due, squads(due.side), room(due.side))
+    is FightStep.Choose -> listOf(seed, round, due, choosable())
+    else -> null
+}
+
+/** What leads on. It is not brass where somebody else's player has to do it on a device of their own. */
+@Composable
+private fun ActButton(
+    text: String,
+    onClick: () -> Unit,
+    brass: Boolean,
+    enabled: Boolean = true,
+    press: MutableInteractionSource? = null,
+) = if (brass) {
+    PrimaryButton(text, onClick, enabled = enabled, interactionSource = press)
+} else {
+    SecondaryButton(text, onClick, enabled = enabled, interactionSource = press)
 }
 
 private fun Losing.isAgainstTheRules(fight: Fight) = fight.accepts(losses) && fight.advice(losses).isNotEmpty()
@@ -367,6 +424,7 @@ private fun BothFleets(
     game: GameState?,
     sideways: Boolean,
     retreat: BringIntoViewRequester,
+    live: Boolean,
 ) {
     val names = remember(catalog) { catalog.combatFactions() }
     val first = when (moment) {
@@ -391,18 +449,18 @@ private fun BothFleets(
             title = side.label.takeUnless { sideways && taking && moment.asked == side },
         )
     }
-    if (moment.canAnnounce(fight)) {
+    if (live && moment.canAnnounce(fight)) {
         Retreat(fight, Modifier.bringIntoViewRequester(retreat)) { onCourse(course.actInTurn(announcing(it))) }
     }
     val rounds = fight.matchup.rounds
     if (rounds != null) {
-        Text(
-            "The battle goes on after round $rounds: to stop there is for the odds only.",
-            color = MaterialTheme.colorScheme.dim,
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Quiet("The battle goes on after round $rounds: to stop there is for the odds only.")
     }
 }
+
+@Composable
+private fun Quiet(text: String) =
+    Text(text, color = MaterialTheme.colorScheme.dim, style = MaterialTheme.typography.bodyMedium)
 
 /** Who is lost is for the owner to say, so nothing is chosen for them, unless the hits take all there is. */
 private fun Fight.toLose(): Losing {

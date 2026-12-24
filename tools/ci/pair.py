@@ -368,6 +368,27 @@ class Pair:
         wanted = ["Next: Player 3", "Undo: Player 1 ended turn"]
         self.change("Undo on B", self.b, "Undo: Player 2 ended turn", self.a, wanted)
 
+    def battle(self):
+        """A begins one, B finds it on Now, and each rolls for a side. It is left open for the steps that follow."""
+        a, b = self.a, self.b
+        a.tool("Combat odds")
+        for side in ("Attacker", "Defender"):
+            a.tap(f"More: {side} Cruiser", 15)
+        a.tap("Fight it out", 30)
+        if not b.wait("Battle", 30):
+            raise Missing(f"device B does not show the way to the battle; on screen: {' | '.join(b.texts())}")
+        self.capture("battle-begun")
+        b.tap("Battle")
+        self.change("a roll on B", b, "Attacker rolls 1 die", a, ["Defender rolls 1 die"])
+        a.tap("Defender rolls 1 die", 15)
+        # What it leads to is for the dice to say, but B can no longer roll for the defender in this round.
+        deadline = time.monotonic() + SEEN_SECONDS
+        while b.sees("Defender rolls 1 die"):
+            if time.monotonic() > deadline:
+                raise Missing(f"device B does not show the roll of A; on screen: {' | '.join(b.texts())}")
+        a.to("Now")
+        b.to("Now")
+
     def restart_b(self):
         a, b = self.a, self.b
         b.kill()
@@ -491,6 +512,7 @@ class Pair:
             ("End turn on A", self.end_turn_on_a),
             ("End turn on B", self.end_turn_on_b),
             ("Undo on B", self.undo_on_b),
+            ("A battle begun on A is fought on both", self.battle),
             ("B restarts and catches up by itself", self.restart_b),
             ("End turn on B after its restart", self.end_turn_on_b_again),
             ("A restarts and hosts again", self.restart_a),

@@ -126,6 +126,34 @@ data class Course internal constructor(
     /** The same fleets again. What was fought is a step back away. */
     fun again(seed: Long): Course = then(CourseAct.StartOver(seed))
 
+    /** The same without the fights before the last start over; null where there are none. */
+    internal fun lastFight(): Course? {
+        val place = acts.indexOfLast { it is CourseAct.StartOver }
+        val again = acts.getOrNull(place) as? CourseAct.StartOver ?: return null
+        val begun = start.copy(seed = again.seed)
+        return copy(start = begun, acts = acts.drop(place + 1), from = begun)
+    }
+
+    /** The start and the acts since, null when these do not say all that happened. */
+    internal fun origin(): Pair<Fight, List<CourseAct>>? = (start to acts).takeIf { from == start }
+
+    /** The same battle, whatever each device makes of its dice. */
+    internal fun isAs(other: Course): Boolean = start == other.start && from == other.from && acts == other.acts
+
+    /** Of the same fleets and dice, however far each has come. */
+    internal fun isSameFight(other: Course): Boolean = now.matchup == other.now.matchup && now.seed == other.now.seed
+
+    /**
+     * As it is shown where [before] was until now. Its dice tumble only if one act led here from there: what was missed
+     * is past.
+     */
+    internal fun seenAfter(before: Course?): Course {
+        // The fights before the last one may have been left behind on the way.
+        val same = sequenceOf(before, before?.lastFight()).firstOrNull { it?.start == start }
+        val fast = before?.takeIf { it.start.matchup == start.matchup }?.fast == true
+        return copy(fast = fast, forward = same != null && acts.dropLast(1) == same.acts && canStepBack)
+    }
+
     /** To be written down; [course] reads it. */
     internal fun saved() = SavedCourse(
         now,

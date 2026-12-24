@@ -36,6 +36,7 @@ private val AFTER_FAILURE = 200.milliseconds
  * @param clock the time of the game
  * @param onGuests hears that a device has come or gone, or that [notice] has changed
  * @param onClaimed hears which seats the joined devices have claimed
+ * @param onBattle hears what the joined device of this number says about the battle
  * @param onBroken hears why others can no longer be let in, after which it is to be ended
  * @param onLater hears where another device was that has taken over since, and may host the game still
  * @param onTaken hears that the game has gone on by what another device had of it
@@ -49,6 +50,7 @@ internal class HostSide(
     private val means: SharingMeans,
     private val onGuests: () -> Unit,
     private val onClaimed: (Set<SeatId>) -> Unit,
+    private val onBattle: (from: Int, said: String) -> Unit,
     private val onBroken: (String) -> Unit,
     private val onLater: (List<String>) -> Unit,
     private val onTaken: () -> Unit,
@@ -152,6 +154,8 @@ internal class HostSide(
 
                 is HostStep.Claimed -> onClaimed(step.seats)
 
+                is HostStep.Battle -> onBattle(step.from, step.said)
+
                 is HostStep.HangUp -> talks[step.guest]?.finish()
 
                 // The session tells saved() of the line before it returns, so the answer goes out behind it.
@@ -206,6 +210,12 @@ internal class HostSide(
 
     /** The players of [seats] play on this device. */
     fun claim(seats: Set<SeatId>) = carryOut(host.claim(seats))
+
+    /** Tells every device how the battle stands, also those that join later. */
+    fun battle(said: String) = carryOut(host.battle(said))
+
+    /** Tells the one of this number again. */
+    fun battleFor(guest: Int) = carryOut(host.battleFor(guest))
 
     /** Says goodbye to all. With [successor], that the game goes on there, at these addresses. */
     fun end(successor: List<String>? = null) {

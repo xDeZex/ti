@@ -86,7 +86,7 @@ class GuestTest {
         )
         val many = receive(Topic("addresses", List(99) { "10.0.0.$it:1" }.joinToString("\n")))
         assertEquals(8, assertIs<GuestStep.Reachable>(many.single()).addresses.size)
-        assertEquals(emptyList(), receive(Topic("battle", "10.0.0.1:1")))
+        assertEquals(emptyList(), receive(Topic("weather", "10.0.0.1:1")))
     }
 
     @Test
@@ -149,7 +149,7 @@ class GuestTest {
         assertEquals(emptyList(), hears(Topic("claims", "1")))
         assertEquals(emptyList(), hears(Topic("battle", "{}")))
         assertEquals(emptyList(), hears(Lines(2, listOf("b"))))
-        val joined = listOf(Joined(id, 4, emptyList(), reign), GuestStep.Claimed(setOf(BEN)))
+        val joined = listOf(Joined(id, 4, emptyList(), reign), GuestStep.Claimed(setOf(BEN)), GuestStep.Battle("{}"))
         assertEquals(joined, hears(Lines(3, listOf("c"))))
         assertEquals(listOf(Add(listOf("d"))), hears(Lines(4, listOf("d"))))
     }
@@ -351,9 +351,17 @@ class GuestTest {
     @Test
     fun `a goodbye says why, and a topic is ignored`() {
         join()
-        assertEquals(emptyList(), receive(Topic("battle", "{}")))
+        assertEquals(emptyList(), receive(Topic("weather", "{}")))
         assertEquals(listOf(Over(Parting.Protocol, 3)), receive(Bye(Parting.Protocol, 3)))
         assertEquals(emptyList(), guest.act { endTurn() })
+    }
+
+    @Test
+    fun `it says something of the battle once it has joined, and hears of it`() {
+        assertEquals(emptyList(), guest.battle("one"))
+        join()
+        assertEquals(listOf(Send(Topic("battle", "one"))), guest.battle("one"))
+        assertEquals(listOf(GuestStep.Battle("two")), receive(Topic("battle", "two")))
     }
 
     @Test
@@ -387,5 +395,15 @@ class GuestTest {
         val first = proposed(guest.act { changeBank(BEN, 60_000, shown) })
         happens(play.state.changeBank(BEN, 60_000))
         assertEquals(listOf(Dropped(Refusal.Stale)), receive(Answer(first.id, Refusal.Stale)))
+    }
+
+    @Test
+    fun `a host that says nothing of battles shares none`() {
+        for ((can, battles) in listOf(emptyList<String>() to false, listOf("chess", "battle") to true)) {
+            val guest = Guest({ listOf("header") }) { null }
+            guest.hello(Copy(id, 1, "h"), null)
+            val steps = guest.receive(Welcome(id, 1, reign, can), now = 0)
+            assertEquals(battles, (steps.first() as Joined).battles)
+        }
     }
 }

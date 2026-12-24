@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -121,6 +122,18 @@ class CombatScreenTest {
         compose.tapDescribed("More: Attacker Infantry")
         assertEquals(Battlefield.Ground, matchup.field)
         assertEquals(1, matchup.attacker.count(UnitType.Infantry))
+    }
+
+    @Test
+    fun `there are no more units to add than any table has`() {
+        val most = Party(counts = mapOf(UnitType.Cruiser to 9, UnitType.Fighter to 29))
+        var matchup by mutableStateOf(Matchup(attacker = most))
+        compose.setContent { CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}) }
+        for ((ship, count) in listOf("Cruiser" to 10, "Fighter" to 30)) {
+            compose.tapDescribed("More: Attacker $ship")
+            compose.onNodeWithContentDescription("More: Attacker $ship").assertIsNotEnabled()
+            assertEquals(count, matchup.attacker.count(if (ship == "Cruiser") UnitType.Cruiser else UnitType.Fighter))
+        }
     }
 
     private fun fleets() = Matchup(

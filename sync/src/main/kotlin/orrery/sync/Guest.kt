@@ -15,7 +15,7 @@ sealed interface GuestStep {
 
     /**
      * The game is there: [missing] goes behind the [had] lines the file has, which is new when that is 0. If the file
-     * went another way, [apart], they are the whole game and take its place.
+     * went another way, [apart], they are the whole game and take its place. [battles]: the host shares the battle too.
      */
     data class Joined(
         val game: GameId,
@@ -23,6 +23,7 @@ sealed interface GuestStep {
         val missing: List<String>,
         val reign: Reign,
         val apart: Boolean = false,
+        val battles: Boolean = false,
     ) : GuestStep
 
     /** Puts [lines] into the file as they are, and then shows what they say. */
@@ -36,6 +37,9 @@ sealed interface GuestStep {
 
     /** The [seats] that other devices have claimed. */
     data class Claimed(val seats: Set<SeatId>) : GuestStep
+
+    /** What the host says about the battle. */
+    data class Battle(val said: String) : GuestStep
 
     /** A tap came to nothing. [Refusal.Stale] is that somebody else was faster. */
     data class Dropped(val why: Refusal) : GuestStep
@@ -158,17 +162,22 @@ class Guest(
     private fun told(topic: Topic): List<GuestStep> = when (topic.name) {
         ADDRESSES -> listOf(GuestStep.Reachable(topic.addresses()))
         CLAIMS -> listOfNotNull(topic.claims()?.let(GuestStep::Claimed))
+        BATTLE -> listOf(GuestStep.Battle(topic.body))
         else -> emptyList() // This app knows no other.
     }
 
     private fun later(stage: Stage.CatchingUp, topic: Topic): List<GuestStep> {
-        if (topic.name == ADDRESSES || topic.name == CLAIMS) stage.topics[topic.name] = topic
+        if (topic.name in setOf(ADDRESSES, CLAIMS, BATTLE)) stage.topics[topic.name] = topic
         return emptyList()
     }
 
     /** The players of [seats] play on this device. */
     fun claim(seats: Set<SeatId>): List<GuestStep> =
         if (stage == Stage.Following) listOf(GuestStep.Send(claimsTopic(seats))) else emptyList()
+
+    /** Says [said] about the battle to the host. It has to be one that [battleFits]. */
+    fun battle(said: String): List<GuestStep> =
+        if (stage == Stage.Following) listOf(GuestStep.Send(Topic(BATTLE, said))) else emptyList()
 
     private fun welcomed(welcome: Welcome, copy: Copy?): List<GuestStep> {
         val start = copy?.takeIf { it.game == welcome.game && !welcome.apart }?.lines ?: 0
@@ -232,7 +241,8 @@ class Guest(
         characters = whole.sumOf { it.length.toLong() }
         lastOfOthers = lines
         val missing = if (apart) whole else whole.drop(mine.size)
-        val joined = GuestStep.Joined(game, mine.size, missing, stage.welcome.reign, apart)
+        val welcome = stage.welcome
+        val joined = GuestStep.Joined(game, mine.size, missing, welcome.reign, apart, battles = BATTLE in welcome.can)
         return listOf(joined) + stage.topics.values.flatMap(::told)
     }
 

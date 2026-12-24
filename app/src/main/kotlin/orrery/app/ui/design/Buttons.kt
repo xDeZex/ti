@@ -57,7 +57,13 @@ fun PrimaryButton(
 
 /** A real alternative to the brass one at the same moment, such as Pass. */
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
+) {
     Button(
         onClick,
         modifier.tappable(MinHeight),
@@ -68,6 +74,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         ),
         // Narrow beside the brass one: the word needs the width more than the edges do.
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        interactionSource = interactionSource,
     ) {
         Text(
             text,

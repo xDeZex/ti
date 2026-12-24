@@ -79,6 +79,14 @@ private fun Chances(odds: Odds, rounds: Int?) {
     )
 }
 
+/** Instead of the way to a battle that others fight with another version of the app. */
+@Composable
+internal fun UnreadableRow() = ListRow(
+    "A battle that this app cannot show",
+    onClick = null,
+    support = "Another version of Orrery began it. Update Orrery on every device to see it on all of them.",
+)
+
 /** The battle that a new one would take the place of. */
 enum class Kept { None, Here, Elsewhere }
 

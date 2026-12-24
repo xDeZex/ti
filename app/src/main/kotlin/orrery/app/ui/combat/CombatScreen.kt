@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +29,7 @@ import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.Segments
 import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
+import orrery.app.ui.design.dim
 import orrery.app.ui.design.grouped
 import orrery.app.ui.design.sideMargin
 import orrery.catalog.Catalog
@@ -47,7 +50,9 @@ private val PaneWidth = 640.dp
  * The odds stay in view; the sides, their units and what modifies them scroll. Outside a game [onBack] leads away
  * from a bar of its own. In a game the frame has that bar.
  * With a [game], a side can be given to one of its seats. Where the two can fight it out in space, [onFight] begins that.
- * [onBattle] leads back to the [battle] that was left here; [elsewhere] says that there is one somewhere else.
+ * [onBattle] leads back to the [battle] that was left here; [elsewhere] says that there is one somewhere else, and
+ * [unreadable] that there is one here that cannot be shown. One can be begun where battles are [live]. [note] is one line
+ * on how they are shared, for where there is a battle or could be one.
  */
 @Composable
 fun CombatScreen(
@@ -58,6 +63,9 @@ fun CombatScreen(
     game: GameState? = null,
     battle: Course? = null,
     elsewhere: Boolean = false,
+    unreadable: Boolean = false,
+    live: Boolean = true,
+    note: String? = null,
     onBattle: () -> Unit = {},
     onFight: () -> Unit = {},
 ) {
@@ -81,10 +89,13 @@ fun CombatScreen(
     }
     val canFight = remember(catalog, matchup) { matchup.fight(catalog, seed = 0) != null }
     val others = battle != null && battle.now.matchup != matchup
-    val back: (@Composable () -> Unit)? = battle?.let { { BattleRow(it, others, onBattle) } }
+    val back: (@Composable () -> Unit)? =
+        battle?.let { { BattleRow(it, others, onBattle) } } ?: if (unreadable) ({ UnreadableRow() }) else null
     // A battle of these fleets that goes on has its own way to start over.
-    val begin: (@Composable () -> Unit)? = if (canFight && (battle == null || others || battle.now.step == null)) {
-        val kept = if (battle != null) {
+    val begin: (@Composable () -> Unit)? = if (live && canFight &&
+        (battle == null || others || battle.now.step == null)
+    ) {
+        val kept = if (back != null) {
             Kept.Here
         } else if (elsewhere) {
             Kept.Elsewhere
@@ -95,7 +106,10 @@ fun CombatScreen(
     } else {
         null
     }
-    val ways = listOfNotNull(back, begin)
+    val said: (@Composable () -> Unit)? = note?.takeIf { canFight || back != null }?.let {
+        { Text(it, color = MaterialTheme.colorScheme.dim, style = MaterialTheme.typography.bodySmall) }
+    }
+    val ways = listOfNotNull(back, begin, said)
     val result = @Composable {
         val shown = odds.takeUnless { damaged }
         Result(

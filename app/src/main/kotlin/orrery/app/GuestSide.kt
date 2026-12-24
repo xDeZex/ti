@@ -48,6 +48,7 @@ private const val TOO_SOON = "You tapped again before your first tap showed, so 
  * @param onOffset hears how far the host's time is ahead
  * @param onReachable hears where the host says it can be reached
  * @param onClaimed hears which seats other devices have claimed
+ * @param onBattle hears what the host says about the battle
  */
 internal class GuestSide(
     private val session: GameSession,
@@ -59,6 +60,7 @@ internal class GuestSide(
     private val onOffset: (Long) -> Unit,
     private val onReachable: (List<String>) -> Unit,
     private val onClaimed: (Set<SeatId>) -> Unit,
+    private val onBattle: (String) -> Unit,
     private val onOver: (End) -> Unit,
 ) {
     /** What the end of a connection leads to. */
@@ -73,8 +75,8 @@ internal class GuestSide(
         GiveUp,
     }
 
-    /** @property uncertain what to say of taps that may not have counted, to go behind [words]; empty for none */
-    class End(val words: String, val next: Next, val uncertain: String)
+    /** @property undecided so many taps may or may not have counted */
+    class End(val words: String, val next: Next, val undecided: Int)
 
     /** The [copy] of the game to go on with, if there is one, the last known [reign] of it, and where its host is. */
     class Known(val copy: Copy?, val reign: Reign?, val at: List<String>)
@@ -124,17 +126,6 @@ internal class GuestSide(
     }
 
     class Failure(val words: String, val next: Next) : Exception(words)
-
-    /** Whatever ended the connection, a tap that was under way is not lost without a word. */
-    private fun undecided(): String {
-        val taps = when (val count = guest.undecided) {
-            0 -> return ""
-            1 -> "tap"
-            else -> "$count taps"
-        }
-        return " Your last $taps may or may not have counted: the game shows it once it is connected, or look at the " +
-            "other device."
-    }
 
     private suspend fun follow(addresses: List<String>, code: JoinCode, known: () -> Known) {
         val talk = reach(addresses, code)
@@ -206,6 +197,9 @@ internal class GuestSide(
     /** The players of [seats] play on this device. */
     fun claim(seats: Set<SeatId>) = carryOut(guest.claim(seats))
 
+    /** Says this about the battle to the host. */
+    fun battle(said: String) = carryOut(guest.battle(said))
+
     /** A tap reads the state and makes no file, so what it leads to is only sent or said. */
     private fun tapped(tap: Guest.() -> List<GuestStep>) = carryOut(guest.tap())
 
@@ -218,6 +212,7 @@ internal class GuestSide(
                 is GuestStep.Shift -> onOffset(step.offset)
                 is GuestStep.Reachable -> onReachable(step.addresses)
                 is GuestStep.Claimed -> onClaimed(step.seats)
+                is GuestStep.Battle -> onBattle(step.said)
                 is GuestStep.Dropped -> session.tell(words(step.why))
                 GuestStep.TooSoon -> session.tell(TOO_SOON)
                 is GuestStep.Over -> throw Failure(words(step), next(step.why))
@@ -249,7 +244,7 @@ internal class GuestSide(
     private fun finish(why: Failure) {
         if (over) return
         end()
-        onOver(End(why.words, why.next, undecided()))
+        onOver(End(why.words, why.next, guest.undecided))
     }
 
     fun end() {
@@ -291,4 +286,15 @@ private fun words(over: GuestStep.Over) = when (over.why) {
     Parting.NotSaved -> "The other device could not save what this one has of the game beyond its own."
     Parting.Closed -> "The other device has stopped sharing the game."
     Parting.Unreadable -> "The two devices do not understand each other. Update Orrery on both."
+}
+
+/** Whatever ended the connection, [taps] that were under way are not lost without a word. It goes behind why; empty for none. */
+internal fun undecided(taps: Int): String {
+    val which = when (taps) {
+        0 -> return ""
+        1 -> "tap"
+        else -> "$taps taps"
+    }
+    return " Your last $which may or may not have counted: the game shows it once it is connected, or look at the " +
+        "other device."
 }

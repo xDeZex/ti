@@ -76,6 +76,7 @@ private const val UNKNOWN = "Orrery can no longer read which games are shared, a
  * @property scope on the main thread, where all state changes
  * @property io for what blocks: the network, and keys that are slow to make on purpose
  * @property secret so many random bytes that nobody can guess
+ * @property battles whether a battle is shared too; an app before that takes no notice of any
  * @property beat how often a joined device lets the host hear from it
  * @property silence how long either side hears nothing before the connection counts as lost
  * @property handshake how long a device has to show that it has the code
@@ -100,6 +101,7 @@ class SharingMeans(
     val version: Int = LINK_VERSION,
     val nearby: Nearby = Nearby.None,
     val calm: Duration = 1.minutes,
+    val battles: Boolean = true,
 )
 
 /**
@@ -109,6 +111,7 @@ class SharingMeans(
  *
  * @param device this device's own time, [clock] the time of the open game
  * @param means null where no game can be shared
+ * @param combat has the battle of the open game, which is shared along with it
  * @param onJoined hears that the game somebody asked to join is open, and whether it was open before
  */
 class Sharing(
@@ -118,6 +121,7 @@ class Sharing(
     private val device: Clock,
     private val clock: Clock,
     private val means: SharingMeans?,
+    private val combat: Combatants,
     private val onJoined: (id: GameId, wasOpen: Boolean) -> Unit,
 ) : SharingActs {
     private val _state = MutableStateFlow<SharingState>(SharingState.Alone())
@@ -215,6 +219,7 @@ class Sharing(
         rest()
         opening?.cancel()
         last = Standing(id, member)
+        combat.shared?.open(id)
         _state.value = when (member.role) {
             Role.None, Role.Hosts -> SharingState.Alone()
             Role.Follows -> SharingState.Following(connected = false)
@@ -317,17 +322,20 @@ class Sharing(
                 before.claims,
             )
             members.put(id, member)
+            combat.shared?.open(id)
+            combat.share(id)
             last = Standing(id, member, offset)
             val tag = NearbyTag.of(id, means.secret(ID_BYTES))
             val side = HostSide(
                 session = session,
-                host = Host(id, reign, lines, ::hashOf, addresses),
+                host = Host(id, reign, lines, ::hashOf, addresses, means.battles),
                 door = listening.announced(means.nearby, tag),
                 key = key,
                 clock = clock,
                 means = means,
                 onGuests = { showGuests() },
                 onClaimed = ::claimedElsewhere,
+                onBattle = { from, said -> combat.shared?.told(from, said) },
                 onBroken = { stop(it) },
                 onLater = { later.value = it },
                 onTaken = ::caughtUp,
@@ -472,6 +480,7 @@ class Sharing(
             return
         }
         val lost = open.member.lostAt.takeIf { it > 0 }
+        combat.takeOver(open.id)
         rest()
         // Opened anew, because a game without its host takes no acts. That is no leaving.
         session.shared = null
@@ -634,6 +643,7 @@ class Sharing(
         onOffset = ::shifted,
         onReachable = ::reachable,
         onClaimed = ::claimedElsewhere,
+        onBattle = ::battleHeard,
         onOver = onOver,
     )
 
@@ -675,6 +685,7 @@ class Sharing(
             before.offset,
             (known + told).distinct().take(MOST_ADDRESSES),
             claims = before.claimsAsFollower(),
+            battles = step.battles,
         )
         // First of all, so that whenever this process ends, the file is not taken for a game of this device's own.
         members.put(step.game, member)
@@ -711,7 +722,13 @@ class Sharing(
             endWanted()
         }
         stopLooking()
+        val goesOn =
+            standing?.id == step.game && before.role == Role.Follows && before.code == member.code && !step.apart
+        if (goesOn && member.battles) combat.share(step.game)
         last = Standing(step.game, member)
+        combat.shared?.open(step.game)
+        // What this device knew was of another sharing, or of a game that went another way.
+        if (before.code != member.code || step.apart) combat.shared?.forget()
         uncertain = ""
         _state.value = SharingState.Following(connected = true, joining = wanted != null)
         // One that breaks off at once each time is not to be tried ever faster.
@@ -782,7 +799,7 @@ class Sharing(
         val now = _state.value as? SharingState.Following
         when {
             now?.connected == true -> {
-                uncertain = end.uncertain
+                uncertain = undecided(end.undecided + (combat.shared?.undecided ?: 0))
                 noteLoss()
                 cutOff(end)
             }
@@ -975,7 +992,53 @@ class Sharing(
             elsewhere = seats.filter { it in elsewhere }.toSet(),
             asked = said != null || !joined,
         )
-        if (isNew) sayClaims()
+        combat.shared?.look()
+        if (isNew) {
+            sayClaims()
+            shareBattle()
+        }
+    }
+
+    // The battle. It goes over the same connection, and SharedBattles decides.
+
+    init {
+        combat.shared?.table = ::battleTable
+    }
+
+    private fun battleTable(): BattleTable {
+        val now = _state.value
+        val member = standing?.member
+        val follows = member?.role == Role.Follows || member?.role == Role.Unknown
+        val reign = Reign(member?.term ?: 0, member?.host.orEmpty())
+        return when {
+            !follows -> BattleTable.Orders(reign, hosting, isAlone = member?.role != Role.Hosts)
+
+            // Each device has the battle to itself then, as before battles were shared.
+            member.role == Role.Follows && !member.battles ->
+                BattleTable.Orders(
+                    reign,
+                    side = null,
+                    isAlone = true,
+                    isBehind = (now as? SharingState.Following)?.connected == true,
+                )
+
+            now is SharingState.Following && now.connected -> following?.let(BattleTable::Asks) ?: BattleTable.Waits
+
+            else -> BattleTable.Waits
+        }
+    }
+
+    /** There is another connection than before, or none. */
+    private fun shareBattle() {
+        val id = standing?.id ?: return
+        combat.shared?.open(id)
+        combat.shared?.connected()
+    }
+
+    private fun battleHeard(said: String) {
+        // First what goes with a new connection, as for claims.
+        showClaims()
+        combat.shared?.heard(said)
     }
 
     private inner class Hosted : Shared {

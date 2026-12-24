@@ -44,6 +44,7 @@ import orrery.app.ui.agenda.withNekro
 import orrery.app.ui.archive.finished
 import orrery.app.ui.archive.running
 import orrery.app.ui.archive.save
+import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.awaitOdds
 import orrery.app.ui.galaxy.MAP_STRING
 import orrery.app.ui.galaxy.finishDraft
@@ -60,6 +61,7 @@ import orrery.app.update.UpdateState
 import orrery.app.update.release
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
+import orrery.combat.Side
 import orrery.game.agenda.Choice
 import orrery.game.clock.AWAY_AFTER
 import orrery.game.clock.TimerRules
@@ -75,6 +77,7 @@ import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CATALOG
+import orrery.testkit.CLEO
 import orrery.testkit.EDGE_GAME
 import orrery.testkit.Script
 import orrery.testkit.abstain
@@ -172,7 +175,7 @@ private fun sights(screen: Screen): List<Sight> = when (screen) {
     Screen.Skirmish -> fight(outside(Screen.Battle))
 
     Screen.Now -> strategy() + turns() + claimed() + secondaries() + status() + agenda() + ballots() + results() +
-        overNow() + timed(Screen.Now)
+        overNow() + timed(Screen.Now) + besideABattle()
 
     Screen.Score -> (score() + timed(Screen.Score)).map { it.copy(lookedUp = true) }
 
@@ -184,9 +187,9 @@ private fun sights(screen: Screen): List<Sight> = when (screen) {
 
     Screen.Table -> table() + timed(Screen.Table)
 
-    Screen.Combat -> combat(inGame(Screen.Combat)).map { it.copy(lookedUp = true) }
+    Screen.Combat -> (combat(inGame(Screen.Combat)) + sharedOdds()).map { it.copy(lookedUp = true) }
 
-    Screen.Fight -> fight(inGame(Screen.Combat))
+    Screen.Fight -> fight(inGame(Screen.Combat)) + sharedFight()
 
     Screen.Reference -> reference(inGame(Screen.Reference)).map { it.copy(lookedUp = true) }
 
@@ -669,6 +672,46 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
         },
     )
 }
+
+// A battle that is fought on several devices.
+
+private val hitByAnna = AnnaOnBen.rolledUntil { it.waitsForHits(Side.Defender) }
+private val annaBegins = AnnaOnBen.rolledUntil { true }
+
+private fun shared(
+    name: String,
+    course: Course,
+    screen: Screen.InGame,
+    claims: Claims = Claims(mine = setOf(BEN)),
+    lookedUp: Boolean = false,
+    change: AppState.() -> Unit = {},
+) = Sight(
+    name,
+    { Device().startShared(course, screen).apply(change) },
+    lookedUp = lookedUp,
+    sharing = SharingState.Following(connected = true),
+    claims = claims,
+)
+
+private fun besideABattle() = listOf(
+    shared("a battle that waits for this device", hitByAnna, Screen.Now, lookedUp = true),
+    shared("a battle of others", annaBegins, Screen.Now, Claims(mine = setOf(CLEO)), lookedUp = true),
+)
+
+private fun sharedOdds() = listOf(
+    shared("a battle of others to look at", annaBegins, Screen.Combat),
+    shared("a battle out of reach", annaBegins, Screen.Combat) { cutOff() },
+    shared("a battle of another version", annaBegins, Screen.Combat) { newerBattle() },
+    shared("a battle that stays here", annaBegins, Screen.Combat) { olderHost() },
+)
+
+private fun sharedFight() = listOf(
+    shared("own hits to place", hitByAnna, Screen.Fight),
+    shared("hits of another device to place", hitByAnna, Screen.Fight, Claims(mine = setOf(ANNA)), lookedUp = true),
+    shared("a roll of another device", annaBegins, Screen.Fight, lookedUp = true),
+    shared("out of reach", hitByAnna, Screen.Fight, lookedUp = true) { cutOff() },
+    shared("under an older host", hitByAnna, Screen.Fight) { olderHost() },
+)
 
 // Now, phase by phase.
 

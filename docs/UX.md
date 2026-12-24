@@ -54,6 +54,8 @@ The brass button on every screen:
 | Battle, ships to choose | Damage or Repair N ships, disabled until all are chosen | "Attacker: 2 ships of the defender to damage", then "1 more ship" |
 | Battle, a ship to lose to Assault Cannon | Lose 1 ship, disabled until it is chosen | "Defender: 1 ship to lose to Assault Cannon" |
 | Battle, over | Done | |
+| Battle, a roll, hits or ships of somebody else's player, on a device with players of its own | none, the same words are tonal | as above |
+| Battle, cut off from the device that shares the game | none, and nothing to tap | whom it waits for |
 | Battle, "Play a card" sheet | Roll N dice again, once dice are chosen; none otherwise, each row plays at once, and what is done to chosen ships is tonal | |
 | Battle, "Which card was it?" sheet | Done | |
 | Vote result, clear | Record <outcome> | |
@@ -206,7 +208,7 @@ Home ─ Continue ────────────────────�
 | Several devices | Whether the game is shared, the code and QR code to join it, and who plays on this device | Tools | back; Share this game, New code, Stop sharing, Host from here and Leave stay on it | TopBar with round and phase |
 | Timer | The turn timer's exceptions: the times, a bank put right, a clock started again, sound and vibration. Nothing in a game leads here by itself | the timer strip; Tools | back returns to the screen it came from | TopBar with round and phase |
 | Combat, Reference | Look-ups | Now's bar; Tools | back returns to the screen they came from | TopBar with round and phase |
-| Battle | A space battle rolled out by the two who fight it, on one device | "Fight it out" in the result of Combat | Done; back keeps the battle for "Continue the battle" or "See how it ended", also after a restart | TopBar, in a game with round and phase; the battle's own round above the dice |
+| Battle | A space battle rolled out by the two who fight it, on one device or on those that share the game | "Fight it out" in the result of Combat; in a shared game the row "Battle" on Now | Done; back keeps the battle for "Continue the battle" or "See how it ended", also after a restart | TopBar, in a game with round and phase; the battle's own round above the dice |
 | Table view | Now for the middle of the table | Now's bar; Tools | "Leave table view", back | StageBar in Stand, round and phase in Flat's middle |
 
 Rules of movement:
@@ -259,6 +261,7 @@ What a picture does not tell:
 - **Flat:** the active tile holds everything that player can do. The middle holds nothing of the player's.
 - **Combat:** the sides are asked before the units, and the result is in view at every scroll position.
 - **Combat, damaged ships and cargo** stand behind one row, "Before a battle", that says what was entered; nobody has to open it to fight. Cargo is unknown until somebody says it is known, which is not the same as none. The odds are for whole ships, so with a damaged one the result gives no odds and says why; the way to the battle stays.
+- **Combat, the units** go up to 10 of a kind on a side, fighters and infantry to 30: more than any table has, and what a shared battle can hold.
 - **Combat, the way to a battle** stands in the result: the odds and playing it out are two answers to the same question. On a phone on its side it is beside the odds, so that the sides still show below.
 - **Battle, whose loss:** which ships are lost is a decision of play. The app chooses nothing, in Fast either; "Suggest" fills in an answer and still waits for the brass. Only where the hits take everything that side has is it filled in from the start.
 - **Battle, a ship's fate:** taps lead a ship through what can become of it, and each says how many hits it takes. A ship that can sustain may also be given up unhurt, for one hit instead of two; that is the last choice, because it wastes a hit the fleet could have taken. TalkBack says the fate in full, and what the next tap does.
@@ -284,4 +287,7 @@ What a picture does not tell:
 - **Battle, a card that reaches back:** a card can change a round that had closed. The line under the round then says so in plain words: "Back to round 1. Defender chooses anew which ships take 3 hits." Hits that a card adds once a round is over are owed in the next, and lead back to nothing. It stays until the next act. Dice that already lay there lie still; only those rolled again tumble, and until they lie nothing is said of what they led to.
 - **Battle, a card against the rules:** the sheet says why in one short line, with "Anyway" beside it (R3). It never blocks: the table may know a card the app does not.
 - **Battle, one at a time:** it belongs to the game it was opened in, or to none from home, and only there does the way back to it show: "Continue the battle" with how far it has come, or "See how it ended" until it is done, also when other fleets have been entered since. Starting another takes its place, and the row that starts it says so, elsewhere too. Each game has its own sides on Combat, and so has home.
+- **Battle, on several devices:** a battle that others begin takes nobody's screen. Now has the row "Battle" under the bar while it lasts, with how far it has come, or with what this device's own player has to do; in a low window it is one word in the bar. It is not brass: it asks for nothing. A phone calls its player only for hits to place and ships to choose, never to roll. Where the battle does not go on here, one line stands in the place of the buttons and says why: this device is cut off, or the shared game has no battle any more or another one. When the sharing device has an app too old for shared battles, the line stands quietly below the ships and in the result of Combat, and the battle goes on. A sheet that is open and hits that are being placed stay while others act. Out of reach, Done only leaves the screen. A battle that cannot be begun leaves the odds where they are, and says why.
+- **Battle, put away by somebody else:** whoever looks at how it ended keeps that until they tap Done.
+- **Battle of another version of the app:** the odds say in its place that there is one that cannot be shown, and how it could be.
 - **Timeline:** an act is one row and opens in place for "Rewind to here", so that more acts fit on the screen. The rewind says how many acts it takes back.

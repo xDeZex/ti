@@ -5,7 +5,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import orrery.app.ui.combat.due
 import orrery.game.SeatId
 import orrery.game.agenda.voter
 import orrery.game.log.GameState
@@ -94,23 +96,80 @@ internal fun callAfter(
 }
 
 /**
- * Follows the open game and says when it calls. A game that takes no acts, as one that is cut off from its host, starts
+ * As [callAfter], for the battle [now]. It calls only for what a player alone knows about their ships ([due]); it is one
+ * call for as long as that is so, whatever else is done meanwhile.
+ */
+internal fun battleCallAfter(
+    standing: Call?,
+    before: SharedBattles.Shown?,
+    now: SharedBattles.Shown?,
+    game: GameState,
+    claims: Set<SeatId>,
+): Call? {
+    fun asked(shown: SharedBattles.Shown?) = shown?.course?.now?.let { fight ->
+        fight.due(game)?.takeIf { it.seat.id in claims }?.let { due ->
+            due to
+                "battle ${fight.seed} ${fight.round} ${fight.salvos.size} ${due.side} ${fight.step?.let { it::class }}"
+        }
+    }
+
+    val (due, what) = asked(now) ?: return null
+    val words = "${due.seat.name}: ${due.words} in the battle"
+    return when {
+        asked(before)?.second == what -> standing?.copy(words = words)
+
+        // It has waited since before this device had the game open, and has called then.
+        now?.here == true || now?.kept == true -> null
+
+        else -> Call("$what @${now?.id}", words)
+    }
+}
+
+/**
+ * The one call of a device that both the game and the battle in it may wait for. The newer one is said; when it is over
+ * the other is still there, but has been felt already.
+ *
+ * @param last what this gave for the calls before, [lastGame] and [lastBattle]
+ */
+internal fun oneCall(last: Call?, lastGame: Call?, lastBattle: Call?, game: Call?, battle: Call?): Call? = when {
+    battle != null && battle.key != lastBattle?.key -> battle
+    game != null && game.key != lastGame?.key -> game
+    else -> (battle ?: game)?.let { it.copy(key = last?.key ?: it.key) }
+}
+
+/**
+ * Follows the open game and the battle in it ([battles], null where none is ever shared), and says when they call. A game that takes no acts, as one that is cut off from its host, starts
  * no call and ends none: what it shows may be long past.
  */
 internal fun callsOf(
     session: StateFlow<SessionState?>,
     claims: StateFlow<Claims>,
+    battles: SharedBattles?,
     scope: CoroutineScope,
 ): StateFlow<Call?> {
     val call = MutableStateFlow<Call?>(null)
     scope.launch {
         var before: SessionState? = null
-        combine(session, claims) { state, who -> state to who.mine }.collect { (state, mine) ->
+        var battleBefore: SharedBattles.Shown? = null
+        var gameCall: Call? = null
+        var battleCall: Call? = null
+        combine(session, claims, battles?.now ?: flowOf(null)) { state, who, fought ->
+            Triple(state, who.mine, fought)
+        }.collect { (state, mine, fought) ->
             val last = before?.takeIf { it.id == state?.id }
             val now = state?.takeUnless { it.readOnly } ?: last
-            call.value = now?.let {
-                callAfter(call.value.takeIf { last != null }, last?.game, it.game, mine, it.here, it.log.records.size)
+            val nextGame = now?.let {
+                callAfter(gameCall.takeIf { last != null }, last?.game, it.game, mine, it.here, it.log.records.size)
             }
+            val foughtBefore = battleBefore?.takeIf { it.game == now?.id }
+            // As with the game, what may be long past changes nothing.
+            val isKnown = state?.readOnly == false && battles?.takesActs == true
+            val foughtNow = if (!isKnown) foughtBefore else fought?.takeIf { it.game == now?.id }
+            val nextBattle = now?.let { battleCallAfter(battleCall, foughtBefore, foughtNow, it.game, mine) }
+            call.value = oneCall(call.value, gameCall, battleCall, nextGame, nextBattle)
+            gameCall = nextGame
+            battleCall = nextBattle
+            battleBefore = foughtNow
             before = now
         }
     }

@@ -27,6 +27,7 @@ import orrery.app.ui.about.AboutScreen
 import orrery.app.ui.agenda.AgendaPanel
 import orrery.app.ui.agenda.LawsScreen
 import orrery.app.ui.archive.ArchiveScreen
+import orrery.app.ui.combat.BattleWay
 import orrery.app.ui.combat.CombatScreen
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.FightScreen
@@ -285,41 +286,66 @@ private fun RefreshWhileShown(sharing: SharingActs) {
 private fun Odds(app: AppState, fight: Screen, onBack: (() -> Unit)? = null, session: SessionState? = null) {
     val combat = app.combat
     val matchup = combat.matchup(session?.id)
+    val battle = combat.battle(session?.id)
     CombatScreen(
         catalog = app.catalog,
         matchup = matchup,
         onChange = { combat.choose(session?.id, it) },
         onBack = onBack,
         game = session?.game,
-        battle = combat.battle(session?.id),
+        battle = battle,
         elsewhere = combat.isElsewhere(session?.id),
+        unreadable = combat.isUnreadable(session?.id),
+        live = combat.takesActs(session?.id),
+        note = combat.note(session?.id),
         onBattle = { app.navigator.open(fight) },
         onFight = {
-            matchup.fight(app.catalog, app.random.nextLong())?.let { combat.play(session?.id, Course(it)) }
-            app.navigator.open(fight)
+            val begun = matchup.fight(app.catalog, app.random.nextLong())?.let(::Course)
+            if (begun != null && combat.play(session?.id, begun, battle)) app.navigator.open(fight)
         },
     )
 }
 
+private const val GONE = "The shared game has no battle any more."
+private const val ANOTHER = "Another device has begun a new battle."
+
 /** The battle. A start on its screen that finds none it can read leads back to the odds. */
 @Composable
 private fun Battle(app: AppState, onBack: (() -> Unit)? = null, session: SessionState? = null) {
-    val battle = app.combat.battle(session?.id)
+    val current = app.combat.battle(session?.id)
+    val isOwnAct = app.combat.isOwnAct(session?.id)
+    // Where others have put it away or begun another, whoever still looks at how it ended leaves when they want to.
+    var ended by remember { mutableStateOf<Course?>(null) }
+    val read = ended?.takeIf { current == null || !(isOwnAct || current.isSameFight(it)) }
+    LaunchedEffect(current) { if (read == null) ended = current?.takeIf { it.now.step == null } }
+    val battle = read ?: current
+    var wasThere by remember { mutableStateOf(false) }
     if (battle == null) {
-        LaunchedEffect(Unit) { app.navigator.back() }
+        LaunchedEffect(Unit) {
+            if (wasThere && !isOwnAct && !app.combat.isUnreadable(session?.id)) app.session.tell(GONE)
+            app.navigator.back()
+        }
         return
     }
+    LaunchedEffect(Unit) { wasThere = true }
     FightScreen(
         catalog = app.catalog,
         course = battle,
-        onCourse = { app.combat.play(session?.id, it) },
+        onCourse = { app.combat.play(session?.id, it, seen = battle) },
         seed = app.random::nextLong,
         onDone = {
-            app.combat.done()
+            // Out of reach there is nothing to put away, only to leave.
+            if (read == null && app.combat.takesActs(session?.id)) app.combat.done(session?.id, seen = current)
             app.navigator.back()
         },
         onBack = onBack,
         game = session?.game,
+        live = read == null && app.combat.takesActs(session?.id),
+        note = when {
+            read == null || isOwnAct -> app.combat.note(session?.id)
+            current == null -> GONE
+            else -> ANOTHER
+        },
     )
 }
 
@@ -494,6 +520,10 @@ private fun Framed(
                 onAct = act,
                 onOpen = { navigator.open(Screen.Timer) }.takeIf { screen != Screen.Timer },
             )
+            val battle = app.combat.shared?.of(session.id)?.course
+            if (battle?.now?.step != null && screen == Screen.Now) {
+                BattleWay(battle, game) { navigator.open(Screen.Fight) }
+            }
         },
         remedy = remedy.takeIf { screen != Screen.Devices },
     ) {
