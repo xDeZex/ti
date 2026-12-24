@@ -28,7 +28,7 @@ The brass button on every screen:
 | Draft setup | Start draft | "Ban fewer: six factions are needed." |
 | Draft, picking | none | "Eve picks: slice, faction or position" |
 | Draft, complete | Start a game with this draft | |
-| Strategy, picks to come | none | "Dan picks a strategy card"; under Checks and Balances "…picks a card for another player" |
+| Strategy, picks to come | none | "Dan picks a strategy card"; under Checks and Balances "Dan picks for another; swap the cards after the last pick", because a card that moves earlier upsets who is next |
 | Strategy, all picked | Start action phase | |
 | Turn | End turn | |
 | Turn, vote or played card of somebody who plays on another device | none; the same act is tonal and says whose: "End Ben's turn", "Cast Ben's vote" | |

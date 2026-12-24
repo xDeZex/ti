@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -437,6 +438,17 @@ class DesignTest {
             assertTrue(bar.bounds().right < compose.onNodeWithText("Paused").bounds().left, "font $font")
         }
         compose.onNodeWithText("Strategy").assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `where even the dots leave no room the stage bar goes without its note`() {
+        var width by mutableStateOf(320.dp)
+        show { Box(Modifier.width(width)) { StageBar(2, phases, 1, "Action 8 min") } }
+        compose.onNodeWithText("Action 8 min").assertIsDisplayed()
+        width = 200.dp
+        compose.onNodeWithText("Action 8 min").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Round 2, Action phase").assertIsDisplayed()
     }
 
     @Test

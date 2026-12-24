@@ -59,6 +59,9 @@ private val Dot = 6.dp
 private val PhaseGap = 14.dp
 private val DotGap = 8.dp
 
+/** Between the phases and what else is said beside them. */
+private val NoteGap = 16.dp
+
 private val Marker = 3.dp
 
 @Composable
@@ -115,7 +118,8 @@ private fun BarActions(actions: List<MenuAct>) {
 
 /**
  * Where the evening is: the [round] and its [phases], the [current] one marked. It is one thing to TalkBack, "Round 2,
- * Action phase", and nothing to tap. [note] is what else holds everywhere, such as "Paused".
+ * Action phase", and nothing to tap. [note] is what else holds everywhere, such as "Paused"; it goes where even the dots
+ * leave it no room.
  */
 @Composable
 fun StageBar(
@@ -125,12 +129,26 @@ fun StageBar(
     note: String? = null,
     actions: List<MenuAct> = emptyList(),
 ) = Bar(Modifier.padding(start = sideMargin(), end = if (LocalExpanded.current) 12.dp else 4.dp)) {
-    Row(Modifier.weight(1f), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        Evening("Round $round", phases, current, Modifier.weight(1f, fill = false))
-        if (note != null) Text(note, maxLines = 1, style = MaterialTheme.typography.titleMedium)
+    BoxWithConstraints(Modifier.weight(1f)) {
+        val type = MaterialTheme.typography
+        val measurer = rememberTextMeasurer()
+        val least = with(LocalDensity.current) {
+            val dots = phases.size - 1
+            val gaps = PhaseGap.roundToPx() + dots * (Dot + DotGap).roundToPx() + NoteGap.roundToPx()
+            val words = measurer.width("Round $round", type.titleLarge) +
+                measurer.width(phases.getOrNull(current).orEmpty(), type.bodyLarge.heavy())
+            words + gaps
+        }
+        val said = note?.takeIf { least + measurer.width(it, type.titleMedium) <= constraints.maxWidth }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(NoteGap), Alignment.CenterVertically) {
+            Evening("Round $round", phases, current, Modifier.weight(1f, fill = false))
+            if (said != null) Text(said, maxLines = 1, style = type.titleMedium)
+        }
     }
     BarActions(actions)
 }
+
+private fun TextStyle.heavy() = copy(fontWeight = FontWeight.SemiBold)
 
 /** How wide this one line is, in pixels. */
 private fun TextMeasurer.width(text: String, style: TextStyle): Int =
@@ -149,8 +167,6 @@ private fun Evening(round: String, phases: List<String>, current: Int, modifier:
         val density = LocalDensity.current
         val gap = with(density) { PhaseGap.roundToPx() }
         val room = constraints.maxWidth - measurer.width(round, type.titleLarge) - gap
-
-        fun TextStyle.heavy() = copy(fontWeight = FontWeight.SemiBold)
 
         // Measured as heavy as the current one, so that no word moves when the phase does.
         fun words(style: TextStyle) = phases.map { measurer.width(it, style.heavy()) }

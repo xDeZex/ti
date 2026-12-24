@@ -153,6 +153,9 @@ class Sharing(
     /** While this device hosts, since when the game had no host before it took over; null when it always had one. */
     private var hostlessSince: Long? = null
 
+    /** The question about that time has been answered. An act from before it puts the question again. */
+    private var isLostAnswered = false
+
     /** Others have been connected to the game that is hosted, or may have been. */
     private var others = false
 
@@ -291,8 +294,14 @@ class Sharing(
         val open = session.state.value
         when {
             means == null -> _state.value = SharingState.Alone("This device cannot share a game.")
+
             open == null -> _state.value = SharingState.Alone("Open the game to share first.")
+
             open.readOnly -> _state.value = SharingState.Alone("This game cannot be changed, so it cannot be shared.")
+
+            // It is one that this device goes on sharing: a failure is said in the game, and tried again.
+            standing?.member?.role == Role.Hosts -> hostAgain()
+
             else -> opening = means.scope.launch { share(open.id, means) }
         }
     }
@@ -383,9 +392,11 @@ class Sharing(
             others = before.role == Role.Hosts
             // After an attempt that came to nothing the state no longer has it.
             val shown = _state.value
-            val lostAt = if (shown is SharingState.Hosting) shown.lostAt else hostlessSince
+            val unanswered = hostlessSince.takeUnless { isLostAnswered }
+            val lostAt = if (shown is SharingState.Hosting) shown.lostAt else unanswered
             _state.value =
                 SharingState.Hosting(code.toString(), addresses, guests = 0, deserted = others, lostAt = lostAt)
+            session.withdraw(NOT_HOSTED)
             showClaims()
             rivals = means.scope.launch {
                 launch { meetRivals(id, code, tag, means) }
@@ -490,6 +501,7 @@ class Sharing(
         val now = _state.value as? SharingState.Hosting ?: return
         val last = session.state.value?.log?.records?.lastOrNull()?.at ?: return
         hostlessSince = hostlessSince?.takeIf { it >= last }
+        isLostAnswered = false
         _state.value = now.copy(lostAt = hostlessSince)
     }
 
@@ -531,6 +543,7 @@ class Sharing(
         if (!session.open(open.id, Hosted())) return session.close()
         last = Standing(open.id, members.of(open.id))
         hostlessSince = lost
+        isLostAnswered = false
         // Said before the door is open: in between the game is not one of this device alone, for which nothing would
         // keep the app running.
         _state.value = SharingState.Hosting(open.member.code, addresses = emptyList(), guests = 0, lostAt = lost)
@@ -557,6 +570,7 @@ class Sharing(
 
     override fun askedForLost() {
         val now = _state.value
+        isLostAnswered = true
         if (now is SharingState.Hosting) _state.value = now.copy(lostAt = null)
     }
 
@@ -655,6 +669,7 @@ class Sharing(
         if (!now.joining) return
         endWanted()
         _state.value = if (now is SharingState.Following) now.copy(joining = false) else SharingState.Alone()
+        if (standing?.member?.role == Role.Hosts) hostAgain()
     }
 
     /** By itself, to the host of the open game. */
@@ -890,6 +905,7 @@ class Sharing(
         }
         _state.value =
             if (now is SharingState.Following) now.copy(problem = why, joining = false) else SharingState.Alone(why)
+        if (standing?.member?.role == Role.Hosts) hostAgain()
     }
 
     /** Looks for the host of the open game, which this device follows, when its time has come. */

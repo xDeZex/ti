@@ -34,6 +34,9 @@ class UndoBarTest {
 
         assertTrue(shown.startsWith("Undo: Max"), shown)
         assertTrue("…" in shown && shown.endsWith("used Leadership"), shown)
+        // Half a word reads like a fault.
+        val words = "Undo: $act".split(' ')
+        assertTrue(shown.split(' ', '…').all { it in words }, shown)
         assertFalse(results.single().hasVisualOverflow)
     }
 }

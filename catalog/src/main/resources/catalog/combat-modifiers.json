@@ -3507,7 +3507,7 @@
     }
    ],
    "cost": null,
-   "summary": "+2 to its own combat rolls against an opponent whose command token is not in the owner's fleet pool.",
+   "summary": "Its combat rolls get +2 as long as the owner has captured no command token of the opponent.",
    "current": true,
    "inCombatCalculator": true
   },

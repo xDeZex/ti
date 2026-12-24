@@ -493,7 +493,8 @@ class NowScreenTest {
             resolve(Choice.For)
         }
         show(play)
-        compose.onNodeWithText("Anna picks a card for another player (Checks and Balances)").assertIsDisplayed()
+        val hint = "Checks and Balances: Anna picks for another; swap the cards after the last pick"
+        compose.onNodeWithText(hint).assertIsDisplayed()
     }
 
     @Test

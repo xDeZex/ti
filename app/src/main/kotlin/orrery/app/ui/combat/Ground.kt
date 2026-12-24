@@ -29,6 +29,16 @@ internal fun Fight.opening(roll: RollType): String? = when {
     else -> "Space cannon"
 }
 
+/**
+ * As the [opening] of the roll at this [moment]. A bombardment that misses leads straight to the first round, which must
+ * not show before its dice lie.
+ */
+internal fun Course.opening(moment: Moment): String? {
+    val roll = roll(moment)
+    val isLanding = moment is Moment.Rolling && roll == RollType.Bombardment && now.exchange.round == 0
+    return if (isLanding) "Bombardment" else now.opening(roll)
+}
+
 private val Fight.wouldBombard: Boolean
     get() = guns[Side.Attacker].orEmpty().any { it.card.isShip && it.card.abilities.bombardment != null }
 

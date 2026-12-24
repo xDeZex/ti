@@ -91,7 +91,7 @@ private fun Picking(state: GameState, picker: Seat, onAct: (Command) -> Unit, bu
     }
 
 private fun GameState.pickHint(picker: Seat) = if (picksGivenAway()) {
-    "${picker.name} picks a card for another player (Checks and Balances)"
+    "Checks and Balances: ${picker.name} picks for another; swap the cards after the last pick"
 } else {
     "${picker.name} picks a strategy card"
 }

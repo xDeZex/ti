@@ -197,6 +197,26 @@ class EndGamePromptTest {
     }
 
     @Test
+    fun `each game has its own keep playing`() {
+        val device = Device()
+        val app = device.start(game(seats = 3) { points(BEN, 10) })
+        val one = app.session.state.value!!.id
+        device.clock.time += 60_000 // An id is made from the time.
+        compose.setContent { Shell(app) }
+        compose.tapAsShown("Keep playing")
+        compose.runOnIdle {
+            app.navigator.home()
+            app.startGame(won().log.liveActs.flatMap { it.events })
+            app.navigator.switchTo(Screen.Score)
+        }
+        compose.tap("Reopen game")
+        compose.onNodeWithText("End the game: Ben wins").assertExists()
+        compose.runOnIdle { app.openGame(one) }
+        compose.onNodeWithText("Score").assertIsDisplayed()
+        compose.onNodeWithText(question).assertDoesNotExist()
+    }
+
+    @Test
     fun `an end taken back is still not asked about after a restart`() {
         val device = Device()
         var app by mutableStateOf(device.start(won(), Screen.Score))

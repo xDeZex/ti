@@ -37,6 +37,12 @@ class EncodingTest {
         toGuest.forEach { assertEquals(it, readToGuest(it.encode())) }
     }
 
+    /** A number left out would be read as the reader's own, and an older app would blame this one for being old. */
+    @Test
+    fun `a goodbye always says the host's version`() {
+        assertTrue("\"protocol\":$PROTOCOL" in Bye(Parting.Protocol).encode().utf8())
+    }
+
     private fun host(text: String) = readToHost(text.encodeUtf8())
 
     @Test

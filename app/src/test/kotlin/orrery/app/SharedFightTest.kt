@@ -227,7 +227,7 @@ class SharedFightTest {
         compose.tapAsShown("Take 2 hits")
         // The other side was faster: what was taken goes again.
         change { others(hit.elsewhere()) }
-        compose.onNodeWithText("Defender: all hits placed").assertExists()
+        compose.onNodeWithText("Ben (defender): all hits placed").assertExists()
     }
 
     @Test
@@ -245,7 +245,7 @@ class SharedFightTest {
         val die = hasContentDescription("Attacker Dreadnought", substring = true) and
             hasContentDescription(" die 1", substring = true) and hasAnyAncestor(isDialog())
         compose.onNode(die).performScrollTo().performClick()
-        compose.tapAsShown("Roll 1 die again")
+        compose.tapAsShown("Roll 1 of the attacker's dice again")
         assertEquals(1, offered)
         compose.onNodeWithText("Played by").assertExists()
     }

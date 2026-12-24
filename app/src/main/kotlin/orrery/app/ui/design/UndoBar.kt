@@ -85,13 +85,21 @@ private fun Fitted(text: String, style: TextStyle) = BoxWithConstraints {
     )
 }
 
-/** The longest that [fits] of [text] with a part of its middle left out; the end keeps the larger share. */
+/**
+ * The longest that [fits] of [text] with a part of its middle left out; the end keeps the larger share. It is cut between
+ * words, unless that leaves none.
+ */
 private fun shortened(text: String, fits: (String) -> Boolean): String {
     if (fits(text)) return text
 
     fun keeping(count: Int): String {
         val start = count * 2 / 5
-        return text.take(start).trimEnd() + "…" + text.takeLast(count - start).trimStart()
+        val end = text.length - (count - start)
+        val head = text.take(start)
+        val tail = text.drop(end)
+        val whole = if (text[start] == ' ') head else head.substringBeforeLast(' ', head)
+        val words = if (end > 0 && text[end - 1] == ' ') tail else tail.substringAfter(' ', tail)
+        return whole.trimEnd() + "…" + words.trimStart()
     }
 
     var low = 0

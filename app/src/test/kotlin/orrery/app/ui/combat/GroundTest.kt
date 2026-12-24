@@ -99,6 +99,18 @@ class GroundTest {
     }
 
     @Test
+    fun `a bombardment that misses is one until its dice lie`() {
+        show(party(Dreadnought to 1, Infantry to 1), party(Infantry to 1)) { it.roll().salvos.single().hits == 0 }
+        compose.mainClock.autoAdvance = false
+        rolls("Attacker")
+        compose.mainClock.advanceTimeBy(100)
+        shown("Before round 1")
+        gone("Round 1")
+        compose.mainClock.autoAdvance = true
+        shown("Round 1")
+    }
+
+    @Test
     @Config(qualifiers = TABLET)
     fun `a side without a bombardment says so where the dice of both lie open`() {
         show(party(Dreadnought to 1, Infantry to 1), party(Infantry to 1))

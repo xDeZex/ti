@@ -74,7 +74,7 @@ One device is enough. Whoever sits closest can do the tapping, or pass it around
 6. **Agenda phase:** comes in once someone has the custodians token. When that happens, open **Score**, tap the player, and choose **Custodians token** under **Add points**.
 7. When someone reaches the target, the app asks whether to end the game. After that, open **Game summary**.
 
-**Table view** puts the turn in large type for the whole table. Open it from **Tools**. It starts upright, for a device that is propped up. If yours lies on the table, tap **Flat**, then **Shift** until each tile is in front of the right player.
+**Table view** puts the turn in large type for the whole table. Open it from **Tools**. It starts upright, for a device that is propped up. If yours lies on the table, tap **Flat**, then **Seats** until each tile is in front of the right player.
 
 Tapped the wrong thing? **Undo** is at the bottom of the screen. For older mistakes, open **Tools**, then **Timeline**.
 
@@ -112,7 +112,7 @@ The timer is off until you turn on **Turn timer**, when you set up a game or lat
 
 <img src="docs/images/who-plays-phone.png" alt="The question Who plays on this phone, with Ben chosen and Anna on another device" width="150" align="right">
 
-A tablet in the middle and a phone for each player, or just two phones: they can all show and play the same game. Each needs Orrery, and all must be on the same Wi-Fi or on the hotspot of one of them. No internet is needed. Guest Wi-Fi often keeps devices apart; use a hotspot then.
+A tablet in the middle and a phone for each player, or just two phones: they can all show and play the same game. Each needs Orrery, version 0.207 or newer on all of them, and all must be on the same Wi-Fi or on the hotspot of one of them. No internet is needed. Guest Wi-Fi often keeps devices apart; use a hotspot then.
 
 1. On one device open the game, then **Tools**, **Several devices**, **Share this game**.
 2. On the others, point the camera app at the QR code and tap **Join the game**. For a friend who does not have Orrery yet, **Orrery is not on their phone yet?** on your screen shows a QR code to the download. If the camera offers no link, tap **Join a game** on the home screen, choose the game or type its address, and type the code.
@@ -120,7 +120,7 @@ A tablet in the middle and a phone for each player, or just two phones: they can
 
 - **Everyone can tap everything**, for any player. If two people tap at once, the first one counts.
 - **The timer** is the same on every device, and a phone only signals for its own players.
-- **Battles** are on every device too, and each side can roll and choose losses on its own phone. This needs version 0.199 or newer on the device that shares and on each one that joins in.
+- **Battles** are on every device too, and each side can roll and choose losses on its own phone.
 - **If a device loses contact**, it still shows the game but takes no taps until it is back. If the one that shares is gone for good, another can go on with **Host from here**.
 
 <br clear="right">

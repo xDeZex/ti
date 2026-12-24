@@ -1,5 +1,7 @@
 package orrery.sync
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import orrery.game.GameId
@@ -221,7 +223,8 @@ data class Topic(val name: String, val body: String) :
     ToHost,
     ToGuest
 
-/** The last message of a connection that the host ends. [protocol] is the host's. */
+/** The last message of a connection that the host ends. [protocol] is the host's, always written: another app has another. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 @SerialName("bye")
-data class Bye(val why: Parting, val protocol: Int = PROTOCOL) : ToGuest
+data class Bye(val why: Parting, @EncodeDefault val protocol: Int = PROTOCOL) : ToGuest

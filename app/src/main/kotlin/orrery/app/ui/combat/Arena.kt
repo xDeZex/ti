@@ -122,7 +122,7 @@ internal fun Head(course: Course, moment: Moment, onFast: (Boolean) -> Unit) =
 
 @Composable
 private fun Round(course: Course, moment: Moment) = Column {
-    val opening = course.now.opening(course.roll(moment))
+    val opening = course.opening(moment)
     Text(
         opening ?: "Round ${course.round(moment)}",
         Modifier.semantics { heading() },

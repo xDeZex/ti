@@ -57,7 +57,7 @@ data class PlayingOn(val game: GameId, val seat: SeatId)
  * @property galaxyDraft the galaxy draft as it stands, as the galaxy screen wrote it down
  * @property lastTimer what the turn timer of the game that was started last allowed; null when it had none
  * @property leftSight kept for a game with a turn timer, as Android may kill the app, until it needs no answer
- * @property playingOn the latest "Keep playing", so that it is not asked again; null when it no longer holds
+ * @property playingOn every "Keep playing" that still holds, one for a game at most, so that it is not asked again
  */
 @Serializable
 data class Settings(
@@ -74,7 +74,7 @@ data class Settings(
     val lastTimer: TimerRules? = null,
     val timerSignals: TimerSignals = TimerSignals(),
     val leftSight: LeftSight? = null,
-    val playingOn: PlayingOn? = null,
+    val playingOn: List<PlayingOn> = emptyList(),
 )
 
 /** Use one per file: it keeps changes from different threads from undoing each other. */

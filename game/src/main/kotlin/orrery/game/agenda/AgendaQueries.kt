@@ -162,15 +162,16 @@ fun GameState.picksGivenAway(): Boolean =
     agenda.laws.any { setup.ruleset.givesPicksAway(it.card) && it.elected == Choice.For }
 
 /**
- * The laws [seat] owns: those that elected it, and a card with a point of its own where it holds that point. Such a
- * card may have moved on from the player it elected.
+ * The laws [seat] owns: those that elected it, and a card with a point of its own where it got that point last. Such a
+ * card may have moved on from the player it elected, and who was elected before keeps the point without the card.
  */
 fun GameState.lawsOwnedBy(seat: SeatId): List<Law> = agenda.laws.filter { law ->
     val source = law.card?.let(setup.ruleset::agenda)?.vpSourceId?.let(VpSource::Named)
     val holders = score.grants.filter { it.source == source }.groupBy { it.seat }
         .filterValues { grants -> grants.sumOf { it.points } > 0 }.keys
     val elected = (law.elected as? Choice.Player)?.seat
-    if (elected == null || holders.isEmpty()) elected == seat else seat in holders
+    val latest = score.grants.lastOrNull { it.source == source && it.points > 0 && it.seat in holders }?.seat
+    elected != null && seat == (latest ?: elected)
 }
 
 /**

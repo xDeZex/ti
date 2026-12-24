@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -479,7 +480,7 @@ private fun Played(
                 EndGamePrompt(
                     session.game,
                     act,
-                    declined = app.playingOn?.takeIf { it.game == session.id }?.seat,
+                    declined = app.playingOn.find { it.game == session.id }?.seat,
                     onDecline = { app.playOn(session.id, it) },
                 )
             }
@@ -526,11 +527,20 @@ private fun Played(
 }
 
 /** What was entered and opened on the screens of a game that lie under the visible one. */
-private class Kept(private val states: SaveableStateHolder, private val name: String) {
-    /** The visible screen, as it was left when what lay over it has gone; with another [top] it starts at its top. */
+private class Kept(
+    private val states: SaveableStateHolder,
+    private val name: String,
+    private val tops: MutableIntState,
+) {
+    /** The visible screen starts again at its top. */
+    fun toTop() {
+        tops.intValue++
+    }
+
+    /** The visible screen, as it was left when what lay over it has gone. */
     @Composable
-    fun Screen(top: Int, content: @Composable () -> Unit) =
-        states.SaveableStateProvider(name) { key(top) { content() } }
+    fun Screen(content: @Composable () -> Unit) =
+        states.SaveableStateProvider(name) { key(tops.intValue) { content() } }
 }
 
 /** [Navigator.visits], counted on when the app starts again and its navigator is a new one, which counts from 0. */
@@ -562,7 +572,9 @@ private fun rememberKept(game: GameId, navigator: Navigator): Kept {
         known.clear()
         known += keys
     }
-    return Kept(states, keys.last())
+    // Out here, because Table view takes the frame of the other screens away.
+    val tops = rememberSaveable { mutableIntStateOf(0) }
+    return Kept(states, keys.last(), tops)
 }
 
 /** What ends the game leads to Now from wherever it was asked for: the winner is there, and the way to the summary. */
@@ -616,8 +628,6 @@ private fun Framed(
     val game = session.game
     // The seat whose row was tapped on Now, for Players to open on.
     var asked by remember { mutableStateOf<SeatId?>(null) }
-    // Counts the taps on the destination that is shown: what is keyed to it starts again at its top.
-    var tops by rememberSaveable { mutableIntStateOf(0) }
     val timer = rememberTimer(app.clock, game)
     val systemBack = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
     GameFrame(
@@ -626,7 +636,7 @@ private fun Framed(
         onSwitch = {
             asked = null
             if (it == screen) {
-                tops++
+                kept.toTop()
             } else {
                 navigator.switchTo(it)
             }
@@ -653,7 +663,7 @@ private fun Framed(
         remedy = remedy.takeIf { screen != Screen.Devices },
         waiting = (shared as? SharingState.Following)?.waiting == true,
     ) {
-        kept.Screen(tops) {
+        kept.Screen {
             when (screen) {
                 Screen.Now -> Now(
                     game = game,

@@ -133,7 +133,7 @@ class AppState(
         private set
 
     /** Where the table has said "Keep playing". */
-    var playingOn by mutableStateOf<PlayingOn?>(null)
+    var playingOn by mutableStateOf(emptyList<PlayingOn>())
         private set
 
     /** The start followed a crash and no game has been opened since. */
@@ -218,7 +218,7 @@ class AppState(
 
     /** The table plays on although [seat] would win [game]; null when that no longer holds. */
     fun playOn(game: GameId, seat: SeatId?) {
-        playingOn = seat?.let { PlayingOn(game, it) }
+        playingOn = playingOn.filter { it.game != game } + listOfNotNull(seat?.let { PlayingOn(game, it) })
         settings.update { it.copy(playingOn = playingOn) }
     }
 
@@ -299,7 +299,11 @@ class AppState(
         keepSetupDraft(form)
         navigator.home()
         navigator.open(Screen.Setup)
-        delete(id, io)
+        try {
+            delete(id, io)
+        } catch (e: IOException) {
+            logger.log(Level.WARNING, "The game that is set up again could not be deleted, and stays in the list", e)
+        }
     }
 
     /** The open game is closed and forgotten before its file goes. [restore] takes this back. */
@@ -315,6 +319,7 @@ class AppState(
         val left = combat.remove(id)
         withContext(io) { left() }
         unopened = unopened - id
+        if (playingOn.any { it.game == id }) playOn(id, null)
     }
 
     /** For what no game is worth stopping for: at worst one is taken for another device's, which one tap mends. */

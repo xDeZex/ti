@@ -640,11 +640,13 @@ def timeline(p, name):
 def rewind(p):
     p.tool("Timeline")
     p.tap("Acts")
-    # A tap on an act offers the way back to it. The acts stand under the headings, read from the left.
+    # A tap on an act offers the way back to it, except on the latest. The acts stand under the headings, read from the
+    # left, each with its time.
     head = p.wait(re.compile(r"Round \d+"))
     acts = [
         n for n in p.nodes
-        if n.text and n.box[0] >= head.box[0] and n.box[1] >= head.box[3] and not re.fullmatch(r"Round \d+", n.text)
+        if n.text and n.box[0] >= head.box[0] and n.box[1] >= head.box[3]
+        and not re.fullmatch(r"Round \d+|\d+:\d\d|Latest", n.text)
     ]
     p.press(sorted(acts, key=lambda n: (n.box[1], n.box[0]))[2])
     p.tap(re.compile(r"Rewind to here.*"))

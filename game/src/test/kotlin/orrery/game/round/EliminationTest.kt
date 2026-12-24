@@ -34,7 +34,9 @@ import orrery.testkit.eliminate
 import orrery.testkit.game
 import orrery.testkit.goods
 import orrery.testkit.openCard
+import orrery.testkit.removeLaw
 import orrery.testkit.resolve
+import orrery.testkit.scores
 
 private fun Script.restore(seat: SeatId) = act { setEliminated(seat, false) }
 
@@ -335,6 +337,23 @@ class EliminationTest {
 
         play.eliminate(BEN)
         assertEquals(1, play.state.laws().size)
+        play.eliminate(CLEO)
+        assertEquals(emptyList(), play.state.laws())
+    }
+
+    @Test
+    fun `a card voted on again is no longer that of whoever has kept its point`() {
+        val play = game(seats = 4) {
+            openCard("shard_of_the_throne")
+            resolve(Choice.Player(BEN))
+            removeLaw(state.laws().single().id)
+            openCard("shard_of_the_throne")
+            resolve(Choice.Player(CLEO))
+        }
+        assertEquals(listOf(0, 1, 1), play.scores())
+
+        play.eliminate(BEN)
+        assertEquals(listOf(Choice.Player(CLEO)), play.state.laws().map { it.elected })
         play.eliminate(CLEO)
         assertEquals(emptyList(), play.state.laws())
     }
