@@ -42,8 +42,8 @@ private const val ATTEMPTS = 3
 private val RESOLVE_TIMEOUT = 10.seconds
 private val BEFORE_RETRY = 1.seconds
 
-/** The first extension of Android 13 with which the system sees to multicast itself. */
-private const val HEARS_MULTICAST = 7
+/** The first extension of Android 13 with which a lookup can be ended. */
+private const val ENDS_LOOKUPS = 7
 
 /**
  * DNS-SD by [NsdManager] (docs/SYNC.md, "What Android asks for"). No network is named, so all are searched and announced
@@ -52,6 +52,7 @@ private const val HEARS_MULTICAST = 7
 class NsdNearby(context: Context, private val secret: (bytes: Int) -> ByteString) : Nearby {
     private val nsd: NsdManager? = context.getSystemService(NsdManager::class.java)
     private val wifi: WifiManager? = context.getSystemService(WifiManager::class.java)
+    private val lookups = Lookups(context)
 
     /** The names this device has announced, which it does not find. */
     private val own: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -97,7 +98,7 @@ class NsdNearby(context: Context, private val secret: (bytes: Int) -> ByteString
         val resolver = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             Following(manager, seen)
         } else {
-            InTurn(manager, this, seen)
+            InTurn(lookups, this, seen)
         }
         val listener = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(info: NsdServiceInfo) {
@@ -130,8 +131,8 @@ class NsdNearby(context: Context, private val secret: (bytes: Int) -> ByteString
         }
     }.buffer(Channel.UNLIMITED) // Or an answer could be dropped.
 
+    /** Held on every Android: newer ones take it themselves, but not for an app that only its service keeps running. */
     private fun multicast(): WifiManager.MulticastLock? {
-        if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.TIRAMISU) >= HEARS_MULTICAST) return null
         var lock: WifiManager.MulticastLock? = null
         attempt("the multicast lock") {
             lock = wifi?.createMulticastLock("orrery")?.apply {
@@ -196,8 +197,22 @@ private class Following(private val manager: NsdManager, private val seen: (Sigh
         attempt("ending a resolution") { manager.unregisterServiceInfoCallback(callback) }
 }
 
+/**
+ * The client that lookups are asked through before Android 14. Android 12, and 13 before its seventh extension, cannot
+ * end a lookup and take no second one from the same client, so one that is never answered ends the use of its client.
+ * The system keeps one client for each context; what is left behind costs an idle thread until the process ends.
+ */
+internal class Lookups(private val context: Context) {
+    var client: NsdManager? = context.getSystemService(NsdManager::class.java)
+        private set
+
+    fun abandon() = attempt("a new client for lookups") {
+        client = context.createAttributionContext(null).getSystemService(NsdManager::class.java)
+    }
+}
+
 /** Before Android 14 the system resolves one service at a time, and refuses a second one meanwhile. */
-private class InTurn(private val manager: NsdManager, scope: CoroutineScope, private val seen: (Sighting) -> Unit) :
+private class InTurn(private val lookups: Lookups, scope: CoroutineScope, private val seen: (Sighting) -> Unit) :
     Resolver {
     private val waiting = Channel<NsdServiceInfo>(Channel.UNLIMITED)
 
@@ -205,7 +220,9 @@ private class InTurn(private val manager: NsdManager, scope: CoroutineScope, pri
         scope.launch {
             for (info in waiting) {
                 var attempts = 1
-                while (!resolve(info) && attempts++ < ATTEMPTS) delay(BEFORE_RETRY)
+                val client = lookups.client
+                // One that cost its client is not asked for again.
+                while (!resolve(info) && lookups.client === client && attempts++ < ATTEMPTS) delay(BEFORE_RETRY)
             }
         }
     }
@@ -221,6 +238,7 @@ private class InTurn(private val manager: NsdManager, scope: CoroutineScope, pri
     }
 
     private suspend fun resolve(info: NsdServiceInfo): Boolean {
+        val manager = lookups.client ?: return false
         var asked: NsdManager.ResolveListener? = null
         var answered = false
         try {
@@ -257,10 +275,12 @@ private class InTurn(private val manager: NsdManager, scope: CoroutineScope, pri
         } finally {
             // Or the next one is refused.
             val listener = asked
-            if (!answered && listener != null &&
-                SdkExtensions.getExtensionVersion(Build.VERSION_CODES.TIRAMISU) >= HEARS_MULTICAST
-            ) {
-                attempt("ending a resolution") { manager.stopServiceResolution(listener) }
+            if (!answered && listener != null) {
+                if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.TIRAMISU) >= ENDS_LOOKUPS) {
+                    attempt("ending a resolution") { manager.stopServiceResolution(listener) }
+                } else {
+                    lookups.abandon()
+                }
             }
         }
     }

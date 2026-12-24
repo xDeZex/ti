@@ -39,6 +39,7 @@ private val AFTER_FAILURE = 200.milliseconds
  * @param onBattle hears what the joined device of this number says about the battle
  * @param onBroken hears why others can no longer be let in, after which it is to be ended
  * @param onLater hears where another device was that has taken over since, and may host the game still
+ * @param onDeserted hears that the last device is gone without a goodbye: it may be this one that is cut off
  * @param onTaken hears that the game has gone on by what another device had of it
  */
 internal class HostSide(
@@ -53,6 +54,7 @@ internal class HostSide(
     private val onBattle: (from: Int, said: String) -> Unit,
     private val onBroken: (String) -> Unit,
     private val onLater: (List<String>) -> Unit,
+    private val onDeserted: () -> Unit,
     private val onTaken: () -> Unit,
 ) {
     private val scope = CoroutineScope(means.scope.coroutineContext + SupervisorJob(means.scope.coroutineContext[Job]))
@@ -101,6 +103,7 @@ internal class HostSide(
 
     private suspend fun talkTo(guest: Int, wire: Wire) {
         var talk: Talk? = null
+        var lost = false
         // One that sends a byte now and then would never run into a read's own limit.
         val limit = scope.launch {
             delay(means.handshake)
@@ -135,6 +138,7 @@ internal class HostSide(
             show(turnedAway(newer = e.theirs > means.version))
         } catch (e: Exception) { // Whatever a stranger sends, it costs no more than the connection.
             logger.log(Level.FINE, "A device has gone", e)
+            lost = host.knows(guest)
         } finally {
             limit.cancel()
             strangers.remove(wire)
@@ -144,6 +148,7 @@ internal class HostSide(
             talks -= guest
             carryOut(host.gone(guest))
             onGuests()
+            if (lost && guests == 0) onDeserted()
         }
     }
 

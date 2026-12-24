@@ -6,6 +6,9 @@ import okio.IOException
 
 private const val RELEASES = "https://github.com/xDeZex/ti/releases"
 
+/** Where somebody who has no Orrery yet downloads it. */
+const val LATEST_RELEASE_PAGE = "$RELEASES/latest"
+
 /** Describes the newest release; GitHub redirects it to that release's file. */
 const val LATEST_RELEASE_URL = "$RELEASES/latest/download/update.json"
 

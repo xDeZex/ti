@@ -60,9 +60,17 @@ private class Saved(
     val statistics: ArchiveStatistics? = null,
 )
 
-/** Stands between the archive screen and what it cannot do itself: the files and the system's file picker. */
+/**
+ * Stands between the archive screen and what it cannot do itself: the files and the system's file picker.
+ * [beforeDelete] makes the delete, or asks first and makes it on a yes.
+ */
 @Composable
-fun ArchiveRoute(app: AppState, io: CoroutineDispatcher, content: @Composable (Archive) -> Unit) {
+fun ArchiveRoute(
+    app: AppState,
+    io: CoroutineDispatcher,
+    beforeDelete: (GameId, delete: () -> Unit) -> Unit = { _, delete -> delete() },
+    content: @Composable (Archive) -> Unit,
+) {
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
     var changes by remember { mutableIntStateOf(0) }
@@ -147,10 +155,12 @@ fun ArchiveRoute(app: AppState, io: CoroutineDispatcher, content: @Composable (A
             message = message,
             deleted = saved.deleted,
             delete = { id ->
-                longer = longer.filter { it.here.id != id }
-                attempt("Not deleted") {
-                    app.delete(id, io)
-                    null
+                beforeDelete(id) {
+                    longer = longer.filter { it.here.id != id }
+                    attempt("Not deleted") {
+                        app.delete(id, io)
+                        null
+                    }
                 }
             },
             restore = { id ->

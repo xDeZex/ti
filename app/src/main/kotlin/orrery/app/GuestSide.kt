@@ -23,6 +23,7 @@ import orrery.sync.Guest
 import orrery.sync.GuestStep
 import orrery.sync.JoinCode
 import orrery.sync.MOST_CHARACTERS
+import orrery.sync.NotLetIn
 import orrery.sync.OtherVersion
 import orrery.sync.PROTOCOL
 import orrery.sync.Parting
@@ -35,6 +36,9 @@ import orrery.sync.readToGuest
 private const val QUICK_QUESTIONS = 5
 private val QUICKLY = 200.milliseconds
 
+private const val NOT_LET_IN =
+    "The other device did not let this one in. Check the code: that device may have a new one by now."
+private const val NO_ADDRESS = "That is not an address: it looks like 192.168.1.20:47800."
 private const val TOO_SOON = "You tapped again before your first tap showed, so only the first one counted."
 
 /**
@@ -49,6 +53,7 @@ private const val TOO_SOON = "You tapped again before your first tap showed, so 
  * @param onReachable hears where the host says it can be reached
  * @param onClaimed hears which seats other devices have claimed
  * @param onBattle hears what the host says about the battle
+ * @param onWaiting hears whether a tap has been without an answer for longer than it takes
  */
 internal class GuestSide(
     private val session: GameSession,
@@ -61,12 +66,16 @@ internal class GuestSide(
     private val onReachable: (List<String>) -> Unit,
     private val onClaimed: (Set<SeatId>) -> Unit,
     private val onBattle: (String) -> Unit,
+    private val onWaiting: (Boolean) -> Unit,
     private val onOver: (End) -> Unit,
 ) {
     /** What the end of a connection leads to. */
     enum class Next {
         /** Another attempt may well do. */
         TryAgain,
+
+        /** As [TryAgain], but the host seems to have another code by now, which only the players can bring. */
+        AskForCode,
 
         /** As [TryAgain], but the players are to know what was in the way. */
         SayAndTryAgain,
@@ -86,9 +95,15 @@ internal class GuestSide(
     private val guest = Guest(::saved, shares) { session.state.value?.takeUnless { it.readOnly }?.game }
     private var talk: Talk? = null
 
+    /** So many taps have no answer yet. */
+    val undecided: Int get() = guest.undecided
+
     /** The one that led to the host. */
     private var address = ""
     private var over = false
+
+    /** The host has let this device in. */
+    private var isIn = false
 
     /**
      * Tries [addresses] in their order. [known] is asked once a host has let this device in.
@@ -140,8 +155,7 @@ internal class GuestSide(
     }
 
     private suspend fun reach(addresses: List<String>, code: JoinCode): Talk {
-        var answered = false
-        var other: OtherVersion? = null
+        val failures = mutableListOf<IOException>()
         for (address in addresses) {
             var late = false
             var opened: Wire? = null
@@ -154,7 +168,6 @@ internal class GuestSide(
             try {
                 val wire = withContext(means.io) { wires.add(means.network.connect(address)) }
                 opened = wire
-                answered = true
                 if (late) throw IOException("the connection took too long")
                 val link = withContext(means.io) {
                     wire.patience(means.handshake.inWholeMilliseconds.toInt())
@@ -167,7 +180,8 @@ internal class GuestSide(
                 return Talk(wire, link, means, catchUp = MOST_CHARACTERS)
             } catch (e: IOException) {
                 logger.log(Level.INFO, "Not let in at one address", e)
-                if (e is OtherVersion) other = e
+                val saysWhy = !late && (e is OtherVersion || e is NotLetIn)
+                failures += if (opened == null || saysWhy) e else BrokenOff(e)
                 opened?.let {
                     wires.remove(it)
                     it.close()
@@ -176,17 +190,33 @@ internal class GuestSide(
                 limit.cancel()
             }
         }
-        other?.let { throw Failure(needsUpdate(newer = it.theirs > means.version), Next.GiveUp) }
-        // Another code looks the same as a host that goes away at this moment, so it is no reason to give up.
-        throw Failure(
-            if (answered) {
-                "The other device did not let this one in. Check the code."
-            } else {
-                "No device answers at ${addresses.joinToString(" or ")}. Are both on the same network?"
-            },
-            Next.TryAgain,
-        )
+        throw notReached(addresses, failures)
     }
+
+    /** Of all that was in the way at the [addresses], what came closest to the host says the most. */
+    private fun notReached(addresses: List<String>, failures: List<IOException>): Failure {
+        failures.firstNotNullOfOrNull { it as? OtherVersion }?.let {
+            return Failure(needsUpdate(newer = it.theirs > means.version), Next.GiveUp)
+        }
+        // A host that goes away at this moment can look the same as another code, so it is no reason to give up.
+        if (failures.any { it is NotLetIn }) return Failure(NOT_LET_IN, Next.AskForCode)
+        val words = when {
+            failures.any { it is BrokenOff } -> "The connection to the other device broke off. Try again."
+
+            failures.any { it is NobodyListens } ->
+                "The device at ${addresses.joinToString(" or ")} shares no game now. Share it there first."
+
+            failures.all { it is NoAddress } -> NO_ADDRESS
+
+            else ->
+                "No device answers at ${addresses.joinToString(" or ")}. Put both on the same Wi-Fi. If they are, it " +
+                    "may keep devices apart: use the hotspot of one of them."
+        }
+        return Failure(words, Next.TryAgain)
+    }
+
+    /** It was there, but the handshake came to no end. */
+    private class BrokenOff(cause: IOException) : IOException("the handshake broke off", cause)
 
     fun perform(command: Command) = tapped { act(command) }
 
@@ -204,24 +234,45 @@ internal class GuestSide(
     private fun tapped(tap: Guest.() -> List<GuestStep>) = carryOut(guest.tap())
 
     private fun carryOut(steps: List<GuestStep>) {
-        for (step in steps) {
-            when (step) {
-                is GuestStep.Send -> talk?.send(step.message)
-                is GuestStep.Joined -> joined(step)
-                is GuestStep.Add -> save { session.receive(step.lines, guest.wish) }
-                is GuestStep.Shift -> onOffset(step.offset)
-                is GuestStep.Reachable -> onReachable(step.addresses)
-                is GuestStep.Claimed -> onClaimed(step.seats)
-                is GuestStep.Battle -> onBattle(step.said)
-                is GuestStep.Dropped -> session.tell(words(step.why))
-                GuestStep.TooSoon -> session.tell(TOO_SOON)
-                is GuestStep.Over -> throw Failure(words(step), next(step.why))
-            }
+        steps.forEach { carryOut(it) }
+        watch()
+    }
+
+    private var watched: Int? = null
+    private var patience: Job? = null
+
+    /** An answer comes at once, or the players are to know that it does not. */
+    private fun watch() {
+        val asked = guest.asked
+        if (asked == watched) return
+        watched = asked
+        patience?.cancel()
+        onWaiting(false)
+        if (asked == null) return
+        patience = scope.launch {
+            delay(means.slow)
+            onWaiting(true)
+        }
+    }
+
+    private fun carryOut(step: GuestStep) {
+        when (step) {
+            is GuestStep.Send -> talk?.send(step.message)
+            is GuestStep.Joined -> joined(step)
+            is GuestStep.Add -> save { session.receive(step.lines, guest.wish) }
+            is GuestStep.Shift -> onOffset(step.offset)
+            is GuestStep.Reachable -> onReachable(step.addresses)
+            is GuestStep.Claimed -> onClaimed(step.seats)
+            is GuestStep.Battle -> onBattle(step.said)
+            is GuestStep.Dropped -> session.tell(words(step.why))
+            GuestStep.TooSoon -> session.tell(TOO_SOON)
+            is GuestStep.Over -> throw Failure(words(step, isIn), next(step.why))
         }
     }
 
     private fun joined(step: GuestStep.Joined) {
         if (!save { onJoined(step, address) }) throw Failure(NOT_SHOWN, Next.SayAndTryAgain)
+        isIn = true
         scope.launch {
             var asked = 0
             while (true) {
@@ -256,6 +307,9 @@ internal class GuestSide(
     }
 
     companion object {
+        const val OUTDATED =
+            "That device had the game before another one took it over. Open the game on this device: it finds the " +
+                "one that has it now. If that one is not coming back, choose Leave under Several devices and join again."
         const val NOT_SHOWN = "The game is saved on this device but cannot be shown."
         private val LOST get() = Failure("The connection to the other device is lost.", Next.TryAgain)
     }
@@ -280,9 +334,10 @@ private fun needsUpdate(newer: Boolean) = if (newer) {
     "The other device has an older Orrery. Update Orrery on that device."
 }
 
-private fun words(over: GuestStep.Over) = when (over.why) {
+/** [wasIn] is whether the host had let this device in before that. */
+private fun words(over: GuestStep.Over, wasIn: Boolean) = when (over.why) {
     Parting.Protocol -> needsUpdate(newer = over.protocol > PROTOCOL)
-    Parting.Outdated -> "Another device has taken over sharing the game."
+    Parting.Outdated -> if (wasIn) "Another device has taken over sharing the game." else GuestSide.OUTDATED
     Parting.NotSaved -> "The other device could not save what this one has of the game beyond its own."
     Parting.Closed -> "The other device has stopped sharing the game."
     Parting.Unreadable -> "The two devices do not understand each other. Update Orrery on both."

@@ -84,7 +84,7 @@ private fun Chances(odds: Odds, rounds: Int?) {
 internal fun UnreadableRow() = ListRow(
     "A battle that this app cannot show",
     onClick = null,
-    support = "Another version of Orrery began it. Update Orrery on every device to see it on all of them.",
+    support = "Another version of Orrery began it. If every device is up to date, start a new one.",
 )
 
 /** The battle that a new one would take the place of. */

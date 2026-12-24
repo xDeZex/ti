@@ -69,7 +69,7 @@ The brass button on every screen:
 | Paused | Resume | |
 | Fracture roll due | Roll | |
 | About | Update to X / Install X / Try again, else none | |
-| Dialogs | End game, Rewind, Leave it out, Join the game, Host from here, New code, Open the other game, Done (who plays here) | |
+| Dialogs | End game, Rewind, Leave it out, Join the game, Host from here, New code, Leave, Delete (the shared game), Open the other game, Done (who plays here) | |
 
 ### The turn timer
 
@@ -214,10 +214,14 @@ Home ─ Continue ────────────────────�
 
 Rules of movement:
 
+- A tap in a joined game that has no answer after a second says "Waiting for the other device…" above the undo bar, until it has one or the connection counts as lost.
 - A joined game that has lost its host says so where a problem stands, with "Host from here" under it, and the same row is on Several devices. It asks once, in one sentence, and the host's return takes the question away.
 - An invitation link, from the camera or anywhere else, opens a dialog over whatever is shown. "Join the game" leads to Join a game, and from there to the game. The link of the game that is followed already just shows it.
-- The same dialog comes after Join on Join a game when this device hosts or is connected: it says what becomes of that game. Back while "Joining…" gives the joining up, and a game followed before stays as it was.
+- The same dialog comes after Join on Join a game when this device hosts or is connected: it says what becomes of that game. When joining comes to nothing, the address and the code of the invitation are still there for another try. Back while "Joining…" gives the joining up, and a game followed before stays as it was.
 - On a device that hosts, opening another game or starting a new one asks first: "Stop sharing for another game?". Without sharing nothing is asked.
+- Deleting the game that is hosted asks first too: sharing stops; Undo brings the game back, shared again when it is opened.
+- "Orrery is not on their phone yet?" on the host's screen shows the download's QR code instead of the screen, never beside the code to join; its row and back lead back.
+- Leave asks first: taps no longer reach the others, and coming back takes the code.
 - Where a player of this device cannot be called because notifications are off, Several devices says so under "Who plays on this phone?", with "Allow notifications" to Android's settings.
 - After joining a game for the first time a dialog asks "Who plays on this phone?". "Nobody", back and a tap beside it are answers too, and it does not come again for that game.
 - The question whether to count the time away says who had the move. A tap beside it does not answer it, because counted time cannot be taken back; back does.

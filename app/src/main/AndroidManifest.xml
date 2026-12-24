@@ -3,7 +3,11 @@
 
     <!-- For the in-app update. INTERNET is also for a game that is shared on the local network, and for nothing else. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- To hear a shared game announced on Wi-Fi before Android 13 took care of it. Granted on install, never asked. -->
+    <!-- To find the Wi-Fi and send a shared game over it, not over mobile data. Binding a socket to it needs no more:
+         only a network that the system keeps in the background asks for CHANGE_NETWORK_STATE. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- To hear a shared game announced on Wi-Fi: the system sees to that itself only for an app on the screen, and
+         before Android 13 not at all. Granted on install, never asked. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- A shared game goes on while the app is out of sight (docs/SYNC.md). The type's prerequisite is the multicast
          permission above. Only POST_NOTIFICATIONS is ever asked for, when a seat is claimed. -->

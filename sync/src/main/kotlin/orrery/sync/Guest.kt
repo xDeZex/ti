@@ -8,6 +8,7 @@ import orrery.game.log.Advice
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.log.advise
+import orrery.game.score.meanTheSameAs
 
 /** What a joined device has to do next, in this order. */
 sealed interface GuestStep {
@@ -128,6 +129,9 @@ class Guest(
 
     /** So many taps are on their way to the host or wait for their turn; after the end nobody here knows of them. */
     val undecided: Int get() = waiting.size + if (out == null) 0 else 1
+
+    /** The number of the tap that is on its way to the host. */
+    val asked: Int? get() = out?.proposal?.id
 
     /** What this device has asked the host for and has no answer to yet. */
     val wish: Wish? get() = out?.proposal?.wish
@@ -296,7 +300,7 @@ class Guest(
         val wish = when (tap) {
             is Tap.Step -> tap.wish.takeIf { tap.seen == lines }
             is Tap.Act -> again(tap)?.ifEmpty { return nothingLeft(tap) }?.let(::Do)
-        } ?: return listOf(GuestStep.Dropped(Refusal.Stale))
+        } ?: return listOf(if (lastOfOthers > tap.seen) GuestStep.Dropped(Refusal.Stale) else GuestStep.TooSoon)
         val proposal = Propose(nextId++, lines, wish)
         if (proposal.encode().size > MAX_PROPOSAL) return listOf(GuestStep.Dropped(Refusal.NotSaved))
         out = Out(proposal, tap)
@@ -315,7 +319,7 @@ class Guest(
         // Behind this device's own taps alone, one that nothing spoke against counts as it would on a single device.
         // Behind another's, or accepted against advice, it has to be what it was.
         val own = lastOfOthers <= tap.seen && tap.advice.isEmpty()
-        return events.takeIf { advice == tap.advice && (own || events == tap.events) }
+        return events.takeIf { advice == tap.advice && (own || events.meanTheSameAs(tap.events)) }
     }
 
     private fun answered(answer: Answer): List<GuestStep> {

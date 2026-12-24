@@ -273,10 +273,30 @@ class SyncTest {
         assertNotNull(assertIs<SharingState.Alone>(guest.sharing).problem)
         for (address in listOf("127.0.0.1:1", "nowhere:x", "", ":5", "127.0.0.1:99999")) {
             guest.app.sharing.join(address, "K7QM-2XRP")
-            assertNotNull(guest.untilSharing<SharingState.Alone>().problem, address)
+            val problem = assertNotNull(guest.untilSharing<SharingState.Alone>().problem, address)
+            assertTrue((if (address == "127.0.0.1:1") "shares no game now" else "not an address") in problem, problem)
         }
         guest.app.sharing.host()
         assertNotNull(assertIs<SharingState.Alone>(guest.sharing).problem)
+    }
+
+    @Test
+    fun `a device that is there but says nothing sensible is not blamed on the code`() = evening {
+        val guest = player(handshake = 300.milliseconds)
+        ServerSocket(0).use { mute ->
+            guest.app.sharing.join("127.0.0.1:${mute.localPort}", "K7QM-2XRP")
+            val problem = assertNotNull(guest.untilSharing<SharingState.Alone>().problem)
+            assertTrue("broke off" in problem, problem)
+        }
+    }
+
+    @Test
+    fun `an address where nobody is says what to do about the network`() = evening {
+        val guest = player()
+        guest.away()
+        guest.app.sharing.join("192.168.1.20:47800", "K7QM-2XRP")
+        val problem = assertNotNull(guest.untilSharing<SharingState.Alone>().problem)
+        assertTrue("same Wi-Fi" in problem && "hotspot" in problem, problem)
     }
 
     @Test
@@ -334,6 +354,15 @@ class SyncTest {
         val problem = assertNotNull(guest.shown.problem)
         assertTrue("last 2 taps may or may not have counted" in problem, problem)
         assertEquals(0, host.shown.game.points(BEN))
+    }
+
+    @Test
+    fun `a tap on its way when this device lets go of the host is said to be uncertain`() = evening {
+        val (_, guest) = joinedPair()
+        guest.play { adjustPoints(BEN, 1) }
+        guest.app.sharing.quit()
+        val problem = assertNotNull(guest.shown.problem)
+        assertTrue("last tap may or may not have counted" in problem, problem)
     }
 
     @Test
@@ -465,6 +494,21 @@ class SyncTest {
         host.untilSharing<SharingState.Hosting> { it.guests == 0 }
         host.play { endTurn(ANNA) }
         assertEquals(BEN, host.shown.game.activeSeat())
+    }
+
+    @Test
+    fun `a tap that gets no answer says that it waits, until it has one or the connection is gone`() = evening {
+        val host = player()
+        val guest = player(silence = 3.seconds)
+        guest.join(host, host.share())
+        guest.play { endTurn(ANNA) }
+        guest.until { it.activeSeat() == BEN }
+        assertEquals(SharingState.Following(connected = true), guest.sharing)
+        guest.network.mute = true
+        guest.play { endTurn(BEN) }
+        guest.untilSharing<SharingState.Following> { it.connected && it.waiting }
+        guest.untilCutOff()
+        assertTrue("may or may not" in assertNotNull(guest.shown.problem))
     }
 
     @Test
@@ -703,6 +747,23 @@ class SyncTest {
     }
 
     @Test
+    fun `a hosted game that is deleted is shared no more, and is again when it is brought back and opened`() = evening {
+        val (host, guest) = joinedPair()
+        val id = host.shown.id
+        host.app.navigator.home()
+        host.app.delete(id, Dispatchers.IO)
+        assertEquals(SharingState.Alone(), host.sharing)
+        guest.untilCutOff()
+
+        assertTrue(host.app.restore(id))
+        assertEquals(SharingState.Alone(), host.sharing)
+        host.app.openGame(id)
+        host.untilSharing<SharingState.Hosting>()
+        guest.untilConnected()
+        assertSame(host, guest)
+    }
+
+    @Test
     fun `a followed game replaced by a longer copy of the host's is still followed`() = evening {
         val (host, guest) = joinedPair()
         host.die()
@@ -750,7 +811,9 @@ class SyncTest {
         guest.die()
         guest.device.fileSystem.write(SHARING) { writeUtf8("{") }
         guest.start()
-        assertEquals(SharingState.Following(connected = false, trying = false, canTakeOver = false), guest.sharing)
+        val unknown = SharingState.Following(connected = false, trying = false, canTakeOver = false, unknown = true)
+        assertEquals(unknown, guest.sharing)
+        guest.app.sharing.claim(setOf(BEN))
         guest.app.sharing.takeOver()
         guest.assertTakesNoActs()
         guest.join(host, code)
@@ -977,6 +1040,7 @@ class SyncTest {
         assertEquals(Role.Follows, old.member().role)
         assertTrue(old.app.sharing.claims.value.asked, "it was the shared table, and stays so")
         old.play { endTurn(BEN) }
+        old.until { it.activeSeat() == CLEO }
         third.until { it.activeSeat() == CLEO }
         assertSame(old, third)
 
@@ -1113,6 +1177,17 @@ class SyncTest {
         }
         assertEquals(CLEO, next.shown.game.activeSeat())
         assertSame(next, host)
+    }
+
+    @Test
+    fun `whoever asks for a host of before is told how to go back to it`() = evening {
+        val (host, _, third, _) = hostBesideALaterOne()
+        third.app.sharing.join(host.address, assertIs<SharingState.Hosting>(host.sharing).code)
+        val problem = third.untilSharing<SharingState.Following> { it.problem != null }.problem.orEmpty()
+        assertTrue("choose Leave" in problem, problem)
+        third.app.sharing.leave()
+        third.join(host, assertIs<SharingState.Hosting>(host.sharing).code)
+        assertSame(host, third)
     }
 
     @Test
@@ -1544,8 +1619,21 @@ class SyncTest {
         guest.untilCutOff()
         guest.device.damageOpenGame()
         guest.app.sharing.takeOver()
-        assertNotNull(assertIs<SharingState.Following>(guest.sharing).problem)
+        assertTrue("cannot read all of the game" in assertNotNull(guest.shown.problem))
+        assertIs<SharingState.Following>(guest.sharing)
         assertEquals(Role.Follows, guest.member().role)
+    }
+
+    @Test
+    fun `the link of a followed game that leads nowhere says so in the game`() = evening {
+        val (host, guest) = joinedPair()
+        val code = assertIs<SharingState.Hosting>(host.sharing).code
+        host.die()
+        guest.untilCutOff()
+        guest.network.ways["192.168.1.20:47800"] = "127.0.0.1:1"
+        guest.app.invite("orrery://join/1/${code.replace("-", "")}/192.168.1.20:47800")
+        guest.app.session.state.first { "192.168.1.20" in it?.problem.orEmpty() }
+        guest.assertTakesNoActs()
     }
 
     @Test
@@ -1557,6 +1645,7 @@ class SyncTest {
         guest.untilCutOff()
         val attempts = guest.network.attempts.get()
         while (guest.network.attempts.get() < attempts + 3) delay(5)
+        guest.app.session.state.first { "new code" in it?.problem.orEmpty() }
         guest.assertTakesNoActs()
         host.play { endTurn(ANNA) }
         host.die()
@@ -1579,6 +1668,21 @@ class SyncTest {
         host.untilSharing<SharingState.Hosting> { it.deserted }
         guest.start()
         host.untilSharing<SharingState.Hosting> { !it.deserted }
+    }
+
+    @Test
+    fun `a host that is cut off says so in the game until the others are back, but not when they leave`() = evening {
+        val (host, guest) = joinedPair()
+        host.away()
+        host.untilTold()
+        assertTrue("cut off" in assertNotNull(host.shown.problem))
+        host.back()
+        guest.untilConnected()
+        host.app.session.state.first { it?.problem == null }
+
+        guest.app.sharing.leave()
+        host.untilSharing<SharingState.Hosting> { it.deserted }
+        assertNull(host.shown.problem)
     }
 
     private suspend fun Player.untilClaims(claims: Claims) {
@@ -1849,6 +1953,22 @@ class SyncTest {
     }
 
     @Test
+    fun `hosting that fails after a takeover says so, and is tried again without anybody's doing`() = evening {
+        val (host, guest) = joinedPair()
+        host.die()
+        guest.untilCutOff()
+        val lostAt = guest.member().lostAt
+        guest.device.clock.time += 5 * MINUTE
+        guest.network.deaf.set(2)
+        guest.app.sharing.takeOver()
+        guest.untilTold()
+        assertTrue("reaches nobody" in assertNotNull(guest.shown.problem))
+        val hosting = guest.untilSharing<SharingState.Hosting> { it.addresses.isNotEmpty() }
+        assertEquals(lostAt, hosting.lostAt)
+        guest.app.session.state.first { it?.problem == null }
+    }
+
+    @Test
     fun `taking over is given up by stopping before the door is open`() = evening {
         val (host, guest) = joinedPair()
         host.die()
@@ -1964,6 +2084,17 @@ class SyncTest {
         host.shareOpenGame()
         guest.untilConnected()
         assertSame(host, guest)
+        mute.close()
+    }
+
+    @Test
+    fun `the notification's button gives up a joining`() = evening {
+        val guest = player()
+        // It takes the connection and says nothing.
+        val mute = ServerSocket(0)
+        guest.app.sharing.join("127.0.0.1:${mute.localPort}", "0000-0000")
+        guest.app.sharing.quit()
+        assertEquals(SharingState.Alone(), guest.sharing)
         mute.close()
     }
 

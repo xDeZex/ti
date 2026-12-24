@@ -68,10 +68,32 @@ class BackgroundTest {
         val evening = Evening(this)
         evening.set(evening.calls, Call("1", "Anna, your turn"))
         evening.set(evening.seen, false)
-        evening.set(evening.sharing, SharingState.Joining)
         assertEquals(0, evening.phone.served)
         assertNull(evening.keep)
         assertNull(evening.phone.call)
+    }
+
+    @Test
+    fun `joining keeps the app running until it has come to something, and calls nobody`() = runTest {
+        val evening = Evening(this)
+        evening.set(evening.calls, Call("1", "Anna, your turn"))
+        evening.set(evening.sharing, SharingState.Joining)
+        assertEquals(1, evening.phone.served)
+        evening.set(evening.seen, false)
+        assertEquals("Cancel", evening.keep?.action)
+        assertNull(evening.phone.call)
+        evening.set(evening.sharing, A_FOLLOWER)
+        assertEquals("Disconnect", evening.keep?.action)
+        assertEquals(1, evening.phone.served)
+        evening.set(evening.sharing, SharingState.Alone("No answer."))
+        assertNull(evening.keep)
+    }
+
+    @Test
+    fun `joining by hand from a game that is no longer looked for is stayed for too`() {
+        val given = SharingState.Following(connected = false, trying = false)
+        assertNull(keepFor(given))
+        assertEquals("Cancel", keepFor(given.copy(joining = true))?.action)
     }
 
     @Test

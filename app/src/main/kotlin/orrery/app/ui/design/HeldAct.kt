@@ -10,6 +10,7 @@ import orrery.game.log.Advice
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.log.advise
+import orrery.game.score.meanTheSameAs
 
 private const val MOVED = "The game changed while you were deciding, so nothing was done."
 
@@ -58,7 +59,7 @@ class HeldAct(private val advise: (GameState, List<GameEvent>) -> List<Advice> =
         held = null
         if (now == null || !table.others()) return
         val events = was.command(now)
-        if (events == was.events && advise(now, events) == was.advice) {
+        if (events.meanTheSameAs(was.events) && advise(now, events) == was.advice) {
             held = Held(was.command, events, was.advice, now)
         } else {
             table.tell(MOVED)

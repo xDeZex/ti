@@ -183,6 +183,19 @@ class BattleSyncTest {
     }
 
     @Test
+    fun `that somebody was faster is taken back at this device's next tap that counts`() = evening {
+        val (host, guest) = pair()
+        host.fightItOut()
+        host.untilSameOn(guest)
+        guest.act { roll() }
+        host.act { again(seed = 77) }
+        guest.untilTold()
+        host.untilSameOn(guest)
+        guest.act { roll() }
+        guest.app.session.state.first { it != null && it.problem == null }
+    }
+
+    @Test
     fun `a tap meant for a line of play that was left changes nothing in the new one`() = evening {
         val (host, guest) = pair()
         host.fightItOut()
@@ -369,6 +382,20 @@ class BattleSyncTest {
         next.untilSameOn(old)
         assertEquals(77, next.fight.seed)
     }
+
+    @Test
+    fun `an old host that fought on alone keeps its battle where nobody has acted in it since`() =
+        seeingEachOther { air ->
+            val (old, next) = table(2, air)
+            old.fightItOut()
+            old.untilSameOn(next)
+            old.away()
+            next.takeOver()
+            old.act { again(seed = 5) }
+            old.back()
+            old.untilActing()
+            next.untilBattle { it?.now?.seed == 5L }
+        }
 
     @Test
     fun `a battle begun before the game was shared is shared with it, and one from Home stays there`() = evening {

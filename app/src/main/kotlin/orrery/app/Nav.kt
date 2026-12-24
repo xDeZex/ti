@@ -55,6 +55,7 @@ import orrery.app.ui.score.ScoreScreen
 import orrery.app.ui.setup.SeatsScreen
 import orrery.app.ui.setup.SetupDraft
 import orrery.app.ui.setup.SetupScreen
+import orrery.app.ui.share.DeleteHostedPrompt
 import orrery.app.ui.share.DevicesScreen
 import orrery.app.ui.share.InvitationPrompt
 import orrery.app.ui.share.JoinPrompt
@@ -113,6 +114,8 @@ fun OrreryApp(
     var draftFirst by rememberSaveable { mutableStateOf(false) }
     // What the draft asked for from setup takes over from its form.
     var draftSeed by remember { mutableStateOf<DraftSeed?>(null) }
+    // An invitation that is being joined, until the join screen holds it.
+    var scanned by remember { mutableStateOf<Invitation?>(null) }
     BackHandler(enabled = navigator.canGoBack, onBack = navigator::back)
     val shared by sharing.state.collectAsState()
     // Outlives the game's screens: what deletes their game must not end with them.
@@ -122,10 +125,9 @@ fun OrreryApp(
 
     // What would end the sharing of the open game, until somebody has said so.
     var instead by remember { mutableStateOf<(() -> Unit)?>(null) }
-    // The invitation last said yes to, for the Join form.
-    var invited by remember { mutableStateOf<Invitation?>(null) }
 
     fun unlessHosting(open: () -> Unit) = if (shared is SharingState.Hosting) instead = open else open()
+    var deleting by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     fun openGame(id: GameId) = if (id == session?.id) app.openGame(id) else unlessHosting { app.openGame(id) }
 
@@ -152,10 +154,7 @@ fun OrreryApp(
                     navigator.open(Screen.Setup)
                 },
                 onOpen = ::openGame,
-                onJoin = {
-                    invited = null
-                    navigator.open(Screen.Join)
-                },
+                onJoin = { navigator.open(Screen.Join) },
                 onArchive = { navigator.open(Screen.Archive) },
                 onGalaxy = { openGalaxy() },
                 onCombat = { navigator.open(Screen.Battle) },
@@ -193,7 +192,13 @@ fun OrreryApp(
             beforeStart = ::unlessHosting,
         )
 
-        Screen.Archive -> ArchiveRoute(app, io) { archive ->
+        Screen.Archive -> ArchiveRoute(
+            app,
+            io,
+            beforeDelete = { id, delete ->
+                if (shared is SharingState.Hosting && id == session?.id) deleting = delete else delete()
+            },
+        ) { archive ->
             ArchiveScreen(archive, app.catalog, onOpen = ::openGame, onBack = navigator::back)
         }
 
@@ -228,15 +233,14 @@ fun OrreryApp(
             var typed by remember { mutableStateOf<Pair<List<String>, String>?>(null) }
             JoinScreen(
                 shared,
-                onJoin = { address, code ->
-                    // The form has room for one address; while it is the invitation's, all of them are tried.
-                    val addresses = invited?.addresses?.takeIf { it.first() == address } ?: listOf(address)
+                onJoin = { addresses, code ->
                     val ends = shared is SharingState.Hosting || (shared as? SharingState.Following)?.connected == true
                     if (ends) typed = addresses to code else sharing.join(addresses, code)
                 },
                 onBack = ::cancel,
                 hosts = hostsNearby(nearby),
-                invitation = invited,
+                invitation = scanned,
+                taken = { scanned = null },
             )
             typed?.let { (addresses, code) ->
                 JoinPrompt(
@@ -266,10 +270,10 @@ fun OrreryApp(
             standing = shared,
             onJoin = {
                 app.answerInvitation()
-                invited = it
                 // Where joining is watched: how it goes, or why it came to nothing.
                 navigator.home()
                 navigator.open(Screen.Join)
+                scanned = it
                 sharing.joinInstead(it.addresses, it.code.toString())
             },
             onClose = app::answerInvitation,
@@ -282,6 +286,15 @@ fun OrreryApp(
                 open()
             },
             onNo = { instead = null },
+        )
+    }
+    deleting?.let { delete ->
+        DeleteHostedPrompt(
+            onYes = {
+                deleting = null
+                delete()
+            },
+            onNo = { deleting = null },
         )
     }
 }
@@ -368,6 +381,7 @@ private fun Battle(app: AppState, onBack: (() -> Unit)? = null, session: Session
         catalog = app.catalog,
         course = battle,
         onCourse = { app.combat.play(session?.id, it, seen = battle) },
+        onCard = { app.combat.play(session?.id, it, seen = battle) },
         seed = app.random::nextLong,
         onDone = {
             // Out of reach there is nothing to put away, only to leave.
@@ -621,6 +635,7 @@ private fun Framed(
             }
         },
         remedy = remedy.takeIf { screen != Screen.Devices },
+        waiting = (shared as? SharingState.Following)?.waiting == true,
     ) {
         kept.Screen(tops) {
             when (screen) {

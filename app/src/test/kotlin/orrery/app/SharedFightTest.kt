@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.ui.combat.Course
+import orrery.app.ui.combat.FightScreen
 import orrery.app.ui.combat.courseJson
 import orrery.app.ui.combat.due
 import orrery.app.ui.combat.playing
@@ -31,6 +32,7 @@ import orrery.combat.Side
 import orrery.combat.damageable
 import orrery.sync.Reign
 import orrery.testkit.BEN
+import orrery.testkit.CATALOG
 
 /** The battle of a shared game as one device shows it. [BattleSyncTest] has what goes on between two. */
 @RunWith(RobolectricTestRunner::class)
@@ -174,6 +176,37 @@ class SharedFightTest {
         compose.onNodeWithText("Defender: all hits placed").assertExists()
         change { others(after.act(after.now.playing(Side.Attacker, Play.AddHits(Side.Defender, 1)))) }
         compose.onNodeWithText("Defender: 3 hits to place").assertExists()
+    }
+
+    @Test
+    fun `hits that are taken just as the other side acts are still placed when the question is back`() {
+        val hit = AnnaOnBen.rolledUntil { it.step == FightStep.TakeHits(Side.Defender, hits = 2) }
+        show(hit, Screen.Fight)
+        compose.tapAsShown("Suggest")
+        compose.tapAsShown("Take 2 hits")
+        // The other side was faster: what was taken goes again.
+        change { others(hit.elsewhere()) }
+        compose.onNodeWithText("Defender: all hits placed").assertExists()
+    }
+
+    @Test
+    fun `a card that comes too late leaves the sheet open`() {
+        var offered = 0
+        compose.setContent {
+            StillTheme {
+                FightScreen(CATALOG, hit, {}, seed = { 1 }, onDone = {}, onBack = {}, onCard = {
+                    offered++
+                    false
+                })
+            }
+        }
+        compose.tapAsShown("Play a card")
+        val die = hasContentDescription("Attacker Dreadnought", substring = true) and
+            hasContentDescription(" die 1", substring = true) and hasAnyAncestor(isDialog())
+        compose.onNode(die).performScrollTo().performClick()
+        compose.tapAsShown("Roll 1 die again")
+        assertEquals(1, offered)
+        compose.onNodeWithText("Played by").assertExists()
     }
 
     @Test

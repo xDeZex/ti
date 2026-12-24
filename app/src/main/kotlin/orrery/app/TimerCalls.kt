@@ -49,7 +49,8 @@ internal fun TimerCalls(
         fun counting() = !game.clock.paused && (before?.left ?: 0) > 0
         awake.counting = counting()
         val watch = scope.launch {
-            while (counting()) {
+            // Also with nothing left to count: a time that is corrected can bring some back.
+            while (!game.clock.paused) {
                 delay(before?.untilNextSecond() ?: break)
                 val moved = ahead() - shift
                 if (abs(moved) > SET_BACK) before = game.countdown(looked + moved)

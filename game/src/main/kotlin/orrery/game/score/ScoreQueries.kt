@@ -14,7 +14,9 @@ import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.laws
+import orrery.game.event.GameEvent
 import orrery.game.event.GameReopened
+import orrery.game.event.VpGranted
 import orrery.game.log.GameState
 import orrery.game.log.after
 import orrery.game.round.Phase
@@ -256,6 +258,17 @@ fun GameState.deckSpent(): Boolean =
 
 /** The seat with the most points, the first in initiative among equals. */
 fun GameState.leader(): SeatId = initiativeOrder().maxByOrNull { points(it) } ?: speaker()
+
+/**
+ * Whether these are the same act as [others] to whoever tapped, though the game went on in between. The number of a grant
+ * counts everybody's, and a seat scores an objective once whatever that number is. For other points it is what tells the
+ * same +1 tapped on two devices from two of them.
+ */
+fun List<GameEvent>.meanTheSameAs(others: List<GameEvent>): Boolean =
+    map(GameEvent::withoutObjectiveNumber) == others.map(GameEvent::withoutObjectiveNumber)
+
+private fun GameEvent.withoutObjectiveNumber() =
+    if (this is VpGranted && source is VpSource.Objective) copy(grant = GrantId(0)) else this
 
 /** The id for the next `VpGranted`. An act with several grants counts on from it. */
 fun GameState.nextGrant(): GrantId = GrantId(score.lastGrant.number + 1)

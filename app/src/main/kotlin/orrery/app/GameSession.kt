@@ -271,6 +271,12 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
         if (!now.readOnly) _state.value = now.copy(problem = problem)
     }
 
+    /** Takes back [problem], if it is what still stands there. */
+    internal fun withdraw(problem: String) {
+        val now = _state.value ?: return
+        if (!now.readOnly && now.problem == problem) _state.value = now.copy(problem = null)
+    }
+
     /** False when it is not saved. */
     private fun record(record: Record, here: Boolean): Boolean {
         val before = _state.value ?: return false

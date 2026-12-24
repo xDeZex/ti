@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -46,6 +48,7 @@ private val DESTINATIONS =
  * @param destination the one that is marked: [screen] itself, or what the tool on it was opened from
  * @param timer the countdown, and what else goes on now, under the bar on top, or in it where the window is low
  * @param remedy what can be done about the session's problem
+ * @param waiting a tap here has not been answered by the device that shares the game
  * @param onOpen opens a tool from Now's bar, so that back returns to Now
  * @param onHome leaves the game for Home, from Now's bar
  */
@@ -63,6 +66,7 @@ fun GameFrame(
     onBack: () -> Unit = {},
     timer: @Composable () -> Unit = {},
     remedy: Remedy? = null,
+    waiting: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val destinations = @Composable {
@@ -92,12 +96,22 @@ fun GameFrame(
                 }
                 session.problem?.let { Problem(it, Modifier.fillMaxWidth().padding(16.dp), remedy) }
                 Box(Modifier.weight(1f)) { CompositionLocalProvider(LocalBarActs provides bar, content = content) }
+                if (waiting && !session.readOnly) Waiting()
                 if (!typing && !session.readOnly) UndoBar(session.undo, session.redo, onUndo, onRedo)
                 if (!rail && !typing) destinations()
             }
         }
     }
 }
+
+/** Where the eye goes to see whether a tap counted. */
+@Composable
+private fun Waiting() = Text(
+    "Waiting for the other device…",
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodyLarge,
+)
 
 /** Every screen says the round and the phase: a destination in the stage bar, a tool under its title. */
 @Composable

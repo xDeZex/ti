@@ -25,13 +25,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okio.Buffer
 import okio.ByteString
 import okio.Closeable
 import okio.FileHandle
 import okio.ForwardingFileSystem
+import okio.ForwardingSink
 import okio.IOException
 import okio.Path
 import okio.Path.Companion.toPath
+import okio.buffer
 import orrery.app.platform.TcpNetwork
 import orrery.app.platform.secureRandom
 import orrery.game.GameId
@@ -81,6 +84,13 @@ internal class Loopback : Network {
     /** So many of the next connections fail while they are let in. */
     val failures = AtomicInteger()
 
+    /** So many of the next attempts to listen fail. */
+    val deaf = AtomicInteger()
+
+    /** What this device sends is lost, and its connections do not know. */
+    @Volatile
+    var mute = false
+
     /** How often this device has looked for another. */
     val attempts = AtomicInteger()
 
@@ -104,6 +114,7 @@ internal class Loopback : Network {
         }
 
     override fun listen(port: Int): Door {
+        if (deaf.getAndUpdate { maxOf(it - 1, 0) } > 0) throw IOException("no socket")
         // A new host takes a port of the system's choosing, not the app's own: builds of other worktrees on the
         // same machine run these tests at the same time, and would meet each other there.
         if (port != 0) hold(port, patience = 1.seconds)?.close()
@@ -127,7 +138,19 @@ internal class Loopback : Network {
         attempts.incrementAndGet()
         tried += address
         if (away) throw IOException("no network")
-        return open.add(tcp.connect(ways[address] ?: address)).also { wires += it }
+        return open.add(tcp.connect(ways[address] ?: address)).mutable().also { wires += it }
+    }
+
+    private fun Wire.mutable(): Wire {
+        val real = this
+        val muffled = object : ForwardingSink(real.sink) {
+            override fun write(source: Buffer, byteCount: Long) {
+                if (mute) source.skip(byteCount) else super.write(source, byteCount)
+            }
+        }.buffer()
+        return object : Wire by real {
+            override val sink = muffled
+        }
     }
 
     /** Without a goodbye. */

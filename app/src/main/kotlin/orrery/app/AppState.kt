@@ -78,7 +78,15 @@ class AppState(
         battle,
         means?.takeIf {
             it.battles
-        }?.let { SharedBattles(catalog, sharedBattle, id = { it.secret(BATTLE_ID_BYTES).hex() }, session::tell) },
+        }?.let {
+            SharedBattles(
+                catalog,
+                sharedBattle,
+                id = { it.secret(BATTLE_ID_BYTES).hex() },
+                tell = session::tell,
+                withdraw = session::withdraw,
+            )
+        },
     )
     val sharing =
         Sharing(

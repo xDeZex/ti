@@ -24,6 +24,9 @@ private val DESERTED = 1.hours
 /** How long a shared game out of sight goes without an act before it is taken for over. */
 private val QUIET = 3.hours
 
+/** How long joining a game out of sight may take. The attempt itself gives up long before. */
+private val JOINING = 1.minutes
+
 /**
  * What the ongoing notification says while the app stays in a shared game.
  *
@@ -33,7 +36,11 @@ private val QUIET = 3.hours
 data class Keep(val title: String, val text: String, val action: String, val limit: Duration)
 
 /** Null where there is nothing to stay for. */
-fun keepFor(sharing: SharingState): Keep? = when (sharing) {
+fun keepFor(sharing: SharingState): Keep? = keepForGame(sharing)
+    ?: Keep("Joining a shared game", "Waiting to be let in.", "Cancel", JOINING).takeIf { sharing.joining }
+
+/** As [keepFor], for the open game alone: whether it is shared, and so whether its calls ring. */
+private fun keepForGame(sharing: SharingState): Keep? = when (sharing) {
     is SharingState.Alone, SharingState.Joining -> null
 
     is SharingState.Hosting -> Keep(
@@ -58,13 +65,15 @@ private const val DISCONNECT = "Disconnect"
 
 /**
  * What the notification's button does. A host stops sharing. A follower only disconnects: leaving could not be taken
- * back without the code, and this is a single tap, also on a locked phone.
+ * back without the code, and this is a single tap, also on a locked phone. Where there is only a joining to stay for,
+ * that is given up.
  */
 fun Sharing.quit() {
-    when (state.value) {
+    when (val now = state.value) {
         is SharingState.Hosting -> stop()
-        is SharingState.Following -> disconnect()
-        is SharingState.Alone, SharingState.Joining -> Unit
+        is SharingState.Following -> if (now.trying) disconnect() else cancelJoin()
+        SharingState.Joining -> cancelJoin()
+        is SharingState.Alone -> Unit
     }
 }
 
@@ -123,7 +132,7 @@ class Background(private val notices: Notices) {
     private suspend fun ring(sharing: Flow<SharingState>, seen: Flow<Boolean>, calls: Flow<Call?>) {
         // The call that has been felt or seen; it is not felt again when the app goes out of sight.
         var known: String? = null
-        val shared = sharing.map { keepFor(it) != null }
+        val shared = sharing.map { keepForGame(it) != null }
         combine(calls, seen, shared, ::Triple).distinctUntilChanged().collect { (call, seen, shared) ->
             if (call == null || !shared || seen) {
                 notices.hush()

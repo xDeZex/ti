@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -109,6 +110,11 @@ class ShareScreensTest {
         compose.onNodeWithText("Connected").assertIsDisplayed()
         compose.runOnIdle { assertEquals(Screen.Devices, app.navigator.current) }
         compose.tap("Leave")
+        compose.onNodeWithText("Taps here no longer reach the others", substring = true).assertIsDisplayed()
+        button("Not now").performClick()
+        asked()
+        compose.tap("Leave")
+        compose.onNode(hasText("Leave") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         asked("leave")
     }
 
@@ -393,6 +399,40 @@ class ShareScreensTest {
         }
     }
 
+    /** In the archive. */
+    private fun delete(row: String) {
+        val menu = hasContentDescription("More: ", substring = true) and hasContentDescription(row, substring = true)
+        compose.onNode(menu).performScrollTo().performClick()
+        compose.onNodeWithText("Delete").performClick()
+    }
+
+    @Test
+    fun `deleting the game that is hosted asks first`() {
+        val (app, _) = twoGames()
+        val shared = open(app)
+        sharing.state.value = HOSTING
+        show(app)
+        compose.tap("All in the archive")
+        delete("Dan 0")
+        compose.onNodeWithText("Delete the shared game?").assertIsDisplayed()
+        button("Not now").performClick()
+        assertEquals(shared, open(app))
+        delete("Dan 0")
+        compose.onNode(hasText("Delete") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        compose.runOnIdle { assertEquals(null, app.session.state.value) }
+    }
+
+    @Test
+    fun `deleting another game while hosting is not asked about`() {
+        val (app, _) = twoGames()
+        sharing.state.value = HOSTING
+        show(app)
+        compose.tap("All in the archive")
+        delete("Ben 3")
+        compose.onNodeWithText("Delete the shared game?").assertDoesNotExist()
+        compose.onNodeWithText("Undo: deleted", substring = true).assertIsDisplayed()
+    }
+
     @Test
     fun `the addresses are looked at again for as long as they are shown`() {
         inGame(Screen.Devices)
@@ -454,6 +494,15 @@ class ShareScreensTest {
         compose.onNodeWithContentDescription("Code").assertIsFocused().performTextInput("K7QM-2XRP")
         button("Join").performClick()
         asked("join 192.168.1.20:47800 K7QM-2XRP")
+    }
+
+    @Test
+    fun `a game found at several addresses is joined at whichever answers`() {
+        joinScreen(FakeNearby(NearbyHost("h", listOf("192.168.1.20:47800", "10.0.0.2:47800"), "t")))
+        compose.onNodeWithText("A game on this network").performClick()
+        compose.onNodeWithContentDescription("Code").performTextInput("K7QM-2XRP")
+        button("Join").performClick()
+        asked("join 192.168.1.20:47800,10.0.0.2:47800 K7QM-2XRP")
     }
 
     @Test

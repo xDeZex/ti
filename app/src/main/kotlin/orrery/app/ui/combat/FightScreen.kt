@@ -81,6 +81,7 @@ import orrery.game.log.GameState
  * @param live false where it can only be looked at and left: the device that orders the battle cannot be reached, or
  *   somebody else has put it away
  * @param note one line on that, or on who else sees the battle
+ * @param onCard as [onCourse], for a card: false where it came too late to count
  */
 @Composable
 fun FightScreen(
@@ -93,6 +94,10 @@ fun FightScreen(
     game: GameState? = null,
     live: Boolean = true,
     note: String? = null,
+    onCard: (Course) -> Boolean = {
+        onCourse(it)
+        true
+    },
 ) {
     val again = { onCourse(course.again(seed())) }
     var logOpen by remember { mutableStateOf(false) }
@@ -108,13 +113,13 @@ fun FightScreen(
     if (onBack == null) {
         ActsInBar(acts)
         log()
-        Battle(catalog, course, onCourse, again, onDone, game, live, note)
+        Battle(catalog, course, onCourse, onCard, again, onDone, game, live, note)
     } else {
         Window {
             Column(Modifier.safeDrawingPadding()) {
                 TopBar("Battle", onBack, actions = acts)
                 log()
-                Battle(catalog, course, onCourse, again, onDone, game, live, note)
+                Battle(catalog, course, onCourse, onCard, again, onDone, game, live, note)
             }
         }
     }
@@ -132,6 +137,7 @@ private fun Battle(
     catalog: Catalog,
     course: Course,
     onCourse: (Course) -> Unit,
+    onCard: (Course) -> Boolean,
     onAgain: () -> Unit,
     onDone: () -> Unit,
     game: GameState?,
@@ -167,7 +173,9 @@ private fun Battle(
     val shown = if (moment is Moment.Rolling) remember(course) { course.beforeNames().stepBack().now } else fight
     // What the other side does meanwhile, perhaps on a device of its own, takes nothing away that is chosen here.
     val asked = fight.asked()
-    var losing by remember(asked) { mutableStateOf(fight.toLose()) }
+    // Where a tap comes back because the other side was faster, the hits are still placed as they were taken.
+    var taken by remember { mutableStateOf<Pair<Any?, Losing>?>(null) }
+    var losing by remember(asked) { mutableStateOf(taken?.takeIf { it.first == asked }?.second ?: fight.toLose()) }
     var chosen by remember(asked) { mutableStateOf(emptySet<Int>()) }
     var playing by remember { mutableStateOf(false) }
     val canPlay = live && fight.canPlay
@@ -233,13 +241,16 @@ private fun Battle(
                     { SecondaryButton("Suggest", { losing = Losing(fight.suggestion(), left = 0) }) }
                 },
             ) {
-                val take = fight.taking(moment.due, losing.losses)
+                val take = {
+                    taken = asked to losing
+                    onCourse(course.act(fight.taking(moment.due, losing.losses)))
+                }
                 if (losing.isAgainstTheRules(fight)) {
-                    SecondaryButton("Take ${hitsText(moment.hits)} anyway", { onCourse(course.act(take)) })
+                    SecondaryButton("Take ${hitsText(moment.hits)} anyway", take)
                 } else {
                     ActButton(
                         "Take ${hitsText(moment.hits)}",
-                        { onCourse(course.act(take)) },
+                        take,
                         brass = concerns(moment.side, fight, game),
                         enabled = fight.accepts(losing.losses),
                     )
@@ -336,9 +347,8 @@ private fun Battle(
     if (playing && canPlay) {
         val onPlay = { play: FightCommand.Play ->
             val after = course.act(play)
-            onCourse(after)
-            // One that does nothing leaves it open.
-            if (after !== course) playing = false
+            // One that does nothing, or comes too late, leaves it open.
+            if (onCard(after) && after !== course) playing = false
         }
         CardSheet(catalog, fight, onPlay, { playing = false })
     }

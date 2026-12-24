@@ -115,7 +115,7 @@ The timer is off until you turn on **Turn timer**, when you set up a game or lat
 A tablet in the middle and a phone for each player, or just two phones: they can all show and play the same game. Each needs Orrery, and all must be on the same Wi-Fi or on the hotspot of one of them. No internet is needed. Guest Wi-Fi often keeps devices apart; use a hotspot then.
 
 1. On one device open the game, then **Tools**, **Several devices**, **Share this game**.
-2. On the others, point the camera app at the QR code and tap **Join the game**. If the camera offers no link, tap **Join a game** on the home screen, choose the game or type its address, and type the code.
+2. On the others, point the camera app at the QR code and tap **Join the game**. For a friend who does not have Orrery yet, **Orrery is not on their phone yet?** on your screen shows a QR code to the download. If the camera offers no link, tap **Join a game** on the home screen, choose the game or type its address, and type the code.
 3. Say who plays on each phone. It then calls that player when it is their turn. For calls while the app is closed, allow notifications.
 
 - **Everyone can tap everything**, for any player. If two people tap at once, the first one counts.

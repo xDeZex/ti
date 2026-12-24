@@ -24,6 +24,7 @@ import okio.BufferedSource
 import okio.ByteString
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
+import okio.EOFException
 import okio.IOException
 
 /** The longest message a [Link] carries. */
@@ -68,6 +69,9 @@ class HostKey(code: JoinCode, internal val salt: ByteString) {
  */
 class OtherVersion(val theirs: Int) : IOException("the other side speaks version $theirs of the handshake")
 
+/** The host closed the connection when it had seen this device's proof: as a rule because it has another code. */
+class NotLetIn(cause: Throwable) : IOException("the host did not take the code", cause)
+
 /**
  * Blocks. Throws [IOException] and closes both ends when the other side has another code, is no Orrery, or closes, and
  * [OtherVersion] when it is an Orrery of another [version], which has then been told this one.
@@ -100,7 +104,7 @@ fun openAsHost(source: BufferedSource, sink: BufferedSink, key: HostKey, version
         }
     }
 
-/** As [openAsHost], from the joining side. */
+/** As [openAsHost], from the joining side, which [NotLetIn] tells of another code. */
 fun openAsGuest(source: BufferedSource, sink: BufferedSink, code: JoinCode, version: Int = LINK_VERSION): Link =
     handshake(source, sink) {
         val head = head(version)
@@ -118,7 +122,11 @@ fun openAsGuest(source: BufferedSource, sink: BufferedSink, code: JoinCode, vers
         val keys = Keys(secret, stretch(code, salt), transcript)
         Link(source, sink, sendKey = keys.guest, receiveKey = keys.host).apply {
             prove()
-            expectProof()
+            try {
+                expectProof()
+            } catch (e: EOFException) {
+                throw NotLetIn(e)
+            }
         }
     }
 

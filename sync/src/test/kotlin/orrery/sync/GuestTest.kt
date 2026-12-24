@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import orrery.catalog.ObjectiveId
 import orrery.game.GameId
 import orrery.game.SeatId
 import orrery.game.clock.TimerRules
@@ -17,7 +18,9 @@ import orrery.game.round.activeSeat
 import orrery.game.round.endTurn
 import orrery.game.round.pass
 import orrery.game.score.adjustPoints
+import orrery.game.score.hasScored
 import orrery.game.score.points
+import orrery.game.score.toggleScore
 import orrery.game.sheet.Counter
 import orrery.game.sheet.adjustCounter
 import orrery.sync.GuestStep.Add
@@ -237,6 +240,24 @@ class GuestTest {
     }
 
     @Test
+    fun `two players who score at the same time both do`() {
+        join()
+        val objective = ObjectiveId("corner")
+        val first = proposed(guest.act { toggleScore(BEN, objective) })
+        happens(play.state.toggleScore(ANNA, objective))
+        assertEquals(emptyList(), taken(receive(Answer(first.id, Refusal.Stale))))
+        assertEquals(listOf(ANNA, BEN), listOf(ANNA, BEN).filter { play.state.hasScored(it, objective) })
+    }
+
+    @Test
+    fun `the same point given by hand on two devices counts once`() {
+        join()
+        val first = proposed(guest.act { adjustPoints(BEN, 1) })
+        happens(play.state.adjustPoints(BEN, 1))
+        assertEquals(listOf(Dropped(Refusal.Stale)), receive(Answer(first.id, Refusal.Stale)))
+    }
+
+    @Test
     fun `and dropped when it means nothing or something else now`() {
         join()
         val command: Command = { endTurn(ANNA) }
@@ -278,7 +299,7 @@ class GuestTest {
         val first = proposed(guest.act { endTurn() })
         // Too many command tokens for one player, more of them after the turn has ended.
         guest.act { adjustCounter(ANNA, Counter.Tactic, if (activeSeat() == ANNA) 30 else 40) }
-        assertEquals(listOf(Dropped(Refusal.Stale)), taken(listOf(Send(first))))
+        assertEquals(listOf(GuestStep.TooSoon), taken(listOf(Send(first))))
     }
 
     @Test
@@ -315,7 +336,7 @@ class GuestTest {
         join()
         val first = guest.act { endTurn() }
         guest.undo(1)
-        assertEquals(listOf(Dropped(Refusal.Stale)), taken(first))
+        assertEquals(listOf(GuestStep.TooSoon), taken(first), "nobody else was there to be faster")
     }
 
     @Test

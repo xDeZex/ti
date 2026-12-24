@@ -32,12 +32,12 @@ fun hostsNearby(nearby: Nearby): List<NearbyHost> {
 
 /** The games found on the network, or that they are looked for. Nothing is known of them but where they are. */
 @Composable
-fun OnThisNetwork(hosts: List<NearbyHost>, onPick: (address: String) -> Unit, modifier: Modifier = Modifier) {
+fun OnThisNetwork(hosts: List<NearbyHost>, onPick: (addresses: List<String>) -> Unit, modifier: Modifier = Modifier) {
     Section("On this network", modifier) {
         if (hosts.isEmpty()) Padded { Paragraph("Looking for games on this Wi-Fi") }
         hosts.forEachIndexed { index, host ->
             val name = if (hosts.size == 1) "A game on this network" else "Game ${index + 1} on this network"
-            ListRow(name, { onPick(host.addresses.first()) })
+            ListRow(name, { onPick(host.addresses) })
         }
     }
 }

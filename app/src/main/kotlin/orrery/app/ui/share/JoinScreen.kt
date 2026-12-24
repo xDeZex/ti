@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,27 +42,43 @@ import orrery.sync.JoinCode
 
 /**
  * The host's address, typed or picked from [hosts], and its code. What was typed stays when joining comes to nothing.
- * An [invitation] that was said yes to is filled in, so that trying it again takes one tap.
+ * An [invitation] that is being joined fills both, and is then [taken]. While the address is still the first of an
+ * invitation or of a picked host, joining tries all of its addresses.
  */
 @Composable
 fun JoinScreen(
     state: SharingState,
-    onJoin: (address: String, code: String) -> Unit,
+    onJoin: (addresses: List<String>, code: String) -> Unit,
     onBack: () -> Unit,
     hosts: List<NearbyHost> = emptyList(),
     invitation: Invitation? = null,
+    taken: () -> Unit = {},
 ) = Window {
-    var address by rememberSaveable(invitation) { mutableStateOf(invitation?.addresses?.first().orEmpty()) }
-    var code by rememberSaveable(invitation) { mutableStateOf(invitation?.code?.toString().orEmpty()) }
+    var address by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    // All the addresses of what filled the address field: saveable only as an ArrayList.
+    var known by rememberSaveable { mutableStateOf(ArrayList<String>()) }
     val codeFocus = remember { FocusRequester() }
     // Found out here, before anything is ended for it.
     var noCode by remember { mutableStateOf(false) }
+    fun fill(addresses: List<String>) {
+        known = ArrayList(addresses)
+        address = addresses.first()
+    }
+    LaunchedEffect(invitation) {
+        if (invitation == null) return@LaunchedEffect
+        fill(invitation.addresses)
+        code = invitation.code.toString()
+        noCode = false
+        taken()
+    }
     val joining = state.joining
     val filled = address.isNotBlank() && code.isNotBlank()
     fun join() {
         if (!filled || joining) return
         noCode = JoinCode.parse(code) == null
-        if (!noCode) onJoin(address.trim(), code.trim())
+        val all = if (address == known.firstOrNull()) known else listOf(address.trim())
+        if (!noCode) onJoin(all, code.trim())
     }
     Column(Modifier.safeDrawingPadding()) {
         val crowded = isCrowded()
@@ -90,7 +107,7 @@ fun JoinScreen(
                 OnThisNetwork(
                     hosts,
                     {
-                        address = it
+                        fill(it)
                         codeFocus.requestFocus()
                     },
                     Modifier.widthIn(max = ColumnWidth),

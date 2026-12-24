@@ -338,6 +338,27 @@ class TimerCallsTest {
         assertEquals(listOf(TimerSignal.BankEmpty), device.alarm.signals)
     }
 
+    @Test
+    fun `a clock that was ahead by more than the time left still calls once it is put right`() {
+        val app = device.start(timed())
+        val fast = 20 * MINUTE
+        var ahead = 0L
+        device.clock.time += fast
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides sight) {
+                val session by app.session.state.collectAsState()
+                TimerCalls(session!!, app, TimerSignaller(app, MutableStateFlow(Claims())), ahead = { ahead })
+            }
+        }
+        pass(SECOND)
+        device.clock.time -= fast
+        ahead = -fast
+        pass(2 * SECOND)
+        assertEquals(emptyList(), device.alarm.signals)
+        pass(5 * MINUTE)
+        assertEquals(listOf(TimerSignal.Over), device.alarm.signals)
+    }
+
     private val calls = MutableStateFlow<Call?>(null)
     private var ticks = 0
 

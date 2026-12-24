@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -13,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.RGBLuminanceSource
@@ -36,11 +39,13 @@ import orrery.app.SharingState
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.assertWhole
+import orrery.app.tap
 import orrery.testkit.game
 
 private const val AT = "192.168.1.20:47800"
 private const val LINK = "orrery://join/1/K7QM2XRP/$AT"
 private const val QR = "QR code to join this game"
+private const val DOWNLOAD = "QR code to download Orrery"
 
 /** What a camera that sees [this] reads in it, by a decoder that did not write it. */
 private fun Bitmap.scanned(): String {
@@ -61,10 +66,16 @@ class InvitationTest {
     private fun show(app: AppState) = app.also { compose.setContent { Shell(it, sharing = sharing) } }
 
     /** The whole window, as a camera held before it sees it, from [farther] away than the pixels allow. */
-    private fun scan(state: SharingState.Hosting = HOSTING, farther: Int = 1, scrolls: Boolean = false): String {
+    private fun scan(
+        state: SharingState.Hosting = HOSTING,
+        farther: Int = 1,
+        scrolls: Boolean = false,
+        download: Boolean = false,
+    ): String {
         sharing.state.value = state
         show(Device().start(game(seats = 3), Screen.Devices))
-        val symbol = compose.onNodeWithContentDescription(QR)
+        if (download) compose.tap("Orrery is not on their phone yet?")
+        val symbol = compose.onNodeWithContentDescription(if (download) DOWNLOAD else QR)
         if (scrolls) symbol.performScrollTo()
         symbol.assertWhole()
         val window = (compose.onRoot().fetchSemanticsNode().root as ViewRootForTest).view
@@ -76,6 +87,22 @@ class InvitationTest {
 
     @Test
     fun `the host's QR code holds the link to join`() = assertEquals(LINK, scan())
+
+    @Test
+    fun `whoever has no Orrery scans where to download it, and no other code is in sight`() {
+        assertEquals("https://github.com/xDeZex/ti/releases/latest", scan(download = true, farther = 2))
+        compose.onNodeWithContentDescription(QR).assertDoesNotExist()
+        compose.tap("Back to the code to join")
+        compose.onNodeWithContentDescription(QR).assertExists()
+        compose.onNodeWithContentDescription(DOWNLOAD).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `on a tablet the download code is alone too`() {
+        assertEquals("https://github.com/xDeZex/ti/releases/latest", scan(download = true, farther = 2))
+        compose.onNodeWithContentDescription(QR).assertDoesNotExist()
+    }
 
     @Test
     fun `it is read from a third of the picture`() = assertEquals(LINK, scan(farther = 3))
@@ -110,17 +137,29 @@ class InvitationTest {
     }
 
     @Test
-    fun `a join from a link that comes to nothing is one tap to try again, at every address of the link`() {
+    fun `an invitation that could not be joined is held, and tried again with all its addresses`() {
+        val both = "$AT,10.0.0.2:47800"
         val app = show(Device().start())
-        val other = "10.0.0.7:47800"
-        compose.runOnIdle { app.invite("$LINK,$other") }
-        compose.onNodeWithText("Join the game").performClick()
-        compose.runOnIdle { sharing.state.value = SharingState.Alone("The host does not answer.") }
+        compose.runOnIdle { app.navigator.open(Screen.Join) }
+        compose.onNodeWithContentDescription("Code").performTextInput("K7QM")
+        compose.onNodeWithContentDescription("Address").performTextInput("10.9.9.9:47800")
+        compose.onNode(hasText("Join") and hasClickAction()).performClick()
+        compose.onNodeWithText("That is not a code", substring = true).assertExists()
 
+        compose.runOnIdle { app.invite("orrery://join/1/K7QM2XRP/$both") }
+        compose.onNodeWithText("Join the game").performClick()
+        compose.runOnIdle { sharing.state.value = SharingState.Alone("No device answers.") }
+
+        compose.onNodeWithText("No device answers.").assertIsDisplayed()
+        compose.onNodeWithText("That is not a code", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Address").assertTextContains(AT)
         compose.onNodeWithContentDescription("Code").assertTextContains("K7QM-2XRP")
+        compose.onNode(hasText("Join") and hasClickAction()).assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(List(2) { "join $both K7QM-2XRP" }, sharing.asked) }
+
+        compose.onNodeWithContentDescription("Address").performTextReplacement("10.9.9.9:47800")
         compose.onNode(hasText("Join") and hasClickAction()).performClick()
-        compose.runOnIdle { assertEquals(List(2) { "join $AT,$other K7QM-2XRP" }, sharing.asked) }
+        compose.runOnIdle { assertEquals("join 10.9.9.9:47800 K7QM-2XRP", sharing.asked.last()) }
     }
 
     @Test

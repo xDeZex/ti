@@ -37,9 +37,11 @@ sealed interface SharingState {
      * This device follows a host. While it is not [connected] the game is shown and takes no acts.
      *
      * @property trying whether it connects again by itself; it does not when that can come to nothing
-     * @property problem why joining by hand, or taking over, came to nothing meanwhile, in words
+     * @property problem why joining by hand came to nothing meanwhile, in words
      * @property canTakeOver the game has lost its host, and this device can take its place: not when it can no longer be
      *   read whose game it is, nor when somebody disconnected this device, for then the host may well be there
+     * @property unknown it can no longer be read whose game it is
+     * @property waiting a tap has had no answer for longer than it takes, though the connection seems to be there
      * @property joining of another game, or of this one by hand; until that has worked, this one is followed as before
      */
     data class Following(
@@ -47,6 +49,8 @@ sealed interface SharingState {
         val trying: Boolean = true,
         val problem: String? = null,
         val canTakeOver: Boolean = !connected,
+        val unknown: Boolean = false,
+        val waiting: Boolean = false,
         override val joining: Boolean = false,
     ) : SharingState
 }

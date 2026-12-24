@@ -20,6 +20,7 @@ import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.shoot
+import orrery.app.tap
 import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
@@ -51,6 +52,21 @@ class ShareShots {
     @Test
     @Config(qualifiers = TABLET)
     fun joinFoundTablet() = found("join-found-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun downloadPhone() = download("share-download-phone")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun downloadTablet() = download("share-download-tablet")
+
+    private fun download(name: String) {
+        val app = Device().start(game(seats = 3), Screen.Devices)
+        compose.setContent { Shell(app, sharing = FakeSharing(HOSTING)) }
+        compose.tap("Orrery is not on their phone yet?")
+        compose.shoot(name)
+    }
 
     private fun found(name: String) {
         val app = Device().start().apply { navigator.open(Screen.Join) }

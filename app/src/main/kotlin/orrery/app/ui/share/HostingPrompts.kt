@@ -32,12 +32,33 @@ internal fun NewCodePrompt(onYes: () -> Unit, onNo: () -> Unit) = Confirmation(
     onNo = onNo,
 )
 
+/** Coming back takes the code, which is on the other device. */
+@Composable
+internal fun LeavePrompt(onYes: () -> Unit, onNo: () -> Unit) = Confirmation(
+    title = "Leave the shared game?",
+    consequence = "Taps here no longer reach the others. To come back, scan the code again.",
+    act = "Leave",
+    onYes = onYes,
+    onNo = onNo,
+)
+
 /** Before another game takes the place of the one that is shared from here. */
 @Composable
 fun StopHostingPrompt(onYes: () -> Unit, onNo: () -> Unit) = Confirmation(
     title = "Stop sharing for another game?",
     consequence = "The other devices are cut off from the shared game until it is opened here again.",
     act = "Open the other game",
+    onYes = onYes,
+    onNo = onNo,
+)
+
+/** Before the game that is shared from here is deleted. */
+@Composable
+fun DeleteHostedPrompt(onYes: () -> Unit, onNo: () -> Unit) = Confirmation(
+    title = "Delete the shared game?",
+    consequence = "Sharing stops and the other devices are cut off. Undo brings the game back, and it is shared " +
+        "again when you open it.",
+    act = "Delete",
     onYes = onYes,
     onNo = onNo,
 )

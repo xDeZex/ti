@@ -3,15 +3,25 @@ package orrery.app
 import okio.BufferedSink
 import okio.BufferedSource
 import okio.Closeable
+import okio.IOException
 
 /** How devices reach each other. What blocks is ended by closing it from another thread; it then throws. */
 interface Network {
     /** Blocks. On [port] if that is free; 0 is any. @throws okio.IOException when this device cannot be reached */
     fun listen(port: Int): Door
 
-    /** Blocks. @param address as [Door.addresses] has it. @throws okio.IOException when nobody answers there */
+    /**
+     * Blocks. @param address as [Door.addresses] has it. @throws okio.IOException when nobody answers there; [NoAddress]
+     * and [NobodyListens] say more
+     */
     fun connect(address: String): Wire
 }
+
+/** What was given is not where a device can be. */
+class NoAddress(why: String) : IOException(why)
+
+/** A device is there, and says that nobody listens at this port. */
+class NobodyListens(cause: Throwable) : IOException("nobody listens there", cause)
 
 /** Where others can connect. */
 interface Door : Closeable {

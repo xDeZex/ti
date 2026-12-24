@@ -57,14 +57,18 @@ private const val SHIFTED = 100
 
 private const val NOT_CONNECTED = "Not connected to the other device."
 private const val AGAIN = " The game shows as it was and takes no taps. It connects again by itself."
+private const val SHUT_OUT = "The device that shares the game is there but does not let this one in. It may have a " +
+    "new code: scan its QR code again. Until then the game shows as it was and takes no taps."
 private const val DISCONNECTED = "Disconnected. The game shows as it was and takes no taps. It connects again " +
     "when Orrery is opened next."
 private const val NOT_AGAIN = " The game shows as it was and takes no taps. To go on with it on this device alone, " +
     "choose Leave under Several devices."
 internal const val NO_CODE = "That is not a code: it has eight letters and digits, as in K7QM-2XRP."
-private const val OUTDATED =
-    "That device had the game before another one took it over. Open the game on this device: " +
-        "it finds the one that has it now."
+private const val NOT_HOSTED =
+    "This device could not go on sharing the game, so what is done here reaches nobody yet. " +
+        "It tries again by itself."
+private const val CUT_OFF = "The connection to all other devices is lost. If they play on, it is this device that is " +
+    "cut off: look at its Wi-Fi before you go on."
 private const val KEPT =
     "This device's copy had gone another way than the game of the others, so it is kept beside it, " +
         "as this device's version under All games."
@@ -85,6 +89,7 @@ private const val UNKNOWN = "Orrery can no longer read which games are shared, a
  * @property notice how long the host's screen says that a device could not join
  * @property version of the handshake this app speaks
  * @property nearby where a host announces itself and is looked for
+ * @property slow how long a tap may be without an answer before the screen says that it waits
  * @property calm the longest wait for the host while the app is kept running out of sight
  */
 class SharingMeans(
@@ -101,6 +106,7 @@ class SharingMeans(
     val version: Int = LINK_VERSION,
     val nearby: Nearby = Nearby.None,
     val calm: Duration = 1.minutes,
+    val slow: Duration = 1.seconds,
     val battles: Boolean = true,
 )
 
@@ -129,6 +135,9 @@ class Sharing(
 
     /** Under way to [HostSide], which it becomes. */
     private var opening: Job? = null
+
+    /** It came to nothing by itself, and [opening] waits for the next attempt. */
+    private var resting = false
     private var hosting: HostSide? = null
 
     /** While this device hosts, looks whether another one hosts the same game. */
@@ -217,13 +226,17 @@ class Sharing(
         }
         if (!opened) return false
         rest()
-        opening?.cancel()
+        endOpening()
+        hostlessSince = null
         last = Standing(id, member)
         combat.shared?.open(id)
         _state.value = when (member.role) {
             Role.None, Role.Hosts -> SharingState.Alone()
+
             Role.Follows -> SharingState.Following(connected = false)
-            Role.Unknown -> SharingState.Following(connected = false, trying = false, canTakeOver = false)
+
+            Role.Unknown ->
+                SharingState.Following(connected = false, trying = false, canTakeOver = false, unknown = true)
         }
         when (member.role) {
             Role.Hosts -> hostAgain()
@@ -273,7 +286,8 @@ class Sharing(
 
     /** Shares the open game. Nothing while one is shared or joined. */
     override fun host() {
-        if (_state.value !is SharingState.Alone || opening?.isActive == true) return
+        if (_state.value !is SharingState.Alone || (opening?.isActive == true && !resting)) return
+        endOpening()
         val open = session.state.value
         when {
             means == null -> _state.value = SharingState.Alone("This device cannot share a game.")
@@ -287,14 +301,30 @@ class Sharing(
     private fun hostAgain() {
         val id = session.state.value?.id
         val waits = _state.value is SharingState.Alone || (_state.value is SharingState.Hosting && hosting == null)
-        if (means == null || id == null || !waits || opening?.isActive == true) return
+        if (means == null || id == null || !waits || (opening?.isActive == true && !resting)) return
+        endOpening()
         opening = means.scope.launch {
-            seen()
-            share(id, means)
+            var wait = means.soon
+            while (true) {
+                seen()
+                if (session.state.value?.id != id || share(id, means)) break
+                session.tell(NOT_HOSTED)
+                resting = true
+                delay(wait)
+                resting = false
+                wait = minOf(wait * 2, means.late)
+            }
+            session.withdraw(NOT_HOSTED)
         }
     }
 
-    private suspend fun share(id: GameId, means: SharingMeans) {
+    private fun endOpening() {
+        opening?.cancel()
+        resting = false
+    }
+
+    /** False when another attempt may do. */
+    private suspend fun share(id: GameId, means: SharingMeans): Boolean {
         var door: Door? = null
         try {
             val known = members.of(id)
@@ -303,11 +333,17 @@ class Sharing(
                 means.network.listen(known.port).also { door = it }.addresses
             }
             val key = withContext(means.io) { HostKey(code, means.secret(SALT_BYTES)) }
-            val listening = door ?: return
+            val listening = door ?: return true
             // From here to the end no tap can come in between.
-            if (session.state.value?.takeUnless { it.readOnly }?.id != id) return notHosted(problem = null)
+            if (session.state.value?.takeUnless { it.readOnly }?.id != id) {
+                notHosted(problem = null)
+                return true
+            }
             val lines = files.lines(id)
-            if (!sendable(lines)) throw IOException("it is too long")
+            if (!sendable(lines)) {
+                notHosted("The game cannot be shared: it is too long.")
+                return true
+            }
             // Again, because who plays here may have been said since.
             val before = members.of(id)
             val reign = Reign(maxOf(before.term, 1), before.host.ifEmpty { means.secret(ID_BYTES).hex() })
@@ -338,13 +374,16 @@ class Sharing(
                 onBattle = { from, said -> combat.shared?.told(from, said) },
                 onBroken = { stop(it) },
                 onLater = { later.value = it },
+                onDeserted = { session.tell(CUT_OFF) },
                 onTaken = ::caughtUp,
             )
             door = null
             hosting = side
             session.shared = Hosted()
             others = before.role == Role.Hosts
-            val lostAt = (_state.value as? SharingState.Hosting)?.lostAt
+            // After an attempt that came to nothing the state no longer has it.
+            val shown = _state.value
+            val lostAt = if (shown is SharingState.Hosting) shown.lostAt else hostlessSince
             _state.value =
                 SharingState.Hosting(code.toString(), addresses, guests = 0, deserted = others, lostAt = lostAt)
             showClaims()
@@ -352,9 +391,11 @@ class Sharing(
                 launch { meetRivals(id, code, tag, means) }
                 launch { meetLater(code, means) }
             }
+            return true
         } catch (e: IOException) {
             logger.log(Level.WARNING, "The game cannot be shared", e)
             notHosted("The game cannot be shared: ${e.message ?: "no network"}.")
+            return false
         } finally {
             door?.close()
         }
@@ -369,7 +410,10 @@ class Sharing(
     private fun showGuests() {
         val side = hosting ?: return
         val shown = _state.value as? SharingState.Hosting ?: return
-        if (side.guests > 0) others = true
+        if (side.guests > 0) {
+            others = true
+            session.withdraw(CUT_OFF)
+        }
         _state.value =
             shown.copy(guests = side.guests, notice = side.notice, deserted = others && side.guests == 0)
     }
@@ -456,9 +500,9 @@ class Sharing(
         if (!now.canTakeOver) return
         try {
             if (files.load(open.id).readOnly) {
-                _state.value = now.copy(
-                    problem = "This Orrery cannot read all of the game, so it cannot share it. Update Orrery on this " +
-                        "device.",
+                sayCutOff(
+                    "This Orrery cannot read all of the game, so it cannot share it. Update Orrery on this device.",
+                    now.trying,
                 )
                 return
             }
@@ -476,7 +520,7 @@ class Sharing(
             )
         } catch (e: IOException) {
             logger.log(Level.WARNING, "Taking over is not saved", e)
-            _state.value = now.copy(problem = "This device could not save that it shares the game now.")
+            sayCutOff("This device could not save that it shares the game now.", now.trying)
             return
         }
         val lost = open.member.lostAt.takeIf { it > 0 }
@@ -549,7 +593,7 @@ class Sharing(
 
     /** With a [problem] the game is hosted again when it is opened next, or the app comes to the front. */
     private fun stop(problem: String?) {
-        opening?.cancel()
+        endOpening()
         if (hosting == null && _state.value !is SharingState.Hosting) return
         session.shared = null
         endHosting()
@@ -570,7 +614,7 @@ class Sharing(
             standing?.let { onJoined(it.id, true) }
             return
         }
-        opening?.cancel()
+        endOpening()
         endWanted()
         when {
             means == null -> notJoined("This device cannot join a game.")
@@ -644,6 +688,7 @@ class Sharing(
         onReachable = ::reachable,
         onClaimed = ::claimedElsewhere,
         onBattle = ::battleHeard,
+        onWaiting = ::waits,
         onOver = onOver,
     )
 
@@ -675,7 +720,7 @@ class Sharing(
     private fun joined(step: GuestStep.Joined, code: JoinCode, known: List<String>, asked: Boolean): Boolean? {
         val before = members.of(step.game)
         val later = before.reign(code)?.let { if (before.role == Role.Hosts) it >= step.reign else it > step.reign }
-        if (later == true) throw GuestSide.Failure(OUTDATED, GuestSide.Next.TryAgain)
+        if (later == true) throw GuestSide.Failure(GuestSide.OUTDATED, GuestSide.Next.TryAgain)
         val told = if (before.code == code.toString()) before.addresses else emptyList()
         val member = Membership(
             Role.Follows,
@@ -761,6 +806,11 @@ class Sharing(
         }
     }
 
+    private fun waits(isWaiting: Boolean) {
+        val now = _state.value as? SharingState.Following ?: return
+        if (now.connected && now.waiting != isWaiting) _state.value = now.copy(waiting = isWaiting)
+    }
+
     private fun shifted(offset: Long) {
         val now = standing ?: return
         now.offset = offset
@@ -799,9 +849,14 @@ class Sharing(
         val now = _state.value as? SharingState.Following
         when {
             now?.connected == true -> {
-                uncertain = undecided(end.undecided + (combat.shared?.undecided ?: 0))
+                uncertain = undecidedWith(end.undecided)
                 noteLoss()
                 cutOff(end)
+            }
+
+            end.next == GuestSide.Next.AskForCode -> {
+                session.freeze(SHUT_OUT + uncertain)
+                tryAgain()
             }
 
             // Nothing new, so nothing is said: the game says already that it is not connected.
@@ -811,17 +866,28 @@ class Sharing(
         }
     }
 
+    /** In the game, which shows as it was and takes no taps because of [why]. */
+    private fun sayCutOff(why: String, trying: Boolean) =
+        session.freeze(why + (if (trying) AGAIN else NOT_AGAIN) + uncertain)
+
+    private fun undecidedWith(taps: Int) = undecided(taps + (combat.shared?.undecided ?: 0))
+
     private fun cutOff(end: GuestSide.End) {
         val trying = end.next != GuestSide.Next.GiveUp
-        session.freeze(end.words + (if (trying) AGAIN else NOT_AGAIN) + uncertain)
+        sayCutOff(end.words, trying)
         _state.value = SharingState.Following(connected = false, trying = trying, joining = wanted != null)
         if (trying) tryAgain() else stopLooking()
     }
 
     /** What somebody asked to join came to nothing. A game that was followed before that still is, as it was. */
     private fun notJoined(why: String) {
+        val isOwnHost = wanted?.code?.let(::follows) == true
         wanted = null
         val now = _state.value
+        // Its link is opened from inside the game, and leaves it on the screen.
+        if (isOwnHost && now is SharingState.Following && now.canTakeOver) {
+            sayCutOff(why, now.trying)
+        }
         _state.value =
             if (now is SharingState.Following) now.copy(problem = why, joining = false) else SharingState.Alone(why)
     }
@@ -894,6 +960,7 @@ class Sharing(
         val now = _state.value as? SharingState.Following ?: return
         val means = means ?: return
         if (!now.trying) return
+        if (now.connected) uncertain = undecidedWith(following?.undecided ?: 0)
         noteLoss()
         rest()
         session.freeze(DISCONNECTED + uncertain)
@@ -956,7 +1023,8 @@ class Sharing(
 
     override fun claim(seats: Set<SeatId>) {
         if (_state.value !is SharingState.Hosting && _state.value !is SharingState.Following) return
-        val open = standing ?: return
+        // Of a game that may be anybody's nothing can be written down.
+        val open = standing?.takeIf { it.member.role != Role.Unknown } ?: return
         keep(open.member.copy(claims = seats.sortedBy { it.index }))
         showClaims()
         sayClaims()

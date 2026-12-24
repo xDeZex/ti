@@ -19,6 +19,7 @@ import orrery.app.platform.SessionInstaller
 import orrery.app.platform.SystemClock
 import orrery.app.platform.TcpNetwork
 import orrery.app.platform.lastCrashAt
+import orrery.app.platform.localRoute
 import orrery.app.platform.secureRandom
 import orrery.app.update.Updater
 import orrery.catalog.Catalog
@@ -50,7 +51,7 @@ class AppGraph(context: Context) {
             means = SharingMeans(
                 scope,
                 Dispatchers.IO,
-                TcpNetwork(),
+                TcpNetwork(localRoute(context.applicationContext)),
                 ::secureRandom,
                 nearby = NsdNearby(context.applicationContext, ::secureRandom),
             ),

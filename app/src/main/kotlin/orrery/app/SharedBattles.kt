@@ -62,6 +62,7 @@ internal sealed interface BattleTable {
  * @param file where the battle of a game is kept
  * @param id another one each time
  * @param tell says to the players of this device why something did not count
+ * @param withdraw takes that back, once a later tap has counted
  */
 @Stable
 internal class SharedBattles(
@@ -69,6 +70,7 @@ internal class SharedBattles(
     private val file: (GameId) -> BattleFile,
     private val id: () -> String,
     private val tell: (String) -> Unit,
+    private val withdraw: (String) -> Unit,
 ) {
     /**
      * What the screens show of a battle.
@@ -243,8 +245,10 @@ internal class SharedBattles(
         val (battle, led) = worded(course, before.id)
             ?: return refused(if (course?.now?.matchup?.isWithinLimits() == false) TOO_LARGE else TOO_LONG)
         when (val table = table()) {
-            is BattleTable.Orders ->
+            is BattleTable.Orders -> {
                 if (order(battle.after(state, table), led, table, here = true)) settled(before.game, last)
+                withdraw(FASTER)
+            }
 
             is BattleTable.Asks -> {
                 pending = pending + Pending(battle, led)
@@ -334,7 +338,10 @@ internal class SharedBattles(
         if (repeated && battle.battle != null && save()) shown?.let { settled(it.game, it.course) }
         when {
             // What is shown went on from there already, or stands there.
-            mine >= 0 -> pending = pending.drop(mine + 1)
+            mine >= 0 -> {
+                pending = pending.drop(mine + 1)
+                withdraw(FASTER)
+            }
 
             // Whoever follows [now] hears that it still holds.
             repeated && pending.isEmpty() -> {
@@ -349,7 +356,13 @@ internal class SharedBattles(
                 pending = emptyList()
                 // Two who tapped the same have both got what they wanted, and both did it.
                 showState(before) { meant?.leadsTo(it) == true }
-                if (meant != null && !meant.leadsTo(shown?.course)) tell(if (repeated) NOT_TAKEN else FASTER)
+                if (meant != null) {
+                    if (meant.leadsTo(shown?.course)) {
+                        withdraw(FASTER)
+                    } else {
+                        tell(if (repeated) NOT_TAKEN else FASTER)
+                    }
+                }
             }
         }
         save()
