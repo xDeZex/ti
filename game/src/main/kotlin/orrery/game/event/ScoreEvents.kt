@@ -25,9 +25,13 @@ data class VpGranted(
     val capped: Boolean = false,
 ) : ScoreEvent
 
+/**
+ * With [emptied] the grant was the seat's last one while its score was not at 0, which the floor at 0 can leave behind,
+ * and the score goes back to 0. A revocation without it, as in games from before the field, leaves such a score.
+ */
 @Serializable
 @SerialName("vpRevoked")
-data class VpRevoked(val grant: GrantId) : ScoreEvent
+data class VpRevoked(val grant: GrantId, val emptied: Boolean = false) : ScoreEvent
 
 /** A public objective is turned face up. */
 @Serializable

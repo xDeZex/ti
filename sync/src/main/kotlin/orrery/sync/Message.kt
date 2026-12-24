@@ -178,16 +178,13 @@ enum class Parting {
 /** The [Topic] with which a host says where it can be reached, one address to a line, the likeliest first. */
 internal const val ADDRESSES = "addresses"
 private const val MOST_ADDRESSES = 8
-private const val LONGEST_ADDRESS = 64
 
 internal fun addressTopic(addresses: List<String>) = Topic(ADDRESSES, addresses.joinToString("\n"))
 
-/** What a host said, short of what is no address on the face of it. */
+/** What another device said, short of what it may not send this one to: see [mayBeTold]. */
 internal fun Topic.addresses(): List<String> = body.split('\n').addresses()
 
-internal fun List<String>.addresses(): List<String> = this
-    .filter { address -> address.length in 1..LONGEST_ADDRESS && address.all { it in '!'..'~' } }
-    .take(MOST_ADDRESSES)
+internal fun List<String>.addresses(): List<String> = filter(::mayBeTold).take(MOST_ADDRESSES)
 
 /**
  * The [Topic] that says who plays where, as the indices of seats: "0,3". A joined device says its own seats with it, and

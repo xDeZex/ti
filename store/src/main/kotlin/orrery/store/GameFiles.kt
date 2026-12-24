@@ -9,6 +9,7 @@ import okio.BufferedSink
 import okio.BufferedSource
 import okio.ByteString
 import okio.ByteString.Companion.encodeUtf8
+import okio.ByteString.Companion.toByteString
 import okio.FileHandle
 import okio.FileSystem
 import okio.IOException
@@ -57,7 +58,7 @@ data class Differing(val id: GameId, val difference: Difference, val copy: ByteS
 /** What an import did: the games [added], and those left as they are though the file holds a [differing] version. */
 data class Imported(val added: List<GameId>, val differing: List<Differing>)
 
-/** An import failed after it began to write: [imported] is what it did do, of [wanted] games that were new. */
+/** An import did not do all of it: [imported] is what it did do, of [wanted] games that were new. */
 class PartialImportException(val imported: Imported, val wanted: Int, cause: IOException) :
     IOException(cause.message, cause)
 
@@ -192,25 +193,36 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
 
     /**
      * Adds the games of an export that are not here; one that is here is left as it is. The whole of [source] is
-     * checked first, so a file of another format adds nothing.
+     * checked first, so a file of another format adds nothing. A file that ends inside a line has been cut
+     * off: the game it was cut in is not added without a whole record.
      *
      * @throws okio.IOException when [source] is not an export
-     * @throws PartialImportException when a game cannot be saved; those saved before it stay
+     * @throws PartialImportException when a game cannot be saved, or one that is not here was cut off; those saved
+     *   stay. A cut between two lines cannot be told.
      */
     fun import(source: BufferedSource): Imported {
-        val (here, new) = split(source.readExport())
+        val export = source.readExport()
+        val logs = split(export)
+        // An export ends with a line break, so one that does not has lost the rest of its last game.
+        val cut = logs.last().first.takeIf { export[export.size - 1] != LINE_BREAK_BYTE }
+        val (here, new) = logs
             .groupBy({ it.first }, { it.second })
             .map { (id, copies) -> id to copies.reduce { kept, next -> longer(id, kept, next) } }
             .partition { fileSystem.exists(path(it.first)) }
         val differing = here.mapNotNull { (id, copy) -> difference(id, copy)?.let { Differing(id, it, copy) } }
         val added = mutableListOf<GameId>()
         for ((id, content) in new) {
+            if (id == cut && content.wholeLines().lines().size < 2) continue
             try {
                 write(id, content)
             } catch (e: IOException) {
                 throw PartialImportException(Imported(added, differing), new.size, e)
             }
             added += id
+        }
+        if (new.any { it.first == cut }) {
+            val cause = IOException("The file is cut off, so what it held last is missing")
+            throw PartialImportException(Imported(added, differing), new.size, cause)
         }
         return Imported(added, differing)
     }
@@ -420,11 +432,13 @@ private fun ByteString.wholeLines(): ByteString = substring(0, lastIndexOf(LINE_
 
 /** Each with its line break; what follows the last one is a line too. */
 private fun ByteString.lines(): List<ByteString> {
+    // A large file is read as segments, and every indexOf on those would copy all of it first.
+    val flat = toByteArray().toByteString()
     val lines = mutableListOf<ByteString>()
     var start = 0
     while (start < size) {
-        val end = indexOf(LINE_BREAK, start).let { if (it < 0) size else it + 1 }
-        lines += substring(start, end)
+        val end = flat.indexOf(LINE_BREAK, start).let { if (it < 0) size else it + 1 }
+        lines += flat.substring(start, end)
         start = end
     }
     return lines

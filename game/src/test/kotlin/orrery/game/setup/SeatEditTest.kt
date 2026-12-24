@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import orrery.catalog.FactionId
 import orrery.game.PlayerColor
+import orrery.game.event.GameCreated
 import orrery.game.log.Act
 import orrery.game.log.fold
 import orrery.game.log.summary
@@ -27,6 +28,18 @@ class SeatEditTest {
         assertEquals("Ben is now Benny", play.lastSummary())
         play.points(BEN, 1)
         assertEquals("Benny +1 VP", play.lastSummary())
+    }
+
+    @Test
+    fun `a name of any length is shown cut off, never in the middle of a character`() {
+        val long = "a".repeat(39) + "😀".repeat(1000)
+        val play = game(seats = 3) { act { renameSeat(BEN, long) } }
+        assertEquals("a".repeat(39), play.state.nameOf(BEN))
+        assertEquals("Ben is now ${"a".repeat(39)}", play.lastSummary())
+        val created = game(seats = 3).log.liveActs.first().events.filterIsInstance<GameCreated>().single()
+        val seats = created.seats.map { it.copy(name = "n".repeat(300_000)) }
+        val imported = fold(CATALOG, listOf(Act(0, listOf(created.copy(seats = seats)))))
+        assertEquals(List(3) { "n".repeat(40) }, imported.setup.seats.map { it.name })
     }
 
     @Test

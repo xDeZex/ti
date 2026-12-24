@@ -75,34 +75,42 @@ class NotLetIn(cause: Throwable) : IOException("the host did not take the code",
 /**
  * Blocks. Throws [IOException] and closes both ends when the other side has another code, is no Orrery, or closes, and
  * [OtherVersion] when it is an Orrery of another [version], which has then been told this one.
+ *
+ * @param onHello hears, on the calling thread, that the other side has said a whole hello; it has proved nothing yet
  */
-fun openAsHost(source: BufferedSource, sink: BufferedSink, key: HostKey, version: Int = LINK_VERSION): Link =
-    handshake(source, sink) {
-        val head = head(version)
-        val spoken = source.readVersion()
-        if (spoken != version) {
-            // The head and nothing else: it says nothing about the game, not even the salt of its code.
-            sink.write(head).flush()
-            source.drain()
-            throw OtherVersion(spoken)
-        }
-        val theirs = source.readByteString(POINT_BYTES.toLong())
-        val pair = ephemeral()
-        val secret = agree(pair, theirs)
-        val hello = Buffer()
-            .write(head)
-            .writeByte(key.salt.size)
-            .write(key.salt)
-            .write(encode(pair.public))
-            .readByteString()
-        sink.write(hello).flush()
-        val keys = Keys(secret, key.stretched, transcript = Buffer().write(head).write(theirs).write(hello))
-        Link(source, sink, sendKey = keys.host, receiveKey = keys.guest).apply {
-            // The guest proves itself first: a stranger gets nothing to test guesses against.
-            expectProof()
-            prove()
-        }
+fun openAsHost(
+    source: BufferedSource,
+    sink: BufferedSink,
+    key: HostKey,
+    version: Int = LINK_VERSION,
+    onHello: () -> Unit = {},
+): Link = handshake(source, sink) {
+    val head = head(version)
+    val spoken = source.readVersion()
+    if (spoken != version) {
+        // The head and nothing else: it says nothing about the game, not even the salt of its code.
+        sink.write(head).flush()
+        source.drain()
+        throw OtherVersion(spoken)
     }
+    val theirs = source.readByteString(POINT_BYTES.toLong())
+    onHello()
+    val pair = ephemeral()
+    val secret = agree(pair, theirs)
+    val hello = Buffer()
+        .write(head)
+        .writeByte(key.salt.size)
+        .write(key.salt)
+        .write(encode(pair.public))
+        .readByteString()
+    sink.write(hello).flush()
+    val keys = Keys(secret, key.stretched, transcript = Buffer().write(head).write(theirs).write(hello))
+    Link(source, sink, sendKey = keys.host, receiveKey = keys.guest).apply {
+        // The guest proves itself first: a stranger gets nothing to test guesses against.
+        expectProof()
+        prove()
+    }
+}
 
 /** As [openAsHost], from the joining side, which [NotLetIn] tells of another code. */
 fun openAsGuest(source: BufferedSource, sink: BufferedSink, code: JoinCode, version: Int = LINK_VERSION): Link =

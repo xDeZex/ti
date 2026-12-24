@@ -17,7 +17,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import okio.ForwardingFileSystem
+import okio.Path
 import okio.Path.Companion.toPath
+import okio.Source
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -86,6 +89,24 @@ class ArchiveRouteTest {
     }
 
     private val ids get() = archive.games.orEmpty().map { it.id }
+
+    @Test
+    fun `opening the archive reads each game once`() {
+        appWithGames(3)
+        val read = mutableListOf<String>()
+        val counting = object : ForwardingFileSystem(device.fileSystem) {
+            override fun source(file: Path): Source {
+                if (file.name.endsWith(".jsonl")) read += file.name
+                return super.source(file)
+            }
+        }
+        val app = device.start(games = counting)
+        read.clear()
+        show(app)
+        assertEquals(3, ids.size)
+        assertEquals(3, archive.statistics?.statistics?.running)
+        assertEquals(read.distinct(), read)
+    }
 
     @Test
     fun `the chosen games are written to the picked document and read back from it`() {

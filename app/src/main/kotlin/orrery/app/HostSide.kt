@@ -112,7 +112,7 @@ internal class HostSide(
         try {
             val link = withContext(means.io) {
                 wire.patience(means.handshake.inWholeMilliseconds.toInt())
-                openAsHost(wire.source, wire.sink, key, means.version).also {
+                openAsHost(wire.source, wire.sink, key, means.version) { scope.launch { strangers.heard(wire) } }.also {
                     wire.patience(means.silence.inWholeMilliseconds.toInt())
                 }
             }

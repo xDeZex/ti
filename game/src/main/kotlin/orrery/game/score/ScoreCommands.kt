@@ -60,7 +60,7 @@ fun GameState.toggleScore(
     val source = VpSource.Objective(objective)
     val held = score.grants.filter { it.seat == seat && it.source == source }
     if (held.isNotEmpty() != scored) return emptyList()
-    if (held.isNotEmpty()) return held.map { VpRevoked(it.id) }
+    if (held.isNotEmpty()) return revocations(held)
     val card = setup.ruleset.objective(objective)
     if (card == null || !isPlaying(seat)) return emptyList()
     val points = if (givesPlot(seat, card)) 0 else card.vp
@@ -71,7 +71,7 @@ fun GameState.toggleScore(
 fun GameState.unreveal(objective: ObjectiveId): List<GameEvent> {
     if (objective !in score.revealed) return emptyList()
     val source = VpSource.Objective(objective)
-    return score.grants.filter { it.source == source }.map { VpRevoked(it.id) } + ObjectiveRemoved(objective)
+    return revocations(score.grants.filter { it.source == source }) + ObjectiveRemoved(objective)
 }
 
 /** A count below the secrets already scored is raised to them. */
@@ -105,11 +105,26 @@ fun GameState.addPoints(seat: SeatId, source: VpSourceId, sign: Int = 1): List<G
 fun GameState.transferPoint(grant: GrantId, to: SeatId): List<GameEvent> {
     val held = score.grants.find { it.id == grant }
     if (held == null || held.seat == to || !isPlaying(to)) return emptyList()
-    return listOf(VpRevoked(grant), VpGranted(nextGrant(), to, held.source, held.points, capped = true))
+    return revocations(listOf(held)) + VpGranted(nextGrant(), to, held.source, held.points, capped = true)
 }
 
-fun GameState.losePoint(grant: GrantId): List<GameEvent> =
-    if (score.grants.any { it.id == grant }) listOf(VpRevoked(grant)) else emptyList()
+fun GameState.losePoint(grant: GrantId): List<GameEvent> = revocations(score.grants.filter { it.id == grant })
+
+/**
+ * Takes [grants] back one after the other. Only the one that would leave a seat a score and no grant says so, as an
+ * older app cannot read past a line that does.
+ */
+internal fun GameState.revocations(grants: List<Grant>): List<VpRevoked> {
+    var state = this
+    return grants.map { grant ->
+        val plain = VpRevoked(grant.id)
+        val left = state.after(listOf(plain))
+        val stranded = left.ledger(grant.seat).isEmpty() && left.score.sum(grant.seat) != 0
+        val event = if (stranded) plain.copy(emptied = true) else plain
+        state = state.after(listOf(event))
+        event
+    }
+}
 
 private fun GameState.grantFor(change: PointChange, clamp: Boolean): VpGranted? {
     if (seat(change.seat) == null || (change.points > 0 && !isPlaying(change.seat))) return null

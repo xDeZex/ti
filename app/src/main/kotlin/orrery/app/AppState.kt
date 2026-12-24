@@ -363,8 +363,11 @@ class AppState(
         return true
     }
 
-    /** Reads every file, so not from the main thread. See [orrery.store.statistics]. */
-    fun statistics(): ArchiveStatistics = files.statistics(catalog)
+    /** Over [games] as [savedGames] gave them, so that no file is read twice. See [orrery.store.statistics]. */
+    fun statistics(games: List<GameEntry>): ArchiveStatistics {
+        val whole = games.filterNot { it.damaged }.associate { it.id to it.game }
+        return files.statistics(catalog) { whole[it] }
+    }
 
     /**
      * Nothing that is being worked on, a game above all, is on the screen, and no other device could be connected.

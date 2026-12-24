@@ -39,10 +39,10 @@ class HostTest {
 
     @Test
     fun `a device is told where the host can be reached, behind the lines, and again when that changes`() {
-        val host = Host(id, reign, lines, ::hashOf, listOf("10.0.0.1:1", "10.0.0.2:1"))
+        val host = Host(id, reign, lines, ::hashOf, listOf("10.0.0.1:47800", "10.0.0.2:47800"))
         val told = host.receive(1, Hello(PROTOCOL), now = 0).last()
-        assertEquals(Send(1, Topic("addresses", "10.0.0.1:1\n10.0.0.2:1")), told)
-        assertEquals(listOf(Send(1, Topic("addresses", "10.0.0.3:1"))), host.moved(listOf("10.0.0.3:1")))
+        assertEquals(Send(1, Topic("addresses", "10.0.0.1:47800\n10.0.0.2:47800")), told)
+        assertEquals(listOf(Send(1, Topic("addresses", "10.0.0.3:47800"))), host.moved(listOf("10.0.0.3:47800")))
         assertEquals(emptyList(), host.moved(emptyList()))
     }
 
@@ -69,8 +69,8 @@ class HostTest {
     fun `who knows of a later host is not let in, and this one hears where that was`() {
         val host = Host(id, Reign(2, "m"), lines, ::hashOf)
         for (later in listOf(Reign(2, "n"), Reign(3, "a"))) {
-            val steps = host.receive(1, Hello(PROTOCOL, copy(2), later, at = listOf("10.0.0.2:1", "a b")), now = 0)
-            assertEquals(parted(1, Parting.Outdated) + HostStep.Later(listOf("10.0.0.2:1")), steps)
+            val steps = host.receive(1, Hello(PROTOCOL, copy(2), later, at = listOf("10.0.0.2:47800", "a b")), now = 0)
+            assertEquals(parted(1, Parting.Outdated) + HostStep.Later(listOf("10.0.0.2:47800")), steps)
         }
         val unsound = Hello(PROTOCOL, copy(2), Reign(Int.MAX_VALUE, "n"))
         assertEquals(parted(1, Parting.Unreadable), host.receive(1, unsound, now = 0))

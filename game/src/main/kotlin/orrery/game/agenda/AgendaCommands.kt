@@ -20,7 +20,6 @@ import orrery.game.event.RiderPlayed
 import orrery.game.event.SpeakerSet
 import orrery.game.event.VoteCast
 import orrery.game.event.VoteChanged
-import orrery.game.event.VpRevoked
 import orrery.game.log.GameState
 import orrery.game.log.after
 import orrery.game.round.speaker
@@ -28,6 +27,7 @@ import orrery.game.score.PointChange
 import orrery.game.score.VpSource
 import orrery.game.score.grants
 import orrery.game.score.points
+import orrery.game.score.revocations
 import orrery.game.setup.isPlaying
 import orrery.game.setup.nextPlayingAfter
 import orrery.game.setup.seat
@@ -150,7 +150,7 @@ fun GameState.removeLaw(law: LawId): List<GameEvent> = agenda.laws.find { it.id 
 
 private fun GameState.leaving(law: Law): List<GameEvent> {
     val source = setup.ruleset.pointLeavingWith(law.card)?.let(VpSource::Named)
-    return listOf(LawRemoved(law.id)) + score.grants.filter { it.source == source }.map { VpRevoked(it.id) }
+    return listOf(LawRemoved(law.id)) + revocations(score.grants.filter { it.source == source })
 }
 
 /** The laws that resolving [open] takes out of play. */

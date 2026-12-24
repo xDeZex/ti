@@ -82,14 +82,14 @@ class GuestTest {
     @Test
     fun `it hears where the host can be reached, and of other topics nothing`() {
         join()
-        val some = "10.0.0.1:1\n\nwith space\n${"x".repeat(65)}\n10.0.0.2:1"
+        val some = "10.0.0.1:47800\n\nwith space\n${"x".repeat(65)}\n10.0.0.2:47800"
         assertEquals(
-            listOf(GuestStep.Reachable(listOf("10.0.0.1:1", "10.0.0.2:1"))),
+            listOf(GuestStep.Reachable(listOf("10.0.0.1:47800", "10.0.0.2:47800"))),
             receive(Topic("addresses", some)),
         )
-        val many = receive(Topic("addresses", List(99) { "10.0.0.$it:1" }.joinToString("\n")))
+        val many = receive(Topic("addresses", List(99) { "10.0.0.$it:47800" }.joinToString("\n")))
         assertEquals(8, assertIs<GuestStep.Reachable>(many.single()).addresses.size)
-        assertEquals(emptyList(), receive(Topic("weather", "10.0.0.1:1")))
+        assertEquals(emptyList(), receive(Topic("weather", "10.0.0.1:47800")))
     }
 
     @Test

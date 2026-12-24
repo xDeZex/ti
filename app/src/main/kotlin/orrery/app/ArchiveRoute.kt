@@ -81,7 +81,10 @@ fun ArchiveRoute(
     // What to say once the file is written; only an export of all games has something to say.
     var exported by rememberSaveable { mutableStateOf<String?>(null) }
     val saved by produceState(Saved(), changes) {
-        value = withContext(io) { Saved(app.savedGames(), app.lastDeleted(), app.statistics()) }
+        value = withContext(io) {
+            val games = app.savedGames()
+            Saved(games, app.lastDeleted(), app.statistics(games))
+        }
     }
 
     fun attempt(failed: String, work: suspend () -> String?) {

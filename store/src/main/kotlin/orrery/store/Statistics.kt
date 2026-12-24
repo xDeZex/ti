@@ -74,21 +74,24 @@ private fun sum(games: List<GameState>): Statistics {
 /**
  * The statistics of every game here, but for a version kept beside a shared game: that was one game at the table. A file that cannot be read, holds a line this app does not understand or has no
  * game in it is reported as damaged and hides no other. A torn last line is no damage, as in [GameFiles.load].
- * Reads every file, so it blocks for a while.
+ * Reads every file, so it blocks for a while. A caller that has loaded the games gives them as [read], null for one
+ * that cannot be read to its end, and no file is read again.
  */
-fun GameFiles.statistics(catalog: Catalog): ArchiveStatistics {
+fun GameFiles.statistics(catalog: Catalog, read: (GameId) -> GameState? = { whole(catalog, it) }): ArchiveStatistics {
     val games = mutableListOf<GameState>()
     val damaged = mutableListOf<GameId>()
     for (id in ids().filterNot { it.isOwnVersion }.sortedBy { it.value }) {
-        val game = try {
-            val saved = load(id)
-            if (saved.readOnly) null else fold(catalog, saved.log.liveActs).takeIf { it.setup.seats.isNotEmpty() }
-        } catch (_: Exception) { // Not only what reading throws: whatever it is, it is reported and hides no other.
-            null
-        }
+        val game = read(id)?.takeIf { it.setup.seats.isNotEmpty() }
         if (game == null) damaged += id else games += game
     }
     return ArchiveStatistics(sum(games), damaged)
+}
+
+private fun GameFiles.whole(catalog: Catalog, id: GameId): GameState? = try {
+    val saved = load(id)
+    if (saved.readOnly) null else fold(catalog, saved.log.liveActs)
+} catch (_: Exception) { // Not only what reading throws: whatever it is, it is reported and hides no other.
+    null
 }
 
 /** One game counts once for a key, however many of its seats share it. */

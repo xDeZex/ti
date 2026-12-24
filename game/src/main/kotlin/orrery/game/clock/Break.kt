@@ -13,10 +13,10 @@ import orrery.game.log.Act
 /** Time the table did not play, which stays uncounted when the act that says so is withdrawn. */
 data class Break(val from: Long, val until: Long)
 
-/** The breaks inside [from] to [until], in milliseconds; where they overlap, once. */
+/** The breaks inside [from] to [until], in milliseconds; where they overlap, once. In order of [Break.from]. */
 internal fun List<Break>.within(from: Long, until: Long): Long {
     var reached = from
-    return sortedBy { it.from }.sumOf { pause ->
+    return sumOf { pause ->
         val start = maxOf(pause.from, reached)
         val end = minOf(pause.until, until)
         reached = maxOf(reached, end)

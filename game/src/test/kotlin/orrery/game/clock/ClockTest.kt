@@ -131,6 +131,17 @@ class ClockTest {
     }
 
     @Test
+    fun `breaks taken back are kept in order of time, however they were withdrawn`() {
+        val play = game(seats = 3)
+        play.at(1_000) { pauseClock() }
+        play.at(2_000) { resumeClock() }
+        play.at(3_000) { pauseClock() }
+        play.at(4_000) { resumeClock() }
+        play.undo(4)
+        assertEquals(listOf(START + 1_000, START + 3_000), play.log.breaks.map { it.from })
+    }
+
+    @Test
     fun `an act redone after a pause counts no time twice`() {
         val play = game(seats = 3)
         play.at(5_000) { endTurn() }

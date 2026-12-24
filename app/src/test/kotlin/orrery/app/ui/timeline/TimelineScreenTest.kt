@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import kotlin.test.assertEquals
@@ -170,6 +172,19 @@ class TimelineScreenTest {
 
         compose.onNodeWithText("Undo 2 acts?").assertDoesNotExist()
         assertEquals(log, app.state().log)
+    }
+
+    @Test
+    fun `a long rewind is asked about without composing every act it undoes`() {
+        show(device.start(game(seats = 3) { repeat(400) { endTurn() } }, Screen.Timeline))
+        // The heading and 401 acts: the oldest stands last.
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(401)
+        openAct(compose.onAllNodesWithTag(ACT).fetchSemanticsNodes().lastIndex)
+        offersRewind().performClick()
+        sees("Undo 400 acts?")
+
+        val rows = compose.onAllNodesWithText("Round 1: ", substring = true).fetchSemanticsNodes().size
+        assertTrue(rows in 1..<100, "$rows rows composed")
     }
 
     @Test

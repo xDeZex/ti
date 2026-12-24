@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import orrery.app.GameEntry
 import orrery.app.ui.design.Chevron
@@ -150,7 +151,7 @@ private fun Continue(entry: GameEntry, onOpen: (GameId) -> Unit) {
 private fun Marked(seat: Seat, text: String) =
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         SeatGlyph(seat.color, Modifier.size(20.dp))
-        Text(text, style = MaterialTheme.typography.bodyLarge)
+        Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 
 /** Whose move it is, where the game waits for one player. */

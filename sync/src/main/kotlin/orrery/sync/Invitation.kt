@@ -60,9 +60,19 @@ data class Invitation(val addresses: List<String>, val code: JoinCode) : Invitat
     }
 }
 
-private fun isLocal(address: String): Boolean {
+private fun isLocal(address: String): Boolean = isNumbered(address) { a, b ->
+    a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168) || (a == 169 && b == 254)
+}
+
+/**
+ * Whether one device may tell another to go to [address]: as a link may, or the other device itself, which leads
+ * nowhere outside it.
+ */
+internal fun mayBeTold(address: String): Boolean = isLocal(address) || isNumbered(address) { a, _ -> a == 127 }
+
+/** An IPv4 address and port whose first two numbers [ofNetwork] takes. */
+private fun isNumbered(address: String, ofNetwork: (Int, Int) -> Boolean): Boolean {
     val numbers = ADDRESS.matchEntire(address)?.groupValues?.drop(1)?.map(String::toInt) ?: return false
     val (a, b, c, d) = numbers
-    val private = a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168) || (a == 169 && b == 254)
-    return private && maxOf(b, c, d) <= 255 && numbers.last() in PORTS
+    return ofNetwork(a, b) && maxOf(b, c, d) <= 255 && numbers.last() in PORTS
 }

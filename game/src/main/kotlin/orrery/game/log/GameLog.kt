@@ -57,7 +57,9 @@ class GameLog(val records: List<Record> = emptyList()) {
                     steps += Step.Undone(record.at, count)
                     repeat(count) {
                         val act = live.removeAt(live.lastIndex)
-                        val pause = act.pause(after = before.drop(live.size + 1), now = record.at)
+                        // A view: a copy for each of the withdrawn would make a long rewind quadratic.
+                        val later = before.subList(live.size + 1, before.size)
+                        val pause = act.pause(after = later, now = record.at)
                         // Undoing just "Left out" means to count that time; a rewind past it does not.
                         kept[act] = listOfNotNull(pause) + if (withdrawn.isEmpty()) emptyList() else act.leftOut()
                         withdrawn += act
@@ -83,7 +85,7 @@ class GameLog(val records: List<Record> = emptyList()) {
         liveActs = live
         undoable = live.drop(1).lastOrNull()
         redoable = withdrawn.lastOrNull()
-        breaks = kept.values.flatten()
+        breaks = kept.values.flatten().sortedBy { it.from }
         history = steps
     }
 

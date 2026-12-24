@@ -15,12 +15,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CornerSize
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -271,20 +270,25 @@ private fun RewindPreview(
         modifier = Modifier.wakesOnTouch().grouped(),
         title = { Text("Undo ${acts(undone.size)}?") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+            // Lazy: a rewind can take back hundreds of acts.
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Above the list: a long one would push it out of sight.
-                Text(
-                    "Redo brings them back one at a time, until something new is done.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (movedOn) {
+                item {
                     Text(
-                        "The game has moved on since you asked. This is what would be undone now.",
-                        style = MaterialTheme.typography.titleMedium,
+                        "Redo brings them back one at a time, until something new is done.",
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                undone.forEach { Text("Round ${it.round}: ${it.text}", style = MaterialTheme.typography.bodyLarge) }
-                Text("Stays: ${kept.text}", style = MaterialTheme.typography.titleMedium)
+                if (movedOn) {
+                    item {
+                        Text(
+                            "The game has moved on since you asked. This is what would be undone now.",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
+                items(undone) { Text("Round ${it.round}: ${it.text}", style = MaterialTheme.typography.bodyLarge) }
+                item { Text("Stays: ${kept.text}", style = MaterialTheme.typography.titleMedium) }
             }
         },
         confirmButton = { PrimaryButton("Rewind", onRewind) },

@@ -64,14 +64,27 @@ internal fun reduce(state: GameState, event: SetupEvent, at: Long): SetupState =
     }
 }
 
-private fun SeatEdited.applied() = Seat(seat, name, color, faction)
+private fun SeatEdited.applied() = Seat(seat, name.cut(), color, faction)
+
+/** The longest name shown, in UTF-16 units. */
+private const val LONGEST_NAME = 40
+
+/**
+ * A name as the state holds it. An imported file can give one of any length, which would push everything else off the
+ * screen. The log keeps it as written, so it is cut here rather than refused.
+ */
+private fun String.cut(): String = if (length <= LONGEST_NAME) {
+    this
+} else {
+    take(if (this[LONGEST_NAME - 1].isHighSurrogate()) LONGEST_NAME - 1 else LONGEST_NAME)
+}
 
 /** This ruleset changed to [config]. A damaged file may hold a target no score can be kept to. */
 internal fun Ruleset.playing(config: RulesetConfig): Ruleset =
     with(config.copy(vpTarget = config.vpTarget.coerceAtLeast(1)))
 
 private fun created(setup: SetupState, event: GameCreated) = SetupState(
-    seats = event.seats.mapIndexed { index, seat -> seat.copy(id = SeatId(index)) },
+    seats = event.seats.mapIndexed { index, seat -> seat.copy(id = SeatId(index), name = seat.name.cut()) },
     firstSpeaker = event.speaker.takeIf { it.index in event.seats.indices } ?: SeatId(0),
     ruleset = setup.ruleset.playing(event.ruleset),
 )
@@ -90,11 +103,12 @@ internal fun summarize(state: GameState, event: SetupEvent): String = when (even
 
 private fun GameState.seatChange(event: SeatEdited): String {
     val before = seat(event.seat) ?: return ""
+    val name = event.name.cut()
     val faction = event.faction?.let { setup.ruleset.faction(it)?.name ?: it.value }
     return listOfNotNull(
-        "${before.name} is now ${event.name}".takeIf { event.name != before.name },
-        "${event.name} is now ${event.color.name.lowercase()}".takeIf { event.color != before.color },
-        (faction?.let { "${event.name} plays $it" } ?: "${event.name} has no faction")
+        "${before.name} is now $name".takeIf { name != before.name },
+        "$name is now ${event.color.name.lowercase()}".takeIf { event.color != before.color },
+        (faction?.let { "$name plays $it" } ?: "$name has no faction")
             .takeIf { event.faction != before.faction },
     ).joinToString()
 }

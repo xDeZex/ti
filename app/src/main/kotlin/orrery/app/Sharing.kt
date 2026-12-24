@@ -1034,6 +1034,7 @@ class Sharing(
     private var elsewhere = emptySet<SeatId>()
 
     init {
+        session.hosts = { standing?.member?.role == Role.Hosts }
         means?.scope?.launch { _state.collect { showClaims() } }
     }
 

@@ -159,6 +159,8 @@ class Host(
         offer.arrived += rest.lines
         offer.size += rest.lines.sumOf(::lineSize)
         if (!sound || offer.size > MOST_CHARACTERS) return part(guest, Parting.Unreadable)
+        // All guests together may hold one game's worth. One over it keeps its version, and may bring it again.
+        if (offers.values.sumOf { it.size } > MOST_CHARACTERS) return part(guest, Parting.NotSaved)
         if (offer.start + offer.arrived.size < offer.of) return emptyList()
         offers -= guest
         val whole = lines.take(offer.start) + offer.arrived

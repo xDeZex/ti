@@ -31,10 +31,27 @@ class StrangersTest {
 
     @Test
     fun `with many addresses the oldest goes, unless it has shown the code`() {
-        val idlers = List(8) { Idler("$it") }
+        val idlers = List(32) { Idler("$it") }
         idlers.forEach { assertNull(strangers.add(it)) }
         strangers.remove(idlers[0])
         assertNull(strangers.add(Idler("x")))
         assertEquals(idlers[1], strangers.add(Idler("y")))
+    }
+
+    @Test
+    fun `one that has not sent its hello goes before an older one that has`() {
+        val idlers = List(32) { Idler("$it") }
+        idlers.forEach(strangers::add)
+        strangers.heard(idlers[0])
+        assertEquals(idlers[1], strangers.add(Idler("x")))
+    }
+
+    @Test
+    fun `of one address, the one without a hello goes first`() {
+        val (first, second) = List(2) { Idler("a") }
+        strangers.add(first)
+        strangers.add(second)
+        strangers.heard(first)
+        assertEquals(second, strangers.add(Idler("a")))
     }
 }

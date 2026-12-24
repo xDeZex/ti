@@ -155,6 +155,30 @@ class PointsTest {
     }
 
     @Test
+    fun `taking both rows back out of the ledger leaves no point`() {
+        val play = game(seats = 3) {
+            points(ANNA, 1)
+            points(ANNA, -1)
+        }
+        val (up, down) = play.state.ledger(ANNA).map { it.id }
+        play.lose(up)
+        play.lose(down)
+        assertEquals(emptyList(), play.state.ledger(ANNA))
+        assertEquals(0, play.state.points(ANNA))
+    }
+
+    @Test
+    fun `a saved game keeps the score its revocations gave it`() {
+        val play = game(seats = 3) {
+            points(ANNA, 1)
+            points(ANNA, -1)
+            act { listOf(VpRevoked(GrantId(1))) }
+            act { listOf(VpRevoked(GrantId(2))) }
+        }
+        assertEquals(1, play.state.points(ANNA))
+    }
+
+    @Test
     fun `a target set lower and back loses nothing`() {
         val play = game(seats = 3) {
             points(BEN, 10)

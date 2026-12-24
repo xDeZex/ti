@@ -75,7 +75,9 @@ internal fun reduce(state: GameState, event: ScoreEvent, at: Long): ScoreState {
             score
         }
 
-        is VpRevoked -> score.grants.find { it.id == event.grant }?.let { state.withdrawn(it, at) } ?: score
+        is VpRevoked -> score.grants.find { it.id == event.grant }
+            ?.let { grant -> state.withdrawn(grant, at).let { if (event.emptied) it.emptied(grant.seat) else it } }
+            ?: score
 
         is ObjectiveRevealed -> if (event.objective in score.revealed) {
             score
@@ -145,6 +147,13 @@ private fun GameState.withdrawn(grant: Grant, at: Long): ScoreState {
 
         else -> left.withTrack(grant.seat, track.from(grant.id) { shown(shown(it) - grant.moved) })
     }
+}
+
+/** [seat]'s score back at 0, if no grant is left to account for it. */
+private fun ScoreState.emptied(seat: SeatId): ScoreState {
+    if (sum(seat) == 0 || grants.any { it.seat == seat }) return this
+    val track = track(seat)
+    return withTrack(seat, track.dropLast(1) + track.last().copy(sum = 0))
 }
 
 private fun ScoreState.marked(state: GameState, seat: SeatId, sum: Int, at: Long, rider: Boolean = false): ScoreState =

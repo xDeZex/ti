@@ -96,6 +96,9 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
     /** Null while the open game is this device's alone. */
     internal var shared: Shared? = null
 
+    /** Whether the open game is one that this device hosts, also while nobody can connect yet. */
+    internal var hosts: () -> Boolean = { false }
+
     private fun leaveShared() = shared?.let {
         shared = null
         it.left()
@@ -185,9 +188,9 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
     /** Null also while the game takes no acts, which is found out where they are saved. */
     private fun following(): Shared? = shared?.takeIf { it.elsewhere && _state.value?.readOnly == false }
 
-    /** While others watch, no act is older than the one before it, whatever was done to this device's clock. */
+    /** While others watch, or may have the game from this host, no act is older than the one before it, whatever was done to this device's clock. */
     private fun stamp(): Long {
-        val last = if (shared == null) null else _state.value?.log?.records?.lastOrNull()?.at
+        val last = if (shared == null && !hosts()) null else _state.value?.log?.records?.lastOrNull()?.at
         return maxOf(clock.now(), last ?: Long.MIN_VALUE)
     }
 
@@ -248,16 +251,18 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
         sound && record.at in before.at..maxOf(before.at, clock.now() + AHEAD)
     }
 
-    private fun SessionState.after(lines: List<String>) = lines.fold(this) { state, line ->
-        val record = readRecord(line)
-        when {
-            state.readOnly -> state
-
-            // The header and the records before it.
-            record == null -> state.copy(readOnly = true, problem = unreadable(state.log.records.size + 2))
-
-            else -> state.after(record)
+    /** As [after] one record for each line, but the log is built once however many there are. */
+    private fun SessionState.after(lines: List<String>): SessionState {
+        if (readOnly) return this
+        // The header and the records before it are above an unreadable one.
+        val records = lines.asSequence().map(::readRecord).takeWhile { it != null }.filterNotNull().toList()
+        val read = when (records.size) {
+            0 -> this
+            1 -> after(records.single())
+            else -> stateOf(id, GameLog(log.records + records)).copy(here = here)
         }
+        if (records.size == lines.size) return read
+        return read.copy(readOnly = true, problem = unreadable(read.log.records.size + 2))
     }
 
     /** Shows [problem] and takes no more acts until the game is opened again. */
