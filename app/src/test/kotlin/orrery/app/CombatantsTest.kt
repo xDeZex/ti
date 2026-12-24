@@ -147,9 +147,11 @@ class CombatantsTest {
         }
         val now = device.fileSystem.read(path) { readUtf8() }
         val version = Regex("\"version\":(\\d+)").find(now)?.groupValues?.get(1)?.toInt()
-        val later = now.replace("\"version\":$version", "\"version\":${checkNotNull(version) + 1}")
-        device.fileSystem.write(path) { writeUtf8(later) }
-        assertNull(start().battle(null), "a later app")
+        for (other in listOf(checkNotNull(version) - 1, version + 1)) {
+            val changed = now.replace("\"version\":$version", "\"version\":$other")
+            device.fileSystem.write(path) { writeUtf8(changed) }
+            assertNull(start().battle(null), "version $other")
+        }
     }
 
     @Test

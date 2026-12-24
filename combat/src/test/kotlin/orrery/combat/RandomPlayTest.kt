@@ -10,10 +10,12 @@ import kotlinx.serialization.json.Json
 import orrery.catalog.RollType
 import orrery.catalog.RollType.AntiFighterBarrage
 import orrery.catalog.UnitType.Carrier
+import orrery.catalog.UnitType.Cruiser
 import orrery.catalog.UnitType.Destroyer
 import orrery.catalog.UnitType.Dreadnought
 import orrery.catalog.UnitType.Fighter
 import orrery.catalog.UnitType.Flagship
+import orrery.catalog.UnitType.Pds
 
 private const val BATTLES = 900
 private const val ACTS_WITH_PLAYS = 60
@@ -31,6 +33,12 @@ class RandomPlayTest {
             .copy(cargo = Cargo(infantry = 7, mechs = 1, spaceDock = true)) to
             party(Destroyer to 2, Dreadnought to 1, Carrier to 1, Fighter to 5).of("mentak")
                 .copy(cargo = Cargo(infantry = 4, spaceDock = true)),
+        party(Flagship to 1, Dreadnought to 2, Carrier to 1, Fighter to 3, Pds to 2).of("xxcha").using("ps", "gls")
+            .copy(cargo = Cargo(infantry = 2)) to
+            party(Flagship to 1, Dreadnought to 1, Carrier to 1, Fighter to 4, Pds to 3).of("letnev")
+                .using("mjets", "nes", "da").copy(cargo = Cargo(infantry = 1, spaceDock = true)),
+        party(Dreadnought to 1, Pds to 4).using("ps", "gls") to
+            party(Flagship to 1, Cruiser to 1, Pds to 4).of("yin").using("mjets"),
     )
 
     @Test
@@ -101,7 +109,8 @@ class RandomPlayTest {
             assertEquals(0, hold.over, "$side has no room, $where")
             val removed = (squads(side) + cargo(side)).sumOf { it.removed }
             val inShips = hold.groundForces + maxOf(hold.fighters - hold.besideDock, 0)
-            assertTrue(removed == 0 || inShips >= hold.room, "$side had room, $where")
+            // What space cannon made homeless is gone before others may bring room.
+            assertTrue(guns.isNotEmpty() || removed == 0 || inShips >= hold.room, "$side had room, $where")
         }
     }
 
@@ -148,8 +157,9 @@ class RandomPlayTest {
     private fun Fight.randomPlay(random: Random): Play {
         val side = Side.entries.random(random)
         fun some(ships: List<Ship>) = ships.filter { random.nextInt(4) == 0 }.map { it.id }.toSet()
-        val roll = if (random.nextInt(3) == 0) AntiFighterBarrage else RollType.Combat
-        return when (random.nextInt(14)) {
+        val rolls = listOf(AntiFighterBarrage, RollType.SpaceCannon, RollType.Combat, RollType.Combat)
+        val roll = rolls.random(random)
+        return when (random.nextInt(15)) {
             0 -> Play.Bonus(side, random.nextInt(-3, 4), setOf(roll), wholeBattle = random.nextBoolean())
             1 -> Play.Reroll(side, setOf(random.nextInt(6)))
             2 -> Play.ChangeDie(side, random.nextInt(6), if (random.nextBoolean()) 20 else -20)
@@ -161,6 +171,7 @@ class RandomPlayTest {
             10 -> Play.Add(side, catalog.arrivals(this, side).random(random))
             11 -> Play.Repair(side, some(repairable(side)))
             12 -> Play.Retreat(side, random.nextBoolean())
+            13 -> Play.HoldFire(side)
             else -> Play.Remove(side, some(standing(side)))
         }
     }

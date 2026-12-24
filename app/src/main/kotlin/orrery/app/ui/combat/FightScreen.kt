@@ -175,12 +175,12 @@ private fun Battle(
                 SecondaryButton("Show all", { tumbles.values.forEach { it.finish() } })
             }
 
-            is Moment.Ready -> if (course.fast) {
+            is Moment.Ready -> if (course.fast && !moment.isCannon) {
                 Acts(null) {
                     PrimaryButton("Fight round ${fight.round}", { onCourse(course.rollRound()) })
                 }
             } else {
-                Acts(null) {
+                Acts(holdFire(course, onCourse, moment)) {
                     PrimaryButton(
                         "${moment.side.label} rolls ${dice(fight.dice(moment.side).size, moment.roll)}",
                         { onCourse(course.act(fight.rolling(moment.due))) },
@@ -389,7 +389,11 @@ private fun Fight.toLose(): Losing {
 internal fun hitsText(hits: Int) = if (hits == 1) "1 hit" else "$hits hits"
 
 internal fun dice(count: Int, roll: RollType = RollType.Combat): String {
-    val kind = if (roll == RollType.AntiFighterBarrage) "barrage " else ""
+    val kind = when (roll) {
+        RollType.AntiFighterBarrage -> "barrage "
+        RollType.SpaceCannon -> "cannon "
+        else -> ""
+    }
     return when (count) {
         0 -> "no ${kind}dice"
         1 -> "1 ${kind}die"

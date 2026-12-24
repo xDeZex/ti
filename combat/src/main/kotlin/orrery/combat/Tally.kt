@@ -19,6 +19,8 @@ internal data class Tally(
     val open: Hits = Hits(0),
     /** Hits that found no ship. They do not wait for one that joins later. */
     val wasted: Int = 0,
+    /** Hits that cards have cancelled. */
+    val cancelled: Int = 0,
     /** By their place among the replies. */
     val answers: Map<Int, Answer> = emptyMap(),
 ) {
@@ -65,7 +67,11 @@ internal data class Tally(
     internal fun cancelled(hits: Int): Tally {
         if (open.total > 0) {
             val heavy = minOf(open.heavy, hits)
-            return copy(open = Hits(free = maxOf(open.free - (hits - heavy), 0), heavy = open.heavy - heavy))
+            val free = minOf(open.free, hits - heavy)
+            return copy(
+                open = Hits(free = open.free - free, heavy = open.heavy - heavy),
+                cancelled = cancelled + heavy + free,
+            )
         }
         val ofBarrage = minOf(barrage, hits)
         val gone = minOf(wasted, hits - ofBarrage)
@@ -79,6 +85,7 @@ internal data class Tally(
         return copy(
             barrage = barrage - ofBarrage,
             wasted = wasted - gone,
+            cancelled = cancelled + hits - left,
             answers = taken,
         )
     }
@@ -130,6 +137,9 @@ private fun List<Squad>.canTake(losses: Losses): Boolean {
 
 /** The hits on [side] that its owner has yet to take. */
 internal fun Fight.openHits(side: Side): Int = tally(side).open.total
+
+/** How many hits on [side] cards have cancelled since the last roll, by hand or by themselves. */
+fun Fight.cancelled(side: Side): Int = tally(side).cancelled
 
 /** The hits of a barrage on [side]. */
 internal fun Fight.barrageOn(side: Side): Int = tally(side).barrage
@@ -190,5 +200,5 @@ internal fun Fight.fitting(): Fitting {
 /** Whether the battle has gone on from the answer at [place] to what follows the hits. */
 internal fun Fight.isSettled(place: Int): Boolean {
     val answer = exchange.replies[place] as Reply.Took
-    return answer.round < round || exchange.replies.drop(place + 1).any { it is Reply.Followed }
+    return answer.round < fought || exchange.replies.drop(place + 1).any { it is Reply.Followed }
 }

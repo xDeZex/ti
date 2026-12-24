@@ -7,7 +7,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import orrery.catalog.CombatWindow
-import orrery.catalog.RollType
 import orrery.catalog.RollType.AntiFighterBarrage
 import orrery.catalog.UnitType
 import orrery.catalog.UnitType.Carrier
@@ -16,13 +15,10 @@ import orrery.catalog.UnitType.Destroyer
 import orrery.catalog.UnitType.Dreadnought
 import orrery.catalog.UnitType.Fighter
 import orrery.catalog.UnitType.Flagship
-import orrery.catalog.UnitType.Pds
 import orrery.combat.Side.Attacker
 import orrery.combat.Side.Defender
 
 private val barrage = setOf(AntiFighterBarrage)
-
-private fun Party.upgraded(type: UnitType) = copy(upgraded = setOf(type))
 
 private fun Fight.standing(side: Side, type: UnitType) =
     squads(side).filter { it.card.type == type }.sumOf { it.standing }
@@ -241,7 +237,7 @@ class BarrageTest {
         assertEquals(1, leaving.roll().roll().salvo(Defender)?.dice?.size)
     }
 
-    // The next two are of steps that a battle does not have yet: the dice and rules it will read, as the odds have them.
+    // Of a step that a battle does not have yet: the rules it will read, as the odds have them.
 
     @Test
     fun `check 3, the dice of the odds, Assault Cannon on both sides leaves the defender's silent`() {
@@ -253,19 +249,6 @@ class BarrageTest {
         val after = battle.opening.fold(battle.start) { now, step -> step.settle(now, none, none) }
         assertEquals(3, battle.attacker.bigShips(after.attacker))
         assertEquals(2, battle.defender.bigShips(after.defender))
-    }
-
-    @Test
-    fun `check 7, two PDS II with Plasma Scoring against Antimass Deflectors hit on 6 with three dice`() {
-        val matchup = Matchup(
-            attacker = party(Cruiser to 1).using("amd"),
-            defender = party(Pds to 2).upgraded(Pds).using("ps"),
-        )
-        val (own, enemy) = catalog.force(matchup, Defender) to catalog.force(matchup, Attacker)
-        val gunnery = Gunnery(Battlefield.Space, own.powers, enemy.powers, combatBonus = 0, combatReroll = false)
-        val shot = checkNotNull(gunnery.ability(own.units.keys.single(), RollType.SpaceCannon))
-        assertEquals(3, 2 * shot.dice + gunnery.extraDice(RollType.SpaceCannon, firstRound = true))
-        assertEquals(2, listOf(5, 6, 10).count { it >= shot.needs })
     }
 
     @Test

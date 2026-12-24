@@ -151,6 +151,7 @@ internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = Stag
         is Ending.Won -> "${ending.side.label} wins"
         is Ending.Retreated -> "${ending.side.label} retreats"
         Ending.BothGone -> "Nobody is left"
+        is Ending.NoCombat -> "No combat took place"
         Ending.Draw -> "A draw"
         Ending.Stalemate -> "Neither side can hit"
     },
@@ -161,7 +162,7 @@ internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = Stag
             },
         )
         .plus(Side.entries.mapNotNull { fight.withoutRoom(it) })
-        .plus("Over in round ${fight.round}")
+        .plus(listOfNotNull("Over in round ${fight.round}".takeIf { ending !is Ending.NoCombat }))
         .joinToString("\n"),
 )
 

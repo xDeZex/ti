@@ -8,7 +8,10 @@ import orrery.catalog.RollType
 /** What a fight waits for. New kinds of step join the queue in [Fight.steps]. */
 @Serializable
 sealed interface FightStep {
-    /** [side] rolls for its ships: in the first round for a barrage, where it has one, before the combat rolls. */
+    /**
+     * [side] rolls for its units: before the first round for space cannon, then in it for a barrage, where it has
+     * them, and in each for combat. Nobody has to fire space cannon: [Play.HoldFire].
+     */
     @Serializable
     @SerialName("roll")
     data class Roll(val side: Side, val roll: RollType = RollType.Combat) : FightStep
@@ -23,11 +26,11 @@ sealed interface FightStep {
 
     /**
      * A moment at which a card may be played. It is never waited for, since nobody can know who holds what: it joins
-     * [Fight.open] when the battle comes to it.
+     * [Fight.open] when the battle comes to it. It comes [again] after hits that were taken in it.
      */
     @Serializable
     @SerialName("window")
-    data class Window(val window: CombatWindow) : FightStep
+    data class Window(val window: CombatWindow, val again: Boolean = false) : FightStep
 
     /** [effect] works on the ships of side [on]. It is never waited for: where there is a choice, [Choose] follows. */
     @Serializable
@@ -36,7 +39,7 @@ sealed interface FightStep {
 
     /**
      * [side] says which [ships] of side [on], this many, [effect] works on. With [Aftermath.Capacity] these can be
-     * ground forces too, and the fight has its [Fight.ending] already.
+     * ground forces too; it comes after space cannon fire, and when the fight has its [Fight.ending] already.
      */
     @Serializable
     @SerialName("choose")
@@ -56,6 +59,14 @@ sealed interface Ending {
     @Serializable
     @SerialName("bothGone")
     data object BothGone : Ending
+
+    /**
+     * Space cannon left a side without a ship, so that there was no combat and nobody has won one. Only [standing] has
+     * ships left, or nobody.
+     */
+    @Serializable
+    @SerialName("noCombat")
+    data class NoCombat(val standing: Side?) : Ending
 
     /** The players ended it, and nobody has won. */
     @Serializable

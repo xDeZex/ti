@@ -17,6 +17,8 @@ fun Party.of(faction: String) = copy(faction = FactionId(faction))
 
 fun Party.using(vararg modifiers: String) = copy(modifiers = modifiers.map(::CombatModifierId).toSet())
 
+fun Party.upgraded(vararg types: UnitType) = copy(upgraded = types.toSet())
+
 fun space(attacker: Party, defender: Party, rounds: Int? = null) =
     checkNotNull(Matchup(Battlefield.Space, attacker, defender, rounds).odds(catalog))
 
@@ -83,9 +85,9 @@ fun assertAgrees(name: String, matchup: Matchup, trials: Int = 6000) {
     val endings = (1L..trials).map { seed -> checkNotNull(matchup.fight(catalog, seed)).playOut().ending }
         .groupingBy { it }.eachCount()
     fun share(ending: Ending) = (endings[ending] ?: 0).toDouble() / trials
-    val win = share(Ending.Won(Side.Attacker))
-    val draw = share(Ending.BothGone)
-    val lose = share(Ending.Won(Side.Defender))
+    val win = share(Ending.Won(Side.Attacker)) + share(Ending.NoCombat(Side.Attacker))
+    val draw = share(Ending.BothGone) + share(Ending.NoCombat(null))
+    val lose = share(Ending.Won(Side.Defender)) + share(Ending.NoCombat(Side.Defender))
     val odds = checkNotNull(matchup.odds(catalog))
     val measured = "$name: played $win $draw $lose, odds ${odds.win} ${odds.draw} ${odds.lose}"
     println(measured)

@@ -66,12 +66,18 @@ data class Fight(
     val joined: Int = 0,
     /** What the cards of each side do. */
     val powers: Map<Side, Powers> = emptyMap(),
+    /** What fires space cannon beside the ships of a side, such as a PDS in range. Nothing hits it here. */
+    val guns: Map<Side, List<Squad>> = emptyMap(),
     /** Own space docks in the system. */
     val docks: Map<Side, UnitProfile> = emptyMap(),
-    /** How many commands have done something. A [FightCommand] is for one moment only. */
+    /**
+     * How many commands have done something. A [FightCommand] is for one moment only. The number says which state it is
+     * only while nobody goes back: after a step back or a restart the same numbers come round again, for other states.
+     * So whoever shares a battle between devices must also tell which line of it a command belongs to.
+     */
     val moment: Int = 0,
-    /** What was still to come when it ended, should a play open it again. */
-    val left: List<FightStep> = emptyList(),
+    /** Where it stood when it ended, should a play open it again. */
+    val left: Left? = null,
     /** The rolls and what was to follow them, when one is passed over since a side has no ship left. */
     val passedOver: List<FightStep> = emptyList(),
     /** The sides whose floating space dock was still there when it ended; null before that. */
@@ -89,6 +95,12 @@ data class Fight(
 
     internal fun units(side: Side): List<Squad> = if (side == Side.Attacker) attacker else defender
 
+    /** Whether the first round has come. Before it only space cannon fire, and without it there was no combat. */
+    internal val hasBegun: Boolean get() = FightStep.Window(CombatWindow.StartOfSpaceCombat) !in steps
+
+    /** The round that ships sustain in: 0 while space cannon fire. */
+    internal val fought: Int get() = if (hasBegun) round else 0
+
     /** What [side] has rolled in this round, or null while it has not. */
     fun salvo(side: Side, roll: RollType = RollType.Combat): Salvo? =
         salvos.lastOrNull { it.round == round && it.side == side && it.roll == roll }
@@ -101,10 +113,11 @@ data class Fight(
     /** The dice [side] would roll now, one entry for each: what it needs, by ship. */
     fun dice(side: Side): List<Pair<UnitProfile, Int>> = toRoll(side, rolling).map { it.card to it.needs }
 
-    /** The dice [side] would roll now for [roll], ship by ship. */
+    /** The dice [side] would roll now for [roll], unit by unit. */
     fun toRoll(side: Side, roll: RollType = RollType.Combat): List<DueDie> {
+        if (roll == RollType.SpaceCannon && isScreened(side.enemy)) return emptyList()
         val extra = played<Play.ExtraDie>(side).filter { it.roll == roll }.groupingBy { it.ship }.eachCount()
-        val each = squads(side).flatMap { squad ->
+        val each = shooters(side, roll).flatMap { squad ->
             val shot = shot(side, squad.card, roll) ?: return@flatMap emptyList()
             squad.ships.filter { it.stands }.flatMap { ship ->
                 List(shot.dice + (extra[ship.id] ?: 0)) { die(side, shot, squad.card, ship.id, roll) }
@@ -122,7 +135,7 @@ data class Fight(
         return Gunnery(Battlefield.Space, powers(side), powers(side.enemy), party.bonus, party.reroll)
     }
 
-    /** The ships on both sides when a salvo was rolled, which its dice go by. */
+    /** The ships of [side] when a salvo was rolled, which its dice go by. */
     private fun whenRolled(salvo: Salvo, side: Side) = exchange.unitsAfter(side, salvo.after).filter { it.card.isShip }
 
     internal fun shipsWhenRolled(salvo: Salvo): List<Squad> = whenRolled(salvo, salvo.side)
@@ -215,7 +228,7 @@ data class Fight(
         // The other side's dice may lie there already, and are one exchange with these.
         val next = if (exchange.handedOut != null || exchanged.isEmpty()) {
             val spent = Side.entries.associateWith(::sustainedInRound).filterValues { it.isNotEmpty() }
-            Exchange(attacker, defender, firstSalvo = salvos.size, round = round, sustained = spent)
+            Exchange(attacker, defender, firstSalvo = salvos.size, round = fought, sustained = spent)
         } else {
             exchange
         }
@@ -246,6 +259,8 @@ data class Fight(
         val opened = passed.copy(open = (open + window).distinct())
         val barrage = salvos.any { it.round == round && it.roll == RollType.AntiFighterBarrage }
         return when (window) {
+            CombatWindow.AfterUnitAbilityRoll -> opened.cannonHandedOut() ?: passed.proceed()
+
             CombatWindow.StartOfSpaceCombat, CombatWindow.StartOfSpaceRound -> when {
                 someoneIsGone -> concluded()
                 isHarmless -> over(Ending.Stalemate)
@@ -260,6 +275,13 @@ data class Fight(
 
             else -> opened.proceed()
         }
+    }
+
+    /** Hands out what the cannon hit that have just fired, or null when none did. What has no room then goes at once. */
+    private fun cannonHandedOut(): Fight? {
+        val target = shotAt?.takeIf { exchange.handedOut == null } ?: return null
+        val cancelled = cancelledByCard(target)?.let { with(it) } ?: this
+        return cancelled.copy(steps = listOf(FightStep.Settle(target, Aftermath.Capacity)) + steps).handOut()
     }
 
     /** Hands the hits to their owners, the attacker's first, before the steps that are left. */
@@ -316,7 +338,7 @@ data class Fight(
             CombatWindow.AfterSustain.takeIf { losses.sustained.isNotEmpty() },
             CombatWindow.AfterShipDestroyed.takeIf { losses.destroyed.isNotEmpty() },
         )
-        val taken = with(side, after).with(Reply.Took(side, losses, round = round))
+        val taken = with(side, after).with(Reply.Took(side, losses, round = fought))
         // An answer against the rules may leave a hit that there was no room for.
         val rest = taken.owed() + steps.filterNot { it is FightStep.TakeHits }
         return taken.copy(steps = answers.map(FightStep::Window) + rest, open = emptyList()).proceed()
@@ -335,11 +357,11 @@ data class Fight(
     }
 
     /** A battle that has ended stands where it did just before. */
-    private fun reopened(): Fight = if (ending == null) {
+    private fun reopened(): Fight = if (left == null) {
         this
     } else {
-        replying(exchange.replies.filterNot { it is Reply.Followed && it.effect == Aftermath.Capacity })
-            .copy(ending = null, steps = left, left = emptyList(), afloat = null)
+        replying(exchange.replies.take(left.replies))
+            .copy(ending = null, steps = left.steps, left = null, afloat = null)
     }
 
     private fun done(play: Play): Fight = when (play) {
@@ -375,6 +397,8 @@ data class Fight(
 
         is Play.Retreat -> leaving(play.on.takeIf { play.leaves })
 
+        is Play.HoldFire -> copy(steps = steps.drop(1), open = emptyList())
+
         is Play.Draw -> copy(open = emptyList()).over(Ending.Draw)
     }
 
@@ -387,7 +411,7 @@ data class Fight(
     /** The ship rolls one more as it would have with the others, whatever has become of the ships since. */
     private fun oneMore(play: Play.ExtraDie, lying: Salvo): Fight {
         val own = whenRolled(lying, play.on)
-        val card = own.first { squad -> squad.ships.any { it.id == play.ship } }.card
+        val card = shooters(play.on, play.roll, own).first { squad -> squad.ships.any { it.id == play.ship } }.card
         val shot = checkNotNull(shot(play.on, card, play.roll, own, whenRolled(lying, play.on.enemy)))
         val number = lying.dice.count { it.ship == play.ship }
         val thrown = Throw(round, play.on, play.roll, play.ship, number)
@@ -445,7 +469,7 @@ data class Fight(
     }
 
     /** The windows at the start of a round that are open. After an answer they open again. */
-    private fun roundOpened() = open.filter { it in roundStart }.map(FightStep::Window)
+    private fun roundOpened() = open.filter { it in roundStart }.map { FightStep.Window(it, again = true) }
 
     /** Back to where the hits were handed out, and on from there. What was said about the next round still holds. */
     private fun back(out: HandedOut): Fight {
@@ -456,16 +480,13 @@ data class Fight(
             steps = out.rest,
         ).unsettled(out).fitting().fight
         val owed = back.owed()
-        return back.copy(
-            steps = owed + out.rest,
-            open = listOfNotNull(
-                when {
-                    exchanged.lastOrNull()?.roll == RollType.AntiFighterBarrage -> CombatWindow.AntiFighterBarrage
-                    owed.isEmpty() || exchanged.isEmpty() -> null
-                    else -> CombatWindow.AfterSpaceRoll
-                },
-            ),
-        ).proceed()
+        val window = when (exchanged.lastOrNull()?.roll) {
+            RollType.AntiFighterBarrage -> CombatWindow.AntiFighterBarrage
+            RollType.SpaceCannon -> CombatWindow.AfterUnitAbilityRoll
+            RollType.Combat -> CombatWindow.AfterSpaceRoll.takeIf { owed.isNotEmpty() }
+            else -> null
+        }
+        return back.copy(steps = owed + out.rest, open = listOfNotNull(window)).proceed()
     }
 
     /** A roll was passed over since a side had no ship left. It has one again, and rolls. */
@@ -488,7 +509,7 @@ data class Fight(
         val rolls = Side.entries.any { toRoll(it, RollType.AntiFighterBarrage).isNotEmpty() }
         if (!barrageCanCome || isAhead || !rolls) return this
         val before = steps.filter {
-            it is FightStep.TakeHits || it == FightStep.Window(CombatWindow.StartOfSpaceCombat)
+            it is FightStep.TakeHits || (it is FightStep.Window && it.window == CombatWindow.StartOfSpaceCombat)
         }
         return copy(
             steps = before + barrageSteps() + combatSteps(),
@@ -508,11 +529,23 @@ data class Fight(
             next is FightStep.TakeHits || next is FightStep.Choose -> this
             ending == null && explodes && !hitsAreDue -> exploded().proceed()
             next is FightStep.Window -> openWindow(next.window)
+            next is FightStep.Settle && next.effect == Aftermath.SelfRepair && someoneIsGone -> concluded()
             next is FightStep.Settle -> settle(next).proceed()
+            next is FightStep.Roll && next.roll == RollType.SpaceCannon -> cannonDue(next)
             next is FightStep.Roll && someoneIsGone -> if (hasRolled) passingOver().proceed() else concluded()
             next is FightStep.Roll && isIdle(next) -> copy(steps = steps.drop(1)).proceed()
             next is FightStep.Roll -> this
             else -> if (ending != null) this else concluded()
+        }
+    }
+
+    /** Cannon wait to be fired, unless they are none or have no target. They fire also for a side without a ship. */
+    private fun cannonDue(due: FightStep.Roll): Fight {
+        val hasTarget = squads(due.side.enemy).any { it.standing > 0 }
+        return if (isIdle(due) || !hasTarget) {
+            copy(steps = steps.drop(1)).proceed()
+        } else {
+            copy(open = (open + CombatWindow.SpaceCannonOffense).distinct())
         }
     }
 
@@ -523,7 +556,7 @@ data class Fight(
     /** A side was wiped out between the rolls: nobody else rolls, but what was rolled counts. */
     private fun passingOver() = copy(steps = steps.drop(1), passedOver = passedOver.ifEmpty { steps })
 
-    /** A side without a barrage is not asked to roll one. */
+    /** A side without a barrage or cannon is not asked to roll. */
     private fun isIdle(due: FightStep.Roll) = due.roll != RollType.Combat && toRoll(due.side, due.roll).isEmpty()
 
     /** What the battle comes to when a round is over, or a side is gone before that. */
@@ -531,6 +564,8 @@ data class Fight(
         val standing = Side.entries.filter { side -> squads(side).any { it.standing > 0 } }
         val leaver = retreating
         val ending = when {
+            !hasBegun -> Ending.NoCombat(standing.singleOrNull())
+
             standing.isEmpty() -> Ending.BothGone
 
             standing.size == 1 -> Ending.Won(standing.single())
@@ -554,7 +589,7 @@ data class Fight(
         return copy(
             ending = ending,
             afloat = docksAfloat(ending),
-            left = steps,
+            left = Left(steps, exchange.replies.size),
             steps = checked.map { FightStep.Settle(it, Aftermath.Capacity) },
         ).proceed()
     }
@@ -562,13 +597,15 @@ data class Fight(
     /** Queues the steps of a round. */
     internal fun begin(): Fight = copy(steps = roundSteps()).proceed()
 
-    private fun roundSteps(): List<FightStep> = Side.entries.filter(::repairsItself)
-        .map { FightStep.Settle(it, Aftermath.SelfRepair) } +
-        if (round == 1) {
-            listOf(FightStep.Window(CombatWindow.StartOfSpaceCombat)) + barrageSteps() + combatSteps()
+    private fun roundSteps(): List<FightStep> {
+        val repairs = Side.entries.filter(::repairsItself).map { FightStep.Settle(it, Aftermath.SelfRepair) }
+        return if (round == 1) {
+            val start = FightStep.Window(CombatWindow.StartOfSpaceCombat)
+            cannonSteps() + repairs + start + barrageSteps() + combatSteps()
         } else {
-            listOf(FightStep.Window(CombatWindow.StartOfSpaceRound)) + combatSteps()
+            repairs + FightStep.Window(CombatWindow.StartOfSpaceRound) + combatSteps()
         }
+    }
 
     private fun repairsItself(side: Side) =
         powers(side).texts.values.any { text -> text.any { it is CombatEffect.Repair } }
@@ -593,6 +630,10 @@ data class Fight(
     private fun repairOf(side: Side) = FightStep.Settle(side, Aftermath.Repair)
         .takeIf { powers(side).effect<CombatEffect.Repair>() != null }
 }
+
+/** What was still to come when a battle ended, and how many replies its [Exchange] had by then. */
+@Serializable
+data class Left(val steps: List<FightStep>, val replies: Int)
 
 private val roundStart = setOf(
     CombatWindow.StartOfSpaceCombat,

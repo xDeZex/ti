@@ -26,6 +26,11 @@ fun Matchup.fight(catalog: Catalog, seed: Long): Fight? {
         val carried = catalog.carried(party(side)).map { (card, count) -> Squad(card, List(count) { Ship(next++) }) }
         return if (ships.isEmpty()) ships else ships + carried
     }
+    fun guns(side: Side, clearOf: List<Squad>): List<Squad> {
+        var next = clearOf.sumOf { it.ships.size }
+        return catalog.cards(this, side).filterKeys { !it.isShip && it.abilities.spaceCannon != null }
+            .map { (card, count) -> Squad(card, List(count) { Ship(next++) }) }
+    }
     val attackers = units(Side.Attacker)
     val defenders = units(Side.Defender)
     if (attackers.isEmpty() || defenders.isEmpty()) return null
@@ -33,7 +38,9 @@ fun Matchup.fight(catalog: Catalog, seed: Long): Fight? {
     val docks = Side.entries.filter { party(it).cargo?.spaceDock == true }.mapNotNull { side ->
         catalog.card(party(side), UnitType.SpaceDock, field)?.let { side to it }
     }.toMap()
-    return Fight(this, attackers, defenders, seed, powers = powers, docks = docks).begin()
+    val guns = mapOf(Side.Attacker to guns(Side.Attacker, attackers), Side.Defender to guns(Side.Defender, defenders))
+        .filterValues { it.isNotEmpty() }
+    return Fight(this, attackers, defenders, seed, powers = powers, guns = guns, docks = docks).begin()
 }
 
 /** The ground forces on board, as they are when they do not fight as ships. */
@@ -48,18 +55,17 @@ private fun Catalog.shipsOf(party: Party): List<UnitProfile> =
     units.filter { it.current && it.isShip && (it.factionId == null || it.factionId == party.faction) }
 
 /** What the odds count and [Fight] does not play yet. */
-private val leftOut = setOf("ambush", "amd", "ps", "gls", "asc", "mjets", "argent_flagship")
+private val leftOut = setOf("ambush", "asc")
 
-/** What this battle has that [Fight] leaves out: names of abilities, modifiers and unit texts, each once. */
+/** What this battle has that [Fight] leaves out: names of modifiers and unit texts, each once. */
 fun Catalog.notPlayed(matchup: Matchup): List<String> {
     val cards = Side.entries.associateWith { cards(matchup, it).keys }
     val all = cards.values.flatten()
-    val abilities = listOfNotNull("Space cannon".takeIf { all.any { it.abilities.spaceCannon != null } })
     val chosen = Side.entries.flatMap { side ->
         val party = matchup.party(side)
         choices(matchup.field, side, party.faction).filter { it.id in party.modifiers }
     }
     val passive = Side.entries.flatMap { passives(matchup.field, it, matchup.party(it).faction) }
     val texts = all.flatMap { textModifiers(it, matchup.field) }
-    return (abilities + (chosen + passive + texts).filter { it.id.value in leftOut }.map { it.name }).distinct()
+    return (chosen + passive + texts).filter { it.id.value in leftOut }.map { it.name }.distinct()
 }

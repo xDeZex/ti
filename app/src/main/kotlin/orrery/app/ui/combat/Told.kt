@@ -202,6 +202,8 @@ internal fun Fight.told(play: Play): String {
 
         is Play.Retreat -> if (play.leaves) "${on.label} has to retreat" else "${on.the} cannot retreat".capital()
 
+        is Play.HoldFire -> "${on.label} holds its fire"
+
         is Play.Draw -> "The battle ends as a draw"
     }
 }

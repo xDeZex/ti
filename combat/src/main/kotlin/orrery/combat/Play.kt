@@ -104,6 +104,11 @@ sealed interface Play {
     @SerialName("retreat")
     data class Retreat(override val on: Side, val leaves: Boolean) : Play
 
+    /** [on] does not fire its space cannon, which it was about to. */
+    @Serializable
+    @SerialName("holdFire")
+    data class HoldFire(override val on: Side) : Play
+
     /** The battle is over and nobody has won. */
     @Serializable
     @SerialName("draw")

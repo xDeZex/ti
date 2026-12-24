@@ -379,7 +379,7 @@ class FightScreenTest {
     @Test
     fun `what is left out is said`() {
         show(fleets.copy(rounds = 2, attacker = Party(counts = mapOf(UnitType.Cruiser to 1, UnitType.Pds to 1))))
-        compose.onNodeWithText("Not played: Space cannon, Stop after round 2").assertExists()
+        compose.onNodeWithText("Not played: Stop after round 2").assertExists()
     }
 
     @Test

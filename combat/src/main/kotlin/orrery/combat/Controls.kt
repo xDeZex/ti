@@ -21,15 +21,15 @@ fun Fight.cancellable(side: Side): Int = if (canPlay) tally(side).cancellable el
 
 fun Fight.canAddHits(side: Side): Boolean = canPlay && standing(side).isNotEmpty()
 
-/** The ships of [side] that can have a die more for [roll]. */
+/** The ships of [side], and its cannon beside them, that can have a die more for [roll]. */
 fun Fight.extraDieFor(side: Side, roll: RollType = RollType.Combat): List<Ship> {
     if (!canPlay) return emptyList()
     // Once the dice lie, a ship that has been lost since has rolled with the rest.
     val lies = lying(side)?.roll == roll
     // A barrage comes once.
     if (roll != RollType.Combat && !lies && FightStep.Roll(side, roll) !in steps) return emptyList()
-    val rolling = if (lies) shipsWhenRolled(checkNotNull(lying(side))) else squads(side)
-    return rolling.filter { it.card.rolls(roll) }.flatMap { it.ships }.filter { it.stands }
+    val ships = if (lies) shipsWhenRolled(checkNotNull(lying(side))) else squads(side)
+    return shooters(side, roll, ships).filter { it.card.rolls(roll) }.flatMap { it.ships }.filter { it.stands }
 }
 
 private fun UnitProfile.rolls(roll: RollType) = if (roll == RollType.Combat) combat != null else ability(roll) != null
@@ -75,7 +75,7 @@ fun Fight.canBlockRetreat(side: Side): Boolean = canPlay && retreating == side
 fun Fight.fits(play: Play): Boolean {
     val on = play.on
     return canPlay && when (play) {
-        is Play.Bonus -> play.amount != 0 && play.rolls.any { matters(on, it) } && fits(on, play.ships)
+        is Play.Bonus -> play.amount != 0 && play.rolls.any { matters(on, it) && fits(on, it, play.ships) }
 
         is Play.Reroll -> play.dice.isNotEmpty() &&
             changeable(on)?.dice?.indices?.toSet().orEmpty().containsAll(play.dice)
@@ -102,6 +102,8 @@ fun Fight.fits(play: Play): Boolean {
 
         is Play.Retreat -> if (play.leaves) canForceRetreat(on) else canBlockRetreat(on)
 
+        is Play.HoldFire -> step == FightStep.Roll(on, RollType.SpaceCannon)
+
         is Play.Draw -> ending == null
     }
 }
@@ -111,10 +113,10 @@ private fun Fight.matters(side: Side, roll: RollType): Boolean = roll == RollTyp
     lying(side)?.roll == roll || FightStep.Roll(side, roll) in steps ||
     (roll == RollType.AntiFighterBarrage && barrageCanCome)
 
-private fun Fight.fits(side: Side, ships: Rollers): Boolean = when (ships) {
+private fun Fight.fits(side: Side, roll: RollType, ships: Rollers): Boolean = when (ships) {
     Rollers.All -> true
-    is Rollers.OfType -> squads(side).any { it.card.type == ships.unit }
-    is Rollers.One -> squads(side).any { squad -> squad.ships.any { it.id == ships.ship } }
+    is Rollers.OfType -> shooters(side, roll).any { it.card.type == ships.unit }
+    is Rollers.One -> shooters(side, roll).any { squad -> squad.ships.any { it.id == ships.ship } }
 }
 
 private fun List<Ship>.has(ids: Set<Int>) = ids.isNotEmpty() && map { it.id }.containsAll(ids)

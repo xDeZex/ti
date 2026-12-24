@@ -20,7 +20,7 @@ import orrery.store.BattleFile
  * where the old text can still be read: what is missing in it would pass for nothing. A file of another version is no
  * battle. The first one, of 0.162, had no number.
  */
-private const val VERSION = 2
+private const val VERSION = 3
 
 /**
  * What is on the combat screens: the two sides, and their battle. Each game has its own sides, and so have the odds

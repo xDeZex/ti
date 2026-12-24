@@ -21,6 +21,9 @@ internal fun Fight.choosing(due: FightStep.Choose, ships: Set<Int>) =
 internal fun Fight.playing(by: Side, play: Play) =
     FightCommand.Play(moment, by, play, card = DIRECT_HIT.takeIf { play is Play.DirectHit })
 
+/** The owner of space cannon that are due does not fire them. */
+internal fun Fight.holding(due: FightStep.Roll) = FightCommand.Play(moment, due.side, Play.HoldFire(due.side))
+
 internal const val DIRECT_HIT = "Direct Hit"
 
 /** The play at this [place] was [card]; blank for one that nobody names. */

@@ -11,7 +11,7 @@ sealed interface Reply {
     val side: Side
 
     /**
-     * The owner of [side] took hits in this [round]. [directHit]: only the sustained hit is left of the answer, and it
+     * The owner of [side] took hits in this [round], 0 for those of space cannon before the first. [directHit]: only the sustained hit is left of the answer, and it
      * stands whatever becomes of the dice.
      */
     @Serializable
@@ -48,7 +48,7 @@ data class Exchange(
     val replies: List<Reply> = emptyList(),
     /** Null until the hits are handed out. */
     val handedOut: HandedOut? = null,
-    /** The round it began in. */
+    /** The round it began in, or 0 when that was before the first. */
     val round: Int = 1,
     /** The ships that had sustained in that round by then. */
     val sustained: Map<Side, Set<Int>> = emptyMap(),
@@ -90,17 +90,17 @@ internal fun Fight.answers(side: Side): List<Reply.Took> =
 
 /** The ships of [side] that have sustained one of the hits of this round that came together. None does so twice. */
 internal fun Fight.sustained(side: Side): Set<Int> =
-    answers(side).filter { it.round >= round }.flatMap { it.losses.sustained }.toSet()
+    answers(side).filter { it.round >= fought }.flatMap { it.losses.sustained }.toSet()
 
 /** The ships of [side] that have sustained in this round, whatever hit it was. */
 internal fun Fight.sustainedInRound(side: Side): Set<Int> =
-    sustained(side) + exchange.sustained[side].orEmpty().takeIf { exchange.round == round }.orEmpty()
+    sustained(side) + exchange.sustained[side].orEmpty().takeIf { exchange.round == fought }.orEmpty()
 
 /** Whether a ship of the enemy keeps [side] from sustaining: also in the round that it is lost in, but no longer. */
 internal fun Fight.cannotSustain(side: Side): Boolean {
     fun forbids(squad: Squad) = powers(side.enemy).of(squad.card).any { it.forbidsSustain }
     val now = squads(side.enemy).filter(::forbids)
-    if (exchange.round != round) return now.any { it.standing > 0 }
+    if (exchange.round != fought) return now.any { it.standing > 0 }
     val began = exchange.began(side.enemy).filter(::forbids)
     val gone = began.flatMap { it.ships }.filterNot { it.stands }.map { it.id }.toSet()
     return (began + now).any { squad -> squad.ships.any { it.id !in gone } }

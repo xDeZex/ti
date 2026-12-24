@@ -290,10 +290,10 @@ class FightTest {
 
     @Test
     fun `what is left out is named once`() {
-        val attacker = party(Destroyer to 2, Flagship to 1).of("jolnar")
-        val defender = party(Pds to 1, Destroyer to 1).of("jolnar").using("amd")
+        val attacker = party(Destroyer to 2, Flagship to 1).of("mentak").using("ambush", "asc")
+        val defender = party(Pds to 1, Destroyer to 1).of("jolnar").using("amd", "asc")
         assertEquals(
-            listOf("Space cannon", "Antimass Deflectors"),
+            listOf("Assault Cannon", "Ambush"),
             catalog.notPlayed(Matchup(attacker = attacker, defender = defender)),
         )
         val plain = Matchup(attacker = party(Cruiser to 1, WarSun to 1), defender = party(Dreadnought to 1))
