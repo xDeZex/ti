@@ -16,6 +16,13 @@ import orrery.game.GameId
 import orrery.store.BattleFile
 
 /**
+ * Of the battle in its file. It goes up with every release whose battles do not go on from those of the last one, also
+ * where the old text can still be read: what is missing in it would pass for nothing. A file of another version is no
+ * battle. The first one, of 0.162, had no number.
+ */
+private const val VERSION = 2
+
+/**
  * What is on the combat screens: the two sides, and their battle. Each game has its own sides, and so have the odds
  * opened from home, whose game is null. There is one battle at a time, and only the game it began in shows it.
  *
@@ -28,13 +35,15 @@ class Combatants(private val file: BattleFile) {
 
     private class Battle(val game: GameId?, val course: Course)
 
+    /** [version] has no default: a file without one is older than all that have it. */
     @Serializable
-    private class Saved(val game: GameId? = null, val matchup: Matchup, val course: SavedCourse)
+    private class Saved(val version: Int, val game: GameId? = null, val matchup: Matchup, val course: SavedCourse)
 
     init {
         try {
             file.read()?.let { text ->
                 val saved = courseJson.decodeFromString<Saved>(text)
+                require(saved.version == VERSION) { "It has version ${saved.version}, not $VERSION" }
                 battle = Battle(saved.game, saved.course.course())
                 matchups[saved.game] = saved.matchup
             }
@@ -65,7 +74,7 @@ class Combatants(private val file: BattleFile) {
     }
 
     private fun save(battle: Battle, matchup: Matchup) = keep {
-        write(courseJson.encodeToString(Saved(battle.game, matchup, battle.course.saved())))
+        write(courseJson.encodeToString(Saved(VERSION, battle.game, matchup, battle.course.saved())))
     }
 
     /** A battle that cannot be saved is still played: it is only gone, or as it last was, after a restart. */

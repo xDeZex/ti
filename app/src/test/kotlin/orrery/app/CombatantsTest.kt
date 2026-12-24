@@ -132,6 +132,26 @@ class CombatantsTest {
         assertNotNull(start().battle(null))
     }
 
+    /** The files are as the app 0.162 wrote them: it had no version in them, and much of a battle was not there yet. */
+    @Test
+    fun `a battle saved by an app that fought another way is dropped whole, and the next one is kept`() {
+        for (name in listOf("begun", "hits", "over")) {
+            val old = checkNotNull(javaClass.getResource("/battle/0.162-$name.json")).readText()
+            device.fileSystem.createDirectories(checkNotNull(path.parent))
+            device.fileSystem.write(path) { writeUtf8(old) }
+            val combat = start()
+            assertNull(combat.battle(null), name)
+            assertEquals(Matchup(), combat.matchup(null), name)
+            combat.begin()
+            combat.assertKept()
+        }
+        val now = device.fileSystem.read(path) { readUtf8() }
+        val version = Regex("\"version\":(\\d+)").find(now)?.groupValues?.get(1)?.toInt()
+        val later = now.replace("\"version\":$version", "\"version\":${checkNotNull(version) + 1}")
+        device.fileSystem.write(path) { writeUtf8(later) }
+        assertNull(start().battle(null), "a later app")
+    }
+
     @Test
     fun `a battle that cannot be saved is played on, and the next act saves it`() {
         val combat = start()
