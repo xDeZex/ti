@@ -35,11 +35,12 @@ data class SeatLeader(val leader: Leader, val kind: LeaderKind, val status: Lead
 /** The seat's leaders; none in a game without leaders, or while no faction is chosen. */
 fun GameState.leadersOf(seat: SeatId): List<SeatLeader> {
     if (!setup.ruleset.hasLeaders) return emptyList()
-    val leaders = faction(seat)?.leaders ?: return emptyList()
+    val faction = faction(seat) ?: return emptyList()
+    val leaders = faction.leaders
     val set = sheet(seat).leaders
     fun entry(leader: Leader, kind: LeaderKind): SeatLeader {
         val unlocked = kind == LeaderKind.Agent ||
-            (kind == LeaderKind.Commander && setup.ruleset.startsWithCommanders)
+            (kind == LeaderKind.Commander && setup.ruleset.startsWithCommander(faction.id))
         val start = if (unlocked) LeaderStatus.Ready else LeaderStatus.Locked
         return SeatLeader(leader, kind, set[leader.id] ?: start)
     }

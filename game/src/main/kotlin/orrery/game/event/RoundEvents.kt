@@ -24,6 +24,14 @@ data class StrategyCardPicked(val seat: SeatId, val card: StrategyCardId) : Roun
 data class StrategyCardsSet(val holders: Map<StrategyCardId, SeatId?>) : RoundEvent
 
 /**
+ * [seat]'s strategy cards go back to the common area, as when it is eliminated while the cards are picked. Unlike a
+ * card a correction takes back, they keep none of the trade goods the seat collected with them.
+ */
+@Serializable
+@SerialName("strategyCardsReturned")
+data class StrategyCardsReturned(val seat: SeatId) : RoundEvent
+
+/**
  * Strategy cards go by another id from now on, as when another box brings its own version of them. Whatever the round
  * holds about a card stays with it.
  */
@@ -35,6 +43,14 @@ data class StrategyCardsRenamed(val names: Map<StrategyCardId, StrategyCardId>) 
 @Serializable
 @SerialName("strategyCardPlayed")
 data class StrategyCardPlayed(val seat: SeatId, val card: StrategyCardId) : RoundEvent
+
+/**
+ * A correction: [card] has not been used this round after all. If it is the card being followed, that ends; if it is
+ * the one played in the turn that is on, the seat has its strategic action again.
+ */
+@Serializable
+@SerialName("strategyCardUnplayed")
+data class StrategyCardUnplayed(val card: StrategyCardId) : RoundEvent
 
 /** The seat has followed the strategy card being played, or has said that it will not when not [used]. */
 @Serializable

@@ -18,10 +18,10 @@ Source keys:
 | Release | Date | Adds | Replaces / removes | Confidence |
 |---|---|---|---|---|
 | Base game (4th ed.) | Aug 2017 (Gen Con) | 17 factions, 3–6 players, 51 system tiles, agendas, action cards, objectives, technology | n/a | High for content, Medium for date |
-| Codex I "Ordinian" (free print-and-play) | 2020, about April–May | Action cards (20 physical cards, 16 names); a scenario | Omega (Ω) versions of 3 faction techs (Wormhole Generator, Magmus Reactor, Yin Spinner), Magen Defense Grid, X-89 Bacterial Weapon, 5 promissory notes (War Funding, Greyfire Mutagen, Stymie, Acquiescence, Cybernetic Enhancements); Diplomacy card erratum | High content, Medium date |
+| Codex I "Ordinian" (free print-and-play) | 2020, about April–May | Action cards (20 physical cards, 17 names); a scenario | Omega (Ω) versions of 3 faction techs (Wormhole Generator, Magmus Reactor, Yin Spinner), Magen Defense Grid, X-89 Bacterial Weapon, 5 promissory notes (War Funding, Greyfire Mutagen, Stymie, Acquiescence, Cybernetic Enhancements); Diplomacy card erratum | High content, Medium date |
 | Prophecy of Kings (PoK) | Nov 2020 | 7 factions, 40 system/hyperlane tiles, up to 8 players, leaders, mechs, exploration and relic fragments, relics, legendary planets, more action cards, agendas, objectives, technologies, promissory notes | Removes 13 base agendas and adds 13 (ASYNC deck diff). The base action, objective and technology decks are only added to | High content, Medium date and removals |
 | Codex II "Affinity" | 2021, about April | Faction and Alliance reference cards; relics JR-XS455-O, Dynamis Core, Nano-Forge; Alliance (team) variant; community maps | — | High |
-| Codex III "Vigil" | 2022, about April | Council Keleres faction; 6 exploration cards | Revised Xxcha hero; Yin agent, commander and faction tech; Naalu agent, hero and mech; 3 secret objectives | High |
+| Codex III "Vigil" | 2022, about April | Council Keleres faction; 6 exploration cards | Revised Xxcha hero; Yin agent, commander and hero; Naalu agent, commander and mech; 3 secret objectives | High |
 | Codex IV "Liberation" | June 2025 | Relics Circlet of the Void, Book of Latvinia, Neuraloop; 4 galactic events (Minor Factions, Total War, Age of Commerce, Age of Exploration); Liberation of Ordinian scenario; an RPG adventure | — | High |
 | "Codex 4.5" technology update | June 2025 | — | Newer (ΩΩ) versions of Magen Defense Grid and X-89 | High |
 | Thunder's Edge (TE) | 24 Oct 2025 | See section 2; includes all Codex gameplay content in revised form; Twilight's Fall mode | Revised Construction and Warfare cards, new Mecatol Rex tile, component swaps | High |
@@ -68,7 +68,7 @@ Other faction components from TE: Embers of Muaat get an Avernus planet token, N
 - Each slice is claimed once; a player may take several over the game.
 - When all six are claimed, the last claimant places the planet Thunder's Edge in a system without a planet, supernova or printed wormhole (never in the Fracture). The player with most slices places that many infantry there; ties are picked by the last claimant.
 - App model: six slots with owner, completion state, planet location.
-- Thunder's Edge is legendary. FFG's announcement describes 5 resources and an ability that grants your breakthrough if missing and an extra end-of-turn action once per round. Influence value: not verified. (https://www.fantasyflightgames.com/thunders-edge-announcement/)
+- Thunder's Edge is legendary. FFG's announcement describes 5 resources and an ability that grants your breakthrough if missing and an extra end-of-turn action once per round. Influence 1 (ASYNC `planets/thundersedge.json`). (https://www.fantasyflightgames.com/thunders-edge-announcement/)
 
 ### 2.4 The Fracture
 - Three extra system tiles placed off one edge of the board (position depends on player count), guarded by neutral units; not adjacent to what they touch.
@@ -93,7 +93,7 @@ App impact: commodity limit is derived state; transaction eligibility has a new 
 - TE system tiles are numbered 92–128.
 
 ### 2.8 Relics
-TE relic cards (ASYNC lists 7; the box lists 10 relic cards, which includes the 3 codex relics):
+TE relic cards (7 new; the box also holds the 3 Codex IV relics as relic cards and the 3 Codex II relics among its codex cards):
 
 | Relic | Effect, in short |
 |---|---|
@@ -105,7 +105,7 @@ TE relic cards (ASYNC lists 7; the box lists 10 relic cards, which includes the 
 | The Silver Flame | One-shot d10 gamble: a 10 gives 1 VP, else you lose your home system and public objective scoring; can be traded |
 | The Triad | Acts as a spendable planet card that grows with fragment variety |
 
-Relic deck size per ASYNC: 10 with base+TE, 23 with PoK+TE. Relics are used even without PoK.
+Relic deck size: 13 with base+TE, 23 with PoK+TE (ASYNC lists 10 with base+TE, without the Codex II three). Relics are used even without PoK.
 
 ### 2.9 Galactic events
 Optional setup modifiers: chosen or drawn after the speaker is determined; several may be combined. 20 cards. Model them as composable rule modifiers, because several change scoring, setup, voting or unit rules.
@@ -133,7 +133,7 @@ Optional setup modifiers: chosen or drawn after the speaker is determined; sever
 | Wild, Wild Galaxy | Buffed action cards |
 | Zealous Orthodoxy | First to 2 secrets: +1 VP and their alliance ability goes to everyone |
 
-(ASYNC `galactic_events/te_galactic_events.json`.) Cultural Exchange Program is removed without PoK. Age of Exploration and Wild, Wild Galaxy may be played without PoK, ignoring PoK parts.
+(ASYNC `galactic_events/te_galactic_events.json`.) Without TE, only the four Codex IV events are used (Minor Factions, Total War, Age of Commerce, and with PoK Age of Exploration). Cultural Exchange Program is removed without PoK. Age of Exploration and Wild, Wild Galaxy may be played without PoK, ignoring PoK parts.
 
 ### 2.10 Changed strategy cards
 Initiative numbers are unchanged. (ASYNC `strategy_cards/te.json`, checked against `pok.json`; Medium.)
@@ -157,6 +157,7 @@ Deck sizes per ASYNC (Medium): action cards 80 base, 100 with Codex I, 120 PoK, 
 
 ### 2.12 Interaction with Prophecy of Kings
 - TE does **not** require PoK (it requires the base game). Breakthroughs, expedition, Fracture, stations, scars, relics and galactic events work without it.
+- Codex IV's four galactic events need neither TE nor, except Age of Exploration, PoK.
 - PoK-only: leaders, mechs, exploration, frontier tokens. The 4-player hyperlane layout requires PoK; TE-RB also gives a 5-player hyperlane layout.
 - The Alliance variant: teams of two, 4/6/8 players, 14 VP for one ally and at least 10 for the other.
 
@@ -228,4 +229,3 @@ Checked on GitHub 2026-12-23. A licence on a repo covers only what its author ow
 - Exact PoK and base component counts beyond those stated; PoK agenda removals not confirmed in an FFG document.
 - Exact days for base, PoK and Codex I–III releases (Codex dates come from PDF metadata and copyright years).
 - Twilight's Fall card contents, and its setup for 7–8 players, not examined.
-- Thunder's Edge planet influence value.

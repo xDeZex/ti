@@ -34,6 +34,7 @@ import orrery.game.score.hasScored
 import orrery.game.score.isCountedFromSheets
 import orrery.game.score.ledger
 import orrery.game.score.objectiveProgress
+import orrery.game.score.ownSecrets
 import orrery.game.score.reveal
 import orrery.game.score.revealedObjectives
 import orrery.game.score.scoredSecrets
@@ -170,7 +171,7 @@ private fun SecretSection(state: GameState, order: List<Seat>, onChoose: (Seat) 
 }
 
 private fun GameState.scoredSecretThisRound(seat: SeatId): Boolean {
-    val secrets = scoredSecrets(seat).map { VpSource.Objective(it.id) }
+    val secrets = ownSecrets(seat).map { VpSource.Objective(it.id) }
     return ledger(seat).any { it.round == round.number && it.source in secrets }
 }
 

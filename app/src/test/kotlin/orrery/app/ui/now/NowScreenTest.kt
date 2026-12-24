@@ -487,6 +487,16 @@ class NowScreenTest {
     }
 
     @Test
+    fun `under Checks and Balances the picker is told to give the card away`() {
+        val play = game(seats = 3, startIn = Phase.Strategy) {
+            openCard("checks")
+            resolve(Choice.For)
+        }
+        show(play)
+        compose.onNodeWithText("Anna picks a card for another player (Checks and Balances)").assertIsDisplayed()
+    }
+
+    @Test
     fun `the action phase can start with picks to come, at the end of the screen`() {
         show(game(seats = 3, startIn = Phase.Strategy) { pick(1) })
         compose.onNodeWithText("Ben picks a strategy card").assertIsDisplayed()
@@ -506,11 +516,27 @@ class NowScreenTest {
     }
 
     @Test
+    fun `a winner the score no longer bears out can be taken back where the win is shown`() {
+        val play = game(seats = 3) {
+            points(BEN, 10)
+            endGame(BEN)
+            points(BEN, -1)
+        }
+        val app = Device().start(play, Screen.Now)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Ben has won").assertIsDisplayed()
+        compose.onNodeWithText("The score has changed: Ben has 9").assertIsDisplayed()
+        compose.onNodeWithText("Reopen game").performClick()
+        compose.onNodeWithText("Ben has won").assertDoesNotExist()
+    }
+
+    @Test
     fun `a game that is over names its winner and offers nothing, whatever the phase`() {
         var phase by mutableStateOf(Phase.Strategy)
         show({
             game(seats = 3, startIn = Phase.Strategy) {
                 if (phase != Phase.Strategy) act { listOf(PhaseEntered(phase)) }
+                points(BEN, 10)
                 endGame(BEN)
             }.state
         })

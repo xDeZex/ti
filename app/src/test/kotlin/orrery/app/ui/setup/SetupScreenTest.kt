@@ -39,6 +39,7 @@ import orrery.app.tapAsShown
 import orrery.app.tapDescribed
 import orrery.app.typeOnPhone
 import orrery.app.ui.design.OrreryTheme
+import orrery.catalog.Box
 import orrery.catalog.FactionId
 import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
@@ -313,20 +314,24 @@ class SetupScreenTest {
     }
 
     @Test
-    fun `galactic events come with Thunder's Edge and go with it`() {
-        val event = CATALOG.galacticEvents.first()
-        compose.onNodeWithText("Galactic events", substring = true).assertDoesNotExist()
+    fun `galactic events of Thunder's Edge go with it, those of Codex IV stay`() {
+        val edgeOnly = CATALOG.galacticEvents.first { it.firstPrinted == null }
+        val codex = CATALOG.galacticEvents.first { it.firstPrinted == Box.Codex4 }
+        compose.tap("Galactic events: none")
+        compose.onNodeWithText(edgeOnly.name).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.tap("Thunder's Edge")
         compose.tap("Galactic events: none")
-        compose.tap(event.name)
+        compose.tap(edgeOnly.name)
+        compose.tap(codex.name)
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithText("Galactic events: 1").assertExists()
+        compose.onNodeWithText("Galactic events: 2").assertExists()
         start()
-        assertEquals(setOf(event.id), created.ruleset.galacticEvents)
+        assertEquals(setOf(edgeOnly.id, codex.id), created.ruleset.galacticEvents)
         compose.tap("Thunder's Edge")
         start()
-        assertEquals(emptySet(), created.ruleset.galacticEvents)
+        assertEquals(setOf(codex.id), created.ruleset.galacticEvents)
     }
 
     @Test

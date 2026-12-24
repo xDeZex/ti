@@ -16,8 +16,8 @@ import orrery.testkit.Script
 /** What a galactic event gives the seats before the first turn. */
 class EventStartTest {
     /** Anna plays Sol, Ben plays Naalu, Cleo plays Muaat. */
-    private fun play(event: String): Script {
-        val factions = listOf("sol", "naalu", "muaat")
+    private fun play(event: String, first: String = "sol"): Script {
+        val factions = listOf(first, "naalu", "muaat")
         val seats = defaultSeats(3).mapIndexed { index, seat -> seat.copy(faction = FactionId(factions[index])) }
         val ruleset = EDGE_GAME.copy(pok = true, galacticEvents = setOf(GalacticEventId(event)))
         return Script(createGame(seats, ruleset))
@@ -42,5 +42,14 @@ class EventStartTest {
     fun `Cultural Exchange starts with the commanders unlocked`() {
         val commander = play("cultural_exchange").state.leadersOf(ANNA).single { it.kind == LeaderKind.Commander }
         assertEquals(LeaderStatus.Ready, commander.status)
+    }
+
+    @Test
+    fun `The Firmament and The Obsidian sit Cultural Exchange out`() {
+        listOf("firmament", "obsidian").forEach { faction ->
+            val state = play("cultural_exchange", first = faction).state
+            val commander = state.leadersOf(ANNA).single { it.kind == LeaderKind.Commander }
+            assertEquals(LeaderStatus.Locked, commander.status, faction)
+        }
     }
 }

@@ -433,6 +433,22 @@ class GameFilesTest {
         assertEquals(emptyList(), imported(exported("one", "one-2")))
     }
 
+    @Test
+    fun `a version of one's own that comes back where another has its name is still one's own`() {
+        save()
+        val original = text("one")
+        files.append(id, Undo(1))
+        val first = files.keepOwnVersion(id)
+        files.trash(first)
+        put("one", original)
+        files.append(id, Undo(2))
+        assertEquals(first, files.keepOwnVersion(id))
+
+        assertTrue(files.restore(first))
+        assertEquals(listOf("one", "one-own1", "one-own2"), files.ids().map { it.value }.sorted())
+        assertEquals(play.log + Undo(1), files.load(GameId("one-own2")).log)
+    }
+
     private fun differences(text: String) = files.import(Buffer().writeUtf8(text)).differing.map { it.difference }
 
     @Test
@@ -454,6 +470,20 @@ class GameFilesTest {
 
         files.append(id, Undo(2))
         assertEquals(listOf(Difference.Diverged), differences(new))
+    }
+
+    @Test
+    fun `a game here that is damaged where the copy is not is told apart`() {
+        save()
+        val whole = text("one")
+        val lines = whole.lines()
+        for (damaged in listOf(0, 1, 3)) {
+            put("one", lines.mapIndexed { index, line -> if (index == damaged) "junk" else line }.joinToString("\n"))
+            assertEquals(listOf(Difference.DamagedHere), differences(whole), "line $damaged")
+        }
+        // The copy ends before the damage: taking it would lose what is still read here.
+        put("one", whole + "junk\n")
+        assertEquals(listOf(Difference.Shorter), differences(lines.take(3).joinToString("") { "$it\n" }))
     }
 
     @Test
@@ -501,6 +531,13 @@ class GameFilesTest {
         val flaky = FlakyFileSystem(fileSystem).apply { failNextWrite = true }
         assertFailsWith<IOException> { GameFiles(flaky, "/games".toPath()).replaceWithLonger(id, copy) }
         assertEquals(play.log, files.load(id).log)
+    }
+
+    @Test
+    fun `a write that fails leaves nothing behind`() {
+        flaky.failNextWrite = true
+        assertFailsWith<IOException> { flakyFiles.create(id, play.log.records.first() as Act) }
+        assertEquals(emptyList(), fileSystem.list("/games".toPath()))
     }
 
     @Test
@@ -572,6 +609,14 @@ class GameFilesTest {
         assertEquals(listOf("b"), imported(other + header("b") + header("b") + "{}\n"))
         assertEquals(header("a"), text("a"))
         assertEquals(header("b"), text("b"))
+    }
+
+    @Test
+    fun `of two copies of a game in one file the longer one is taken`() {
+        val short = header("a")
+        val long = short + "{\"t\":\"redo\",\"at\":1}\n"
+        assertEquals(listOf("a"), imported(short + long + short))
+        assertEquals(long, text("a"))
     }
 
     @Test

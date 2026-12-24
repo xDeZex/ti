@@ -159,6 +159,7 @@ internal fun advise(state: GameState, event: ScoreEvent): List<Advice> {
         is VpGranted -> adviseGrant(state, event)
         is ObjectiveRevealed -> adviseReveal(state, event.objective)
         is SecretCountSet -> listOfNotNull(SECRET_CAP.takeIf { event.count > state.capFor(event.seat) })
+        is VpRevoked -> listOfNotNull(oldScore(state, event.grant))
         else -> emptyList()
     }
     return listOfNotNull(GAME_OVER.takeIf { ended }) + broken
@@ -199,6 +200,14 @@ private fun adviseGrant(state: GameState, event: VpGranted): List<Advice> = list
     POINT_HELD.takeIf { event.points > 0 && state.holdsSinglePoint(event.source) },
 ) + adviseObjective(state, event)
 
+/** A scored objective stays scored, so one from an earlier round is more likely tapped by mistake than put right. */
+private fun oldScore(state: GameState, id: GrantId): Advice? {
+    val grant = state.score.grants.find { it.id == id }?.takeIf { it.round < state.round.number } ?: return null
+    val source = grant.source as? VpSource.Objective ?: return null
+    val scored = "${state.nameOf(grant.seat)} scored ${state.objectiveName(source.id)} in round ${grant.round}"
+    return Advice("old-score", "$scored. A scored objective normally stays scored.")
+}
+
 private fun GameState.holdsSinglePoint(source: VpSource) =
     source is VpSource.Named && setup.ruleset.isSinglePoint(source.id) &&
         score.grants.any { it.source == source && it.points > 0 }
@@ -207,14 +216,17 @@ private fun adviseObjective(state: GameState, event: VpGranted): List<Advice> {
     val ruleset = state.setup.ruleset
     val source = event.source as? VpSource.Objective ?: return emptyList()
     val card = ruleset.objective(source.id) ?: return emptyList()
+    // Scored for a plot card, it is outside every limit.
+    if (event.points == 0) return emptyList()
     val secret = state.isSecret(card)
     val limits = ruleset.limits()
     val limit = if (secret) limits.secretsPerStatus else limits.publicsPerStatus
     val scoredNow = state.ledger(event.seat).count {
-        it.round == state.round.number && it.phase == Phase.Status && state.countsAsSecret(it.source) == secret
+        it.round == state.round.number && it.phase == Phase.Status && !it.isPlot() &&
+            state.countsAsSecret(it.source) == secret
     }
     val atLimit = state.round.phase == Phase.Status && limit != null && scoredNow >= limit
-    val held = (state.scoredSecrets(event.seat) + card).distinct().size
+    val held = (state.ownSecrets(event.seat) + card).distinct().size
     return listOfNotNull(
         (if (secret) SECRET_LIMIT else PUBLIC_LIMIT).takeIf { atLimit },
         SECRET_CAP.takeIf { secret && held > state.capFor(event.seat) },
@@ -230,7 +242,11 @@ private fun GameState.countsAsSecret(source: VpSource): Boolean? =
 
 internal fun summarize(state: GameState, event: ScoreEvent): String = when (event) {
     is VpGranted -> when (val source = event.source) {
-        is VpSource.Objective -> "${state.nameOf(event.seat)} scored ${state.objectiveName(source.id)}"
+        is VpSource.Objective -> {
+            val plot = if (event.points == 0) " for a plot card" else ""
+            "${state.nameOf(event.seat)} scored ${state.objectiveName(source.id)}$plot"
+        }
+
         else -> state.moved(event.seat, event, source)
     }
 

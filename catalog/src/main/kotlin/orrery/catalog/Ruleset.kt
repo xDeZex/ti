@@ -47,10 +47,13 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
     /** Rapid Mobilization: everyone begins with their breakthrough, and the Fracture is already in play. */
     val startsMobilized: Boolean get() = inPlay("mobilization")
 
-    /** Advent of the War Sun, Age of Fighters and Cultural Exchange: what everyone has before the first turn. */
+    /** Advent of the War Sun and Age of Fighters: what everyone has before the first turn. */
     val startsWithWarSuns: Boolean get() = inPlay("advent_war_sun")
     val startsWithFighterUpgrade: Boolean get() = inPlay("age_fighters")
-    val startsWithCommanders: Boolean get() = inPlay("cultural_exchange")
+
+    /** Cultural Exchange deals the leaders round; these factions sit it out and keep their commander locked. */
+    fun startsWithCommander(faction: FactionId): Boolean =
+        inPlay("cultural_exchange") && faction !in setOf(FactionId("firmament"), FactionId("obsidian"))
 
     private fun inPlay(event: String): Boolean = galacticEventsInPlay().any { it.id == GalacticEventId(event) }
 
@@ -139,11 +142,19 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
 
     fun objectives(): List<Objective> = catalog.objectives.filter { has(it.box) }
 
+    /** The planets a seat can take and an agenda can elect. */
     fun planets(): List<Planet> {
-        val boxed = catalog.planets.filter { has(it.box) }
+        val boxed = catalog.planets.filter { has(it.box) && it.faceOf == null && !it.scenarioOnly }
         // Thunder's Edge brings a new tile for a planet the base game already has.
         val reprinted = boxed.filter { it.box == Box.ThundersEdge }.map { it.name }.toSet()
         return boxed.filter { it.box == Box.ThundersEdge || it.name !in reprinted }
+    }
+
+    /** [planets] and the other sides of their cards, which lie on the table with them. */
+    fun planetFaces(): List<Planet> {
+        val cards = planets()
+        val ids = cards.map { it.id }.toSet()
+        return cards + catalog.planets.filter { it.faceOf in ids }
     }
 
     fun agendas(): List<Agenda> =
@@ -165,9 +176,13 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
     fun expeditionSlices(): List<ExpeditionSlice> = catalog.expeditionSlices.filter { has(it.box) }
 
     /** The events that may be chosen for a game with these boxes. */
-    fun galacticEvents(): List<GalacticEvent> {
-        if (!config.thundersEdge) return emptyList()
-        return catalog.galacticEvents.filter { config.pok || it.withoutPok != GalacticEvent.WithoutPok.Removed }
+    fun galacticEvents(): List<GalacticEvent> = catalog.galacticEvents.filter {
+        when {
+            config.thundersEdge -> config.pok || it.withoutPok != GalacticEvent.WithoutPok.Removed
+
+            // Codex IV published its events before Thunder's Edge; one that leans on Prophecy of Kings needs it.
+            else -> it.firstPrinted == Box.Codex4 && (config.pok || it.withoutPok != GalacticEvent.WithoutPok.Partial)
+        }
     }
 
     fun galacticEventsInPlay(): List<GalacticEvent> = galacticEvents().filter { it.id in config.galacticEvents }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -23,8 +24,10 @@ import orrery.app.wakesOnTouch
 import orrery.game.GameId
 import orrery.game.clock.AWAY_AFTER
 import orrery.game.clock.leaveOutAway
+import orrery.game.clock.onTheMove
 import orrery.game.clock.timeSinceLastAct
 import orrery.game.log.Command
+import orrery.game.setup.nameOf
 import orrery.store.Clock
 
 /** Less than this without a host is not worth a question. */
@@ -112,10 +115,14 @@ fun AwayPrompt(
         answered()
         onAct { leaveOutAway(millis, asked) }
     }
+    val mover = session.game.onTheMove()?.let(session.game::nameOf)
     AlertDialog(
         onDismissRequest = countIt,
+        // Counted time cannot be taken back, so a stray tap beside the question does not answer it.
+        properties = DialogProperties(dismissOnClickOutside = false),
         modifier = Modifier.wakesOnTouch().grouped(),
         title = { Text("${if (lost) "Without a host" else "Away"} for ${spell(away)}. Count that time?") },
+        text = mover?.let { name -> { Text("$name had the move.") } },
         confirmButton = { PrimaryButton("Leave it out", leaveItOut) },
         dismissButton = { SecondaryButton("Count it", countIt) },
     )

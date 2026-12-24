@@ -125,7 +125,8 @@ fun ArchiveRoute(app: AppState, io: CoroutineDispatcher, content: @Composable (A
                     }
                     val offers = imported.differing.filter { it.difference == Difference.Longer }
                         .map { LongerCopy(app.savedGame(it.id), app.copyOf(it.id, it.copy), it.copy) }
-                    said(imported, failure) to offers
+                    val unreadable = imported.added.count { app.savedGame(it).damaged }
+                    said(imported, unreadable, failure) to offers
                 }
                 longer = offers
                 said
@@ -192,7 +193,7 @@ fun ArchiveRoute(app: AppState, io: CoroutineDispatcher, content: @Composable (A
     )
 }
 
-private fun said(imported: Imported, failure: PartialImportException?): String {
+private fun said(imported: Imported, unreadable: Int, failure: PartialImportException?): String {
     val count = imported.added.size
     val added = when {
         failure != null -> {
@@ -210,10 +211,18 @@ private fun said(imported: Imported, failure: PartialImportException?): String {
 
         else -> "$count games imported."
     }
+    // The bytes are kept as they came, so a newer Orrery can still read them.
+    val damaged = when (unreadable) {
+        0 -> null
+        1 -> "1 imported game cannot be read to the end, perhaps because a newer Orrery wrote it."
+        else -> "$unreadable imported games cannot be read to the end, perhaps because a newer Orrery wrote them."
+    }
     val kept = imported.differing.groupingBy { it.difference }.eachCount()
         .toSortedMap()
         .map { (difference, games) -> difference.said(games) }
-    return (listOfNotNull(added) + kept).joinToString(" ").ifEmpty { "Nothing new: these games are already here." }
+    return (listOfNotNull(added, damaged) + kept).joinToString(" ").ifEmpty {
+        "Nothing new: these games are already here."
+    }
 }
 
 private fun Difference.said(games: Int): String {
@@ -229,6 +238,10 @@ private fun Difference.said(games: Int): String {
         Difference.Shorter ->
             "$count ${if (one) "is" else "are"} further along here than in the file and " +
                 "${if (one) "was left as it is" else "were left as they are"}."
+
+        Difference.DamagedHere ->
+            "$count here cannot be read to the end, but the file's ${if (one) "copy" else "copies"} can. Delete " +
+                "${if (one) "it" else "them"} here and import again to take the ${if (one) "copy" else "copies"}."
 
         Difference.Diverged ->
             "$count went another way here than in the file; the ${if (one) "one" else "ones"} here " +

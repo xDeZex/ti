@@ -197,6 +197,7 @@ class LedgerTest {
     fun `with the deck spent the leader can be made the winner`() {
         val play = game(seats = 3) {
             repeat(10) { act { listOfNotNull(unrevealed().firstOrNull()).flatMap { reveal(it.id) } } }
+            everyonePasses()
         }
         show(play)
         compose.onNodeWithText("No card left to reveal", substring = true).assertExists()
@@ -214,7 +215,10 @@ class LedgerTest {
 
     @Test
     fun `a won game says who won and can be reopened`() {
-        val play = game(seats = 3) { act { endGame(BEN) } }
+        val play = game(seats = 3) {
+            points(BEN, 10)
+            endGame(BEN)
+        }
         show(play)
         compose.onNodeWithText("Winner").assertExists()
         compose.onNodeWithText("Ben has won").assertExists()

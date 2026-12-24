@@ -41,6 +41,9 @@ enum class Difference {
     /** The game here holds all of the copy and more after it. */
     Shorter,
 
+    /** The game here cannot be read to its end, and the copy can, with all that is still read here. */
+    DamagedHere,
+
     /** Each holds something the other does not. */
     Diverged,
 
@@ -74,13 +77,8 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
     fun create(id: GameId, first: Act) =
         write(id, (json.encodeToString(Header(SCHEMA, id)) + "\n" + first.toLine()).encodeUtf8())
 
-    private fun write(id: GameId, content: ByteString) {
-        val temporary = directory / "${id.value}.tmp"
-        fileSystem.createDirectories(directory)
-        fileSystem.delete(temporary)
-        fileSystem.openReadWrite(temporary).use { it.add(content) }
-        fileSystem.atomicMove(temporary, path(id))
-    }
+    private fun write(id: GameId, content: ByteString) =
+        fileSystem.replace(path(id), content, temporary = "${id.value}.tmp")
 
     /**
      * Takes the game out of [ids] until [restore] brings it back, also after the app was killed. One rename, so the
@@ -120,9 +118,12 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
             fileSystem.atomicMove(copy.path, path(id))
             return true
         }
-        val free = generateSequence(2) { it + 1 }
-            .map { GameId("${id.value.take(LONGEST_ID - 8)}-$it") }
-            .first { !fileSystem.exists(path(it)) }
+        val others = if (id.isOwnVersion) {
+            ownVersions(GameId(id.value.substringBeforeLast(OWN_VERSION)))
+        } else {
+            generateSequence(2) { it + 1 }.map { GameId("${id.value.take(LONGEST_ID - 8)}-$it") }
+        }
+        val free = others.first { !fileSystem.exists(path(it)) }
         write(free, fileSystem.read(copy.path) { readByteString() }.named(free))
         // Should this fail, the copy is offered once more, which loses nothing.
         fileSystem.delete(copy.path)
@@ -198,7 +199,8 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
      */
     fun import(source: BufferedSource): Imported {
         val (here, new) = split(source.readExport())
-            .distinctBy { it.first }
+            .groupBy({ it.first }, { it.second })
+            .map { (id, copies) -> id to copies.reduce { kept, next -> longer(id, kept, next) } }
             .partition { fileSystem.exists(path(it.first)) }
         val differing = here.mapNotNull { (id, copy) -> difference(id, copy)?.let { Differing(id, it, copy) } }
         val added = mutableListOf<GameId>()
@@ -238,11 +240,20 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
         val there = copy.wholeLines()
         return when {
             there == here -> null
+            repairs(id, there, here) -> Difference.DamagedHere
             here.startsWith(there) -> Difference.Shorter
             !there.startsWith(here) -> Difference.Diverged
             readCopy(id, there).readOnly -> Difference.LongerUnreadable
             else -> Difference.Longer
         }
+    }
+
+    /** Whether [copy] reads to its end where [here] does not, and holds every record that is read of [here]. */
+    private fun repairs(id: GameId, copy: ByteString, here: ByteString): Boolean {
+        val damaged = readCopy(id, here)
+        if (!damaged.readOnly) return false
+        val whole = readCopy(id, copy)
+        return !whole.readOnly && whole.log.records.take(damaged.log.records.size) == damaged.log.records
     }
 
     /**
@@ -318,8 +329,7 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
     fun keepOwnVersion(id: GameId): GameId {
         val content = wholeLines(path(id))
         if (content.lines().firstOrNull()?.header() == null) throw IOException("The file of ${id.value} is damaged")
-        val stem = id.value.take(LONGEST_ID - 12)
-        return generateSequence(1) { it + 1 }.map { GameId("$stem$OWN_VERSION$it") }.first { own ->
+        return ownVersions(id).first { own ->
             val named = content.named(own)
             if (fileSystem.exists(path(own))) {
                 wholeLines(path(own)).startsWith(named)
@@ -328,6 +338,16 @@ class GameFiles(private val fileSystem: FileSystem, private val directory: Path)
                 true
             }
         }
+    }
+
+    /** [next] when it holds all of [kept] and can be read to its end; else the first stays. */
+    private fun longer(id: GameId, kept: ByteString, next: ByteString) =
+        if (next.wholeLines().startsWith(kept.wholeLines()) && !readCopy(id, next).readOnly) next else kept
+
+    /** The ids a version of one's own of the game [id] can have, in the order they are taken. */
+    private fun ownVersions(id: GameId): Sequence<GameId> {
+        val stem = id.value.take(LONGEST_ID - 12)
+        return generateSequence(1) { it + 1 }.map { GameId("$stem$OWN_VERSION$it") }
     }
 
     /**

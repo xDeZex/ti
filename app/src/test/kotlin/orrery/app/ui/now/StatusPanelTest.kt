@@ -168,8 +168,24 @@ class StatusPanelTest {
                 done(StatusStep.ScoreObjectives)
             },
         )
-        compose.onNodeWithText("No objective is left to reveal").assertIsDisplayed()
+        compose.onNodeWithText("No objective is left to reveal: Ben wins").assertIsDisplayed()
         compose.onNodeWithText("Reveal objective").assertDoesNotExist()
+        press("End the game")
+        assertSent(GameEnded(BEN))
+    }
+
+    @Test
+    fun `the first to the target wins the spent deck, as on Score, though another is earlier in initiative`() {
+        show(
+            game(seats = 3) {
+                points(BEN, 10)
+                points(ANNA, 10)
+                everyonePasses()
+                state.unrevealed().take(10).forEach { reveal(it.id) }
+                done(StatusStep.ScoreObjectives)
+            },
+        )
+        compose.onNodeWithText("No objective is left to reveal: Ben wins").assertIsDisplayed()
         press("End the game")
         assertSent(GameEnded(BEN))
     }

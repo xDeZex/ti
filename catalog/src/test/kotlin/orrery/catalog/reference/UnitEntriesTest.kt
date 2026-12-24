@@ -4,6 +4,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Test
 import orrery.catalog.Catalog
+import orrery.catalog.UnitType
 
 class UnitEntriesTest {
     private val catalog = Catalog.load()
@@ -21,6 +22,20 @@ class UnitEntriesTest {
         assertTrue("Combat: 9, 1 die" in lines("carrier"))
         assertTrue("Upgrades to Carrier II" in lines("carrier"))
         assertTrue("Space Cannon: 6, 1 die" in lines("pds"))
+    }
+
+    @Test
+    fun `only fighters and ground forces take up capacity`() {
+        val takers = catalog.units.filter { it.capacityUsed > 0 }
+        assertTrue(takers.all { it.type == UnitType.Fighter || it.isGroundForce || it.id.value == "naaz_mech_space" })
+        assertTrue("Takes up 1 capacity" in lines("fighter"))
+        assertTrue("Takes up 1 capacity" in lines("infantry"))
+        assertTrue("Takes up 1 capacity" !in lines("carrier"))
+    }
+
+    @Test
+    fun `there is one Eidolon Maximum`() {
+        assertTrue("Limit: 1 per player" in lines("naaz_voltron"))
     }
 
     @Test

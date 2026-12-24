@@ -17,10 +17,15 @@ import orrery.app.Shell
 import orrery.app.pinned
 import orrery.app.sees
 import orrery.app.tapButton
+import orrery.catalog.FactionId
 import orrery.catalog.PlanetId
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
 import orrery.game.sheet.gainPlanet
 import orrery.game.sheet.setPlanetExhausted
+import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
+import orrery.testkit.Script
 import orrery.testkit.agendaPhase
 import orrery.testkit.game
 import orrery.testkit.openAgenda
@@ -93,5 +98,19 @@ class PlanetVotesScreenTest {
         compose.tapButton("4")
         compose.pinned("Cast").performClick()
         compose.sees("For 4")
+    }
+
+    @Test
+    fun `Argent's votes per player are named beside what the planets give`() {
+        val seats = defaultSeats(3).map { it.copy(faction = FactionId("argent").takeIf { _ -> it.id == BEN }) }
+        val play = Script(createGame(seats, BASE_GAME))
+        play.act { gainPlanet(BEN, PlanetId("bereg")) }
+        play.act { setPlanetExhausted(BEN, PlanetId("bereg"), false) }
+        play.agendaPhase()
+        play.openAgenda("Test motion")
+        val app = Device().start(play)
+        compose.setContent { Shell(app) }
+        compose.sees("From tracked planets: 4, and 3 for Zeal")
+        entered(7)
     }
 }

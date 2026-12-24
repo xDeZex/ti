@@ -39,9 +39,16 @@ import orrery.app.assertGrouped
 import orrery.app.assertScreenRules
 import orrery.app.tap
 import orrery.app.tapDescribed
+import orrery.catalog.FactionId
 import orrery.game.log.setEliminated
+import orrery.game.setup.createGame
+import orrery.game.setup.defaultSeats
+import orrery.testkit.ANNA
 import orrery.testkit.BEN
+import orrery.testkit.EDGE_GAME
+import orrery.testkit.Script
 import orrery.testkit.game
+import orrery.testkit.tech
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
@@ -125,6 +132,29 @@ class PlayersScreenTest {
         compose.onNodeWithText("Fleet Logistics").assertTextContains("Lacks 2 blue", substring = true)
         compose.onNode(hasText("Sarween Tools") and hasAnyAncestor(isDialog())).assertDoesNotExist()
         compose.assertScreenRules()
+    }
+
+    @Test
+    fun `the sheet of technologies names Inheritance Systems and a face that is only gained`() {
+        val seats = defaultSeats(3).mapIndexed { index, seat ->
+            seat.copy(faction = FactionId(listOf("l1z1x", "obsidian", "sol")[index]))
+        }
+        val play = Script(createGame(seats, EDGE_GAME)).apply { tech(ANNA, "is") }
+        app = Device().start(play, Screen.Players)
+        compose.setContent { Shell(app) }
+
+        compose.tap("Player 1")
+        compose.tapDescribed("Add technology to Player 1")
+        compose.onNodeWithText("Technology name").performScrollTo().performTextInput("light")
+        compose.onNodeWithText("Light/Wave Deflector")
+            .assertTextContains("or 2 resources with Inheritance Systems", substring = true)
+        close()
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.tap("Player 2")
+        compose.tapDescribed("Add technology to Player 2")
+        compose.onNodeWithText("Technology name").performScrollTo().performTextInput("parasite")
+        compose.onNodeWithText("Neural Parasite").assertTextContains("only gained", substring = true)
     }
 
     @Test

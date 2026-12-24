@@ -70,12 +70,12 @@ class TableShots {
     @Config(qualifiers = PHONE)
     fun pausedPhone() = shoot("table-paused-phone", seats = 6, paused = true)
 
-    /** Outside the turns the phase's own panel fills the screen, turned as the middle is. */
+    /** Outside the turns the phase's own panel fills the screen, turned to whoever the table waits for. */
     @Test
     @Config(qualifiers = TABLET)
     fun flatStrategy() = shoot(
         "table-flat-strategy-tablet",
-        look = Flat.copy(turn = 1),
+        look = Flat,
         play = game(seats = 6, startIn = Phase.Strategy) { pick(1, 2) },
     )
 
@@ -86,14 +86,14 @@ class TableShots {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun flatStatus() = shoot("table-flat-status-phone", look = Flat.copy(turn = 2), play = atReveal())
+    fun flatStatus() = shoot("table-flat-status-phone", look = Flat, play = atReveal())
 
     /** A sheet faces the same player as the panel it belongs to. */
     @Test
     @Config(qualifiers = TABLET)
     fun flatReveal() {
         val app = Device().start(atReveal(), Screen.Table)
-        app.chooseTable(Flat.copy(turn = 1))
+        app.chooseTable(Flat.copy(shift = 2))
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Reveal objective").performClick()
         compose.shoot("table-flat-reveal-tablet", compose.onNode(isDialog()))

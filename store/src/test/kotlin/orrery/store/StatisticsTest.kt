@@ -107,6 +107,14 @@ class StatisticsTest {
     private fun put(name: String, text: String) = fileSystem.write("/games/$name.jsonl".toPath()) { writeUtf8(text) }
 
     @Test
+    fun `a seat nobody named is no player`() {
+        save("a", table("Player 1" to sol, "Ben" to arborec, "Player 7 " to hacan) { endGame(ANNA) })
+        val statistics = files.statistics(CATALOG).statistics
+        assertEquals(listOf("Ben"), statistics.players.map { it.key })
+        assertEquals(3, statistics.factions.size)
+    }
+
+    @Test
     fun `three saved games add up`() {
         saveAll()
         val result = files.statistics(CATALOG)

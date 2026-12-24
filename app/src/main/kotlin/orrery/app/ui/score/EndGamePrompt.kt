@@ -28,7 +28,9 @@ import orrery.game.log.GameState
 import orrery.game.score.LevelSeat
 import orrery.game.score.WinnerChoices
 import orrery.game.score.contender
+import orrery.game.score.contenderOnReopening
 import orrery.game.score.endGame
+import orrery.game.score.isOver
 import orrery.game.score.levelAtEnd
 import orrery.game.score.points
 import orrery.game.score.winnerChoices
@@ -37,13 +39,16 @@ import orrery.game.setup.seat
 
 /**
  * Asks to end the game once a seat would win it. "Keep playing" holds until another seat would, or none; meanwhile the
- * score has the way to end it.
+ * score has the way to end it. Taking an end back counts as "Keep playing".
  */
 @Composable
 fun EndGamePrompt(state: GameState, onAct: (Command) -> Unit) {
     val contender = state.contender()
     var declined by rememberSaveable { mutableStateOf<Int?>(null) }
-    LaunchedEffect(contender) { if (contender?.index != declined) declined = null }
+    val over = state.isOver()
+    val onReopening = if (over) state.contenderOnReopening() else null
+    LaunchedEffect(over, onReopening) { if (over) declined = onReopening?.index }
+    LaunchedEffect(contender) { if (!over && contender?.index != declined) declined = null }
     if (contender == null || contender.index == declined) return
     val level = state.levelAtEnd()
     val choices = state.winnerChoices()

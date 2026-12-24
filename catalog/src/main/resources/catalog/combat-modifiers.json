@@ -1,7 +1,7 @@
 {
  "_meta": {
-  "itemCount": 193,
-  "boxCounts": {"base": 76, "codex1": 9, "codex3": 6, "codex4": 3, "pok": 52, "te": 47},
+  "itemCount": 195,
+  "boxCounts": {"base": 76, "codex1": 10, "codex3": 6, "codex4": 3, "pok": 52, "te": 48},
   "sources": [
    "AsyncTI4 data (abilities, technologies, leaders, action_cards, promissory_notes, relics, agendas, breakthroughs, galactic_events, genericcards, combat_modifiers), official sources only: https://github.com/AsyncTI4/TI4_map_generator_bot",
    "FFG Living Rules Reference 2.0 (errata and FAQ): https://images-cdn.fantasyflightgames.com/filer_public/51/55/51552c7f-c05c-445b-84bf-4b073456d008/ti10_pok_living_rules_reference_20_web.pdf",
@@ -133,7 +133,7 @@
     }
    ],
    "cost": "2 influence",
-   "summary": "Pay 2 influence to swap one participating enemy infantry for an own one.",
+   "summary": "Pay 2 influence to swap one participating enemy infantry for an own one; +1 influence for a mech (Moyin's Ashes).",
    "current": true,
    "inCombatCalculator": true
   },
@@ -494,7 +494,7 @@
     }
    ],
    "cost": null,
-   "summary": "May move up to 2 ships into an activated system from adjacent ones.",
+   "summary": "After another player activates a system with own ships, move up to 2 ships in from adjacent systems without own command tokens.",
    "current": true,
    "inCombatCalculator": false
   },
@@ -1025,7 +1025,7 @@
     }
    ],
    "cost": null,
-   "summary": "Destroys one enemy infantry at the start of own turn.",
+   "summary": "At the start of own turn, destroys one enemy infantry in or adjacent to a system with own infantry.",
    "current": true,
    "inCombatCalculator": false
   },
@@ -1047,7 +1047,7 @@
     }
    ],
    "cost": null,
-   "summary": "While the Keleres control Mecatol Rex and hold the Custodia Vigilia card, Mecatol Rex has Space Cannon 5.",
+   "summary": "While the Keleres control Mecatol Rex and hold Custodia Vigilia, Mecatol has Space Cannon 5. In Thunder's Edge this is their breakthrough.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -1330,6 +1330,25 @@
    "inCombatCalculator": true
   },
   {
+   "id": "decoy",
+   "name": "Decoy Operation",
+   "kind": "action_card",
+   "owner": "any",
+   "expansion": "pok",
+   "scope": "ground",
+   "window": "activation",
+   "effects": [
+    {
+     "op": "moveGroundForces",
+     "value": 2
+    }
+   ],
+   "cost": null,
+   "summary": "When another player activates a system with own structures, move up to 2 own ground forces from the board to an own planet there.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
    "id": "blitz",
    "name": "Blitz",
    "kind": "action_card",
@@ -1474,7 +1493,7 @@
     }
    ],
    "cost": null,
-   "summary": "Move own ships to an adjacent system without enemy ships; combat is a draw. Not a retreat (Intercept cannot stop it).",
+   "summary": "Move own ships to an adjacent system without enemy ships, then put a command token from reinforcements there; a draw, not a retreat.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -1558,7 +1577,7 @@
    "name": "Upgrade",
    "kind": "action_card",
    "owner": "any",
-   "expansion": "pok",
+   "expansion": "base",
    "scope": "space",
    "window": "activation",
    "effects": [
@@ -1841,10 +1860,10 @@
   },
   {
    "id": "greyfire",
-   "name": "Greyfire Mutagen",
+   "name": "Greyfire Mutagen Ω",
    "kind": "promissory_note",
    "owner": "yin",
-   "expansion": "base",
+   "expansion": "codex1",
    "scope": "ground",
    "window": "startOfGroundCombat",
    "effects": [
@@ -1890,10 +1909,14 @@
    "effects": [
     {
      "op": "movement"
+    },
+    {
+     "op": "moveModifier",
+     "value": 1
     }
    ],
    "cost": null,
-   "summary": "No gravity rift removal rolls during this movement.",
+   "summary": "No gravity rift rolls this movement; ships moving out of or through a rift get +1 move.",
    "current": true,
    "inCombatCalculator": false
   },
@@ -2037,7 +2060,7 @@
     }
    ],
    "cost": "exhaust",
-   "summary": "After a unit dies in combat its owner gets 2 fighters (ship) or 2 infantry (ground force).",
+   "summary": "When a unit is destroyed (Thunder's Edge: only in combat), its owner gets 2 fighters for a ship or 2 infantry for a ground force.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -2056,7 +2079,26 @@
     }
    ],
    "cost": "exhaust",
-   "summary": "Galvanize another unit of the loser of a unit.",
+   "summary": "When a unit is destroyed, galvanize another of its owner's units in that system.",
+   "current": true,
+   "inCombatCalculator": true
+  },
+  {
+   "id": "bastion_mech",
+   "name": "A3 Valiance",
+   "kind": "unit_ability",
+   "owner": "bastion",
+   "expansion": "te",
+   "scope": "ground",
+   "window": "onDestroyed",
+   "effects": [
+    {
+     "op": "galvanize",
+     "value": 3
+    }
+   ],
+   "cost": null,
+   "summary": "If destroyed while galvanized, galvanize up to 3 own infantry in its system.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -2228,9 +2270,9 @@
     }
    ],
    "cost": null,
-   "summary": "May commit ground forces from the system and adjacent planets (attacker only).",
+   "summary": "Attacker only: the landing may be joined by one ground force per planet, from this system and from neighbours not holding an own command token.",
    "current": true,
-   "inCombatCalculator": false
+   "inCombatCalculator": true
   },
   {
    "id": "solcommander",
@@ -2437,7 +2479,7 @@
     }
    ],
    "cost": "purge",
-   "summary": "Invade non-home planets with 3 infantry; no Space Cannon against them.",
+   "summary": "Invade non-home planets with up to 3 infantry; no Space Cannon against them.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -2692,7 +2734,7 @@
     }
    ],
    "cost": null,
-   "summary": "Reward for winning.",
+   "summary": "Each combat the owner wins brings a command token or, if preferred, a unit upgrade technology.",
    "current": true,
    "inCombatCalculator": false
   },
@@ -2711,7 +2753,7 @@
      "target": "groundForce"
     }
    ],
-   "cost": null,
+   "cost": "exhaust",
    "summary": "Component action bombardment from asteroid fields.",
    "current": true,
    "inCombatCalculator": false
@@ -2996,7 +3038,7 @@
    "cost": null,
    "summary": "Fleet pool capped at 4.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": false
   },
   {
    "id": "articles_war",
@@ -3059,7 +3101,7 @@
   },
   {
    "id": "minister_of_war_etc",
-   "name": "Unit-destroying directives (Arms Reduction, Colonial Redistribution, Compensated Disarmament, Ixthian Artifact, Swords to Plowshares, Core Mining, Anti-Intellectual Revolution, Wormhole Research, Travel Ban against)",
+   "name": "Unit-destroying agendas (Arms Reduction, Colonial Redistribution, Compensated Disarmament, Ixthian Artifact, Swords to Plowshares, Core Mining, Anti-Intellectual Revolution, Wormhole Research, Travel Ban against, Homeland Defense Act against)",
    "kind": "agenda",
    "owner": "any",
    "expansion": "base",
@@ -3131,7 +3173,7 @@
     }
    ],
    "cost": null,
-   "summary": "Ships cannot enter (except Muaat); no combat modifier.",
+   "summary": "Ships cannot move into or through (Muaat may pass through; Magmus Reactor lets them in); no combat modifier.",
    "current": true,
    "inCombatCalculator": false
   },
@@ -3206,7 +3248,7 @@
     }
    ],
    "cost": null,
-   "summary": "Also Prototype War Suns.",
+   "summary": "Other players' units in its system lose Planetary Shield; Prototype War Suns too.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -3465,7 +3507,7 @@
     }
    ],
    "cost": null,
-   "summary": "+2 to itself.",
+   "summary": "+2 to its own combat rolls against an opponent whose command token is not in the owner's fleet pool.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -3490,7 +3532,7 @@
     }
    ],
    "cost": null,
-   "summary": "+2 to itself.",
+   "summary": "+2 to its own combat rolls against an opponent with an X or Y assimilator token on a technology.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -3759,7 +3801,7 @@
      "value": 1
     }
    ],
-   "cost": null,
+   "cost": "2 influence",
    "summary": "2 influence repairs a unit that just sustained, either player, also adjacent systems.",
    "current": true,
    "inCombatCalculator": true
@@ -3844,7 +3886,7 @@
     }
    ],
    "cost": null,
-   "summary": "Conditional self repair.",
+   "summary": "Repairs itself after each round while the system holds units of a player with a control token on one of the owner's plots.",
    "current": true,
    "inCombatCalculator": true
   },
@@ -3884,7 +3926,7 @@
     }
    ],
    "cost": null,
-   "summary": "Reinforces the fight.",
+   "summary": "After a combat round on its planet, move up to 2 own ground forces there from planets in adjacent systems.",
    "current": true,
    "inCombatCalculator": true
   },

@@ -69,4 +69,37 @@ class TakenSecretTest {
         play.act { setEliminated(BEN, false) }
         assertFalse(play.offered(ANNA))
     }
+
+    @Test
+    fun `the Firmament gets a plot card, not a point, and no limit counts it`() {
+        val play = game(seats = 3) {
+            faction(ANNA, "firmament")
+            score(BEN, SPY)
+            everyonePasses()
+            score(ANNA, SPY)
+        }
+        assertTrue(play.state.hasScored(ANNA, SPY))
+        assertEquals(0, play.state.points(ANNA))
+        assertEquals(1, play.state.points(BEN))
+        assertEquals(listOf(SPY), play.state.scoredSecrets(ANNA).map { it.id })
+        assertEquals(emptyList(), play.state.ownSecrets(ANNA))
+        val own = play.state.secretsToScore(ANNA).first().id
+        assertEquals(emptyList(), play.advice { toggleScore(ANNA, own) })
+        play.score(ANNA, own)
+        assertEquals(1, play.state.points(ANNA))
+        assertEquals(1, play.state.secretCount(ANNA))
+    }
+
+    @Test
+    fun `a secret scored for a plot card can be taken back`() {
+        val play = game(seats = 3) {
+            faction(ANNA, "firmament")
+            score(BEN, SPY)
+            score(ANNA, SPY)
+        }
+        assertFalse(play.offered(CLEO))
+        play.score(ANNA, SPY)
+        assertFalse(play.state.hasScored(ANNA, SPY))
+        assertEquals(1, play.state.points(BEN))
+    }
 }

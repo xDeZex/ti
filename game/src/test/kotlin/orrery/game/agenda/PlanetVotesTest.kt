@@ -18,6 +18,7 @@ import orrery.testkit.abstain
 import orrery.testkit.agendaPhase
 import orrery.testkit.game
 import orrery.testkit.openAgenda
+import orrery.testkit.openCard
 import orrery.testkit.resolve
 import orrery.testkit.vote
 
@@ -81,5 +82,29 @@ class PlanetVotesTest {
         play.agenda(votes = 2)
         play.act { setPlanetExhausted(BEN, WELLON, true) }
         assertEquals(1, play.state.votesFromPlanets(BEN))
+    }
+
+    /** Argent's home has 3 influence, and Bereg 1. */
+    @Test
+    fun `Argent's number has a vote per player, which spends no influence`() {
+        val seats = defaultSeats(3).map { it.copy(faction = FactionId("argent").takeIf { _ -> it.id == BEN }) }
+        val play = Script(createGame(seats, BASE_GAME))
+        play.act { gainPlanet(BEN, BEREG) }
+        play.act { setPlanetExhausted(BEN, BEREG, false) }
+        assertEquals(4 + 3, play.state.votesFromPlanets(BEN))
+
+        play.agendaPhase()
+        play.agenda(votes = 4)
+        play.act { setPlanetExhausted(BEN, BEREG, true) }
+        assertEquals(3 + 3, play.state.votesFromPlanets(BEN))
+    }
+
+    @Test
+    fun `under Representative Government every seat has one vote`() {
+        val play = play()
+        play.openCard("rep_govt")
+        play.resolve(Choice.For)
+        assertEquals(1, play.state.votesFromPlanets(BEN))
+        assertEquals(1, play.state.votesFromPlanets(CLEO))
     }
 }

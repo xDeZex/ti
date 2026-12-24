@@ -27,7 +27,7 @@ private val choices = listOf(
     "nebula", "prophecy", "winnucommander",
     "amd", "ps", "gls", "asc", "da", "x89c4", "nes", "l4", "vpw", "sc", "munitions",
     "argentcommander", "jolnarcommander", "l1z1xcommander", "letnevagent", "solagent",
-    "mb", "f_prototype", "fire_team", "tekklar", "mjets", "disable", "bunker",
+    "mb", "f_prototype", "fire_team", "tekklar", "mjets", "disable", "bunker", "mentakbt",
 )
 
 /** Played for one round; the engine takes the first. */

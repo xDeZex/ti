@@ -20,7 +20,9 @@ import orrery.game.setup.seat
  * @property fractureOpen null until a roll or a correction says so; the query is `isFractureOpen()`
  * @property broughtByClaim the seats whose first claim brought their breakthrough, while they hold a slice and the card
  * @property openedByCard the seat whose breakthrough put the Fracture into play itself, while it is open by that
- * @property rollsOwed the seats that gained a breakthrough and have not rolled for the Fracture yet, oldest first
+ * @property rollsOwed the seats that gained a breakthrough and have not rolled for the Fracture yet, oldest first; the
+ *   seats that started with theirs are added by the query
+ * @property rolled the seats that have rolled for the Fracture
  */
 data class FrontierState(
     val claims: Map<ExpeditionSliceId, Claim> = emptyMap(),
@@ -30,6 +32,7 @@ data class FrontierState(
     val lastRoll: FractureRoll? = null,
     val broughtByClaim: Set<SeatId> = emptySet(),
     val openedByCard: SeatId? = null,
+    val rolled: Set<SeatId> = emptySet(),
 )
 
 /** [turn] is the turn the slice was claimed at the end of; [late] when "End turn" was tapped before the claim. */
@@ -59,6 +62,7 @@ internal fun reduce(state: GameState, event: FrontierEvent, at: Long): FrontierS
                 fractureOpen = if (opens) true else frontier.fractureOpen,
                 rollsOwed = if (opens) emptyList() else frontier.rollsOwed - event.seat,
                 lastRoll = FractureRoll(event.seat, event.value),
+                rolled = frontier.rolled + event.seat,
                 openedByCard = frontier.openedByCard.takeUnless { opens },
             )
         } else {

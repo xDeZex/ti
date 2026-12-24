@@ -102,7 +102,7 @@ Only the active player invades, and only after winning or skipping space combat.
 | Feature | Combat effect |
 |---|---|
 | Nebula | Defender's ships +1 to combat rolls [R]; +3 under Cosmic Phenomenae [C] |
-| Asteroid field | None (movement only); Cosmic Phenomenae removes unupgraded fighters [C] |
+| Asteroid field | None (movement only); under Cosmic Phenomenae fighters without a move value sit out the combat [C] |
 | Supernova | None (movement/production) |
 | Gravity rift | Ships moving out of or through it roll one die each, removed on 1-3 [R]. This covers the move into the battle and also a retreat out of it [I] |
 | Entropic scar (TE) | No unit abilities by or against units inside: no Sustain, AFB, space cannon, bombardment, planetary shield, deploy, production. Printed text abilities still work [R] |
@@ -169,7 +169,7 @@ Only the active player invades, and only after winning or skipping space combat.
 |---|---|---|
 | [pgsandstrom/ti4calc](https://github.com/pgsandstrom/ti4calc) (ti4battle.com) | **No licence file** (all rights reserved): read for behaviour, do not copy code | TypeScript Monte Carlo; includes TE factions; retreat is a TODO in its battle loop |
 | [scottmk/ti4-reference](https://github.com/scottmk/ti4-reference) | CC BY 4.0 (repository); card text is still FFG's | Reference site, not a calculator |
-| [AsyncTI4 bot](https://github.com/AsyncTI4/TI4_map_generator_bot) | GitHub reports no recognised licence; assumed Unlicense for code when this project was planned. **Check before reusing code** | Has combat modifier data |
+| [AsyncTI4 bot](https://github.com/AsyncTI4/TI4_map_generator_bot) | Unlicense, for software and tooling only, not art; see [expansions.md](expansions.md) | Has combat modifier data |
 | [yjmrobert/tirules](https://github.com/yjmrobert/tirules) | GPL-3.0 | Rules reference |
 
 ## 11. Sources

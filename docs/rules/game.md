@@ -26,7 +26,7 @@ Confidence: **high** = read in LRR or TE rulebook; **medium** = community source
 | Custodians token | on Mecatol Rex |
 | Action card hand limit | 7 (effects can change it) |
 
-- Five players without hyperlane tiles: the three worse-placed home positions get starting trade goods (the diagram appears to show 2, 4, 2; medium).
+- Five players without hyperlane tiles: the three worse-placed home positions get starting trade goods (2, 4 and 2 in the diagram).
 - Factions may override starting values (technologies, units, trade goods). Faction data is outside this file.
 - TE additions: the group may put one or more **galactic events** into play; each player takes a faction **breakthrough** card; the Thunder's Edge token starts off the board, expedition side up; Mecatol Rex uses the legendary tile; Construction and Warfare use the new cards; relic deck used even without PoK.
 - Separate modes with their own rules, not covered: Twilight's Fall (TE), Alliance variant (team play; 14-point track, one ally needs 14 and the other at least 10).
@@ -170,7 +170,7 @@ The TE rulebook text mentions no change to the agenda sequence or voting. TE-rel
 
 ## 10. Elimination (high) [LRR 33]
 
-A player with no ground forces, no unit with PRODUCTION and no controlled planet is out: their components and promissory notes leave or return, speaker passes left. Effect on their held strategy card and agenda laws: not reviewed.
+A player with no ground forces, no unit with PRODUCTION and no controlled planet is out: their components and promissory notes leave or return, speaker passes left. Their strategy cards return to the common area even if exhausted, the agenda and action cards they hold are discarded, and their secret objectives are shuffled back into the deck.
 
 ## Gaps
 

@@ -50,7 +50,10 @@ internal fun GameState.deciding(): Decision? {
         Phase.Strategy -> pickingSeat()?.let { by(DecisionKind.Pick, it, cardsOf(it).size) }
 
         Phase.Action -> if (round.strategicAction != null && !speakerOwed()) {
-            by(DecisionKind.Secondary, null, round.played.size).takeIf { secondariesOwed().isNotEmpty() }
+            // Counts every play of the round, also one taken back, so that no later card gets that one's time.
+            by(DecisionKind.Secondary, null, round.played.size + round.unplayed).takeIf {
+                secondariesOwed().isNotEmpty()
+            }
         } else {
             activeSeat()?.let { by(DecisionKind.Turn, it, round.turnsEnded) }
         }

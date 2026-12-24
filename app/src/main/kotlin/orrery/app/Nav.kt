@@ -612,6 +612,10 @@ private fun tools(session: SessionState, shared: SharingState, navigator: Naviga
     } else {
         null
     }
+    // With Thunder's Edge they stand on the Expedition screen.
+    val inPlay = session.ruleset.galacticEventsInPlay().size
+    val events = tool(OrreryIcons.Galaxy, GALACTIC_EVENTS, "$inPlay in play", Screen.Frontier)
+        .takeIf { expedition == null && inPlay > 0 }
     val timer = game.clock.timer.rules
         ?.let { "${countdown(it.turn)} a turn, bank ${countdown(it.bank)}" } ?: "Off"
     return listOf(
@@ -631,6 +635,7 @@ private fun tools(session: SessionState, shared: SharingState, navigator: Naviga
             "This game",
             listOfNotNull(
                 expedition,
+                events,
                 tool(OrreryIcons.Timeline, "Timeline", "What happened, corrections and the summary", Screen.Timeline),
                 tool(OrreryIcons.Timer, "Timer", timer, Screen.Timer),
                 tool(OrreryIcons.Seats, "Seats", "Players and game options", Screen.Seats),

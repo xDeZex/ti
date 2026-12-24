@@ -45,7 +45,7 @@ Data: [`factions.json`](../../catalog/src/main/resources/catalog/factions.json) 
 **Setup**
 - Keleres: one per game; the variant's source faction (Mentak, Xxcha or Argent) must be absent; starting tech is chosen from what others own, so resolve it last.
 - Creuss (gate tile 17, home 51) and Crimson Rebellion (The Sorrow 94, home 118) have a map tile separate from the home system.
-- Deepwrought researches twice (prerequisites apply); Winnu and several TE factions choose; Sardakk has none; Crimson also starts with its breakthrough.
+- Deepwrought researches twice (prerequisites apply); Winnu and several TE factions choose; Sardakk has none; Crimson also starts with its breakthrough, and rolls for the Fracture for it during setup (tirules2.com/R_breakthroughs).
 - Nekro holds both Valefar Assimilators from the start and never researches.
 - Obsidian cannot be picked. Muaat starts with a war sun, Nomad with its flagship, Naaz-Rokha with a mech.
 
@@ -63,7 +63,7 @@ Data: [`factions.json`](../../catalog/src/main/resources/catalog/factions.json) 
 - VP: Saar scores without its home; Firmament gets plot cards, not points, from others' secrets.
 - Trackers: Titans sleepers, Cabal captured units, Empyrean void tethers, Crimson breaches, Bastion galvanize, Deepwrought oceans and coexistence, plots.
 
-**Versions that replace older ones** (the data holds only the current one): Naalu agent and mech, Xxcha hero, Jol-Nar commander (Agnlan Oln), Keleres technologies.
+**Versions that replace older ones** (of units and technologies the data also holds the older one, marked as not current): Naalu agent and mech, Xxcha hero, Jol-Nar commander (Agnlan Oln), Keleres technologies.
 
 **Other data shapes:** Nomad has 3 agents; Empyrean has 2 promissory notes.
 

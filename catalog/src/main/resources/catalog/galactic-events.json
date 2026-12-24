@@ -2,7 +2,7 @@
  "_meta": {
   "itemCount": 20,
   "boxCounts": {"thunders_edge": 20},
-  "description": "Galactic events: optional setup modifiers in Thunder's Edge (20 cards). Zero, one or several may be in play.",
+  "description": "Galactic events: optional setup modifiers in Thunder's Edge (20 cards, four of them first printed in Codex IV and usable without it). Zero, one or several may be in play.",
   "checked": "2026-12-23",
   "wording": "Summaries and notes are our own; no card or rulebook text is copied. Effects are unverified against physical cards and should stay editable in the app.",
   "sources": [
@@ -140,7 +140,7 @@
    "effect": null,
    "withoutPok": "playable",
    "confidence": "medium",
-   "summary": "Upgraded fighters from the start, and destroyed non-fighter ships are gone for good."
+   "summary": "Upgraded fighters from the start; one counting against the fleet pool carries 1 unit, not a fighter. Destroyed non-fighter ships are gone."
   },
   {
    "id": "call_of_the_void",
@@ -234,7 +234,7 @@
    "effect": null,
    "withoutPok": "removed",
    "confidence": "medium",
-   "summary": "Factions' leader sets are dealt out at random, with commanders already unlocked."
+   "summary": "Leader sets are dealt at random, commanders unlocked; Firmament and Obsidian sit out and start with The Obsidian relic."
   },
   {
    "id": "dangerous_wilds",

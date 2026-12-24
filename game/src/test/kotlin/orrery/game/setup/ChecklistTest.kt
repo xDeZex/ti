@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import orrery.catalog.FactionId
+import orrery.catalog.GalacticEventId
 import orrery.catalog.Ruleset
 import orrery.catalog.UnitType
 import orrery.testkit.ANNA
@@ -60,6 +61,21 @@ class ChecklistTest {
     }
 
     @Test
+    fun `a technology choice offers only what is in the game`() {
+        fun options(pok: Boolean, faction: String) = Ruleset(
+            BASE_GAME.copy(pok = pok, thundersEdge = true),
+            CATALOG,
+        ).checklist(FactionId(faction))?.choice?.options
+
+        assertEquals(
+            listOf("Antimass Deflectors", "Neural Motivator", "Sarween Tools", "Plasma Scoring"),
+            options(pok = false, "winnu"),
+        )
+        assertEquals(listOf("Neural Motivator", "Plasma Scoring"), options(pok = false, "ralnel"))
+        assertEquals(8, options(pok = true, "winnu")?.size)
+    }
+
+    @Test
     fun `a Keleres pool depends on the game`() {
         val keleres = checklist("keleresm")
         assertEquals(2, keleres.commodities)
@@ -84,5 +100,12 @@ class ChecklistTest {
         assertNull(play.state.checklist(ANNA))
         play.act { setFaction(ANNA, FactionId("sol")) }
         assertEquals("The Federation of Sol", play.state.checklist(ANNA)?.name)
+    }
+
+    @Test
+    fun `under Rapid Mobilization every faction starts with its breakthrough`() {
+        val config = full.config.copy(galacticEvents = setOf(GalacticEventId("mobilization")))
+        val sol = Ruleset(config, CATALOG).checklist(FactionId("sol"))
+        assertEquals("Bellum Gloriosum", sol?.startingBreakthrough)
     }
 }

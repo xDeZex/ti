@@ -61,7 +61,8 @@ private val PinnedWidth = 296.dp
 
 /**
  * For a screen that lies on the table: every seat on an edge, turned to its player, [shift] seats further round. The
- * middle faces the active player, and [byHand] quarter turns further if somebody turned it.
+ * middle faces the active player, and [byHand] quarter turns further if somebody turned it. While there is something
+ * else to do than to end a turn, the screen's one panel is turned to its actor the same way, see [turnsToFace].
  */
 @Composable
 internal fun FlatView(
@@ -75,8 +76,7 @@ internal fun FlatView(
     problem: @Composable () -> Unit,
     undoBar: @Composable () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize().padding(space())) {
-    val seats = state.setup.seats
-    val edges = Edges.of(seats.indices.map { seats[(it + shift) % seats.size] }, wide = maxWidth >= maxHeight)
+    val edges = Edges.of(state, shift, wide = maxWidth >= maxHeight)
     val gap = Arrangement.spacedBy(space())
     val tile = @Composable { seat: Seat, turns: Int, modifier: Modifier ->
         Rotated(turns, modifier) { EdgeTile(state, seat, now, timer, onAct) }
@@ -110,6 +110,10 @@ internal fun FlatView(
     }
 }
 
+/** The quarter turns that face [seat] where it sits round a screen that lies flat, [shift] seats further round. */
+internal fun turnsToFace(state: GameState, seat: SeatId?, shift: Int, wide: Boolean): Int =
+    Edges.of(state, shift, wide).turnsTo(seat)
+
 /** Between the tiles and around them; a phone needs the room. */
 @Composable
 private fun space(): Dp = if (LocalExpanded.current) 8.dp else 4.dp
@@ -129,7 +133,7 @@ private fun actHeight(): Dp = max(touchTarget(), textHeight(expanded = 48, compa
  */
 @Composable
 private fun depth(state: GameState, edge: List<Seat>): Dp {
-    val header = max(touchTarget(), textHeight(expanded = 88, compact = 50) + 16.dp)
+    val header = max(touchTarget(), textHeight(expanded = 88, compact = 52) + 16.dp)
     val resting = max(if (LocalExpanded.current) 188.dp else 72.dp, header)
     val active = edge.find { it.id == state.actingSeat() } ?: return resting
     val rows = if (state.playableCards(active.id).isEmpty()) 1 else 2
@@ -158,7 +162,9 @@ private class Edges(val top: List<Seat>, val right: List<Seat>, val bottom: List
 
     companion object {
         /** The long edges take more. The short ones have one seat each, but for three seats, where one stays free. */
-        fun of(seats: List<Seat>, wide: Boolean): Edges {
+        fun of(state: GameState, shift: Int, wide: Boolean): Edges {
+            val seated = state.setup.seats
+            val seats = seated.indices.map { seated[(it + shift) % seated.size] }
             val short = if (seats.size > 3) 2 else 1
             val first = (seats.size - short + 1) / 2
             val second = seats.size - short - first
@@ -186,13 +192,9 @@ private fun EdgeTile(state: GameState, seat: Seat, now: Long, timer: RunningTime
         active,
         passed = seat.id in state.round.passed,
         Modifier.fillMaxSize(),
-        detail = if (out) {
-            null
-        } else {
-            val next = "Next".takeIf { seat.id == state.nextSeat() }
-            listOfNotNull(next, timeOf(state, seat.id, now, timer)).joinToString(" · ")
-        },
+        detail = if (out) null else timeOf(state, seat.id, now, timer),
         out = out,
+        next = seat.id == state.nextSeat(),
         below = if (seat.id == state.actingSeat()) ({ EdgeActs(state, seat, onAct) }) else null,
     ) {
         Text(
@@ -281,6 +283,8 @@ private fun Round(state: GameState, now: Long) {
         Text("Round ${state.round.number}", maxLines = 1, style = glance)
     }
     Text(clockLine(state, now), margin, style = if (expanded) type.headlineSmall else type.titleMedium)
+    // A phone has no height for it, and there the tile of whoever is next is close enough.
+    if (expanded) Next(state, margin)
 }
 
 /**
@@ -312,6 +316,7 @@ private fun TimedRound(state: GameState, now: Long, timer: RunningTimer, width: 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(if (expanded) 32.dp else 16.dp)) {
             TurnStanding(timer, line)
             Text("Round ${state.round.number} · ${clockLine(state, now)}", style = line)
+            if (expanded) Next(state)
         }
     }
 }

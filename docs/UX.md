@@ -28,7 +28,7 @@ The brass button on every screen:
 | Draft setup | Start draft | "Ban fewer: six factions are needed." |
 | Draft, picking | none | "Eve picks: slice, faction or position" |
 | Draft, complete | Start a game with this draft | |
-| Strategy, picks to come | none | "Dan picks a strategy card" |
+| Strategy, picks to come | none | "Dan picks a strategy card"; under Checks and Balances "…picks a card for another player" |
 | Strategy, all picked | Start action phase | |
 | Turn | End turn | |
 | Turn, vote or played card of somebody who plays on another device | none; the same act is tonal and says whose: "End Ben's turn", "Cast Ben's vote" | |
@@ -37,7 +37,7 @@ The brass button on every screen:
 | Secondaries | Everyone's done | |
 | Status, step 1 | Scoring done | |
 | Status, step 2 | Reveal objective | |
-| Status, no card left to reveal | End the game | "No objective is left to reveal" |
+| Status, no card left to reveal | End the game | "No objective is left to reveal: <name> wins" |
 | Status, steps 3-8 | All done: Agenda phase / All done: Round N | |
 | Agenda, before a card is found | none | "Find the agenda that was read out" |
 | Agenda, exactly one match | Open <name> | |
@@ -208,6 +208,7 @@ Home ─ Continue ────────────────────�
 | Several devices | Whether the game is shared, the code and QR code to join it, and who plays on this device | Tools | back; Share this game, New code, Stop sharing, Host from here and Leave stay on it | TopBar with round and phase |
 | Timer | The turn timer's exceptions: the times, a bank put right, a clock started again, sound and vibration. Nothing in a game leads here by itself | the timer strip; Tools | back returns to the screen it came from | TopBar with round and phase |
 | Combat, Reference | Look-ups | Now's bar; Tools | back returns to the screen they came from | TopBar with round and phase |
+| Timeline | What happened, what was recorded wrong, and the summary | Now's bar; Tools; "Game summary" | back returns to the screen it came from | TopBar with round and phase |
 | Battle | A space battle rolled out by the two who fight it, on one device or on those that share the game | "Fight it out" in the result of Combat; in a shared game the row "Battle" on Now | Done; back keeps the battle for "Continue the battle" or "See how it ended", also after a restart | TopBar, in a game with round and phase; the battle's own round above the dice |
 | Table view | Now for the middle of the table | Now's bar; Tools | "Leave table view", back | StageBar in Stand, round and phase in Flat's middle |
 
@@ -219,6 +220,7 @@ Rules of movement:
 - On a device that hosts, opening another game or starting a new one asks first: "Stop sharing for another game?". Without sharing nothing is asked.
 - Where a player of this device cannot be called because notifications are off, Several devices says so under "Who plays on this phone?", with "Allow notifications" to Android's settings.
 - After joining a game for the first time a dialog asks "Who plays on this phone?". "Nobody", back and a tap beside it are answers too, and it does not come again for that game.
+- The question whether to count the time away says who had the move. A tap beside it does not answer it, because counted time cannot be taken back; back does.
 - **System back** closes the innermost thing first: menu, sheet, picker, edit mode, detail, then screen. Every sub-view with a cross or arrow has a matching `BackHandler`.
 - Tapping the destination you are on returns to its top (closes a ledger or sheet).
 - The agenda stop appears in the stage bar once the custodians are taken, or when the phase is Agenda anyway. Before that a round has three stops.
@@ -254,11 +256,15 @@ What a picture does not tell:
 - **Secondaries:** an answered row stays where it was and keeps its height and takes no tap. Changing an answer is undo.
 - **Shared, somebody else's turn:** the act stays where it is and works, but is tonal and names its player, so that nobody ends a turn by habit. A device on which nobody in particular plays looks like a single one.
 - **Agenda:** the outcome just recorded stands above the next search; seeing it takes no extra tap.
+- **Score, taking an objective back:** in the round it was scored a second tap on the name is free. In a later round a sheet names that round, with "Anyway": a scored objective stays scored, and the card still shows its ticks.
 - **"Adjust by hand"** is the last group of a seat's ledger, not on Score.
-- **Score:** "End the game" stays as a row once somebody chose to play on; it is the only way left to end the game.
+- **Score:** "End the game" stays as a row once somebody chose to play on; it is the only way left to end the game. Where it is offered because the deck is spent, it comes only once a card is due and none is left, not when the last one is turned up.
+- **Game over, a score that changed:** where the winner no longer has what made them one, "Reopen game" stands on Now under their name, with what they have now. Nothing reopens by itself, and a winner the score bears out has the way back on Score alone. Taking an end back, by that row or by undo, counts as "Keep playing": the question does not come again for the same seat.
 - **Home:** the brass Continue lies in the running game's card, the exception in R4. After a crash it is brass too, under the message.
 - **Players on a tablet:** the list shows every seat's goods, technologies and planet totals beside one sheet, so a trade can be judged without two sheets side by side.
 - **Flat:** the active tile holds everything that player can do. The middle holds nothing of the player's.
+- **Flat, what faces whom:** the middle, and outside the turns the panel that takes the screen, face whoever the table waits for: the turn, the pick, the vote, and else the speaker. Turning by hand is counted from there and holds until another is waited for. The advice sheet over an act faces the side of whoever acted.
+- **Table view, who is winning:** outside the turns no seat's points are in sight, so one line above the panel gives them all, the leader first, after the points to win. A window too low for it has none.
 - **Combat:** the sides are asked before the units, and the result is in view at every scroll position.
 - **Combat, damaged ships and cargo** stand behind one row, "Before a battle", that says what was entered; nobody has to open it to fight. Cargo is unknown until somebody says it is known, which is not the same as none. The odds are for whole ships, so with a damaged one the result gives no odds and says why; the way to the battle stays.
 - **Combat, the units** go up to 10 of a kind on a side, fighters and infantry to 30: more than any table has, and what a shared battle can hold.
@@ -290,4 +296,4 @@ What a picture does not tell:
 - **Battle, on several devices:** a battle that others begin takes nobody's screen. Now has the row "Battle" under the bar while it lasts, with how far it has come, or with what this device's own player has to do; in a low window it is one word in the bar. It is not brass: it asks for nothing. A phone calls its player only for hits to place and ships to choose, never to roll. Where the battle does not go on here, one line stands in the place of the buttons and says why: this device is cut off, or the shared game has no battle any more or another one. When the sharing device has an app too old for shared battles, the line stands quietly below the ships and in the result of Combat, and the battle goes on. A sheet that is open and hits that are being placed stay while others act. Out of reach, Done only leaves the screen. A battle that cannot be begun leaves the odds where they are, and says why.
 - **Battle, put away by somebody else:** whoever looks at how it ended keeps that until they tap Done.
 - **Battle of another version of the app:** the odds say in its place that there is one that cannot be shown, and how it could be.
-- **Timeline:** an act is one row and opens in place for "Rewind to here", so that more acts fit on the screen. The rewind says how many acts it takes back.
+- **Timeline:** an act is one row with the time it was done, and opens in place for "Rewind to here", so that more acts fit on the screen. The act stays: the row says how many after it are taken back, and the question names them and what stays.

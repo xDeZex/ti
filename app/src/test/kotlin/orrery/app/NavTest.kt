@@ -228,6 +228,19 @@ class NavTest {
         compose.runOnIdle { assertEquals(Screen.Tools, app.navigator.current) }
     }
 
+    @Test
+    fun `the timeline is reached from Now, which stays marked, and back returns`() {
+        app = device.start(game(seats = 3))
+        show()
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Timeline").performClick()
+        compose.onNodeWithText("Correct").assertIsDisplayed()
+        compose.onNodeWithText("Now").assertIsSelected()
+
+        compose.back()
+        compose.runOnIdle { assertEquals(Screen.Now, app.navigator.current) }
+    }
+
     /** One cruiser on each side, from the odds that are on the screen. */
     private fun intoBattle() {
         compose.tapDescribed("More: Attacker Cruiser")

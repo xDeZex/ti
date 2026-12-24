@@ -47,6 +47,7 @@ import orrery.app.assertOneBrass
 import orrery.app.assertWhole
 import orrery.game.clock.timeSinceLastAct
 import orrery.game.event.PassedSet
+import orrery.game.event.PhaseEntered
 import orrery.game.round.Phase
 import orrery.game.round.endTurn
 import orrery.store.TableLook
@@ -148,6 +149,66 @@ class TableScreenTest {
 
         compose.onNodeWithText("End turn").performClick()
         assertEquals(2, middle().quarterTurns())
+    }
+
+    /** Eight seats: three along the top, one at the right, three along the bottom, one at the left. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `in the flat view the panel faces whoever the table waits for`() {
+        val app = device.start(game(seats = 8, startIn = Phase.Strategy) { pick(1, 2, 3) }, Screen.Table)
+        app.chooseTable(TableLook(flat = true))
+        compose.setContent { Shell(app) }
+        fun panel() = compose.onNodeWithContentDescription("Leave table view").quarterTurns()
+        assertEquals(3, panel(), "Dan picks")
+
+        compose.onNodeWithContentDescription("Turn the middle").performClick()
+        assertEquals(0, panel())
+
+        app.session.perform { listOf(PhaseEntered(Phase.Status)) }
+        compose.waitForIdle()
+        assertEquals(2, panel(), "Anna is the speaker")
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `in the flat view the advice against a pass faces whoever passes`() {
+        val app = device.start(eightToPlay(), Screen.Table)
+        app.chooseTable(TableLook(flat = true))
+        compose.setContent { Shell(app) }
+
+        passButton().performClick()
+
+        assertEquals(2, compose.onNodeWithText("Anyway").quarterTurns())
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `lying flat, who is next is said in the next one's tile and in the middle`() {
+        val app = device.start(game(seats = 3), Screen.Table)
+        app.chooseTable(TableLook(flat = true))
+        compose.setContent { Shell(app) }
+
+        compose.onNodeWithText("Next", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Next: Ben").assertExists()
+    }
+
+    @Test
+    fun `lying flat on a phone, only the next one's tile says who is next`() {
+        val app = device.start(game(seats = 3), Screen.Table)
+        app.chooseTable(TableLook(flat = true))
+        compose.setContent { Shell(app) }
+
+        compose.onNodeWithText("Next", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Next: Ben").assertDoesNotExist()
+    }
+
+    @Test
+    fun `outside the turns a line says who leads and how far it is`() {
+        val state = game(seats = 3, startIn = Phase.Strategy) { points(BEN, 4) }
+        val app = device.start(state, Screen.Table)
+        compose.setContent { Shell(app) }
+
+        compose.onNodeWithText("To 10: Ben 4 · Anna 0 · Cleo 0").assertIsDisplayed()
     }
 
     private fun eightToPlay() = game(seats = 8, startIn = Phase.Strategy) {
@@ -358,7 +419,7 @@ class TableScreenTest {
         ).forEach {
             compose.onNodeWithText(it).assertInReach()
         }
-        listOf("Flat", "Stand", "Turn", "Shift").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        listOf("Flat", "Stand", "Rotate", "Seats").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithText("Pause").performClick()
         compose.onNodeWithText("Resume").assertInReach()
         compose.onNodeWithText("Leave table view").performClick()
@@ -435,6 +496,7 @@ class TableScreenTest {
         compose.setContent { Shell(app) }
 
         compose.onNodeWithText("Away for 8 h 00. Count that time?").assertIsDisplayed()
+        compose.onNodeWithText("Anna had the move.").assertIsDisplayed()
         compose.onNodeWithText("Leave it out").performClick()
         compose.onNodeWithText("Action 0 min").assertIsDisplayed()
         compose.onNodeWithText("Undo: Left out 480 min").assertIsDisplayed()

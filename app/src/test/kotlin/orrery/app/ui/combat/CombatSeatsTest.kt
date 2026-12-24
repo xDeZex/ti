@@ -20,6 +20,7 @@ import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.tapDescribed
+import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.combat.Matchup
@@ -31,7 +32,9 @@ import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CATALOG
 import orrery.testkit.CLEO
+import orrery.testkit.EDGE_GAME
 import orrery.testkit.Script
+import orrery.testkit.breakthrough
 import orrery.testkit.tech
 
 /** Anna plays Sol, Ben L1Z1X, and Cleo has chosen no faction. */
@@ -82,6 +85,19 @@ class CombatSeatsTest {
         val before = chosen.copy(faction = FactionId("sol"))
 
         assertEquals(before, before.playedBy(table().state, CLEO))
+    }
+
+    @Test
+    fun `a Mentak seat with its breakthrough brings it along`() {
+        val seats = defaultSeats(3).map { it.copy(faction = FactionId("mentak").takeIf { _ -> it.id == ANNA }) }
+        val play = Script(createGame(seats, EDGE_GAME))
+        val corsair = CombatModifierId("mentakbt")
+        assertEquals(emptySet(), chosen.playedBy(play.state, ANNA).modifiers)
+
+        play.breakthrough(ANNA)
+
+        assertEquals(setOf(corsair), chosen.playedBy(play.state, ANNA).modifiers)
+        assertEquals(emptySet(), chosen.playedBy(play.state, BEN).modifiers)
     }
 
     @Test

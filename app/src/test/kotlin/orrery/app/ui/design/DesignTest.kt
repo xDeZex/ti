@@ -37,9 +37,11 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -168,8 +170,10 @@ class DesignTest {
         assertTrue(alone > room / 2, "$alone of $room")
         redo = "Anna ended the action phase"
         compose.waitForIdle()
-        assertTrue(compose.onNodeWithText("Undo: $undo").bounds().width <= room / 2)
-        compose.onNodeWithText("Redo: $redo").assertIsDisplayed()
+        // Neither fits in its half: the middle is left out on the screen, and TalkBack says it all.
+        assertTrue(compose.onNodeWithContentDescription("Undo: $undo").bounds().width <= room / 2)
+        val cut = compose.onNode(hasText("Undo: ", substring = true)).assertIsDisplayed()
+        cut.assertTextContains("as a secondary", substring = true)
     }
 
     @Test

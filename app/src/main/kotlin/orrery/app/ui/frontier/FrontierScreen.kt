@@ -10,11 +10,12 @@ import orrery.app.ui.design.TwoPanes
 import orrery.game.log.Command
 import orrery.game.log.GameState
 
-/** What Thunder's Edge adds to the table. A roll that is due stands in the dock; [random] is the app's die. */
+/** What Thunder's Edge adds to the table; without it, the galactic events of Codex IV alone. A roll that is due stands in the dock; [random] is the app's die. */
 @Composable
 fun FrontierScreen(state: GameState, onAct: (Command) -> Unit, random: Random = Random.Default) {
     if (!state.setup.ruleset.hasExpedition) {
         ScrollingPane {
+            GalacticEvents(state)
             Text("This game is played without Thunder's Edge.", style = MaterialTheme.typography.bodyLarge)
         }
         return

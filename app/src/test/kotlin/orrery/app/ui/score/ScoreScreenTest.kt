@@ -66,6 +66,24 @@ class ScoreScreenTest {
     }
 
     @Test
+    fun `taking back an objective of an earlier round names that round first`() {
+        val play = game(seats = 3) {
+            reveal(ObjectiveId("corner"))
+            score(BEN, ObjectiveId("corner"))
+            everyonePasses()
+            nextRound()
+        }
+        val app = Device().start(play, Screen.Score)
+        compose.setContent { Shell(app) }
+        val ben = compose.onNodeWithContentDescription("Ben: Corner the Market")
+        ben.performScrollTo().performClick()
+        compose.onNodeWithText("Ben scored Corner the Market in round 1.", substring = true).assertIsDisplayed()
+        ben.assertIsSelected()
+        compose.onNodeWithText("Anyway").performClick()
+        ben.assertIsNotSelected()
+    }
+
+    @Test
     fun `a secret made public is scored among the publics and cannot be removed there`() {
         val play = game(seats = 3) {
             openCard("classified")

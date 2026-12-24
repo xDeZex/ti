@@ -10,13 +10,17 @@ import orrery.catalog.PlanetExclusion
 import orrery.catalog.PlanetKind
 import orrery.catalog.agendaPoints
 import orrery.catalog.executesElected
+import orrery.catalog.givesPicksAway
 import orrery.catalog.mayVote
 import orrery.catalog.repealsElectedLaw
 import orrery.catalog.votesFirst
 import orrery.game.SeatId
+import orrery.game.event.VpRevoked
 import orrery.game.log.Advice
 import orrery.game.log.GameState
 import orrery.game.round.speaker
+import orrery.game.score.VpSource
+import orrery.game.score.scoredSecrets
 import orrery.game.setup.isEliminated
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
@@ -145,6 +149,30 @@ fun GameState.onTable(): AgendaOnTable? = agenda.open?.let { AgendaOnTable(agend
 /** The laws in play, oldest first. */
 fun GameState.laws(): List<Law> = agenda.laws
 
+/** The points that leave with [law] when it is taken out of play, by seat. Empty for most laws. */
+fun GameState.pointsLeaving(law: LawId): Map<SeatId, Int> {
+    val revoked = removeLaw(law).filterIsInstance<VpRevoked>().map { it.grant }.toSet()
+    return score.grants.filter { it.id in revoked }.groupBy { it.seat }
+        .mapValues { (_, grants) -> grants.sumOf { it.points } }
+        .filterValues { it > 0 }
+}
+
+/** Whether a law in play has whoever picks a strategy card give it to another player. */
+fun GameState.picksGivenAway(): Boolean =
+    agenda.laws.any { setup.ruleset.givesPicksAway(it.card) && it.elected == Choice.For }
+
+/**
+ * The laws [seat] owns: those that elected it, and a card with a point of its own where it holds that point. Such a
+ * card may have moved on from the player it elected.
+ */
+fun GameState.lawsOwnedBy(seat: SeatId): List<Law> = agenda.laws.filter { law ->
+    val source = law.card?.let(setup.ruleset::agenda)?.vpSourceId?.let(VpSource::Named)
+    val holders = score.grants.filter { it.source == source }.groupBy { it.seat }
+        .filterValues { grants -> grants.sumOf { it.points } > 0 }.keys
+    val elected = (law.elected as? Choice.Player)?.seat
+    if (elected == null || holders.isEmpty()) elected == seat else seat in holders
+}
+
 /**
  * What can be voted for on the open agenda: For and Against, or every player. Where a name is elected, the names
  * voted for so far. Empty when no agenda is open.
@@ -165,9 +193,14 @@ fun GameState.choices(): List<Choice> {
     }
 }
 
+/** The secrets somebody still playing has scored, by name. */
+internal fun GameState.scoredByAnyone(): List<String> =
+    seatsPlaying().flatMap { scoredSecrets(it.id) }.map { it.name }.distinct().sorted()
+
 /**
  * Names that contain [typed], to elect from: planets the card allows, strategy cards, secret objectives or the laws
- * in play. Empty for every other kind of agenda.
+ * in play. Empty for every other kind of agenda. The secrets are those somebody has scored; all of them while none is
+ * recorded as scored.
  */
 fun GameState.suggestions(typed: String): List<String> {
     val open = agenda.open ?: return emptyList()
@@ -177,8 +210,9 @@ fun GameState.suggestions(typed: String): List<String> {
 
         AgendaOutcome.ElectStrategyCard -> rules.strategyCards().map { it.name }
 
-        AgendaOutcome.ElectSecretObjective ->
+        AgendaOutcome.ElectSecretObjective -> scoredByAnyone().ifEmpty {
             rules.objectives().filter { it.type == Objective.Type.Secret }.map { it.name }.sorted()
+        }
 
         AgendaOutcome.ElectLaw -> agenda.laws.map { it.name }.distinct()
 
@@ -190,13 +224,13 @@ fun GameState.suggestions(typed: String): List<String> {
     return names.filter { it.contains(typed.trim(), ignoreCase = true) }
 }
 
-/** The planets [card] lets the table elect, by name; without a card, any planet. Space stations never count. */
+/** The planets [card] lets the table elect, by name; without a card, any planet. Stations and planet cards never count. */
 private fun GameState.electablePlanets(card: Agenda?): List<String> {
     val trait = card?.planetTrait
     val excludes = card?.planetExcludes.orEmpty()
     return setup.ruleset.planets()
         .filter { planet ->
-            planet.kind != PlanetKind.SpaceStation &&
+            planet.kind == PlanetKind.Planet &&
                 (trait == null || trait in planet.traits) &&
                 !(PlanetExclusion.HomeSystem in excludes && planet.factionHome != null) &&
                 !(PlanetExclusion.MecatolRex in excludes && planet.name == MECATOL_REX)

@@ -60,12 +60,28 @@ fun GameState.isFractureOpen(): Boolean =
     setup.ruleset.hasExpedition && (frontier.fractureOpen ?: setup.ruleset.startsMobilized)
 
 /** Who is to roll for the Fracture now; null when nobody still playing is. */
-fun GameState.fractureRoller(): SeatId? =
-    frontier.rollsOwed.firstOrNull(::isPlaying).takeIf { setup.ruleset.hasExpedition }
+fun GameState.fractureRoller(): SeatId? = rollsOwed().firstOrNull(::isPlaying).takeIf { setup.ruleset.hasExpedition }
+
+/**
+ * A breakthrough a faction starts with is gained at setup and rolls like any other, before the rest. No event says so,
+ * and none is needed: it is owed until the seat has rolled or the Fracture has been opened or closed, or the card
+ * changed hands by hand.
+ */
+private fun GameState.rollsOwed(): List<SeatId> {
+    val settled = frontier.fractureOpen != null || isFractureOpen()
+    val starting = if (settled) {
+        emptyList()
+    } else {
+        setup.seats.map { it.id }.filter {
+            faction(it)?.startsWithBreakthrough == true && it !in frontier.breakthroughs && it !in frontier.rolled
+        }
+    }
+    return starting + frontier.rollsOwed
+}
 
 /** What the seat's die showed, rolled before the command is made. Nothing unless it owes a roll, so a repeat is none. */
 fun GameState.rollFracture(seat: SeatId, value: Int): List<GameEvent> =
-    if (isPlaying(seat) && seat in frontier.rollsOwed && value in setup.ruleset.fractureDie) {
+    if (isPlaying(seat) && seat in rollsOwed() && value in setup.ruleset.fractureDie) {
         listOf(FractureRolled(seat, value))
     } else {
         emptyList()
@@ -76,7 +92,7 @@ fun GameState.rollFracture(seat: SeatId, value: Int): List<GameEvent> =
  * the screen showed it, [wasOpen].
  */
 fun GameState.setFractureOpen(open: Boolean, wasOpen: Boolean = isFractureOpen()): List<GameEvent> =
-    if (wasOpen != isFractureOpen() || (open == wasOpen && frontier.rollsOwed.isEmpty())) {
+    if (wasOpen != isFractureOpen() || (open == wasOpen && rollsOwed().isEmpty())) {
         emptyList()
     } else {
         listOf(FractureOpenSet(open))

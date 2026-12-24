@@ -3,7 +3,14 @@ package orrery.app.ui.design
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
@@ -40,6 +47,31 @@ fun Rotated(quarterTurns: Int, modifier: Modifier = Modifier, content: @Composab
         }
     }
 }
+
+/**
+ * The side of a flat screen at which whoever has to act sits, as the screen that lies there says with [Faces]. What
+ * opens over the screen from outside it is turned to them by [TurnedTo].
+ */
+@Stable
+class Facing {
+    var quarterTurns by mutableIntStateOf(0)
+        internal set
+}
+
+val LocalFacing = staticCompositionLocalOf { Facing() }
+
+/** Says that whoever acts on this screen reads it turned by [quarterTurns], for as long as it is there. */
+@Composable
+fun Faces(quarterTurns: Int) {
+    val facing = LocalFacing.current
+    SideEffect { facing.quarterTurns = quarterTurns }
+    DisposableEffect(facing) { onDispose { facing.quarterTurns = 0 } }
+}
+
+/** A window of its own that [content] opens is turned by [quarterTurns]; [content] itself is not. */
+@Composable
+fun TurnedTo(quarterTurns: Int, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalQuarterTurns provides quarterTurns, content = content)
 
 /** The [content] of a window of its own, such as a dialog, turned like the place that opened it. */
 @Composable

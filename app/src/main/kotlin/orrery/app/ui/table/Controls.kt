@@ -105,9 +105,11 @@ internal fun Controls(
         }
     }
     if (way && room && look.flat) {
-        Control("Turn", OrreryIcons.Turn, "Turn the middle") { onLook(look.copy(turn = (look.turn + 1) % 4)) }
+        Control("Rotate", OrreryIcons.Turn, "Turn the middle") { onLook(look.copy(turn = (look.turn + 1) % 4)) }
         // Never reset: the count of seats is another one in the next game.
-        Control("Shift", OrreryIcons.Shift, "Shift the seats") { onLook(look.copy(shift = (look.shift + 1) % SHIFTS)) }
+        Control("Seats", OrreryIcons.Shift, "Shift the seats") {
+            onLook(look.copy(shift = (look.shift + 1) % SHIFTS))
+        }
     }
 }
 

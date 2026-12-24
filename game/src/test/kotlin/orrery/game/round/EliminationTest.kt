@@ -10,6 +10,7 @@ import orrery.catalog.AgendaType
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.choices
+import orrery.game.agenda.laws
 import orrery.game.agenda.nonVoters
 import orrery.game.agenda.openAgenda
 import orrery.game.agenda.playRider
@@ -31,6 +32,9 @@ import orrery.testkit.FINN
 import orrery.testkit.Script
 import orrery.testkit.eliminate
 import orrery.testkit.game
+import orrery.testkit.goods
+import orrery.testkit.openCard
+import orrery.testkit.resolve
 
 private fun Script.restore(seat: SeatId) = act { setEliminated(seat, false) }
 
@@ -283,5 +287,55 @@ class EliminationTest {
             listOf(EliminatedSet(ANNA, true), SpeakerSet(BEN), ActiveSeatSet(BEN)),
             play.state.setEliminated(ANNA, true),
         )
+    }
+
+    @Test
+    fun `an eliminated seat's strategy card is back on the table`() {
+        val play = game(seats = 6, startIn = Phase.Strategy) {
+            pick(1)
+            eliminate(ANNA)
+        }
+        assertEquals(emptyMap(), play.state.round.picks)
+        play.pick(1)
+        assertEquals(listOf(BEN), play.state.round.picks.values.toList())
+    }
+
+    @Test
+    fun `the trade goods an eliminated seat collected with its card do not come back`() {
+        val play = game(seats = 3, startIn = Phase.Strategy) {
+            pick(2, 3, 4, 5, 6, 7)
+            startActionPhase()
+            everyonePasses()
+            finishStatus()
+            pick(1)
+            eliminate(ANNA)
+        }
+        assertEquals(mapOf(8 to 1), play.goods().filterKeys { it == 1 || it == 8 })
+    }
+
+    @Test
+    fun `an eliminated player's laws are discarded`() {
+        val play = game(seats = 4) {
+            openCard("minister_war")
+            resolve(Choice.Player(BEN))
+            openCard("minister_peace")
+            resolve(Choice.Player(CLEO))
+            eliminate(BEN)
+        }
+        assertEquals(listOf(Choice.Player(CLEO)), play.state.laws().map { it.elected })
+    }
+
+    @Test
+    fun `a card with a point goes with whoever holds it now`() {
+        val play = game(seats = 4) {
+            openCard("shard_of_the_throne")
+            resolve(Choice.Player(BEN))
+        }
+        play.transfer(play.state.score.grants.single().id, CLEO)
+
+        play.eliminate(BEN)
+        assertEquals(1, play.state.laws().size)
+        play.eliminate(CLEO)
+        assertEquals(emptyList(), play.state.laws())
     }
 }

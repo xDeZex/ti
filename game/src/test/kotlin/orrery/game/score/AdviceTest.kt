@@ -105,6 +105,20 @@ class AdviceTest {
     }
 
     @Test
+    fun `taking back an objective of an earlier round, and not one of this round`() {
+        val play = game(seats = 3) {
+            reveal(STAGE_ONE[0])
+            score(BEN, STAGE_ONE[0])
+        }
+        assertEquals(emptyList(), play.advice { toggleScore(BEN, STAGE_ONE[0]) })
+        play.everyonePasses()
+        play.nextRound()
+        assertEquals(listOf("old-score"), play.advice { toggleScore(BEN, STAGE_ONE[0]) })
+        assertEquals(listOf("old-score"), play.advice { unreveal(STAGE_ONE[0]) })
+        play.advised("old-score") { toggleScore(BEN, STAGE_ONE[0]) }
+    }
+
+    @Test
     fun `scoring after the end`() {
         val play = game(seats = 3) {
             reveal(STAGE_ONE[0])

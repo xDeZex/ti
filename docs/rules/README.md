@@ -26,7 +26,7 @@ The datasets are in [`catalog/src/main/resources/catalog/`](../../catalog/src/ma
 | `factions.json` | 33: 30 factions, Keleres as 3 variants, Obsidian as a flip side |
 | `technologies.json` | 104 (95 current) |
 | `units.json` | 128 |
-| `combat-modifiers.json` | 193 |
+| `combat-modifiers.json` | 195 |
 | `planets.json` | 151 (planets, space stations, planet-like cards) |
 | `systems.json` | 149 |
 
@@ -46,13 +46,11 @@ Each JSON file is `{"_meta": …, "items": [...]}`. `_meta` holds sources, confi
 - **Strong:** unit stats, planet values, objective names and points, technology names, colours and prerequisites (compared with a second source).
 - **Medium:** summaries of abilities, leaders, promissory notes and combat modifiers. They paraphrase community data and were not checked against printed cards.
 - No Living Rules Reference covering TE was found; the latest is PoK 2.0 (2020). TE rules rest on its rulebook and community sources.
-- **Uncertain, so editable in the app and never a block:** every TE card value, the effects of galactic events, starting trade goods with five players, and the two planets below.
+- **Uncertain, so editable in the app and never a block:** every TE card value, the effects of galactic events, and the planet below.
 
 ## Open conflicts and gaps (check against physical components)
 
 - Custodia Vigilia: 2/3 in the data, a wiki says the TE reprint is 2/2.
-- Tiamat: 1/2 in the data, some sources say 2/1.
-- Cosmic Phenomenae nebula bonus: card data says +3 (used), modifier data says +2.
 - The new TE Construction and Warfare effects come from community data, not a card scan.
 - Not itemised: agenda and action card decks as datasets (only those that affect combat or VP), exploration deck, Firmament/Obsidian plots, hyperlane connections, Twilight's Fall (a separate mode).
 - Stopping VP at a floor of 0 is our assumption; no rule was found.

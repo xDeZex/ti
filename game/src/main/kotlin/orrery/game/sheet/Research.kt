@@ -16,6 +16,8 @@ import orrery.game.log.GameState
 internal val Nekro = FactionId("nekro")
 private val Psychoarchaeology = TechId("pa")
 private val AiDevelopmentAlgorithm = TechId("aida")
+private val InheritanceSystems = TechId("is")
+private const val INHERITANCE_RESOURCES = 2
 
 /**
  * One technology a seat does not own.
@@ -23,12 +25,15 @@ private val AiDevelopmentAlgorithm = TechId("aida")
  * @property now the seat can research it as things stand
  * @property exhaust the planets whose specialties it would have to exhaust for that
  * @property missing how many technologies of each colour it lacks even with every ready specialty
+ * @property inheritanceCost the resources for which Inheritance Systems researches it in spite of [missing];
+ *     null where that card does not help
  */
 data class ResearchOption(
     val tech: Technology,
     val now: Boolean,
     val exhaust: List<Planet>,
     val missing: Map<TechColor, Int>,
+    val inheritanceCost: Int? = null,
 )
 
 /**
@@ -37,8 +42,10 @@ data class ResearchOption(
  */
 fun GameState.researchOptions(seat: SeatId): List<ResearchOption> {
     val owned = ownedTechs(seat).toSet()
+    // A double-sided card shows the face that a faction at the table has on its sheet.
+    val shown = setup.seats.flatMap { faction(it.id)?.factionTechs.orEmpty() }.toSet()
     return technologiesFor(seat)
-        .filter { it.researchable && it.id !in owned }
+        .filter { it.id !in owned && (it.flipSideId == null || it.id in shown) }
         .map { researchOption(seat, it) }
         .sortedWith(
             compareBy<ResearchOption>({ !it.now }, { it.exhaust.isNotEmpty() }, { it.tech.color })
@@ -55,10 +62,13 @@ internal fun GameState.adviseTech(event: TechGained): List<Advice> {
         return listOf(Advice("nekro", "Nekro cannot research, so add this only if something else gave it."))
     }
     if (tech == null) return emptyList()
-    val missing = researchOption(event.seat, tech).missing
-    if (missing.isEmpty()) return emptyList()
-    val lacking = missing.entries.joinToString(" and ") { (color, count) -> "$count ${color.name.lowercase()}" }
-    return listOf(Advice("prerequisites", "${tech.name} still lacks $lacking among its prerequisites."))
+    val option = researchOption(event.seat, tech)
+    if (option.missing.isEmpty()) return emptyList()
+    val lacking = option.missing.entries.joinToString(" and ") { (color, count) -> "$count ${color.name.lowercase()}" }
+    val inheritance = option.inheritanceCost?.let {
+        " Inheritance Systems can research it all the same: exhaust it and pay $it resources."
+    }.orEmpty()
+    return listOf(Advice("prerequisites", "${tech.name} still lacks $lacking among its prerequisites.$inheritance"))
 }
 
 private fun GameState.researchOption(seat: SeatId, tech: Technology): ResearchOption {
@@ -95,12 +105,16 @@ private fun GameState.researchOption(seat: SeatId, tech: Technology): ResearchOp
         lacking = (lacking + (color to lacking.getValue(color) - 1)).filterValues { it > 0 }
     }
 
-    val now = lacking.isEmpty() && faction(seat)?.id != Nekro
-    return ResearchOption(tech, now, if (now) exhaust else emptyList(), lacking)
+    val researches = tech.researchable && faction(seat)?.id != Nekro
+    val now = lacking.isEmpty() && researches
+    val inheritance = INHERITANCE_RESOURCES.takeIf {
+        researches && lacking.isNotEmpty() && InheritanceSystems in owned
+    }
+    return ResearchOption(tech, now, if (now) exhaust else emptyList(), lacking, inheritance)
 }
 
 /** The colours the seat's breakthrough links; none until the seat has it. */
-private fun GameState.synergyOf(seat: SeatId): List<TechColor> =
+internal fun GameState.synergyOf(seat: SeatId): List<TechColor> =
     if (hasBreakthrough(seat)) breakthrough(seat)?.synergy.orEmpty().map { it.color() } else emptyList()
 
 /** How many prerequisites the seat may ignore for [tech]: Jol-Nar's Analytical, and AI Development Algorithm. */

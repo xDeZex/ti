@@ -106,6 +106,37 @@ class ResearchTest {
     }
 
     @Test
+    fun `Inheritance Systems can research what lacks prerequisites for 2 resources, which is not now`() {
+        val play = playing("l1z1x")
+        assertEquals(null, play.option("lwd")?.inheritanceCost)
+
+        play.tech(ANNA, "is")
+        assertEquals(2, play.option("lwd")?.inheritanceCost)
+        assertEquals(false, play.option("lwd")?.now)
+        assertTrue("Inheritance Systems" in advise(play.state, listOf(TechGained(ANNA, TechId("lwd")))).single().text)
+        // Nothing to say where the prerequisites are met.
+        assertEquals(null, play.option("st")?.inheritanceCost)
+    }
+
+    @Test
+    fun `a face that cannot be researched is offered to add, never as research`() {
+        val play = playing("obsidian", EDGE_GAME)
+
+        assertEquals(false, play.option("parasite-obs")?.now)
+        assertEquals(emptyList(), play.advice("parasite-obs"))
+    }
+
+    @Test
+    fun `a double-sided card is offered with the face its faction shows`() {
+        val obsidian = playing("obsidian", EDGE_GAME)
+        assertEquals(null, obsidian.option("parasite-firm"))
+
+        val firmament = playing("firmament", EDGE_GAME)
+        assertTrue(firmament.option("parasite-firm") != null)
+        assertEquals(null, firmament.option("parasite-obs"))
+    }
+
+    @Test
     fun `Nekro can research nothing and is told so`() {
         val play = playing("nekro")
 

@@ -100,17 +100,45 @@ class RulesetTest {
     }
 
     @Test
+    fun `a second face and a scenario planet are not on offer and still found by id`() {
+        val offered = both.planets().map { it.id.value }.toSet()
+        assertTrue("mallice" in offered)
+        listOf("lockedmallice", "ordinianc4").forEach {
+            assertFalse(it in offered, it)
+            assertEquals(it, both.planet(PlanetId(it))?.id?.value)
+        }
+    }
+
+    @Test
+    fun `Codex IV brings its galactic events without Thunder's Edge`() {
+        fun events(ruleset: Ruleset) = ruleset.galacticEvents().map { it.id.value }.toSet()
+        val codex = setOf("age_commerce", "age_exploration", "minor_factions", "total_war")
+        assertEquals(codex, events(pok))
+        assertEquals(codex - "age_exploration", events(base))
+        assertTrue("age_exploration" in events(edge))
+        assertEquals(catalog.galacticEvents.size, events(both).size)
+    }
+
+    @Test
+    fun `Total War brings its point with or without Thunder's Edge`() {
+        fun offered(ruleset: Ruleset) = ruleset.vpSources().any { it.id.value == "ge_total_war" }
+        listOf(false, true).forEach { te ->
+            assertTrue(offered(ruleset(pok = false, te = te, "total_war")))
+            assertFalse(offered(ruleset(pok = false, te = te)))
+        }
+    }
+
+    @Test
     fun `agendas number fifty with or without Prophecy of Kings`() {
         assertEquals(50, base.agendas().size)
         assertEquals(50, pok.agendas().size)
     }
 
     @Test
-    fun `boxes gate leaders, breakthroughs, relics and events`() {
+    fun `boxes gate leaders, breakthroughs and relics`() {
         assertFalse(edge.hasLeaders)
         assertTrue(pok.hasLeaders)
         assertEquals(emptyList(), pok.breakthroughs())
-        assertEquals(emptyList(), pok.galacticEvents())
         assertEquals(emptyList(), base.relics())
         assertTrue(edge.relics().isNotEmpty())
         assertTrue(edge.relics().none { it.requiresPok })

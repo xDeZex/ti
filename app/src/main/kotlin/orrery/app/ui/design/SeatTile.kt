@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,8 +25,9 @@ import orrery.game.Seat
 
 /**
  * A player at a glance, to read and not to tap. The brass frame marks the [active] seat; a [passed] one loses its
- * ground. [detail] stands under the name, [below] under the whole row. An eliminated seat is [out]: it looks like a
- * passed one and says so.
+ * ground. Under the name stand [detail] and, before it and large enough to be read from the far side of the table,
+ * that the seat has passed, is eliminated or is [next]; [below] stands under the whole row. An eliminated seat is
+ * [out]: it looks like a passed one.
  */
 @Composable
 fun SeatTile(
@@ -35,6 +37,7 @@ fun SeatTile(
     modifier: Modifier = Modifier,
     detail: String? = null,
     out: Boolean = false,
+    next: Boolean = false,
     below: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
@@ -72,13 +75,34 @@ fun SeatTile(
                         overflow = TextOverflow.Ellipsis,
                         style = style,
                     )
-                    val state = if (out) "Eliminated" else "Passed".takeIf { passed }
-                    val line = listOfNotNull(state, detail).joinToString(" · ")
-                    if (line.isNotEmpty()) Text(line, maxLines = 1, style = type.bodyMedium)
+                    val state = when {
+                        out -> "Eliminated"
+                        passed -> "Passed"
+                        next -> "Next"
+                        else -> null
+                    }
+                    if (state != null || detail != null) Standing(state, detail)
                 }
                 trailing()
             }
             below?.invoke()
         }
     }
+}
+
+/** What holds for the seat, large, and the [detail] beside it, which is what gives way where the tile is narrow. */
+@Composable
+private fun Standing(state: String?, detail: String?) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val type = MaterialTheme.typography
+    if (state != null) {
+        val style = if (LocalExpanded.current) {
+            type.headlineLarge
+        } else {
+            type.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Text(state, Modifier.alignByBaseline(), maxLines = 1, style = style)
+    }
+    if (detail != null) Text(detail, Modifier.alignByBaseline(), maxLines = 1, style = type.bodyMedium)
 }

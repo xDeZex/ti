@@ -2,15 +2,22 @@ package orrery.app.ui.combat
 
 import androidx.compose.runtime.Composable
 import orrery.app.ui.design.SeatChips
+import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
 import orrery.combat.Party
 import orrery.combat.Side
 import orrery.game.Seat
 import orrery.game.SeatId
+import orrery.game.frontier.hasBreakthrough
 import orrery.game.log.GameState
 import orrery.game.sheet.faction
 import orrery.game.sheet.tracksTech
 import orrery.game.sheet.upgradedUnits
+
+private val MENTAK = FactionId("mentak")
+
+/** The breakthrough that changes a unit, as the combat modifiers name it. */
+private val CORSAIR = CombatModifierId("mentakbt")
 
 /** The id the seat's units go by. */
 private fun GameState.unitFaction(seat: SeatId): FactionId? = faction(seat)?.componentOwner
@@ -20,13 +27,15 @@ private fun GameState.unitFaction(seat: SeatId): FactionId? = faction(seat)?.com
  *
  * Only what is known is set. A seat without a faction leaves the faction. A seat whose technology is tracked sets
  * exactly its upgrades. Otherwise its faction's starting upgrades are added to the ones chosen by hand, unless those
- * were chosen for another faction.
+ * were chosen for another faction. A Mentak seat that has its breakthrough switches it on.
  */
 internal fun Party.playedBy(game: GameState, seat: SeatId): Party {
     val theirs = game.unitFaction(seat)
     val known = game.upgradedUnits(seat)
     val another = theirs != null && faction != null && faction != theirs
+    val corsair = theirs == MENTAK && game.hasBreakthrough(seat)
     return copy(
+        modifiers = if (corsair) modifiers + CORSAIR else modifiers,
         faction = theirs ?: faction,
         upgraded = if (game.tracksTech(seat) || another) known else upgraded + known,
     )

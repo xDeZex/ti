@@ -14,7 +14,9 @@ import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.laws
+import orrery.game.event.GameReopened
 import orrery.game.log.GameState
+import orrery.game.log.after
 import orrery.game.round.Phase
 import orrery.game.round.initiativeOrder
 import orrery.game.round.speaker
@@ -37,6 +39,23 @@ internal fun GameState.shown(sum: Int): Int = sum.coerceIn(0, setup.ruleset.conf
 
 /** Whether a winner has been declared and the game not reopened since. */
 fun GameState.isOver(): Boolean = score.winner != null
+
+/**
+ * Whether the score still bears out the declared winner: an end of the game has come for them, or no card was left to
+ * reveal and nobody has more points. True while no winner is declared.
+ */
+fun GameState.winnerStands(): Boolean {
+    val winner = score.winner ?: return true
+    val open = reopened()
+    val due = open.levelAtEnd().map { it.seat }.ifEmpty { listOfNotNull(open.contender()) }
+    if (due.isNotEmpty()) return winner in due
+    return deckSpent() && seatsPlaying().none { points(it.id) > points(winner) }
+}
+
+/** Who would win if the end were taken back now. */
+fun GameState.contenderOnReopening(): SeatId? = reopened().contender()
+
+private fun GameState.reopened() = after(listOf(GameReopened))
 
 /** Best first, the eliminated seats after all others; equal scores in table order. */
 fun GameState.standings(): List<Standing> = setup.seats.map { Standing(it, points(it.id)) }
@@ -69,9 +88,18 @@ fun GameState.hasScored(seat: SeatId, objective: ObjectiveId): Boolean =
     score.grants.any { it.seat == seat && it.source == VpSource.Objective(objective) }
 
 /** The secrets the seat has, scored or not. One until told otherwise, and never fewer than it has scored. */
-fun GameState.secretCount(seat: SeatId): Int = maxOf(score.secretCounts[seat] ?: 1, scoredSecrets(seat).size)
+fun GameState.secretCount(seat: SeatId): Int = maxOf(score.secretCounts[seat] ?: 1, ownSecrets(seat).size)
 
-fun GameState.scoredSecrets(seat: SeatId): List<Objective> = ledger(seat)
+/** The secrets the seat has scored, those it scored for a plot card among them. */
+fun GameState.scoredSecrets(seat: SeatId): List<Objective> = secretsOf(ledger(seat))
+
+/** The scored secrets whose card the seat holds: not those it scored for a plot card. */
+fun GameState.ownSecrets(seat: SeatId): List<Objective> = secretsOf(ledger(seat).filterNot { it.isPlot() })
+
+/** Whether the seat got a plot card for this secret instead of a point. The card itself is another seat's. */
+fun Grant.isPlot(): Boolean = source is VpSource.Objective && points == 0
+
+private fun GameState.secretsOf(grants: List<Grant>): List<Objective> = grants
     .mapNotNull { grant -> (grant.source as? VpSource.Objective)?.let { setup.ruleset.objective(it.id) } }
     .filter { isSecret(it) }
     .distinct()
@@ -90,10 +118,18 @@ private const val SCORES_TAKEN_SECRETS = "plotsplots"
  * The secrets [seat] cannot score because another seat has: each card exists once. An eliminated seat's cards go back
  * into the deck.
  */
-internal fun GameState.takenSecrets(seat: SeatId): Set<Objective> {
-    if (faction(seat)?.abilities.orEmpty().any { it.id == SCORES_TAKEN_SECRETS }) return emptySet()
-    return setup.seats.filter { it.id != seat && !isEliminated(it.id) }.flatMap { scoredSecrets(it.id) }.toSet()
-}
+internal fun GameState.takenSecrets(seat: SeatId): Set<Objective> =
+    if (mayScoreTaken(seat)) emptySet() else secretsElsewhere(seat)
+
+/** Whether scoring [card] now gives [seat] a plot card and no point. */
+internal fun GameState.givesPlot(seat: SeatId, card: Objective): Boolean =
+    mayScoreTaken(seat) && card in secretsElsewhere(seat)
+
+private fun GameState.mayScoreTaken(seat: SeatId): Boolean =
+    faction(seat)?.abilities.orEmpty().any { it.id == SCORES_TAKEN_SECRETS }
+
+private fun GameState.secretsElsewhere(seat: SeatId): Set<Objective> =
+    setup.seats.filter { it.id != seat && !isEliminated(it.id) }.flatMap { ownSecrets(it.id) }.toSet()
 
 /** The seat's live grants, oldest first. */
 fun GameState.ledger(seat: SeatId): List<Grant> = score.grants.filter { it.seat == seat }

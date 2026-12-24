@@ -30,7 +30,7 @@ A legendary planet brings a separate ability card, exhausted and readied on its 
 - **Planet:** the last claimant places it in a system without a planet, supernova or printed wormhole, outside the Fracture. The player with most slices places that many infantry there (last claimant breaks ties).
 - **Breakthroughs:** faction cards, each with synergy between two technology colours.
 - **The Fracture:** off-board tiles (125-127). On gaining a breakthrough while it is absent, roll a die; 1 or 10 brings it in. Ingress tokens make a system adjacent to every egress system in the Fracture. Its planets start guarded by neutral units; taking a planet card with a relic icon from the deck gives a relic. Styx is also legendary (1 VP while held).
-- **Space stations:** Tsion, Oluz, Revelation, The Watchtower. Control passes when you are the only player with ships there, and stays after you leave. No units or structures on them; not planets for voting or objectives. Card gained exhausted, spent like a planet. Each adds 1 commodity value; holders can trade with each other without being neighbours; can be exhausted to turn commodities into trade goods.
+- **Space stations:** Tsion, Oluz, Revelation, The Watchtower. Control passes when you are the only player with ships there, and stays after you leave. No units or structures on them; not planets for objectives or elections, though their influence counts for votes. Card gained exhausted, spent like a planet. Each adds 1 commodity value; holders can trade with each other without being neighbours; can be exhausted to turn commodities into trade goods.
 - **Dual traits:** count as both; choose one deck when exploring.
 - **Coexist:** more than one player's units on a planet without combat; one player holds control. An app must allow units from non-controllers.
 - **Also:** new home tiles 92-96 and 118, tiles 97-117, hyperlanes 119-124, galactic events. Planet-like cards off the board: five Deepwrought oceans, The Triad relic, Avernus.
@@ -40,16 +40,16 @@ A legendary planet brings a separate ability card, exhausted and readied on its 
 | Players | Blue + red dealt per player | Extra tiles next to Mecatol | Hyperlanes |
 |---|---|---|---|
 | 3 | 6 + 2 | - | - |
-| 4 | 5 + 3 | - | TE variant (with PoK): 3 + 2 and hyperlanes 119A-124A |
+| 4 | 5 + 3 | - | TE variant (with PoK): 3 + 2 and two clusters of six hyperlanes: 119A-124A, and a second set (the text names no tiles; probably 83A-88A) |
 | 5 | 4 + 2 | 1 red | PoK variant: 3 + 2, 83A-88A, no extra tile (TE: 119A-124A) |
 | 6 | 3 + 2 | - | - |
 | 6 large (PoK) | 6 + 3 | - | - |
 | 7 (PoK) | 4 + 2 | 2 red, 3 blue | 83A-88A |
-| 7 alt | 3 + 2 | not checked | 83B-86B, 88B, 90B |
+| 7 alt | 3 + 2 | - | 83B-86B, 88B, 90B |
 | 8 (PoK) | 4 + 2 | 2 red, 2 blue | - |
-| 8 alt | 3 + 2 | not checked | 83B, 85B, 87A, 88A, 89B, 90B |
+| 8 alt | 3 + 2 | - | 83B, 85B, 87A, 88A, 89B, 90B |
 
-The standard galaxy is three rings around Mecatol Rex. The large 6-player, 7- and 8-player maps are bigger (four rings by tile arithmetic; inferred, the diagrams were not read). Home positions are diagrams in the rulebooks and are not captured here.
+The standard galaxy is three rings around Mecatol Rex. The large 6-player and the standard 7- and 8-player maps have four; the alternate 7- and 8-player maps have three, with homes and some tiles outside them. In the standard 6-player map the homes are the six corners of the third ring. The other home positions are diagrams (PoK Living Rules Reference p. 6, Thunder's Edge rulebook p. 7) and are not captured here.
 
 ## What an app should track
 
@@ -93,6 +93,5 @@ Rules: a newly gained planet card is exhausted. Attachments stay with the planet
 ## Gaps
 
 - Custodia Vigilia: dataset 2/3; wiki says the TE reprint is 2/2.
-- Tiamat: 1/2 recorded; some sources print 2/1.
 - Hyperlane lane geometry and Fracture ingress placement details are not in the data.
 - Later FFG errata or living-rules updates after these documents were not searched.

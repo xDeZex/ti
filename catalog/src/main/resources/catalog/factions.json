@@ -1283,7 +1283,7 @@
    "breakthrough": {
     "id": "solbt",
     "name": "Bellum Gloriosum",
-    "summary": "Capacity ships bring free cargo when built.",
+    "summary": "A built carrying ship may bring fighters or ground forces up to its capacity, paid for but outside the production limit.",
     "synergy": [
      "green",
      "yellow"
@@ -1871,7 +1871,7 @@
    "breakthrough": {
     "id": "cabalbt",
     "name": "Al'raith Ix Ianovar",
-    "summary": "Opens The Fracture, moves ingress tokens to rifts, and speeds ships starting there.",
+    "summary": "Opens The Fracture, moves ingress tokens to rifts, and ships starting in The Fracture move +1.",
     "synergy": [
      "green",
      "red"
@@ -2075,7 +2075,7 @@
    "promissoryNote": {
     "id": "scepter",
     "name": "Scepter of Dominion",
-    "summary": "Mahact forces players whose tokens they hold to place tokens into a chosen system."
+    "summary": "Holder picks a non-home system with their units; other players with a token on Mahact's sheet place a token there."
    },
    "breakthrough": {
     "id": "mahactbt",

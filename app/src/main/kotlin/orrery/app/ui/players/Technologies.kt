@@ -77,11 +77,13 @@ private fun Offered(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
 }
 
 private fun ResearchOption.note(): String? = when {
+    !tech.researchable -> "Cannot be researched, only gained"
+
     exhaust.isNotEmpty() -> "Exhaust ${exhaust.joinToString(" and ") { it.name }} for it"
 
     missing.isNotEmpty() -> "Lacks " + missing.entries.joinToString(" and ") { (color, count) ->
         "$count ${color.name.lowercase()}"
-    }
+    } + inheritanceCost?.let { ", or $it resources with Inheritance Systems" }.orEmpty()
 
     else -> null
 }

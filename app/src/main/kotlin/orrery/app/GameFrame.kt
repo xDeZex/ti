@@ -107,7 +107,7 @@ private fun TopOfGame(
 ) {
     val round = game.round.number
     val phase = game.round.phase
-    val title = toolTitle(screen)
+    val title = toolTitle(screen, game)
     if (title != null) {
         TopBar(title, onBack, support = "Round $round · ${phase.name}", actions = bar.acts)
     } else {
@@ -131,15 +131,20 @@ private fun lookUps(onOpen: (Screen.InGame) -> Unit) = listOf(
     MenuAct("Table view", OrreryIcons.Table) { onOpen(Screen.Table) },
     MenuAct("Combat odds", OrreryIcons.Combat) { onOpen(Screen.Combat) },
     MenuAct("Rules", OrreryIcons.Rules) { onOpen(Screen.Reference) },
+    // Where a mistake is noticed is usually here, and what puts it right is there.
+    MenuAct("Timeline", OrreryIcons.Timeline) { onOpen(Screen.Timeline) },
 )
 
+/** The name of the Expedition screen in a game that has events and no expedition. */
+internal const val GALACTIC_EVENTS = "Galactic events"
+
 /** Null for a destination, and for the table view, which has no frame. */
-private fun toolTitle(screen: Screen.InGame): String? = when (screen) {
+private fun toolTitle(screen: Screen.InGame, game: GameState): String? = when (screen) {
     Screen.Combat -> "Combat odds"
     Screen.Fight -> "Battle"
     Screen.Reference -> "Reference"
     Screen.Laws -> "Laws"
-    Screen.Frontier -> "Expedition"
+    Screen.Frontier -> if (game.setup.ruleset.hasExpedition) "Expedition" else GALACTIC_EVENTS
     Screen.Timeline -> "Timeline"
     Screen.Timer -> "Timer"
     Screen.Seats -> "Seats"

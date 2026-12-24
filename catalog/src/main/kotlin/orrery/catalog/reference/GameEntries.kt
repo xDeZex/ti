@@ -16,7 +16,7 @@ fun Ruleset.referenceKeys(): Set<EntryKey> {
             keys(EntryKind.Technology, technologies().map { it.id.value }) +
             keys(EntryKind.Unit, units().map { it.id.value }) +
             keys(EntryKind.Objective, objectives().map { it.id.value }) +
-            keys(EntryKind.Planet, planets().map { it.id.value }) +
+            keys(EntryKind.Planet, planetFaces().map { it.id.value }) +
             keys(EntryKind.Agenda, agendas().map { it.id.value }) +
             keys(EntryKind.Relic, relics().map { it.id.value }) +
             keys(EntryKind.Breakthrough, breakthroughs().map { it.id.value }) +

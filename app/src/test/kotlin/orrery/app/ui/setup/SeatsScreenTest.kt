@@ -32,9 +32,13 @@ import orrery.game.event.EliminatedSet
 import orrery.game.event.GameEvent
 import orrery.game.event.RulesetEdited
 import orrery.game.event.SeatEdited
+import orrery.game.setup.editRuleset
+import orrery.game.setup.seat
+import orrery.game.setup.setFaction
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
+import orrery.testkit.EDGE_GAME
 import orrery.testkit.game
 
 @RunWith(RobolectricTestRunner::class)
@@ -147,15 +151,21 @@ class SeatsScreenTest {
     }
 
     @Test
-    fun `galactic events are offered with Thunder's Edge`() {
-        compose.onNodeWithText("Galactic events", substring = true).assertDoesNotExist()
-        compose.tap("Thunder's Edge")
+    fun `galactic events are offered without Thunder's Edge too`() {
         compose.tap("Galactic events: none")
         val event = play.state.setup.ruleset.galacticEvents().first()
         compose.tap(event.name)
-        assertEquals(
-            RulesetEdited(BASE_GAME.copy(thundersEdge = true, galacticEvents = setOf(event.id))),
-            sent.last(),
-        )
+        assertEquals(RulesetEdited(BASE_GAME.copy(galacticEvents = setOf(event.id))), sent.last())
+    }
+
+    @Test
+    fun `a faction with another side can be turned over`() {
+        play.act { editRuleset(EDGE_GAME) }
+        play.act { setFaction(ANNA, FactionId("firmament")) }
+        state = play.state
+        compose.openSeat(1, "Anna")
+        compose.described("Faction of player 1: The Firmament").performClick()
+        compose.tap("The Obsidian")
+        assertEquals(FactionId("obsidian"), play.state.seat(ANNA)?.faction)
     }
 }

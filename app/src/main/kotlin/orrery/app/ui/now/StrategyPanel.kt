@@ -27,6 +27,7 @@ import orrery.app.ui.design.unlessReadOnly
 import orrery.catalog.StrategyCard
 import orrery.game.Seat
 import orrery.game.SeatId
+import orrery.game.agenda.picksGivenAway
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.giveZeroToken
@@ -55,7 +56,7 @@ internal fun StrategyPanel(
 
 @Composable
 private fun Picking(state: GameState, picker: Seat, onAct: (Command) -> Unit, busy: Boolean) =
-    ActionPane(dock = null, hint = "${picker.name} picks a strategy card", busy = busy) {
+    ActionPane(dock = null, hint = state.pickHint(picker), busy = busy) {
         val tick = rememberTick()
         val then = state.picksToCome().drop(1).joinToString { state.nameOf(it) }
         val follows = if (then.isEmpty()) "last pick" else "then $then"
@@ -87,6 +88,12 @@ private fun Picking(state: GameState, picker: Seat, onAct: (Command) -> Unit, bu
             }
         }
     }
+
+private fun GameState.pickHint(picker: Seat) = if (picksGivenAway()) {
+    "${picker.name} picks a card for another player (Checks and Balances)"
+} else {
+    "${picker.name} picks a strategy card"
+}
 
 /** A strategy card with who took it, or with the trade goods that come with taking it. */
 @Composable

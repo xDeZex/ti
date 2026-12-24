@@ -89,6 +89,20 @@ class EndGamePromptTest {
     }
 
     @Test
+    fun `taking the end back counts as keeping on playing`() {
+        show(
+            Screen.Score,
+            game(seats = 3) {
+                points(BEN, 10)
+                endGame(BEN)
+            },
+        )
+        compose.tap("Reopen game")
+        compose.onNodeWithText(question).assertDoesNotExist()
+        compose.onNodeWithText("End the game: Ben wins").assertExists()
+    }
+
+    @Test
     fun `keep playing is not asked again on another screen`() {
         show(Screen.Now)
         compose.tapAsShown("Keep playing")

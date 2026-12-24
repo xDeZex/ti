@@ -18,10 +18,10 @@ class RelicTest {
     }
 
     @Test
-    fun `ten relics are playable without Prophecy of Kings`() {
+    fun `thirteen relics are playable without Prophecy of Kings`() {
         val without = relics.filterNot { it.requiresPok }
-        assertEquals(10, without.size)
-        assertTrue(without.all { it.box == Box.Codex4 || it.box == Box.ThundersEdge })
+        assertEquals(13, without.size)
+        assertTrue(without.none { it.box == Box.ProphecyOfKings })
     }
 
     @Test

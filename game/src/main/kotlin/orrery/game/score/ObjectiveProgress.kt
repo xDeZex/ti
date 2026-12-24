@@ -11,6 +11,7 @@ import orrery.game.sheet.faction
 import orrery.game.sheet.ownedTechs
 import orrery.game.sheet.planetsOf
 import orrery.game.sheet.sheet
+import orrery.game.sheet.synergyOf
 
 /** How far a seat is with an objective, as far as its sheet tells. A hint: it never decides who may score. */
 sealed interface ObjectiveProgress {
@@ -54,15 +55,26 @@ private fun GameState.techProgress(seat: SeatId, check: ObjectiveCheck): Objecti
         is ObjectiveCheck.UnitUpgradeTechs -> counted(colors.count { it == TechColor.UnitUpgrade }, check.count)
 
         is ObjectiveCheck.TechsByColor -> counted(
-            researchColors.map { color -> minOf(colors.count { it == color }, check.perColor) }
-                .sortedDescending()
-                .take(check.colors)
-                .sum(),
+            colorCounts(colors, synergyOf(seat)).maxOf { counts ->
+                researchColors.map { minOf(counts[it] ?: 0, check.perColor) }
+                    .sortedDescending()
+                    .take(check.colors)
+                    .sum()
+            },
             check.perColor * check.colors,
         )
 
         else -> null
     }
+}
+
+/** How many technologies each colour has, in every way those of the two [synergy] colours can be shared out. */
+private fun colorCounts(colors: List<TechColor>, synergy: List<TechColor>): List<Map<TechColor, Int>> {
+    val counts = colors.groupingBy { it }.eachCount()
+    if (synergy.isEmpty()) return listOf(counts)
+    val (one, other) = synergy
+    val shared = (counts[one] ?: 0) + (counts[other] ?: 0)
+    return (0..shared).map { counts + (one to it) + (other to shared - it) }
 }
 
 private fun GameState.planetProgress(seat: SeatId, check: ObjectiveCheck): ObjectiveProgress? {
@@ -82,10 +94,16 @@ private fun GameState.planetProgress(seat: SeatId, check: ObjectiveCheck): Objec
             ObjectiveCheck.PlanetFilter.TechSpecialty ->
                 counted(held.count { it.techSpecialty.isNotEmpty() }, check.count, mayBeMore = true)
 
-            ObjectiveCheck.PlanetFilter.NonHome -> if (faction(seat) == null) {
-                ObjectiveProgress.Confirm
-            } else {
-                counted(held.count { it.id !in home }, check.count)
+            // The home system of an eliminated seat stays one.
+            ObjectiveCheck.PlanetFilter.NonHome -> {
+                val factions = setup.seats.map { faction(it.id) }
+                val homes = factions.flatMap { it?.homePlanets.orEmpty() }.toSet()
+                val outside = held.filter { it.id !in homes }
+                if (outside.any { it.factionHome != null } && null in factions) {
+                    ObjectiveProgress.Confirm
+                } else {
+                    counted(outside.size, check.count)
+                }
             }
 
             ObjectiveCheck.PlanetFilter.OtherHome -> {

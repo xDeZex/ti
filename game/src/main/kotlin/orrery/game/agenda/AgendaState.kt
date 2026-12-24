@@ -2,6 +2,7 @@ package orrery.game.agenda
 
 import orrery.catalog.AgendaId
 import orrery.catalog.AgendaOutcome
+import orrery.catalog.AgendaRedraw
 import orrery.catalog.AgendaType
 import orrery.catalog.VpSourceId
 import orrery.game.SeatId
@@ -142,10 +143,22 @@ internal fun GameState.isPossible(choice: Choice) = when (choice) {
 }
 
 internal fun advise(state: GameState, event: AgendaEvent): List<Advice> {
+    if (event is AgendaOpened) return listOfNotNull(state.redraw(event))
     if (event !is VoteCast || state.agenda.open == null || !state.mayRecord(event)) return emptyList()
     state.voteBar(event.seat)?.let { return listOf(it) }
     if (event.seat == state.voter()) return emptyList()
     return listOf(Advice("agenda.outOfTurn", "It is not ${state.nameOf(event.seat)}'s turn to vote."))
+}
+
+/** A card there is nothing to do with. */
+private fun GameState.redraw(opened: AgendaOpened): Advice? {
+    if (agenda.open != null) return null
+    val why = when (opened.card?.let(setup.ruleset::agenda)?.redrawIf) {
+        AgendaRedraw.NoLawsInPlay -> "No law is in play".takeIf { agenda.laws.isEmpty() }
+        AgendaRedraw.NoScoredSecrets -> "Nobody has scored a secret".takeIf { scoredByAnyone().isEmpty() }
+        null -> null
+    }
+    return why?.let { Advice("agenda.redraw", "$why, so ${opened.name} is discarded and another card drawn.") }
 }
 
 internal fun summarize(state: GameState, event: AgendaEvent): String = when (event) {

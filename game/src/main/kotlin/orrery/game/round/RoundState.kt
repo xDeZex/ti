@@ -16,7 +16,9 @@ import orrery.game.event.SpeakerSet
 import orrery.game.event.StatusStepDone
 import orrery.game.event.StrategyCardPicked
 import orrery.game.event.StrategyCardPlayed
+import orrery.game.event.StrategyCardUnplayed
 import orrery.game.event.StrategyCardsRenamed
+import orrery.game.event.StrategyCardsReturned
 import orrery.game.event.StrategyCardsSet
 import orrery.game.event.TurnEnded
 import orrery.game.event.TurnKept
@@ -49,6 +51,8 @@ enum class Phase {
  * @property played the strategy cards used this round
  * @property strategicAction the strategy card being played, until everyone has answered
  * @property playedThisTurn the active seat has taken its strategic action
+ * @property turnCard the card of that action, where [playedThisTurn]
+ * @property unplayed how many cards played this round a correction has taken back
  * @property lastTurn the seat whose turn ended last in this round; whose turn it is now is the query `activeSeat()`
  * @property turnsEnded how many turns of this round are over
  * @property turn the seat a correction has given the turn to, or left it with, until that turn ends
@@ -65,6 +69,8 @@ data class RoundState(
     val played: Set<StrategyCardId> = emptySet(),
     val strategicAction: StrategicAction? = null,
     val playedThisTurn: Boolean = false,
+    val turnCard: StrategyCardId? = null,
+    val unplayed: Int = 0,
     val lastTurn: SeatId? = null,
     val turnsEnded: Int = 0,
     val turn: SeatId? = null,
@@ -110,15 +116,25 @@ internal fun reduce(state: GameState, event: RoundEvent, at: Long): RoundState {
             round
         }
 
+        is StrategyCardsReturned -> if (round.phase == Phase.Strategy) {
+            val held = round.picks.filterValues { it == event.seat }.keys
+            round.copy(picks = round.picks - held, taken = round.taken - held)
+        } else {
+            round
+        }
+
         is StrategyCardPlayed -> if (state.mayPlay(event)) {
             round.copy(
                 played = round.played + event.card,
                 strategicAction = StrategicAction(event.seat, event.card),
                 playedThisTurn = true,
+                turnCard = event.card,
             )
         } else {
             round
         }
+
+        is StrategyCardUnplayed -> if (event.card in round.played) round.without(event.card) else round
 
         is SecondaryAnswered -> if (event.seat in state.secondariesOwed()) {
             state.goOn { it.copy(answers = it.answers + (event.seat to event.used)) }
@@ -207,9 +223,17 @@ private fun RoundState.renamed(names: Map<StrategyCardId, StrategyCardId>): Roun
         tradeGoods = tradeGoods.mapKeys { new(it.key) },
         taken = taken.mapKeys { new(it.key) },
         played = played.map(::new).toSet(),
+        turnCard = turnCard?.let(::new),
         strategicAction = strategicAction?.let { it.copy(card = new(it.card)) },
     )
 }
+
+private fun RoundState.without(card: StrategyCardId) = copy(
+    played = played - card,
+    unplayed = unplayed + 1,
+    strategicAction = strategicAction?.takeIf { it.card != card },
+    playedThisTurn = playedThisTurn && turnCard != card,
+)
 
 private fun RoundState.turnOver(seat: SeatId) = copy(
     lastTurn = seat,
@@ -342,7 +366,12 @@ internal fun summarize(state: GameState, event: RoundEvent): String = when (even
     // Part of the edit of the boxes, which says it already.
     is StrategyCardsRenamed -> ""
 
+    // Part of an elimination, which says it already.
+    is StrategyCardsReturned -> ""
+
     is StrategyCardPlayed -> "${state.nameOf(event.seat)} played ${state.nameOf(event.card)}"
+
+    is StrategyCardUnplayed -> "${state.nameOf(event.card)} not used after all"
 
     is SecondaryAnswered -> {
         val card = state.round.strategicAction?.let { state.nameOf(it.card) } ?: "the secondary"

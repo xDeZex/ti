@@ -2,11 +2,14 @@ package orrery.game.agenda
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
 import orrery.catalog.FactionId
 import orrery.catalog.Objective
+import orrery.catalog.ObjectiveId
 import orrery.catalog.VpSourceId
 import orrery.game.SeatId
 import orrery.game.event.AgendaOpened
@@ -29,6 +32,7 @@ import orrery.testkit.BEN
 import orrery.testkit.CATALOG
 import orrery.testkit.CLEO
 import orrery.testkit.DAN
+import orrery.testkit.EDGE_GAME
 import orrery.testkit.Script
 import orrery.testkit.abstain
 import orrery.testkit.agendaPhase
@@ -306,6 +310,14 @@ class AgendaTest {
     }
 
     @Test
+    fun `only planets on the board can be elected`() {
+        val state = game(seats = 3, ruleset = EDGE_GAME.copy(pok = true)) { openCard("disarmament") }.state
+        val names = state.suggestions("")
+        assertTrue("Mallice" in names)
+        listOf("The Triad", "Coral Reef", "Locked Mallice", "Ordinian Rex").forEach { assertFalse(it in names, it) }
+    }
+
+    @Test
     fun `strategy cards and secret objectives are suggested by name`() {
         val cards = game(seats = 3) { openCard("crisis") }.state
         assertEquals(cards.setup.ruleset.strategyCards().map { it.name }, cards.suggestions(""))
@@ -369,5 +381,26 @@ class AgendaTest {
         val chosen = factions.toMap()
         val players = defaultSeats(seats).map { seat -> seat.copy(faction = chosen[seat.id]?.let(::FactionId)) }
         return Script(createGame(players, BASE_GAME, speaker))
+    }
+
+    @Test
+    fun `a card with nothing to do is advised to be drawn again`() {
+        val play = game(seats = 3)
+        listOf("abolishment", "miscount", "constitution", "classified").forEach { id ->
+            val card = CATALOG.agendas.single { it.id.value == id }
+            assertEquals(listOf("agenda.redraw"), play.advice { openAgenda(card) }, id)
+        }
+        play.score(BEN, ObjectiveId("fsn"))
+        val classified = CATALOG.agendas.single { it.id.value == "classified" }
+        assertEquals(emptyList(), play.advice { openAgenda(classified) })
+    }
+
+    @Test
+    fun `only scored secrets are suggested to Classified Document Leaks`() {
+        val play = game(seats = 3) {
+            score(BEN, ObjectiveId("fsn"))
+            openCard("classified")
+        }
+        assertEquals(listOf("Form a Spy Network"), play.state.suggestions(""))
     }
 }

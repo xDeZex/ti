@@ -23,6 +23,9 @@ fun defaultSeats(count: Int): List<Seat> = PlayerColor.entries.take(count).mapIn
     Seat(SeatId(index), "Player ${index + 1}", color)
 }
 
+/** Whether the seat's name is one [defaultSeats] gives, which names nobody. Seats move, so any of them counts. */
+val Seat.isUnnamed: Boolean get() = defaultSeats(SEAT_COUNTS.last).any { it.name == name.trim() }
+
 /** Gives [seat] the colour [color]; a seat that had it takes the old one in exchange. */
 fun List<Seat>.recolored(seat: SeatId, color: PlayerColor): List<Seat> {
     val old = find { it.id == seat }?.color ?: return this

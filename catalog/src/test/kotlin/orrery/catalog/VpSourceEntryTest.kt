@@ -34,9 +34,12 @@ class VpSourceEntryTest {
     }
 
     @Test
-    fun `every galactic event source comes with Thunder's Edge`() {
+    fun `a galactic event source comes from the box that first printed the event`() {
         val events = sources.filter { it.category == VpSourceEntry.Category.GalacticEvent }
         assertTrue(events.isNotEmpty())
-        assertTrue(events.all { it.box == Box.ThundersEdge })
+        events.forEach { source ->
+            val event = Catalog.load().galacticEvents.single { it.vpSourceId == source.id }
+            assertEquals(event.firstPrinted ?: event.box, source.box, source.id.value)
+        }
     }
 }

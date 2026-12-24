@@ -9,10 +9,12 @@ import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.log.GameState
 import orrery.game.log.advise
+import orrery.game.log.setEliminated
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CATALOG
+import orrery.testkit.EDGE_GAME
 import orrery.testkit.game
 
 class SetupAdviceTest {
@@ -76,5 +78,21 @@ class SetupAdviceTest {
             act { setFaction(ANNA, FactionId("argent")) }
         }
         assertEquals(listOf("faction_unavailable"), play.advice { editRuleset(BASE_GAME) })
+    }
+
+    @Test
+    fun `an elimination mentions Support for the Throne that others hold`() {
+        val play = game(seats = 3) { addPoints(BEN, "sftt") }
+        assertEquals(listOf("support_leaves"), play.advice { setEliminated(ANNA, true) })
+        assertEquals(emptyList(), play.advice { setEliminated(BEN, true) })
+        assertEquals(emptyList(), game(seats = 3).advice { setEliminated(ANNA, true) })
+    }
+
+    @Test
+    fun `turning a faction over is not advised against`() {
+        val play = game(seats = 3, ruleset = EDGE_GAME) { act { setFaction(ANNA, FactionId("firmament")) } }
+
+        assertEquals(emptyList(), play.advice { setFaction(ANNA, FactionId("obsidian")) })
+        assertEquals(listOf("faction_unavailable"), play.advice { setFaction(BEN, FactionId("obsidian")) })
     }
 }

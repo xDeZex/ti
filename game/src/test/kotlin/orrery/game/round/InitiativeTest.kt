@@ -96,13 +96,16 @@ class InitiativeTest {
     }
 
     @Test
-    fun `the token and the boxes change the order and not whose turn it is`() {
+    fun `the token and the boxes change the order, and once a turn has ended not whose turn it is`() {
         val play = table {
             deal()
             startActionPhase()
-            act { giveZeroToken(BEN) }
+            endTurn()
+            act { giveZeroToken(ANNA) }
         }
-        assertEquals(ANNA, play.state.activeSeat())
+        val active = play.state.activeSeat()
+        play.act { giveZeroToken(CLEO) }
+        assertEquals(active, play.state.activeSeat())
         // Anna's only card, Warfare, is another one with Thunder's Edge.
         val boxes = table {
             pick(6, 7, 8)
@@ -212,5 +215,16 @@ class InitiativeTest {
 
         assertEquals(null, play.state.zeroToken())
         assertEquals(emptyList(), play.state.giveZeroToken(null))
+    }
+
+    @Test
+    fun `before any turn has ended the first turn follows the 0 token`() {
+        val play = game(seats = 3, startIn = Phase.Strategy) {
+            pick(1, 2, 3, 4, 5, 6)
+            startActionPhase()
+            act { giveZeroToken(CLEO) }
+        }
+
+        assertEquals(CLEO, play.state.activeSeat())
     }
 }

@@ -46,12 +46,15 @@ import orrery.game.round.Phase
 import orrery.game.round.activeSeat
 import orrery.game.round.giveCard
 import orrery.game.round.giveSpeaker
+import orrery.game.round.giveZeroToken
 import orrery.game.round.putCardBack
 import orrery.game.round.speaker
 import orrery.game.round.speakerOwed
 import orrery.game.round.swapCards
 import orrery.game.round.turnId
 import orrery.game.round.turnsBegun
+import orrery.game.round.unplay
+import orrery.game.round.zeroToken
 import orrery.game.score.adjustPoints
 import orrery.game.score.isOver
 import orrery.game.score.points
@@ -64,6 +67,7 @@ import orrery.game.sheet.count
 private enum class Form(val title: String) {
     Points("Points"),
     Speaker("Speaker"),
+    ZeroToken("0 token"),
     Turns("Turn and passing"),
     Cards("Strategy cards"),
     Counters("Counters"),
@@ -83,12 +87,14 @@ fun Corrections(state: GameState, onAct: (Command) -> Unit) {
             Section(null) {
                 Form.entries.forEach { ListRow(it.title, { form = it }, trailing = { Chevron() }) }
             }
+            Note("Objectives are ticked and unticked on Score; technologies and planets are on Players.")
             return@Column
         }
         FormHead(open.title) { form = null }
         when (open) {
             Form.Points -> Points(state, onAct)
             Form.Speaker -> Speaker(state, onAct)
+            Form.ZeroToken -> ZeroToken(state, onAct)
             Form.Turns -> Turns(state, onAct)
             Form.Cards -> Cards(state, onAct)
             Form.Counters -> Counters(state, onAct)
@@ -106,7 +112,13 @@ private fun FormHead(title: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Points(state: GameState, onAct: (Command) -> Unit) = Section(null) {
+private fun Points(state: GameState, onAct: (Command) -> Unit) {
+    Note("A wrongly ticked objective is unticked on Score, so that it is no longer marked as scored.")
+    PointSteppers(state, onAct)
+}
+
+@Composable
+private fun PointSteppers(state: GameState, onAct: (Command) -> Unit) = Section(null) {
     state.setup.seats.forEach { seat ->
         val points = state.points(seat.id)
         Padded {
@@ -142,6 +154,30 @@ private fun Speaker(state: GameState, onAct: (Command) -> Unit) {
     ) {
         val from = state.speaker()
         onAct { giveSpeaker(it.id, from) }
+    }
+}
+
+@Composable
+private fun ZeroToken(state: GameState, onAct: (Command) -> Unit) {
+    if (state.isOver()) {
+        Note("The game is over, so the token stays.")
+        return
+    }
+    if (state.turnsBegun()) Note("Whoever has the turn keeps it.")
+    Seats(
+        null,
+        state,
+        chosen = setOfNotNull(state.zeroToken()),
+        enabled = { state.isPlaying(it.id) },
+        hint = { state.outOfGame(it) },
+        description = { "0 token to ${it.name}" },
+    ) {
+        val from = state.zeroToken()
+        onAct { giveZeroToken(it.id, from) }
+    }
+    if (state.round.zeroToken != null) {
+        val from = state.zeroToken()
+        Section(null) { ListRow("Put the 0 token back", { onAct { giveZeroToken(null, from) } }) }
     }
 }
 
@@ -183,7 +219,15 @@ private fun Turns(state: GameState, onAct: (Command) -> Unit) {
 private fun BackIn(state: GameState, onAct: (Command) -> Unit) {
     val seats = state.setup.seats.filter { state.returnToRound(it.id).isNotEmpty() }
     if (seats.isEmpty()) {
-        Note("Turns and passing can be corrected in the action phase only.")
+        val done = state.round.stepsDone.isNotEmpty() ||
+            state.score.grants.any { it.round == state.round.number && it.phase == Phase.Status }
+        Note(
+            if (state.round.phase == Phase.Status && done) {
+                "To put a seat back in, first undo what was ticked off or scored in this status phase."
+            } else {
+                "Turns and passing can be corrected in the action phase only."
+            },
+        )
         return
     }
     Note("Everyone has passed. A seat put back in plays on alone.")
@@ -221,6 +265,7 @@ private fun Cards(state: GameState, onAct: (Command) -> Unit) {
                 modifier,
                 number = card.initiative,
                 seat = holder(card),
+                support = "used".takeIf { card.id in state.round.played },
                 selected = card.id.value == chosen,
                 description = "Card ${card.name}",
             )
@@ -232,6 +277,9 @@ private fun Cards(state: GameState, onAct: (Command) -> Unit) {
         return
     }
     val held = holder(card)
+    if (card.id in state.round.played) {
+        Section(null) { ListRow("Mark ${card.name} unused", { onAct { unplay(card.id) } }) }
+    }
     Seats(
         "${card.name} to",
         state,

@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.ScrollingPane
@@ -23,6 +24,8 @@ import orrery.app.ui.design.Section
 import orrery.app.ui.design.SwitchRow
 import orrery.app.ui.design.TwoPanes
 import orrery.app.ui.design.unlessReadOnly
+import orrery.catalog.Faction
+import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
 import orrery.game.PlayerColor
 import orrery.game.Seat
@@ -94,8 +97,9 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
                 onChange = unlessReadOnly { change: (RulesetConfig) -> RulesetConfig ->
                     then { onAct { editRuleset(change(setup.ruleset.config)) } }
                 },
-                onEvents = unlessReadOnly { then { choosingEvents = true } },
             )
+            val choose = unlessReadOnly { then { choosingEvents = true } }
+            ListRow(ruleset.eventsLabel(), choose, trailing = choose?.let { { Chevron() } })
         }
     }
 
@@ -120,7 +124,7 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
         FactionPicker(
             player = picked.name,
             // Taken ones too: the game is on, so the table is advised and not stopped.
-            factions = ruleset.factions(),
+            factions = ruleset.factionsFor(picked),
             chosen = picked.faction,
             onChoose = { faction ->
                 onAct { setFaction(picked.id, faction) }
@@ -144,6 +148,13 @@ fun SeatsScreen(state: GameState, onAct: (Command) -> Unit) {
     listing?.let { seats.getOrNull(it) }?.let { seat ->
         state.checklist(seat.id)?.let { ChecklistDialog(it) { listing = null } }
     }
+}
+
+/** What [seat] can be given: also the other side of a faction that turns over during the game. */
+private fun Ruleset.factionsFor(seat: Seat): List<Faction> {
+    val held = seat.faction?.let(::faction) ?: return factions()
+    val other = (held.flipsTo ?: held.flipsFrom)?.let(::faction)
+    return (factions() + listOfNotNull(held, other)).distinctBy { it.id }
 }
 
 /** Out of the game, and back with a second tap; once that is [fixed], as when the game is over, it only says so. */

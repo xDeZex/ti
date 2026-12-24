@@ -25,13 +25,12 @@ import kotlin.random.Random
 import orrery.app.DraftedTable
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
-import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.MenuAct
-import orrery.app.ui.design.NoAction
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.SeatState
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Segments
+import orrery.app.ui.design.TextAction
 import orrery.app.ui.design.TimerOptions
 import orrery.catalog.Catalog
 import orrery.catalog.Ruleset
@@ -140,7 +139,8 @@ fun SetupScreen(
         }
     }
     val game: @Composable () -> Unit = {
-        Section("Game", action = if (LocalExpanded.current) ({ NoAction() }) else null) {
+        // The events stand in the heading: a row more would push the seats out of sight on a phone.
+        Section("Game", action = { TextAction(ruleset.eventsLabel(), { choosingEvents = true }) }) {
             Setting("Players") {
                 Segments(
                     options = SEAT_COUNTS.toList(),
@@ -150,7 +150,7 @@ fun SetupScreen(
                     description = { "$it players" },
                 )
             }
-            GameOptions(ruleset, onChange = { play(it(draft.config)) }, onEvents = { choosingEvents = true })
+            GameOptions(ruleset, onChange = { play(it(draft.config)) })
         }
         Section("Time") {
             TimerOptions(draft.timer, switchedOff ?: TimerRules.Default) { change ->

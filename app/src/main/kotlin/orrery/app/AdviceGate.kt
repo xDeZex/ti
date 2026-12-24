@@ -16,10 +16,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.AdviceSheet
+import orrery.app.ui.design.Facing
 import orrery.app.ui.design.HeldAct
+import orrery.app.ui.design.LocalFacing
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.LocalTable
 import orrery.app.ui.design.Table
+import orrery.app.ui.design.TurnedTo
 import orrery.app.ui.design.Window
 import orrery.game.event.GameEvent
 import orrery.game.log.Advice
@@ -50,6 +53,7 @@ fun AdviceGate(
         )
     }
     val drawn by session.state.collectAsState()
+    val facing = remember { Facing() }
     // While others act it stays in sight for the moment it takes to work it out again.
     val shown = waiting.held?.takeIf { askedOn == screen && (it.game === drawn?.game || table.others()) }
     SideEffect {
@@ -69,16 +73,19 @@ fun AdviceGate(
             CompositionLocalProvider(
                 LocalReadOnly provides (drawn?.readOnly == true),
                 LocalTable provides table,
+                LocalFacing provides facing,
             ) { content(act) }
             // After the content, so that back closes the sheet and not the screen under it.
             BackHandler(enabled = shown != null) { waiting.drop() }
             if (shown != null) {
-                AdviceSheet(
-                    shown.advice,
-                    onAnyway = { waiting.take(table)?.let(session::perform) },
-                    onCancel = waiting::drop,
-                    Modifier.padding(16.dp).widthIn(max = 560.dp),
-                )
+                TurnedTo(facing.quarterTurns) {
+                    AdviceSheet(
+                        shown.advice,
+                        onAnyway = { waiting.take(table)?.let(session::perform) },
+                        onCancel = waiting::drop,
+                        Modifier.padding(16.dp).widthIn(max = 560.dp),
+                    )
+                }
             }
         }
     }

@@ -106,7 +106,7 @@ private fun Turn(
             } else {
                 96.sp
             }
-            rememberHandover(active).content { Name(it, least, most, whole = timer != null) }
+            rememberHandover(active).content { Name(it, least, most) }
         }
         if (timer != null) {
             val size = if (expanded) {
@@ -123,7 +123,9 @@ private fun Turn(
         }
         val apart = if (tight) Arrangement.spacedBy(24.dp) else Arrangement.SpaceBetween
         Row(Modifier.fillMaxWidth(), apart, Alignment.CenterVertically) {
-            Text("${state.points(active.id)} VP", style = glance)
+            // A phone has no width for how far there is to go.
+            val of = if (expanded) " of ${state.setup.ruleset.config.vpTarget}" else ""
+            Text("${state.points(active.id)}$of VP", style = glance)
             if (timer == null) Text(spell(state.seatTime(active.id, now)), style = glance)
             if (tight) Next(state, Modifier.weight(1f)) else Text("Round ${state.round.number}", style = glance)
         }
@@ -131,7 +133,7 @@ private fun Turn(
 }
 
 @Composable
-private fun Next(state: GameState, modifier: Modifier = Modifier) = Text(
+internal fun Next(state: GameState, modifier: Modifier = Modifier) = Text(
     state.nextSeat()?.let { "Next: ${state.nameOf(it)}" } ?: "Last player",
     modifier,
     maxLines = 1,
@@ -139,13 +141,13 @@ private fun Next(state: GameState, modifier: Modifier = Modifier) = Text(
     style = MaterialTheme.typography.run { if (LocalExpanded.current) headlineMedium else titleLarge },
 )
 
-/** As large as it fits between [least] and [most]; the [whole] line where something stands right under it. */
+/** As large as it fits between [least] and [most]. */
 @Composable
-private fun Name(seat: Seat, least: TextUnit, most: TextUnit, whole: Boolean) {
+private fun Name(seat: Seat, least: TextUnit, most: TextUnit) {
     val expanded = LocalExpanded.current
     BoxWithConstraints {
-        // By itself a name that may end in dots minds only its width. A line is a fifth taller than its font size.
-        val height = with(LocalDensity.current) { (maxHeight / if (whole) 1.2f else 1f).toSp() }
+        // A line is a fifth taller than its font size; a size that fills the height loses the tail of a g.
+        val height = with(LocalDensity.current) { (maxHeight / 1.2f).toSp() }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             SeatGlyph(seat.color, Modifier.size(if (expanded) 96.dp else 56.dp))
             Text(

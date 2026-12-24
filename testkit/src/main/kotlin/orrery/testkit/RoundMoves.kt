@@ -13,7 +13,9 @@ import orrery.game.event.SpeakerSet
 import orrery.game.event.StatusStepDone
 import orrery.game.event.StrategyCardPicked
 import orrery.game.event.StrategyCardPlayed
+import orrery.game.event.StrategyCardUnplayed
 import orrery.game.event.StrategyCardsRenamed
+import orrery.game.event.StrategyCardsReturned
 import orrery.game.event.StrategyCardsSet
 import orrery.game.event.TurnEnded
 import orrery.game.event.TurnKept
@@ -37,6 +39,7 @@ import orrery.game.round.putCardBack
 import orrery.game.round.startActionPhase
 import orrery.game.round.startStatusPhase
 import orrery.game.round.swapCards
+import orrery.game.round.unplay
 
 /** The trade goods lying on strategy cards, by initiative. */
 fun Script.goods() = state.setup.ruleset.strategyCards()
@@ -50,6 +53,7 @@ internal val roundMoves = Moves(
         { random -> putCardBack(anyCard(random)) },
         { random -> swapCards(anyCard(random), anyCard(random)) },
         { random -> play(anyCard(random)) },
+        { random -> unplay(anyCard(random)) },
         { random -> answerSecondary(anySeat(random), random.nextBoolean()) },
         { closeSecondaries() },
         { random -> giveSpeaker(anySeat(random)) },
@@ -69,7 +73,9 @@ internal val roundMoves = Moves(
         { random -> listOf(StrategyCardPlayed(strangeSeat(random), anyCard(random))) },
         { random -> listOf(SecondaryAnswered(strangeSeat(random), random.nextBoolean())) },
         { listOf(SecondariesClosed) },
+        { random -> listOf(StrategyCardUnplayed(anyCard(random))) },
         { random -> listOf(StrategyCardsRenamed(mapOf(anyCard(random) to anyCard(random)))) },
+        { random -> listOf(StrategyCardsReturned(strangeSeat(random))) },
         { random ->
             val holder = strangeSeat(random).takeIf { random.nextBoolean() }
             listOf(StrategyCardsSet(mapOf(anyCard(random) to holder)))

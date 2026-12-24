@@ -2,6 +2,7 @@ package orrery.app.ui.timeline
 
 import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -35,6 +36,7 @@ import orrery.app.assertScreenRules
 import orrery.app.tapAsShown
 import orrery.game.log.Undo
 import orrery.game.log.timeline
+import orrery.game.round.endTurn
 import orrery.game.score.points
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
@@ -62,7 +64,7 @@ class TimelineScreenTest {
 
     private fun sees(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
 
-    private val forms = listOf("Points", "Speaker", "Turn and passing", "Strategy cards", "Counters")
+    private val forms = listOf("Points", "Speaker", "0 token", "Turn and passing", "Strategy cards", "Counters")
 
     private fun openAct(index: Int) = compose.onAllNodesWithTag(ACT)[index].performClick()
 
@@ -111,13 +113,13 @@ class TimelineScreenTest {
         openAct(2)
         compose.onAllNodesWithTag(ACT)[2].assertIsSelected()
         compose.onNodeWithContentDescription("Rewind to here: ${texts[2]}").assertIsDisplayed()
-        sees("Takes back 2 acts")
+        sees("Keeps this act, takes back 2 acts after it")
         compose.assertScreenRules()
 
         openAct(1)
         compose.onNodeWithContentDescription("Rewind to here: ${texts[1]}").assertIsDisplayed()
-        sees("Takes back 1 act")
-        compose.onNodeWithText("Takes back 2 acts").assertDoesNotExist()
+        sees("Keeps this act, takes back 1 act after it")
+        compose.onNodeWithText("Keeps this act, takes back 2 acts after it").assertDoesNotExist()
 
         openAct(1)
         offersRewind().assertDoesNotExist()
@@ -162,6 +164,7 @@ class TimelineScreenTest {
         sees("Undo 2 acts?")
         sees("Round 1: ${texts[0]}")
         sees("Round 1: ${texts[1]}")
+        sees("Stays: ${texts[2]}")
         compose.assertScreenRules()
         compose.tapAsShown("Cancel")
 
@@ -203,7 +206,7 @@ class TimelineScreenTest {
     }
 
     @Test
-    fun `corrections open as five rows, and back closes each form`() {
+    fun `corrections open as six rows, and back closes each form`() {
         val app = show()
         compose.tapAsShown("Correct")
         forms.forEach(::sees)
@@ -264,5 +267,40 @@ class TimelineScreenTest {
         compose.onNodeWithText("Summary").assertExists()
         openAct(2)
         offersRewind().assertDoesNotExist()
+    }
+
+    @Test
+    fun `an act stays open while the game goes on`() {
+        val app = show()
+        val texts = texts(app)
+        openAct(1)
+
+        compose.runOnUiThread { app.session.perform { endTurn() } }
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Rewind to here: ${texts[1]}").assertExists()
+        compose.onNodeWithText("Keeps this act, takes back 2 acts after it").assertExists()
+    }
+
+    @Test
+    fun `the rewind question stays and says that the game has moved on`() {
+        val app = show()
+        rewindTo(2, texts(app)[2])
+        compose.onNodeWithText("moved on", substring = true).assertDoesNotExist()
+
+        compose.runOnUiThread { app.session.perform { endTurn() } }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Undo 3 acts?").assertExists()
+        compose.onNodeWithText("moved on", substring = true).assertExists()
+    }
+
+    @Test
+    fun `each act says when it was done`() {
+        show()
+        val time = Regex("[0-2][0-9]:[0-5][0-9]")
+        val rows = compose.onAllNodesWithTag(ACT).fetchSemanticsNodes()
+
+        assertTrue(rows.all { row -> row.config[SemanticsProperties.Text].any { time.matches(it.text) } })
     }
 }

@@ -34,8 +34,8 @@ import orrery.game.round.stepsToDo
 import orrery.game.round.turnUp
 import orrery.game.score.deckSpent
 import orrery.game.score.endGame
-import orrery.game.score.leader
 import orrery.game.score.revealedObjectives
+import orrery.game.score.winnerChoices
 import orrery.game.setup.nameOf
 
 /** The steps that need no record of their own: the table does them side by side. */
@@ -104,7 +104,9 @@ private fun RevealStep(
     // An event may have every card lie open from the start; then no card is to come and none is missing.
     val allOpen = state.setup.ruleset.publicsOpenFromSetup
     val spent = state.deckSpent()
-    val leading = state.leader()
+    // Whom Score offers too: one who got to the target first wins, though another leads on initiative.
+    val choices = state.winnerChoices()
+    val winner = choices.seats.firstOrNull()
     ActionPane(
         dock = {
             Acts(null) {
@@ -112,17 +114,11 @@ private fun RevealStep(
                 when {
                     allOpen -> PrimaryButton("Nothing to reveal", tick, wide)
 
-                    spent -> PrimaryButton("End the game", {
-                        onAct {
-                            if (leader() ==
-                                leading
-                            ) {
-                                endGame(leading)
-                            } else {
-                                emptyList()
-                            }
-                        }
-                    }, wide)
+                    spent -> PrimaryButton(
+                        "End the game",
+                        { winner?.let { onAct { endGame(it, choices) } } },
+                        wide,
+                    )
 
                     else -> PrimaryButton("Reveal objective", { choosing = true }, wide)
                 }
@@ -130,7 +126,7 @@ private fun RevealStep(
         },
         hint = when {
             allOpen -> "Every objective is face up"
-            spent -> "No objective is left to reveal"
+            spent -> "No objective is left to reveal" + winner?.let { ": ${state.nameOf(it)} wins" }.orEmpty()
             else -> state.hintAfter(StatusStep.RevealObjective)
         },
         busy = busy,

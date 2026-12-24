@@ -14,6 +14,7 @@ import orrery.game.event.SpeakerSet
 import orrery.game.event.StatusStepDone
 import orrery.game.event.StrategyCardPicked
 import orrery.game.event.StrategyCardPlayed
+import orrery.game.event.StrategyCardUnplayed
 import orrery.game.event.StrategyCardsRenamed
 import orrery.game.event.StrategyCardsSet
 import orrery.game.event.TurnEnded
@@ -101,6 +102,10 @@ fun GameState.play(card: StrategyCardId, seat: SeatId? = activeSeat()): List<Gam
     seat?.takeIf { holder -> holder == activeSeat() && unplayedCards(holder).any { it.id == card } }
         ?.let { listOf(StrategyCardPlayed(it, card)) }.orEmpty()
 
+/** A correction: [card] was not used this round. Nothing for one that is not marked so. */
+fun GameState.unplay(card: StrategyCardId): List<GameEvent> =
+    if (isOver() || card !in round.played) emptyList() else listOf(StrategyCardUnplayed(card))
+
 /** [used] is false for a seat that does not follow. Nothing once [card] is no longer the one being played. */
 fun GameState.answerSecondary(
     seat: SeatId,
@@ -125,10 +130,15 @@ fun GameState.giveSpeaker(seat: SeatId, from: SeatId = speaker()): List<GameEven
     return if (turnsBegun()) keepingTurn(set) else set
 }
 
-/** [seat] gets the token with initiative 0, unless it has it. Null takes back a token someone was given. */
+/**
+ * [seat] gets the token with initiative 0, unless it has it. Null takes back a token someone was given. The first turn
+ * follows the token; once [turnsBegun] it stays.
+ */
 fun GameState.giveZeroToken(seat: SeatId?, from: SeatId? = zeroToken()): List<GameEvent> {
     val changes = if (seat == null) round.zeroToken != null else isPlaying(seat) && seat != zeroToken()
-    return if (from != zeroToken() || isOver() || !changes) emptyList() else keepingTurn(listOf(NaaluTokenSet(seat)))
+    if (from != zeroToken() || isOver() || !changes) return emptyList()
+    val set = listOf(NaaluTokenSet(seat))
+    return if (turnsBegun()) keepingTurn(set) else set
 }
 
 /** On from the action phase when everyone has passed by correction. */

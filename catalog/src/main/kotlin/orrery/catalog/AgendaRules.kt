@@ -1,5 +1,8 @@
 package orrery.catalog
 
+private val REPRESENTATIVE_GOVERNMENT = setOf(AgendaId("rep_govt"), AgendaId("representative_government"))
+private val CHECKS_AND_BALANCES = AgendaId("checks")
+private val SUPPORT_FOR_THE_THRONE = VpSourceId("sftt")
 private val ARGENT = FactionId("argent")
 private val NEKRO = FactionId("nekro")
 private val MUTINY = AgendaId("mutiny")
@@ -29,6 +32,15 @@ enum class AgendaPoints {
 
 /** Whether this faction votes before everyone else, also as speaker. */
 fun Ruleset.votesFirst(faction: FactionId?): Boolean = faction == ARGENT
+
+/** Whether everyone casts one vote and no planets give votes while this law is in play. */
+fun Ruleset.givesOneVoteEach(card: AgendaId?): Boolean = card in REPRESENTATIVE_GOVERNMENT
+
+/** Whether a player who chooses a strategy card gives it to another one while this law is in play. */
+fun Ruleset.givesPicksAway(card: AgendaId?): Boolean = card == CHECKS_AND_BALANCES
+
+/** The votes this faction adds for each player in the game, once it casts any: Argent's Zeal. */
+fun Ruleset.votesPerPlayer(faction: FactionId?): Int = if (faction == ARGENT) 1 else 0
 
 /** Whether this faction casts votes at all. */
 fun Ruleset.mayVote(faction: FactionId?): Boolean = faction != NEKRO
@@ -65,6 +77,9 @@ fun Ruleset.publicisesElectedSecret(card: AgendaId?): Boolean = card == CLASSIFI
  */
 fun Ruleset.pointLeavingWith(card: AgendaId?): VpSourceId? =
     card?.takeIf { it == CENSURE }?.let { agenda(it)?.vpSourceId }
+
+/** The points of Support for the Throne, a note that leaves the game with the player who gave it. */
+fun Ruleset.supportSource(): VpSourceId = SUPPORT_FOR_THE_THRONE
 
 /** Whether For on this card discards every law in play. */
 fun Ruleset.discardsAllLaws(card: AgendaId?): Boolean = card == NEW_CONSTITUTION

@@ -58,6 +58,13 @@ class CapacityTest {
     }
 
     @Test
+    fun `a Corsair carries two, where Cruiser II carries one`() {
+        val cruiser = party(Cruiser to 1, Fighter to 2).of("mentak").upgraded(Cruiser).carrying(nothing)
+        assertEquals(1, won(cruiser).removed(Attacker, Fighter))
+        assertEquals(0, won(cruiser.using("mentakbt")).removed(Attacker, Fighter))
+    }
+
+    @Test
     fun `what nobody entered is not claimed`() {
         val over = won(party(Cruiser to 1, Fighter to 3))
         assertEquals(3, over.left(Attacker, Fighter))

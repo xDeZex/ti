@@ -130,7 +130,7 @@
    "phase": "status",
    "vp": 1,
    "expansion": "base",
-   "condition": "Hold 6 planets that lie outside your home system.",
+   "condition": "Hold 6 planets that are not in any home system, yours or another player's.",
    "check": {
     "kind": "planets_controlled",
     "count": 6,
@@ -504,7 +504,7 @@
    "phase": "status",
    "vp": 2,
    "expansion": "base",
-   "condition": "Hold 11 planets that lie outside your home system.",
+   "condition": "Hold 11 planets that are not in any home system, yours or another player's.",
    "check": {
     "kind": "planets_controlled",
     "count": 11,

@@ -3,6 +3,7 @@ package orrery.combat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.catalog.UnitType.Cruiser
 import orrery.catalog.UnitType.Destroyer
@@ -33,6 +34,34 @@ class FactionsTest {
         assertEquals("naalu_mech_te", card("naalu", Mech, field = Battlefield.Ground))
         assertEquals("naaz_mech_space", card("naaz", Mech))
         assertEquals("naaz_mech", card("naaz", Mech, field = Battlefield.Ground))
+    }
+
+    @Test
+    fun `the breakthrough turns Cruiser II into the Corsair, for Mentak only`() {
+        fun cruiser(faction: String, vararg upgraded: UnitType) = catalog.card(
+            party().of(faction).upgraded(*upgraded).using("mentakbt"),
+            Cruiser,
+            Battlefield.Space,
+        )?.id?.value
+        assertEquals("mentak_cruiser3", cruiser("mentak", Cruiser))
+        assertEquals("cruiser", cruiser("mentak"))
+        assertEquals("cruiser2", cruiser("sol", Cruiser))
+        assertTrue(
+            catalog.choices(Battlefield.Space, Side.Attacker, FactionId("mentak")).any {
+                it.id.value ==
+                    "mentakbt"
+            },
+        )
+    }
+
+    @Test
+    fun `the Corsair fights like Cruiser II`() {
+        val cruisers = party(Cruiser to 2).of("mentak").upgraded(Cruiser)
+        val enemy = party(Dreadnought to 1, Fighter to 2)
+        val plain = space(cruisers, enemy)
+        val corsairs = space(cruisers.using("mentakbt"), enemy)
+        corsairs.assertOdds(plain.win, plain.draw, plain.lose)
+        assertEquals("mentak_cruiser3", corsairs.attackersLeft.keys.single().id.value)
     }
 
     @Test

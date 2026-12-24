@@ -42,6 +42,21 @@ class FrontierAppTest {
     }
 
     @Test
+    fun `an event chosen without the box has its own row in Tools`() {
+        compose.setContent { Shell(app) }
+        compose.tapAsShown("New game")
+        compose.tap("Galactic events: none")
+        compose.tap("Total War")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.tapAsShown("Start")
+        compose.tapAsShown("Tools")
+        compose.onNodeWithText("Expedition").assertDoesNotExist()
+        compose.tap("Galactic events")
+        compose.onNodeWithText("Total War").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Resources").assertDoesNotExist()
+    }
+
+    @Test
     fun `a game set up without the box has no way there until the box is added`() {
         compose.setContent { Shell(app) }
         compose.tapAsShown("New game")

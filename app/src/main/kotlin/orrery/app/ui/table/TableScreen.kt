@@ -7,11 +7,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import orrery.app.SessionState
+import orrery.app.ui.design.Faces
+import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.Problem
 import orrery.app.ui.design.Remedy
 import orrery.app.ui.design.Rotated
@@ -20,11 +26,18 @@ import orrery.app.ui.design.UndoBar
 import orrery.app.ui.design.Window
 import orrery.app.ui.design.rememberHandover
 import orrery.app.ui.design.rememberTimer
+import orrery.app.ui.design.sideMargin
+import orrery.game.SeatId
+import orrery.game.agenda.voter
+import orrery.game.clock.onTheMove
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
+import orrery.game.round.speaker
 import orrery.game.round.turnId
 import orrery.game.score.isOver
+import orrery.game.score.standings
+import orrery.game.setup.isEliminated
 import orrery.store.Clock
 import orrery.store.TableLook
 import orrery.store.Theme
@@ -67,8 +80,10 @@ fun TableScreen(
     // The next player's button stands where the last one's stood, so a second tap must not act for them.
     val moving = rememberHandover(game.moment()).moving
     val onTurn = { command: Command -> if (!moving) onAct(command) }
-    // Turning by hand moves the flat view's middle away from the active player only until the turn moves on.
-    val turnWhenMoved = remember(game.activeSeat()) { look.turn }
+    // Turning by hand moves the flat view's middle away from whoever has to act only until another has to.
+    val actor = game.waitedFor()
+    val turnWhenMoved = remember(actor) { look.turn }
+    val byHand = look.turn - turnWhenMoved
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val room = maxWidth >= FlatWidth && maxHeight >= FlatHeight
         val flat = look.flat && room
@@ -77,30 +92,38 @@ fun TableScreen(
         }
         val inside = Modifier.fillMaxSize().safeDrawingPadding()
         if (flat && game.isTurn() && !paused) {
-            Box(inside) {
-                FlatView(game, now, timer, onTurn, look.shift, look.turn - turnWhenMoved, controls, problem, undoBar)
+            BoxWithConstraints(inside) {
+                Faces(turnsToFace(game, actor, look.shift, wide = maxWidth >= maxHeight))
+                FlatView(game, now, timer, onTurn, look.shift, byHand, controls, problem, undoBar)
             }
         } else {
-            Rotated(if (flat) look.turn else 0, inside) {
-                // Turned sideways it has another width.
-                Window {
-                    Column {
-                        // The turn shows its clock itself, and a pause covers it.
-                        val strip = @Composable {
-                            if (!paused && !game.isTurn()) {
-                                TimerStrip(timer, large = true, onAct, pausable = false)
+            BoxWithConstraints(inside) {
+                val wide = maxWidth >= maxHeight
+                val faces = if (flat) turnsToFace(game, actor, look.shift, wide) + byHand else 0
+                Faces(faces)
+                Rotated(faces, Modifier.fillMaxSize()) {
+                    // Turned sideways it has another width.
+                    Window {
+                        Column {
+                            // The turn shows its clock itself, and a pause covers it.
+                            val strip = @Composable {
+                                if (!paused && !game.isTurn()) {
+                                    TimerStrip(timer, large = true, onAct, pausable = false)
+                                }
                             }
-                        }
-                        TableBar(game, now, paused, strip) { controls(true, true) }
-                        problem()
-                        Box(Modifier.weight(1f)) {
-                            when {
-                                paused -> PausedView(onAct)
-                                game.isTurn() -> StandView(game, now, timer, onTurn)
-                                else -> panel()
+                            TableBar(game, now, paused, strip) { controls(true, true) }
+                            problem()
+                            // The turn has the points beside it, and a low window has no line to spare.
+                            if (!paused && !game.isTurn() && !game.isOver() && !LocalLow.current) Points(game)
+                            Box(Modifier.weight(1f)) {
+                                when {
+                                    paused -> PausedView(onAct)
+                                    game.isTurn() -> StandView(game, now, timer, onTurn)
+                                    else -> panel()
+                                }
                             }
+                            undoBar()
                         }
-                        undoBar()
                     }
                 }
             }
@@ -111,5 +134,27 @@ fun TableScreen(
 /** Somebody has the turn, and no strategy card waits for the others to answer it. */
 private fun GameState.isTurn() = activeSeat() != null && round.strategicAction == null
 
+/**
+ * Who the table waits for: whoever has the turn, the pick or the vote, and else the speaker, who turns up the next
+ * card and reads the agendas. Nobody once the game is over.
+ */
+private fun GameState.waitedFor(): SeatId? = if (isOver()) null else onTheMove() ?: voter() ?: speaker()
+
 /** Whose turn it is, and what it waits for. */
 private fun GameState.moment(): List<Any?> = listOf(round.phase, activeSeat(), turnId(), round.strategicAction?.card)
+
+/** Who leads and how far it is to the end, in one line. The eliminated are not in the race. */
+@Composable
+private fun Points(state: GameState) {
+    val points = state.standings()
+        .filterNot { state.isEliminated(it.seat.id) }
+        .joinToString(" · ") { "${it.seat.name} ${it.points}" }
+    val type = MaterialTheme.typography
+    Text(
+        "To ${state.setup.ruleset.config.vpTarget}: $points",
+        Modifier.padding(horizontal = sideMargin(), vertical = 4.dp),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        style = if (LocalExpanded.current) type.headlineMedium else type.titleMedium,
+    )
+}

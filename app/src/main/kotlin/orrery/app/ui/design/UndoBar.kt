@@ -16,9 +16,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
 /** Below this the two stand under each other, or neither could be read. */
@@ -55,11 +61,44 @@ private fun Step(verb: String, icon: ImageVector, act: String?, onClick: () -> U
     ) {
         Icon(icon, contentDescription = null, Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
-        Text(
-            if (act == null) verb else "$verb: $act",
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium,
-        )
+        Fitted(if (act == null) verb else "$verb: $act", MaterialTheme.typography.titleMedium)
     }
+}
+
+/**
+ * [text] in at most two lines. What does not fit goes out of its middle: the end says what was done, and of two things
+ * the second. TalkBack still says all of it.
+ */
+@Composable
+private fun Fitted(text: String, style: TextStyle) = BoxWithConstraints {
+    val measurer = rememberTextMeasurer()
+    val room = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
+    val shown = remember(text, style, room, measurer) {
+        shortened(text) { !measurer.measure(it, style, maxLines = 2, constraints = room).hasVisualOverflow }
+    }
+    Text(
+        shown,
+        if (shown == text) Modifier else Modifier.semantics { contentDescription = text },
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        style = style,
+    )
+}
+
+/** The longest that [fits] of [text] with a part of its middle left out; the end keeps the larger share. */
+private fun shortened(text: String, fits: (String) -> Boolean): String {
+    if (fits(text)) return text
+
+    fun keeping(count: Int): String {
+        val start = count * 2 / 5
+        return text.take(start).trimEnd() + "…" + text.takeLast(count - start).trimStart()
+    }
+
+    var low = 0
+    var high = text.length - 1
+    while (low < high) {
+        val middle = (low + high + 1) / 2
+        if (fits(keeping(middle))) low = middle else high = middle - 1
+    }
+    return keeping(low)
 }

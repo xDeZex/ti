@@ -2,7 +2,11 @@ package orrery.catalog.reference
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import orrery.catalog.Catalog
+import orrery.catalog.Ruleset
+import orrery.catalog.RulesetConfig
 
 /** What the reference keeps to for every kind of entry. A new [EntryKind] does not compile until it is listed here. */
 class ReferenceEntriesTest {
@@ -32,6 +36,15 @@ class ReferenceEntriesTest {
             assertEquals(emptyList(), wrong, "$kind: not exactly one entry for one record")
             assertEquals(ids, shown, "$kind: entries out of the data's order")
         }
+    }
+
+    @Test
+    fun `a game holds both faces of a planet card and no scenario planet`() {
+        fun keys(pok: Boolean) = Ruleset(RulesetConfig(pok, false, 10, emptySet()), catalog).referenceKeys()
+        val faces = listOf("mallice", "lockedmallice").map { EntryKey(EntryKind.Planet, it) }
+        assertTrue(keys(pok = true).containsAll(faces))
+        assertFalse(faces.any { it in keys(pok = false) })
+        assertFalse(EntryKey(EntryKind.Planet, "ordinianc4") in keys(pok = true))
     }
 
     @Test

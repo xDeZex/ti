@@ -56,12 +56,28 @@ class FractureTest {
         assertEquals("P0 gained Wing Transfer", play.lastSummary())
     }
 
-    @Test
-    fun `the Crimson Rebellion starts with its breakthrough and owes no roll`() {
+    private fun withCrimson(ruleset: RulesetConfig = EDGE_GAME): Script {
         val seats = defaultSeats(3).map { if (it.id == BEN) it.copy(faction = FactionId("crimson")) else it }
-        val state = Script(createGame(seats, EDGE_GAME)).state
-        assertEquals(listOf(false, true, false), listOf(ANNA, BEN, CLEO).map(state::hasBreakthrough))
-        assertNull(state.fractureRoller())
+        return Script(createGame(seats, ruleset))
+    }
+
+    @Test
+    fun `the Crimson Rebellion starts with its breakthrough and rolls for it at setup`() {
+        val play = withCrimson()
+        assertEquals(listOf(false, true, false), listOf(ANNA, BEN, CLEO).map(play.state::hasBreakthrough))
+        assertEquals(BEN, play.state.fractureRoller())
+        play.rollFracture(4)
+        assertNull(play.state.fractureRoller())
+        play.breakthrough(ANNA)
+        assertEquals(ANNA, play.state.fractureRoller())
+    }
+
+    @Test
+    fun `the starting roll can be waved off, and Rapid Mobilization has none`() {
+        val play = withCrimson()
+        play.fractureOpen(false)
+        assertNull(play.state.fractureRoller())
+        assertNull(withCrimson(mobilized).state.fractureRoller())
     }
 
     @Test

@@ -215,6 +215,33 @@ class ArchiveRouteTest {
     }
 
     @Test
+    fun `a damaged game whose copy is whole says how to take the copy`() {
+        val app = appWithGames(1)
+        show(app)
+        val document = folder.newFile("games.orrery")
+        pick(document)
+        ask { export(ids) }
+        val path = "/files/games/${ids.single().value}.jsonl".toPath()
+        val header = device.fileSystem.read(path) { readUtf8Line() }
+        device.fileSystem.write(path) { writeUtf8("$header\njunk\n") }
+
+        ask { import() }
+        assertEquals(true, archive.message?.contains("Delete"))
+    }
+
+    @Test
+    fun `an import says when a game it added cannot be read`() {
+        show(appWithGames(0))
+        val document = folder.newFile("games.orrery")
+        document.writeText("{\"schema\":2,\"gameId\":\"newer\"}\n")
+        pick(document)
+
+        ask { import() }
+        assertEquals(true, archive.message?.startsWith("1 game imported. "))
+        assertEquals(true, archive.message?.contains("cannot be read to the end"))
+    }
+
+    @Test
     fun `an import that fails partway says what was added before`() {
         val app = appWithGames(2)
         show(app)

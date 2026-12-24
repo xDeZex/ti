@@ -21,9 +21,11 @@ import orrery.game.GrantId
 import orrery.game.event.ActiveSeatSet
 import orrery.game.event.CounterSet
 import orrery.game.event.GameEvent
+import orrery.game.event.NaaluTokenSet
 import orrery.game.event.PassedSet
 import orrery.game.event.PhaseEntered
 import orrery.game.event.SpeakerSet
+import orrery.game.event.StrategyCardUnplayed
 import orrery.game.event.StrategyCardsSet
 import orrery.game.event.VpGranted
 import orrery.game.round.Phase
@@ -145,6 +147,37 @@ class CorrectionsTest {
 
         compose.tap("Turn and passing")
         compose.onNodeWithContentDescription("Ben back in").assertDoesNotExist()
-        compose.onNodeWithText("Turns and passing can be corrected in the action phase only.").assertExists()
+        compose.onNodeWithText("To put a seat back in, first undo", substring = true).assertExists()
+    }
+
+    @Test
+    fun `the 0 token is given by correction`() {
+        show(game(seats = 3))
+
+        compose.tap("0 token")
+        compose.tapDescribed("0 token to Cleo")
+
+        assertEquals(listOf<List<GameEvent>>(listOf(NaaluTokenSet(CLEO))), sent)
+    }
+
+    @Test
+    fun `a card tapped by mistake is marked unused`() {
+        show(
+            game(seats = 6, startIn = Phase.Strategy) {
+                pick(1, 2, 3, 4, 5, 6)
+                startActionPhase()
+                play(1)
+                endTurn()
+            },
+        )
+
+        compose.tap("Strategy cards")
+        compose.tapDescribed("Card Leadership")
+        compose.tap("Mark Leadership unused")
+
+        assertEquals(
+            listOf<List<GameEvent>>(listOf(StrategyCardUnplayed(StrategyCardId("leadership")))),
+            sent,
+        )
     }
 }

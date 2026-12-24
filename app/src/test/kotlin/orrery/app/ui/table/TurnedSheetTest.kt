@@ -120,11 +120,13 @@ class TurnedSheetTest {
 
     private fun agendaSheetsFaceThePanel() {
         show()
-        for ((look, faced) in LOOKS) {
+        for ((look, _) in LOOKS) {
             start(look) {
                 agendaPhase()
                 openAgenda("Test motion")
             }
+            // The panel faces the voter, who is another once the rider bars Ben.
+            var faced = compose.onNodeWithText("Rider or prediction").quarterTurns()
             press("Rider or prediction")
             assertSheetFaces("Rider or prediction", faced)
             pressInSheet("Ben")
@@ -132,6 +134,7 @@ class TurnedSheetTest {
             pressInSheet("Add")
             inSheet("Rider or prediction").assertDoesNotExist()
 
+            faced = compose.onNodeWithText("Ben votes anyway").quarterTurns()
             press("Ben votes anyway")
             assertSheetFaces("Ben votes anyway", faced)
             pressInSheet("For")
@@ -176,10 +179,13 @@ class TurnedSheetTest {
     }
 
     private companion object {
-        /** How the table view is left, and how far that turns its panel. Standing, it turns nothing. */
+        /**
+         * How the table view is left, and how far that turns the panel to Anna, the speaker. Standing, it turns
+         * nothing.
+         */
         val LOOKS = listOf(
-            TableLook(flat = true, turn = 1) to 1,
-            TableLook(flat = true, turn = 2) to 2,
+            TableLook(flat = true) to 2,
+            TableLook(flat = true, shift = 2) to 3,
             TableLook(flat = false, turn = 1) to 0,
         )
     }

@@ -36,15 +36,17 @@ import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.OpenAgenda
 import orrery.game.agenda.Vote
+import orrery.game.agenda.factionVotes
+import orrery.game.agenda.oneVoteEach
 import orrery.game.agenda.votesFromPlanets
 import orrery.game.log.GameState
 
 /**
  * A vote as it is made up. One opened again starts from what was [cast]; a new one, or an abstention, from what the
- * voter has [fromPlanets].
+ * voter has [fromPlanets], and [basis] says where that number comes from.
  */
 @Stable
-internal class BallotDraft(cast: Vote?, val fromPlanets: Int?) {
+internal class BallotDraft(cast: Vote?, private val fromPlanets: Int?, val basis: String?) {
     var choice by mutableStateOf(cast?.choice)
     private var typed by mutableStateOf(cast?.votes?.takeIf { it > 0 })
     val votes: Int get() = typed ?: fromPlanets ?: 0
@@ -67,7 +69,18 @@ internal class BallotDraft(cast: Vote?, val fromPlanets: Int?) {
 @Composable
 internal fun rememberBallotDraft(state: GameState, open: OpenAgenda, voter: SeatId, cast: Vote?): BallotDraft {
     val fromPlanets = state.votesFromPlanets(voter)
-    return remember(open, voter, cast, fromPlanets) { BallotDraft(cast, fromPlanets) }
+    val basis = if (state.oneVoteEach()) {
+        "One vote each under Representative Government"
+    } else {
+        fromPlanets?.let { basisOf(it, state.factionVotes(voter)) }
+    }
+    return remember(open, voter, cast, fromPlanets, basis) { BallotDraft(cast, fromPlanets, basis) }
+}
+
+private fun basisOf(votes: Int, added: Int) = if (added == 0 || votes == 0) {
+    "From tracked planets: $votes"
+} else {
+    "From tracked planets: ${votes - added}, and $added for Zeal"
 }
 
 /** The number pad as high as the pane and its dock, on the dock's ground, its number small for all keys to be whole. */
@@ -132,7 +145,7 @@ internal fun Votes(draft: BallotDraft, modifier: Modifier) =
 
 @Composable
 internal fun FromPlanets(draft: BallotDraft) {
-    draft.fromPlanets?.let { Text("From tracked planets: $it", style = MaterialTheme.typography.bodyMedium) }
+    draft.basis?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable

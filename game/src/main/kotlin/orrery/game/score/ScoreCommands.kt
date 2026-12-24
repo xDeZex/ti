@@ -63,7 +63,8 @@ fun GameState.toggleScore(
     if (held.isNotEmpty()) return held.map { VpRevoked(it.id) }
     val card = setup.ruleset.objective(objective)
     if (card == null || !isPlaying(seat)) return emptyList()
-    return listOf(VpGranted(nextGrant(), seat, source, card.vp, capped = true))
+    val points = if (givesPlot(seat, card)) 0 else card.vp
+    return listOf(VpGranted(nextGrant(), seat, source, points, capped = true))
 }
 
 /** Takes a public objective out of play, and the points scored on it with it. */
@@ -76,7 +77,7 @@ fun GameState.unreveal(objective: ObjectiveId): List<GameEvent> {
 /** A count below the secrets already scored is raised to them. */
 fun GameState.setSecretCount(seat: SeatId, count: Int): List<GameEvent> {
     if (seat(seat) == null || count < 0) return emptyList()
-    val then = maxOf(count, scoredSecrets(seat).size)
+    val then = maxOf(count, ownSecrets(seat).size)
     val now = secretCount(seat)
     return if (then == now || (then > now && !isPlaying(seat))) emptyList() else listOf(SecretCountSet(seat, then))
 }

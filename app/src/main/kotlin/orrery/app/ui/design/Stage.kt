@@ -255,9 +255,10 @@ fun StageHead(
     val type = MaterialTheme.typography
     Column(Modifier.weight(1f)) {
         rememberHandover(seat).content { StageName(it) }
+        val expanded = LocalExpanded.current
         val lines = @Composable {
             if (support != null) Text(support, style = type.bodyLarge)
-            if (next != null) Text(next, style = type.titleMedium)
+            if (next != null) Text(next, style = if (expanded) type.headlineMedium else type.titleMedium)
         }
         // A low window has the width for both, but not the height.
         if (LocalLow.current) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { lines() } else lines()

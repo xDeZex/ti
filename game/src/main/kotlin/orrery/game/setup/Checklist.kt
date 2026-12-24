@@ -23,7 +23,7 @@ data class FactionChecklist(
     val placement: String,
     val technologies: List<String>,
     val choice: TechPick?,
-    /** The name of the breakthrough the faction starts with, in a game that has them. */
+    /** The name of the breakthrough the faction starts with, by itself or by a galactic event. */
     val startingBreakthrough: String?,
 )
 
@@ -31,6 +31,7 @@ data class FactionChecklist(
 fun Ruleset.checklist(id: FactionId): FactionChecklist? {
     val faction = faction(id) ?: return null
     fun technologyName(tech: TechId) = technology(tech)?.name ?: tech.value
+    val inGame = technologies().map { it.id }.toSet()
     return FactionChecklist(
         faction = faction.id,
         name = faction.name,
@@ -40,10 +41,10 @@ fun Ruleset.checklist(id: FactionId): FactionChecklist? {
         placement = faction.startingUnits.placement,
         technologies = faction.startingTech.map(::technologyName),
         choice = faction.startingTechChoice?.let { choice ->
-            TechPick(choice.count, choice.rule, choice.options.orEmpty().map(::technologyName))
+            TechPick(choice.count, choice.rule, choice.options.orEmpty().filter { it in inGame }.map(::technologyName))
         },
         startingBreakthrough = faction.breakthrough.name.takeIf {
-            hasBreakthroughs && faction.startsWithBreakthrough
+            hasBreakthroughs && (startsMobilized || faction.startsWithBreakthrough)
         },
     )
 }

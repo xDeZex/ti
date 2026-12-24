@@ -8,7 +8,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.LocalExpanded
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.PrimaryButton
+import orrery.app.ui.design.ReopenRow
+import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageHead
 import orrery.app.ui.design.TwoPanes
 import orrery.app.ui.design.rememberHandover
@@ -23,6 +26,7 @@ import orrery.game.round.StatusStep
 import orrery.game.round.stepsToDo
 import orrery.game.round.turnId
 import orrery.game.score.isOver
+import orrery.game.score.winnerStands
 import orrery.game.setup.factionName
 import orrery.game.setup.seat
 
@@ -52,7 +56,7 @@ fun NowScreen(
     val main = @Composable {
         val winner = state.score.winner?.let(state::seat)
         if (winner != null) {
-            OverPanel(state, winner, onPlayer, onSummary, beside)
+            OverPanel(state, winner, onAct, onPlayer, onSummary, beside)
         } else {
             when (state.round.phase) {
                 Phase.Strategy -> StrategyPanel(state, onAct, onPlayer, beside, busy)
@@ -90,11 +94,15 @@ private fun SidePane(state: GameState, onPlayer: ((SeatId) -> Unit)?, onChangeVo
     else -> SeatOrder(state, onPlayer)
 }
 
-/** Nothing left to play: whoever wants to play on takes the end back. */
+/**
+ * Nothing left to play: whoever wants to play on takes the end back. The way to is here only where the score has
+ * changed under the winner; declaring one, and taking it back, stays the table's act.
+ */
 @Composable
 private fun OverPanel(
     state: GameState,
     winner: Seat,
+    onAct: (Command) -> Unit,
     onPlayer: ((SeatId) -> Unit)?,
     onSummary: (() -> Unit)?,
     beside: Boolean,
@@ -107,5 +115,6 @@ private fun OverPanel(
     leads = true,
 ) {
     StageHead(winner.doing("has won"), support = state.factionName(winner.id), next = null)
+    if (!LocalReadOnly.current && !state.winnerStands()) Section("Game") { ReopenRow(state, winner, onAct) }
     if (!beside) SeatOrder(state, onPlayer)
 }

@@ -10,8 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import orrery.app.ui.design.Chevron
-import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.Segments
 import orrery.app.ui.design.SwitchRow
 import orrery.catalog.Box
@@ -32,15 +30,11 @@ internal fun Setting(label: String, segments: @Composable () -> Unit) = FlowRow(
 }
 
 /**
- * The target, the boxes and the way to the galactic events, before a game and during it; rows of a section. [onChange]
- * gets how the config of the moment is to be changed. Without the two the rows only say how things stand.
+ * The target and the boxes, before a game and during it; rows of a section. [onChange] gets how the config of the moment
+ * is to be changed. Without it the rows only say how things stand.
  */
 @Composable
-internal fun GameOptions(
-    ruleset: Ruleset,
-    onChange: (((RulesetConfig) -> RulesetConfig) -> Unit)?,
-    onEvents: (() -> Unit)?,
-) {
+internal fun GameOptions(ruleset: Ruleset, onChange: (((RulesetConfig) -> RulesetConfig) -> Unit)?) {
     val config = ruleset.config
     Setting("Points") {
         Segments(
@@ -55,9 +49,10 @@ internal fun GameOptions(
     val edge: ((Boolean) -> Unit)? = onChange?.let { change -> { on -> change { it.copy(thundersEdge = on) } } }
     SwitchRow(Box.ProphecyOfKings.label, config.pok, pok)
     SwitchRow(Box.ThundersEdge.label, config.thundersEdge, edge)
-    if (config.thundersEdge) {
-        val chosen = ruleset.galacticEventsInPlay().size
-        val label = "Galactic events: ${if (chosen == 0) "none" else chosen}"
-        ListRow(label, onEvents, trailing = onEvents?.let { { Chevron() } })
-    }
+}
+
+/** The galactic events chosen, by their number. Every game has some to choose from. */
+internal fun Ruleset.eventsLabel(): String {
+    val chosen = galacticEventsInPlay().size
+    return "Galactic events: ${if (chosen == 0) "none" else chosen}"
 }

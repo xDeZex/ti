@@ -6,6 +6,7 @@ import orrery.catalog.Objective
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.Script
+import orrery.testkit.agendaPhase
 import orrery.testkit.game
 
 class WinnerChoicesTest {
@@ -24,11 +25,16 @@ class WinnerChoicesTest {
     }
 
     @Test
-    fun `the leader once no card is left to reveal`() {
+    fun `the leader once a card is to be revealed and none is left`() {
         val play = game(seats = 3) {
             points(BEN, 3)
             revealAll()
         }
+        assertEquals(WinnerChoices(emptyList(), deckSpent = false), play.state.winnerChoices())
+        play.everyonePasses()
+        assertEquals(WinnerChoices(listOf(BEN), deckSpent = true), play.state.winnerChoices())
+        // Left without ending: the way to end stays.
+        play.agendaPhase()
         assertEquals(WinnerChoices(listOf(BEN), deckSpent = true), play.state.winnerChoices())
     }
 

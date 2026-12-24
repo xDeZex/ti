@@ -28,7 +28,7 @@ Confidence tags: **[R]** read in an official rulebook (PoK Living Rules Referenc
 - **Status phase:** in initiative order, each player scores at most 1 public and 1 secret. The condition must hold (or the cost be paid) at that step. [R]
 - **Action phase:** any number of objectives per turn, but only one during or after each combat. Space and ground combat in one tactical action are separate combats. Bombardment and space cannon are outside combat; anti-fighter barrage is inside. [R for the limit, C for the step classification]
 - **Agenda phase:** no numeric limit; score when the condition is met. [R]
-- **Home system:** publics require controlling every planet in your own home system. Secrets do not. [R for publics, D for secrets]
+- **Home system:** publics require controlling every planet in your own home system, except for the Clan of Saar (Nomadic). Secrets do not. [R for publics, D for secrets]
   - Coexisting (TE) on your home planets still allows public scoring; Wild, Wild Galaxy with a planetless home system still allows it. [R for the latter, C/D for the former]
 
 ### Secret objective limits

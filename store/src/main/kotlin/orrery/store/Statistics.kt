@@ -10,6 +10,7 @@ import orrery.game.log.GameState
 import orrery.game.log.fold
 import orrery.game.score.VpSource
 import orrery.game.score.isOver
+import orrery.game.setup.isUnnamed
 
 /** What points are summed under: a [VpSource] without the objective it names or the note written to it. */
 sealed interface PointsKind {
@@ -31,7 +32,8 @@ data class Tally<K>(val key: K, val games: Int, val wins: Int)
  * A game is finished while it has a winner: ended, and not reopened or undone since. Every other game is running.
  * All but [running] is about the finished ones.
  *
- * @property players by name as written, spaces around it aside; most wins first, then fewest games, then by name
+ * @property players by name as written, spaces around it aside, but for a seat nobody named; most wins first, then
+ * fewest games, then by name
  * @property factions ordered like [players]; a seat without a faction is left out
  * @property averageRounds null without a finished game
  * @property points the sum of the live grants by where they came from, most first
@@ -58,7 +60,7 @@ private fun sum(games: List<GameState>): Statistics {
     return Statistics(
         finished = finished.size,
         running = games.size - finished.size,
-        players = finished.tally { it.name.trim() },
+        players = finished.tally({ it }) { seat -> seat.name.trim().takeUnless { seat.isUnnamed } },
         factions = finished.tally(FactionId::value) { it.faction },
         averageRounds = finished.map { it.round.number }.takeIf { it.isNotEmpty() }?.average(),
         points = finished.flatMap { it.score.grants }
@@ -88,8 +90,6 @@ fun GameFiles.statistics(catalog: Catalog): ArchiveStatistics {
     }
     return ArchiveStatistics(sum(games), damaged)
 }
-
-private fun List<GameState>.tally(key: (Seat) -> String) = tally({ it }, key)
 
 /** One game counts once for a key, however many of its seats share it. */
 private fun <K : Any> List<GameState>.tally(name: (K) -> String, key: (Seat) -> K?): List<Tally<K>> {

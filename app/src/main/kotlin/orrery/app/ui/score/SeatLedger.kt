@@ -51,8 +51,8 @@ import orrery.game.score.adjustPoints
 import orrery.game.score.isMovable
 import orrery.game.score.ledger
 import orrery.game.score.losePoint
+import orrery.game.score.ownSecrets
 import orrery.game.score.points
-import orrery.game.score.scoredSecrets
 import orrery.game.score.secretCount
 import orrery.game.score.setSecretCount
 import orrery.game.score.sourceName
@@ -129,13 +129,12 @@ private fun Worth(points: Int) = Text(signed(points), style = MaterialTheme.typo
 @Composable
 private fun Secrets(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
     var choosing by rememberSaveable(seat.id.index) { mutableStateOf(false) }
-    val scored = state.scoredSecrets(seat.id)
     Section("Secrets") {
         Stepper(
             "Held or scored",
             state.secretCount(seat.id),
             unlessReadOnly { count: Int -> onAct { setSecretCount(seat.id, count) } },
-            scored.size..MOST_SECRETS,
+            state.ownSecrets(seat.id).size..MOST_SECRETS,
         )
         if (!LocalReadOnly.current) ListRow("Score a secret", { choosing = true }, trailing = { Chevron() })
     }
@@ -197,8 +196,13 @@ private fun ByHand(seat: Seat, points: Int, most: Int, onAct: (Command) -> Unit)
 /** What taking a ledger line away does to the seat's score. */
 private fun lossText(points: Int) = when {
     points < 0 -> "Remove penalty"
+    points == 0 -> "Take back"
     points == 1 -> "Lose point"
     else -> "Lose $points points"
 }
 
-private fun signed(points: Int) = if (points < 0) "−${-points}" else "+$points"
+private fun signed(points: Int) = when {
+    points < 0 -> "−${-points}"
+    points == 0 -> "0"
+    else -> "+$points"
+}

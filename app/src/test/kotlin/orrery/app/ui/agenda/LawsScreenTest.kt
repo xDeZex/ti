@@ -24,6 +24,7 @@ import orrery.testkit.Script
 import orrery.testkit.agendaPhase
 import orrery.testkit.game
 import orrery.testkit.openAgenda
+import orrery.testkit.openCard
 import orrery.testkit.resolve
 
 @RunWith(RobolectricTestRunner::class)
@@ -67,5 +68,19 @@ class LawsScreenTest {
 
         compose.onNodeWithText("Undo:", substring = true).performClick()
         compose.sees("Test law")
+    }
+
+    @Test
+    fun `removing a law that takes a point with it says whose`() {
+        show(
+            game(seats = 3) {
+                agendaPhase()
+                openCard("censure")
+                resolve(Choice.Player(BEN))
+            },
+        )
+        compose.onNodeWithContentDescription("More: Political Censure").performScrollTo().performClick()
+        compose.onNodeWithText("Remove: Ben loses 1 VP").performClick()
+        compose.sees("No laws are in play.")
     }
 }

@@ -1,7 +1,9 @@
 package orrery.game.setup
 
 import orrery.catalog.Faction
+import orrery.catalog.FactionId
 import orrery.catalog.Ruleset
+import orrery.catalog.supportSource
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.event.EliminatedSet
@@ -11,6 +13,7 @@ import orrery.game.event.SeatEdited
 import orrery.game.event.SetupEvent
 import orrery.game.log.Advice
 import orrery.game.log.GameState
+import orrery.game.score.VpSource
 
 /** What speaks against a game of [seats] under [ruleset]; for before there is a game. Empty means fine. */
 fun tableAdvice(seats: List<Seat>, ruleset: Ruleset): List<Advice> = issues(seats, ruleset).map { it.advice }
@@ -31,7 +34,13 @@ internal fun advise(state: GameState, event: SetupEvent): List<Advice> {
             val edited = seats.map {
                 if (it.id == event.seat) Seat(it.id, event.name, event.color, event.faction) else it
             }
-            brought(issues(seats, ruleset), issues(edited, ruleset))
+            val advice = brought(issues(seats, ruleset), issues(edited, ruleset))
+            // The other side of a faction is never chosen at setup, and is how it is played from the turn-over on.
+            if (ruleset.turnsOver(state.seat(event.seat)?.faction, event.faction)) {
+                advice.filterNot { it.code == "faction_unavailable" }
+            } else {
+                advice
+            }
         }
 
         is RulesetEdited -> if (seats.isEmpty()) {
@@ -40,8 +49,25 @@ internal fun advise(state: GameState, event: SetupEvent): List<Advice> {
             brought(issues(seats, ruleset), issues(seats, ruleset.playing(event.ruleset)))
         }
 
-        is EliminatedSet -> emptyList()
+        is EliminatedSet -> listOfNotNull(event.takeIf { it.eliminated }?.let { state.supportToReturn(it.seat) })
     }
+}
+
+/** Who gave a note is not recorded, so the table is told who holds one. */
+private fun GameState.supportToReturn(leaving: SeatId): Advice? {
+    val source = VpSource.Named(setup.ruleset.supportSource())
+    val holders = seatsPlaying().filter { seat ->
+        seat.id != leaving && score.grants.filter { it.seat == seat.id && it.source == source }.sumOf { it.points } > 0
+    }
+    if (holders.isEmpty()) return null
+    val who = if (holders.size == 1) "${holders.single().name} holds" else "${names(holders)} hold"
+    val gone = "One from ${nameOf(leaving)} leaves the game with its point: take it off on Score."
+    return Advice("support_leaves", "$who Support for the Throne. $gone")
+}
+
+private fun Ruleset.turnsOver(from: FactionId?, to: FactionId?): Boolean {
+    val old = from?.let(::faction) ?: return false
+    return to != null && (to == old.flipsTo || to == old.flipsFrom)
 }
 
 /** [about] tells two issues apart whatever the players are called. */

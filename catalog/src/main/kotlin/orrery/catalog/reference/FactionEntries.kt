@@ -1,5 +1,6 @@
 package orrery.catalog.reference
 
+import orrery.catalog.Box
 import orrery.catalog.Catalog
 import orrery.catalog.Faction
 import orrery.catalog.FactionId
@@ -9,6 +10,7 @@ import orrery.catalog.Planet
 import orrery.catalog.PromissoryNote
 import orrery.catalog.TechId
 import orrery.catalog.UnitCounts
+import orrery.catalog.UnitId
 
 internal fun Catalog.factionEntries(): List<Entry> {
     val names = FactionNames(this)
@@ -37,8 +39,8 @@ private class FactionNames(catalog: Catalog) {
                     Section("Starting units", startingUnits(faction)),
                     Section("Starting technology", startingTechnology(faction)),
                     Section("Abilities", faction.abilities.map { "${it.name}: ${it.summary}" }),
-                    Section("Faction technologies", faction.factionTechs.map(::technology)),
-                    Section("Faction units", faction.factionUnits.map { units.getValue(it).name }),
+                    Section("Faction technologies", faction.factionTechs.flatMap(::technologyPrintings)),
+                    Section("Faction units", faction.factionUnits.flatMap(::unitPrintings)),
                     Section(
                         "Agent",
                         (listOf(faction.leaders.agent) + faction.leaders.additionalAgents).flatMap(::leader),
@@ -102,12 +104,26 @@ private class FactionNames(catalog: Catalog) {
         Triple(counts.pds, "PDS", "PDS"),
     ).filter { it.first > 0 }.joinToString { (count, one, many) -> "$count ${if (count == 1) one else many}" }
 
-    private fun technology(id: TechId) = technologies.getValue(id).name
+    private fun technology(id: TechId) = technologies.getValue(id)
+
+    /** The card, and the printing a game without Thunder's Edge has in its place. */
+    private fun technologyPrintings(id: TechId): List<String> {
+        val older = technologies.values.filter { it.supersededBy == id && technology(id).box == Box.ThundersEdge }
+        return listOf(technology(id).name) + older.map { earlier(it.name, it.box) }
+    }
+
+    private fun unitPrintings(id: UnitId): List<String> {
+        val card = units.getValue(id)
+        val older = units.values.filter { it.supersededBy == id && card.box == Box.ThundersEdge }
+        return listOf(card.name) + older.map { earlier(it.name, it.box) }
+    }
+
+    private fun earlier(name: String, box: Box) = "$name (earlier printing, ${box.label})"
 
     private fun startingTechnology(faction: Faction): List<String> {
-        val given = faction.startingTech.map(::technology)
+        val given = faction.startingTech.map { technology(it).name }
         val choice = faction.startingTechChoice ?: return given
-        val options = choice.options?.let { ids -> "Choose from: " + ids.joinToString { technology(it) } }
+        val options = choice.options?.let { ids -> "Choose from: " + ids.joinToString { technology(it).name } }
         return given + listOfNotNull(choice.rule, options)
     }
 

@@ -265,4 +265,14 @@ class LawTest {
         }
         assertEquals(1, play.state.resolveAgenda(Choice.For).size)
     }
+
+    @Test
+    fun `Checks and Balances has picks given away, but not when voted down`() {
+        fun after(outcome: Choice) = game(seats = 3) {
+            openCard("checks")
+            resolve(outcome)
+        }.state.picksGivenAway()
+        assertTrue(after(Choice.For))
+        assertFalse(after(Choice.Against))
+    }
 }

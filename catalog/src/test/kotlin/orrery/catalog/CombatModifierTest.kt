@@ -2,6 +2,7 @@ package orrery.catalog
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -13,7 +14,7 @@ class CombatModifierTest {
 
     @Test
     fun `every combat modifier decodes with at least one effect and window`() {
-        assertEquals(193, modifiers.size)
+        assertEquals(195, modifiers.size)
         assertTrue(modifiers.all { it.effects.isNotEmpty() && it.windows.isNotEmpty() })
     }
 
@@ -88,5 +89,32 @@ class CombatModifierTest {
     fun `a free passive modifier has no cost`() {
         assertNull(modifier("nebula").cost)
         assertEquals(ModifierCost.Purge, modifier("yinhero").cost)
+    }
+
+    @Test
+    fun `cards are in the box that printed them`() {
+        assertEquals(Box.Base, modifier("upgrade").box)
+        assertEquals(Box.Codex1, modifier("greyfire").box)
+        assertEquals("Greyfire Mutagen Ω", modifier("greyfire").name)
+    }
+
+    @Test
+    fun `what changes a fight is offered to the combat screens and what does not is kept for reference`() {
+        listOf("decoy", "bastion_mech", "sardakkcommander").forEach {
+            assertTrue(modifier(it).inCombatCalculator, it)
+        }
+        assertFalse(modifier("regulations").inCombatCalculator)
+    }
+
+    @Test
+    fun `a card with a price says so`() {
+        assertEquals(ModifierCost.Exhaust, modifier("saarbt").cost)
+        assertEquals(ModifierCost.TwoInfluence, modifier("empyrean_flagship").cost)
+    }
+
+    @Test
+    fun `Crucible also speeds ships through gravity rifts`() {
+        val moves = modifier("crucible").effects.filterIsInstance<CombatEffect.MoveModifier>()
+        assertEquals(listOf(Amount.Fixed(1)), moves.map { it.value })
     }
 }

@@ -14,7 +14,9 @@ import orrery.game.event.DecisionRestarted
 import orrery.game.event.GameEvent
 import orrery.game.event.PassedSet
 import orrery.game.event.RiderPlayed
+import orrery.game.event.StrategyCardUnplayed
 import orrery.game.event.StrategyCardsRenamed
+import orrery.game.event.StrategyCardsReturned
 import orrery.game.event.StrategyCardsSet
 import orrery.game.event.TimerSet
 import orrery.game.event.TurnKept
@@ -55,6 +57,12 @@ class EventFormatTest {
     fun `a turn kept names its seat`() = assertSaved(TurnKept(BEN), """{"t":"turnKept","seat":1}""")
 
     @Test
+    fun `a strategy card taken back as used names the card`() = assertSaved(
+        StrategyCardUnplayed(StrategyCardId("leadership")),
+        """{"t":"strategyCardUnplayed","card":"leadership"}""",
+    )
+
+    @Test
     fun `corrected strategy cards name the new holders`() = assertSaved(
         StrategyCardsSet(mapOf(StrategyCardId("trade-pok") to BEN, StrategyCardId("leadership") to null)),
         """{"t":"strategyCardsSet","holders":{"trade-pok":1,"leadership":null}}""",
@@ -64,6 +72,12 @@ class EventFormatTest {
     fun `renamed strategy cards name the old and the new`() = assertSaved(
         StrategyCardsRenamed(mapOf(StrategyCardId("warfare-original") to StrategyCardId("warfare-te"))),
         """{"t":"strategyCardsRenamed","names":{"warfare-original":"warfare-te"}}""",
+    )
+
+    @Test
+    fun `returned strategy cards name the seat`() = assertSaved(
+        StrategyCardsReturned(BEN),
+        """{"t":"strategyCardsReturned","seat":1}""",
     )
 
     @Test

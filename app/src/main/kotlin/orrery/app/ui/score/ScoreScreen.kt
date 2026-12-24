@@ -39,6 +39,7 @@ import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.NoAction
 import orrery.app.ui.design.OrreryIcons
+import orrery.app.ui.design.ReopenRow
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatRow
@@ -50,11 +51,9 @@ import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.score.Standing
 import orrery.game.score.endGame
-import orrery.game.score.reopenGame
 import orrery.game.score.standings
 import orrery.game.score.winnerChoices
 import orrery.game.setup.isEliminated
-import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 
 /**
@@ -186,16 +185,9 @@ private fun OpenRow(state: GameState, index: Int, standing: Standing, modifier: 
 private fun GameSection(state: GameState, onAct: (Command) -> Unit) {
     // All of it acts; who has won stands in the standings.
     if (LocalReadOnly.current) return
-    val winner = state.score.winner
+    val winner = state.score.winner?.let(state::seat)
     if (winner != null) {
-        Section("Game") {
-            ListRow(
-                "Reopen game",
-                { onAct { reopenGame() } },
-                support = "${state.nameOf(winner)} has won",
-                leading = state.seat(winner)?.let { { SeatGlyph(it.color) } },
-            )
-        }
+        Section("Game") { ReopenRow(state, winner, onAct) }
         return
     }
     val choices = state.winnerChoices()

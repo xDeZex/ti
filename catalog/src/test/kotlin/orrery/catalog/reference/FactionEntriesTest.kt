@@ -56,6 +56,25 @@ class FactionEntriesTest {
     }
 
     @Test
+    fun `a component with two printings shows both, the older one named as such`() {
+        assertEquals(
+            listOf(
+                "Executive Order",
+                "I.I.H.Q. Modernization (earlier printing, Codex III)",
+                "Agency Supply Network",
+                "Agency Supply Network (earlier printing, Codex III)",
+            ),
+            lines("keleresm", "Faction technologies"),
+        )
+        assertTrue("Iconoclast Omega (earlier printing, Codex III)" in lines("naalu", "Faction units"))
+    }
+
+    @Test
+    fun `a printing that no game uses is not shown`() {
+        assertEquals(2, lines("muaat", "Faction technologies").size)
+    }
+
+    @Test
     fun `the Keleres variants are told apart`() {
         val variants = entries.filter { it.id.startsWith("keleres") }
 

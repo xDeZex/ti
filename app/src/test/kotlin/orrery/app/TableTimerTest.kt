@@ -48,17 +48,17 @@ class TableTimerTest {
     }
 
     @Test
-    fun `standing it counts the turn down, and every seat shows its bank`() = counts(TableLook(), banks = 7)
+    fun `standing it counts the turn down, and every seat shows its bank`() = counts(TableLook())
 
     @Test
-    fun `lying flat, too`() = counts(TableLook(flat = true), banks = 5)
+    fun `lying flat, too`() = counts(TableLook(flat = true))
 
-    /** One of the [banks] stands beside the clock; whoever is next says more in that line when the table lies flat. */
-    private fun counts(look: TableLook, banks: Int) {
+    /** Every one of the six seats has its bank, and one more stands beside the clock. */
+    private fun counts(look: TableLook) {
         show(look = look)
         compose.onNodeWithText("5:00").assertWhole()
         compose.onAllNodesWithText("Bank 10:00").onFirst().assertWhole()
-        compose.onAllNodesWithText("Bank 10:00").assertCountEquals(banks)
+        compose.onAllNodesWithText("Bank 10:00").assertCountEquals(7)
         compose.onAllNodesWithText("0 min").assertCountEquals(0)
 
         pass(6 * MINUTE)

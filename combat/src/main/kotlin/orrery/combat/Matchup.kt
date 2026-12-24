@@ -67,7 +67,16 @@ fun Catalog.card(party: Party, type: UnitType, field: Battlefield): UnitProfile?
     }
     val basic = versions.filter { it.upgradesFrom == null }.maxByOrNull { if (it.factionId == null) 0 else 1 }
     val upgrade = versions.firstOrNull { basic != null && it.upgradesFrom == basic.id }
-    return if (type in party.upgraded && upgrade != null) upgrade else basic
+    val fielded = if (type in party.upgraded && upgrade != null) upgrade else basic
+    return replacement(party, fielded, versions) ?: fielded
+}
+
+/** The one of [versions] that a modifier of [party] puts in the place of [card]. */
+private fun Catalog.replacement(party: Party, card: UnitProfile?, versions: List<UnitProfile>): UnitProfile? {
+    val swaps = combatModifiers.filter { it.id in party.modifiers }.flatMap { it.effects }
+        .filterIsInstance<CombatEffect.ReplaceUnit>()
+    val id = swaps.firstOrNull { it.unit.unit == card?.id }?.replacement?.unit
+    return versions.firstOrNull { it.id == id }
 }
 
 private val Battlefield.form get() = if (this == Battlefield.Space) UnitForm.Space else UnitForm.Ground

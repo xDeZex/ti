@@ -1,7 +1,7 @@
 {
  "_meta": {
   "itemCount": 24,
-  "boxCounts": {"base": 13, "codex4": 2, "pok": 3, "thunders_edge": 6},
+  "boxCounts": {"base": 13, "codex4": 3, "pok": 3, "thunders_edge": 5},
   "sources": {
    "lrr": "https://images-cdn.fantasyflightgames.com/filer_public/51/55/51552c7f-c05c-445b-84bf-4b073456d008/ti10_pok_living_rules_reference_20_web.pdf",
    "te_rulebook": "https://images-cdn.fantasyflightgames.com/filer_public/ca/e7/cae7706f-cdb5-4ee1-a20c-7f76a13d135c/te_rulebook_web.pdf",
@@ -30,7 +30,7 @@
    "when": "Status phase scoring step, or the Imperial primary",
    "losable": false,
    "confidence": "high",
-   "limit": "Max 1 per status phase; Imperial is extra; each card once; needs every home system planet"
+   "limit": "Max 1 per status phase; Imperial is extra; each card once; needs every home system planet, except for the Clan of Saar"
   },
   {
    "id": "secret_objective",
@@ -244,7 +244,7 @@
    "name": "Total War",
    "category": "galactic_event",
    "vp": 1,
-   "expansion": "thunders_edge",
+   "expansion": "codex4",
    "when": "Action: discard 10 commodities gathered on your home planets",
    "losable": false,
    "confidence": "high",
