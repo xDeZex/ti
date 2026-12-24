@@ -242,6 +242,7 @@ What a picture does not tell:
 - **Players on a tablet:** the list shows every seat's goods, technologies and planet totals beside one sheet, so a trade can be judged without two sheets side by side.
 - **Flat:** the active tile holds everything that player can do. The middle holds nothing of the player's.
 - **Combat:** the sides are asked before the units, and the result is in view at every scroll position.
+- **Combat, damaged ships and cargo** stand behind one row, "Before a battle", that says what was entered; nobody has to open it to fight. Cargo is unknown until somebody says it is known, which is not the same as none. The odds are for whole ships, so with a damaged one the result gives no odds and says why; the way to the battle stays.
 - **Combat, the way to a battle** stands in the result: the odds and playing it out are two answers to the same question. On a phone on its side it is beside the odds, so that the sides still show below.
 - **Battle, whose loss:** which ships are lost is a decision of play. The app chooses nothing, in Fast either; "Suggest" fills in an answer and still waits for the brass. Only where the hits take everything that side has is it filled in from the start.
 - **Battle, a ship's fate:** taps lead a ship through what can become of it, and each says how many hits it takes. A ship that can sustain may also be given up unhurt, for one hit instead of two; that is the last choice, because it wastes a hit the fleet could have taken. TalkBack says the fate in full, and what the next tap does.

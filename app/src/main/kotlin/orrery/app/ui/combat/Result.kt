@@ -24,9 +24,9 @@ import orrery.app.ui.design.grouped
 import orrery.catalog.UnitProfile
 import orrery.combat.Odds
 
-/** What is likely, and under it the way to the [fight], where there can be one. */
+/** What is likely, unless ships come in [damaged], and under it the way to the [fight], where there can be one. */
 @Composable
-internal fun Result(odds: Odds?, rounds: Int?, fight: (@Composable () -> Unit)? = null) {
+internal fun Result(odds: Odds?, rounds: Int?, damaged: Boolean, fight: (@Composable () -> Unit)? = null) {
     Surface(
         Modifier.fillMaxWidth().grouped(),
         shape = MaterialTheme.shapes.medium,
@@ -35,7 +35,14 @@ internal fun Result(odds: Odds?, rounds: Int?, fight: (@Composable () -> Unit)? 
         val likely = @Composable {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (odds == null) {
-                    Text("Add units to both sides", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        if (damaged) {
+                            "No odds with damaged ships: they count every ship as whole"
+                        } else {
+                            "Add units to both sides"
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 } else {
                     Chances(odds, rounds)
                 }

@@ -403,6 +403,14 @@ private fun combat(app: (Picker) -> AppState) = listOf(
     },
     Sight("a faction to choose", app) { pressDescribed("Attacker faction") },
     Sight("on the ground", app) { press("Ground") },
+    Sight("damaged ships and cargo", app) {
+        pressDescribed("More: Attacker Dreadnought")
+        pressDescribed("More: Defender Fighter")
+        press("Damaged ships and cargo")
+        pressDescribed("Attacker Dreadnought I damaged plus 1")
+        press("Attacker's cargo is known")
+        press("Attacker's space dock is here")
+    },
 )
 
 /** From the odds to the battle: what is not saved cannot be started on. */

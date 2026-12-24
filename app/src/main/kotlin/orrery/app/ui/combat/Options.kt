@@ -34,6 +34,7 @@ import orrery.app.ui.design.touchTarget
 import orrery.catalog.Catalog
 import orrery.catalog.FactionId
 import orrery.catalog.label
+import orrery.combat.Battlefield
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Side
@@ -179,7 +180,12 @@ internal fun NotCounted(catalog: Catalog, matchup: Matchup) {
         Padded {
             Text(
                 "Units sustain first. Then fighters and infantry are lost, then the weakest dice; " +
-                    "flagships and war suns last. Neutral units are lost in the order of their card. Nobody retreats.",
+                    "flagships and war suns last. Neutral units are lost in the order of their card. Nobody retreats." +
+                    if (matchup.field == Battlefield.Space) {
+                        " Every ship begins whole, and what the ships carry changes nothing."
+                    } else {
+                        ""
+                    },
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

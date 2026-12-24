@@ -35,8 +35,10 @@ import orrery.app.fromMore
 import orrery.app.tapDescribed
 import orrery.app.tapDescribedAsShown
 import orrery.catalog.Catalog
+import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.combat.Battlefield
+import orrery.combat.Cargo
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Side
@@ -117,6 +119,85 @@ class CombatScreenTest {
         compose.tapDescribed("More: Attacker Infantry")
         assertEquals(Battlefield.Ground, matchup.field)
         assertEquals(1, matchup.attacker.count(UnitType.Infantry))
+    }
+
+    private fun fleets() = Matchup(
+        attacker = Party(counts = mapOf(UnitType.Dreadnought to 2, UnitType.Fighter to 1)),
+        defender = Party(counts = mapOf(UnitType.Cruiser to 2)),
+    )
+
+    @Test
+    fun `a battle can begin without a word about damage and cargo`() {
+        var fights = 0
+        compose.setContent {
+            CombatScreen(Catalog.load(), fleets(), onChange = {
+                error("nothing was changed")
+            }, onFight = { fights++ }, onBack = {})
+        }
+        compose.onNodeWithText("Optional. Ships begin whole.").assertExists()
+        compose.onNodeWithText("Attacker's cargo is known").assertDoesNotExist()
+        compose.onNodeWithText("Fight it out").performClick()
+        assertEquals(1, fights)
+    }
+
+    @Test
+    fun `with a damaged ship there are no odds, but a battle`() {
+        var matchup by mutableStateOf(fleets())
+        compose.setContent { CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}) }
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Attacker wins", substring = true), 10_000)
+
+        compose.onNodeWithText("Damaged ships and cargo").performScrollTo().performClick()
+        compose.tapDescribed("Attacker Dreadnought I damaged plus 1")
+        assertEquals(mapOf(UnitType.Dreadnought to 1), matchup.attacker.damaged)
+        assertEquals(null, matchup.attacker.cargo)
+        compose.onNodeWithText("No odds with damaged ships", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Attacker wins", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Fight it out").assertIsDisplayed()
+        compose.onNodeWithText("Attacker: 1 Dreadnought I damaged").assertExists()
+
+        // Without the ship there is nothing damaged either.
+        repeat(2) { compose.tapDescribed("Fewer: Attacker Dreadnought") }
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Defender wins", substring = true), 10_000)
+    }
+
+    @Test
+    fun `cargo is only what somebody says, mechs need a faction, and an upgraded dock must matter`() {
+        var matchup by mutableStateOf(fleets())
+        compose.setContent { CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}) }
+        fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+        tap("Damaged ships and cargo")
+        compose.onNodeWithText("Infantry on board").assertDoesNotExist()
+        tap("Attacker's cargo is known")
+        assertEquals(Cargo(), matchup.attacker.cargo)
+        assertEquals(null, matchup.defender.cargo)
+        compose.onNodeWithText("Attacker: no cargo").assertExists()
+        compose.onNodeWithText("Mechs on board").assertDoesNotExist()
+        compose.tapDescribed("Attacker infantry on board plus 1")
+        tap("Attacker's space dock is here")
+        assertEquals(Cargo(infantry = 1, spaceDock = true), matchup.attacker.cargo)
+        compose.onNodeWithText("Attacker's dock is Space Dock II").assertDoesNotExist()
+
+        compose.runOnUiThread {
+            matchup =
+                matchup.with(Side.Attacker, matchup.attacker.copy(faction = FactionId("cabal")))
+        }
+        compose.tapDescribed("Attacker mechs on board plus 1")
+        compose.onNodeWithText("Attacker: 1 infantry, 1 mech, space dock").assertExists()
+        tap("Attacker's dock is Space Dock II")
+        assertEquals(Cargo(infantry = 1, mechs = 1, spaceDock = true), matchup.attacker.cargo)
+        assertEquals(setOf(UnitType.SpaceDock), matchup.attacker.upgraded)
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Attacker wins", substring = true), 10_000)
+
+        tap("Attacker's cargo is known")
+        assertEquals(null, matchup.attacker.cargo)
+    }
+
+    @Test
+    fun `on the ground nobody asks about ships`() {
+        compose.setContent {
+            CombatScreen(Catalog.load(), fleets().copy(field = Battlefield.Ground), onChange = {}, onBack = {})
+        }
+        compose.onNodeWithText("Damaged ships and cargo").assertDoesNotExist()
     }
 
     @Test

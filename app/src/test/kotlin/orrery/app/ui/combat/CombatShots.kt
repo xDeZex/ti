@@ -3,6 +3,9 @@ package orrery.app.ui.combat
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +25,7 @@ import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.combat.Battlefield
+import orrery.combat.Cargo
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.testkit.game
@@ -77,6 +81,37 @@ class CombatShots {
     @Test
     @Config(qualifiers = PHONE_SIDEWAYS_INSET)
     fun phoneSideways() = shoot("combat-phone-sideways", space)
+
+    /** Something damaged and on board, with all of it unfolded. */
+    private fun beforehand(name: String) {
+        val attacker = space.attacker.copy(
+            faction = FactionId("cabal"),
+            damaged = mapOf(UnitType.Dreadnought to 1),
+            cargo = Cargo(infantry = 2, mechs = 1, spaceDock = true),
+        )
+        compose.setContent {
+            StillTheme { CombatScreen(Catalog.load(), space.copy(attacker = attacker), onChange = {}, onBack = {}) }
+        }
+        compose.onNodeWithText("Damaged ships and cargo").performScrollTo().performClick()
+        compose.onNodeWithText("Defender's cargo is known").performScrollTo()
+        compose.shoot(name)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun beforehandOnPhone() = beforehand("combat-beforehand-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun beforehandOnPhoneLargeText() = beforehand("combat-beforehand-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun beforehandOnPhoneSideways() = beforehand("combat-beforehand-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun beforehandOnTablet() = beforehand("combat-beforehand-tablet")
 
     @Test
     @Config(qualifiers = PHONE)

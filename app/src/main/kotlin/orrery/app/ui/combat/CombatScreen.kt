@@ -72,12 +72,15 @@ fun CombatScreen(
             onChange(empty)
         }.takeIf { matchup != empty }
     val acts = listOfNotNull(clear, MenuAct("Swap sides") { change(matchup.swapped()) })
+    // The odds are for whole ships, and so would mislead.
+    val damaged = remember(catalog, matchup) { catalog.hasDamage(matchup) }
     val odds by produceState<Odds?>(null, catalog, matchup) {
-        value = withContext(oneAtATime) { matchup.odds(catalog) }
+        value = if (damaged) null else withContext(oneAtATime) { matchup.odds(catalog) }
     }
     val canFight = remember(catalog, matchup) { matchup.fight(catalog, seed = 0) != null }
     val result = @Composable {
-        Result(odds, matchup.rounds, if (canFight) ({ FightRow(round, onFight) }) else null)
+        val shown = odds.takeUnless { damaged }
+        Result(shown, matchup.rounds, damaged && canFight, if (canFight) ({ FightRow(round, onFight) }) else null)
     }
     if (onBack == null) {
         ActsInBar(acts)
@@ -125,6 +128,7 @@ private fun Sides(
                             SideOptions(catalog, matchup, it, onChange, Modifier.weight(1f))
                         }
                     }
+                    Beforehand(catalog, matchup, onChange)
                     Rounds(matchup, onChange)
                     NotCounted(catalog, matchup)
                 }
@@ -138,6 +142,7 @@ private fun Sides(
                 Side.entries.forEach { SideSection(catalog, matchup, it, onChange, game) }
                 Fleets(catalog, matchup, onChange)
                 Side.entries.forEach { SideOptions(catalog, matchup, it, onChange) }
+                Beforehand(catalog, matchup, onChange)
                 Rounds(matchup, onChange)
                 NotCounted(catalog, matchup)
             }
