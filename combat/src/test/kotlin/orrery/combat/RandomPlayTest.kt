@@ -47,6 +47,8 @@ class RandomPlayTest {
             party(Flagship to 1, Cruiser to 1, Pds to 4).of("yin").using("mjets"),
         party(Cruiser to 2, Destroyer to 1, Carrier to 1, Fighter to 2).of("mentak").using("asc") to
             party(Flagship to 1, Cruiser to 1, Destroyer to 1, Dreadnought to 1).of("yin").using("asc", "da"),
+        party(Flagship to 1, Dreadnought to 1, Fighter to 2, Pds to 1).of("letnev").using("asc") to
+            party(Cruiser to 3, Destroyer to 1, Carrier to 1, Fighter to 2, Pds to 2).of("mentak"),
         party(Pds to 4) to party(Cruiser to 2, Carrier to 1, Fighter to 4).copy(cargo = Cargo(infantry = 1)),
     )
 

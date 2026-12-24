@@ -627,7 +627,8 @@ data class Fight(
         val repairs = Side.entries.filter(::repairsItself).map { FightStep.Settle(it, Aftermath.SelfRepair) }
         return if (round == 1) {
             val start = FightStep.Window(CombatWindow.StartOfSpaceCombat)
-            cannonSteps() + repairs + start + openingSteps() + barrageSteps() + combatSteps()
+            // Its owner may wait with a repair until the others have used what they have at the start of combat.
+            cannonSteps() + start + openingSteps() + repairs + barrageSteps() + combatSteps()
         } else {
             repairs + FightStep.Window(CombatWindow.StartOfSpaceRound) + combatSteps()
         }

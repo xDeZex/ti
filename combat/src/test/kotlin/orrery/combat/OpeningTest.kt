@@ -148,6 +148,19 @@ class OpeningTest {
     }
 
     @Test
+    fun `a flagship that repairs itself does so after the ambush, on either side`() {
+        val raiders = party(Cruiser to 1).of("mentak")
+        val letnev = party(Flagship to 1).of("letnev")
+        for ((start, side) in listOf(fight(raiders, letnev) to Defender, fight(letnev, raiders) to Attacker)) {
+            val hit = start.ambush(10)
+            val flagship = hit.ids(side, Flagship).toSet()
+            val after = hit.perform(FightCommand.Take(hit.moment, side, Losses(sustained = flagship)))
+            assertEquals(FightStep.Roll(Attacker), after.step)
+            assertEquals(ShipState.Whole, after.standing(side).single().state)
+        }
+    }
+
+    @Test
     fun `an ambush that takes the last ship ends the battle`() {
         val hit = fight(party(Cruiser to 1).of("mentak"), party(Cruiser to 1)).ambush(10)
         assertEquals(Ending.Won(Attacker), hit.lose(Defender, hit.ids(Defender, Cruiser).single()).ending)
@@ -244,6 +257,8 @@ class OpeningTest {
             "Assault Cannon after space cannon" to
                 (party(Cruiser to 3).using("asc") to party(Dreadnought to 1, Cruiser to 1, Pds to 2)),
             "Ambush" to (party(Cruiser to 1, Destroyer to 2).of("mentak") to party(Dreadnought to 1, Cruiser to 1)),
+            "Ambush at the Letnev flagship" to
+                (party(Cruiser to 3).of("mentak") to party(Flagship to 1).of("letnev")),
             "Ambush at Duranium Armor" to
                 (party(Cruiser to 2, Fighter to 1).of("mentak") to party(Dreadnought to 2).using("da")),
             "Ambush and Assault Cannon" to
