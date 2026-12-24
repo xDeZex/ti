@@ -91,7 +91,10 @@ sealed interface Play {
     @SerialName("add")
     data class Add(override val on: Side, val card: UnitProfile, val count: Int = 1) : Play
 
-    /** Takes ships off the table without destroying them. */
+    /**
+     * Takes ships off the table without destroying them. Hits on a side without a ship are for nobody, also when one
+     * joins later. So who puts another ship in the place of the only one adds it first.
+     */
     @Serializable
     @SerialName("remove")
     data class Remove(override val on: Side, val ships: Set<Int>) : Play

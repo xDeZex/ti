@@ -7,6 +7,10 @@ import orrery.catalog.EffectTarget
 import orrery.catalog.UnitAbility
 import orrery.catalog.UnitType
 
+/** What the owner of [on] gave up at the end for want of room, [ships] of all that they could choose [from]. */
+@Serializable
+data class Settled(val on: Side, val from: Set<Ship>, val ships: Set<Int>)
+
 /** What the cards in play do to ships without anyone playing them. Only which ship is ever asked for. */
 @Serializable
 enum class Aftermath {
@@ -127,7 +131,9 @@ private fun Fight.settle(due: FightStep.Settle, then: List<FightStep>): Fight {
         if (more) after.settle(due, after.steps) else after
     } else {
         val chooser = if (due.effect == Aftermath.Raid) due.on.enemy else due.on
-        passed.copy(steps = listOf(FightStep.Choose(chooser, due.effect, due.on, count)) + passed.steps)
+        val asked = passed.copy(steps = listOf(FightStep.Choose(chooser, due.effect, due.on, count)) + passed.steps)
+        val before = settled.firstOrNull { it.on == due.on && it.from == ships.toSet() }
+        if (due.effect == Aftermath.Capacity && before != null) asked.choose(before.ships) else asked
     }
 }
 
@@ -141,7 +147,12 @@ private fun Fight.areAlike(side: Side, ships: List<Ship>): Boolean {
 internal fun Fight.choose(ships: Set<Int>): Fight {
     if (!acceptsChoice(ships)) return this
     val due = step as FightStep.Choose
-    return copy(steps = steps.drop(1)).followed(due.on, due.effect, choosable().filter { it.id in ships })
+    val answer = Settled(due.on, choosable().toSet(), ships)
+    val isLast = due.effect == Aftermath.Capacity && ending != null
+    return copy(
+        steps = steps.drop(1),
+        settled = if (isLast) settled.filter { it.on != due.on } + answer else settled,
+    ).followed(due.on, due.effect, choosable().filter { it.id in ships })
 }
 
 private fun Fight.followed(on: Side, effect: Aftermath, ships: List<Ship>): Fight =

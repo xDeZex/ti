@@ -48,13 +48,28 @@ internal data class Tally(
         return copy(open = Hits(free = open.free + play.hits - heavy, heavy = open.heavy + heavy))
     }
 
-    /** A barrage's hits go first, then the ones that leave the owner less choice, and the taken ones last. */
+    /**
+     * [play] with no more than what it can cancel now, where some hits have had their answer already. So it is not
+     * spent on those when an answer is taken back later. Before that it is for all that these dice may yet make.
+     */
+    internal fun answeredBy(play: Play.CancelHits): Play.CancelHits {
+        val isFirst = barrage == 0 && answers.values.sumOf { it.hits } == 0
+        val within = if (open.total > 0) open.total else cancellable
+        return if (isFirst) play else play.copy(hits = minOf(play.hits, within))
+    }
+
+    /**
+     * A card answers the hits that are open, those first that leave the owner less choice, and what it could cancel
+     * beyond them is lost. Only when none is open it reaches back: to a barrage's hits, and to the taken ones last.
+     */
     internal fun cancelled(hits: Int): Tally {
+        if (open.total > 0) {
+            val heavy = minOf(open.heavy, hits)
+            return copy(open = Hits(free = maxOf(open.free - (hits - heavy), 0), heavy = open.heavy - heavy))
+        }
         val ofBarrage = minOf(barrage, hits)
-        val heavy = minOf(open.heavy, hits - ofBarrage)
-        val free = minOf(open.free, hits - ofBarrage - heavy)
-        val gone = minOf(wasted, hits - ofBarrage - heavy - free)
-        var left = hits - ofBarrage - heavy - free - gone
+        val gone = minOf(wasted, hits - ofBarrage)
+        var left = hits - ofBarrage - gone
         val taken = answers.toMutableMap()
         for ((place, answer) in answers.entries.sortedByDescending { it.key }) {
             val back = if (answer.took.directHit) 0 else minOf(answer.hits, left)
@@ -63,7 +78,6 @@ internal data class Tally(
         }
         return copy(
             barrage = barrage - ofBarrage,
-            open = Hits(free = open.free - free, heavy = open.heavy - heavy),
             wasted = wasted - gone,
             answers = taken,
         )

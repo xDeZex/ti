@@ -74,6 +74,10 @@ data class Fight(
     val left: List<FightStep> = emptyList(),
     /** The rolls and what was to follow them, when one is passed over since a side has no ship left. */
     val passedOver: List<FightStep> = emptyList(),
+    /** The sides whose floating space dock was still there when it ended; null before that. */
+    val afloat: Set<Side>? = null,
+    /** What was chosen when it ended. It is not asked again when a play that comes after leaves the question the same. */
+    val settled: List<Settled> = emptyList(),
 ) {
     val step: FightStep? get() = steps.firstOrNull()
 
@@ -239,7 +243,7 @@ data class Fight(
     /** The window that is due opens, and the battle goes on. */
     private fun openWindow(window: CombatWindow): Fight {
         val passed = copy(steps = steps.drop(1))
-        val opened = passed.copy(open = open + window)
+        val opened = passed.copy(open = (open + window).distinct())
         val barrage = salvos.any { it.round == round && it.roll == RollType.AntiFighterBarrage }
         return when (window) {
             CombatWindow.StartOfSpaceCombat, CombatWindow.StartOfSpaceRound -> when {
@@ -326,7 +330,8 @@ data class Fight(
         val before = reopened()
         val done = before.done(command.play)
         val told = done.copy(plays = plays + PlayedCard(round, command.side, command.play, command.card))
-        return if (done.canPlay) told.resettled(before, command.play) else told
+        val after = if (done.canPlay) told.resettled(before, command.play) else told
+        return if (after.ending == null) after.copy(settled = emptyList()) else after
     }
 
     /** A battle that has ended stands where it did just before. */
@@ -334,7 +339,7 @@ data class Fight(
         this
     } else {
         replying(exchange.replies.filterNot { it is Reply.Followed && it.effect == Aftermath.Capacity })
-            .copy(ending = null, steps = left, left = emptyList())
+            .copy(ending = null, steps = left, left = emptyList(), afloat = null)
     }
 
     private fun done(play: Play): Fight = when (play) {
@@ -356,7 +361,9 @@ data class Fight(
 
         is Play.ExtraDie -> lying(play.on)?.takeIf { it.roll == play.roll }?.let { oneMore(play, it) } ?: this
 
-        is Play.AddHits, is Play.CancelHits -> with(Reply.Played(play.on, play))
+        is Play.AddHits -> with(Reply.Played(play.on, play))
+
+        is Play.CancelHits -> with(Reply.Played(play.on, tally(play.on).answeredBy(play)))
 
         is Play.DirectHit -> directlyHit(play)
 
@@ -442,12 +449,14 @@ data class Fight(
 
     /** Back to where the hits were handed out, and on from there. What was said about the next round still holds. */
     private fun back(out: HandedOut): Fight {
-        val back = unsettled(out).fitting().fight
-        val owed = back.owed()
-        return back.copy(
+        val back = copy(
             round = out.round,
             retreating = out.retreating,
             leavesNext = if (round > out.round) retreating else leavesNext,
+            steps = out.rest,
+        ).unsettled(out).fitting().fight
+        val owed = back.owed()
+        return back.copy(
             steps = owed + out.rest,
             open = listOfNotNull(
                 when {
@@ -463,7 +472,8 @@ data class Fight(
     private fun resumed(): Fight {
         val out = exchange.handedOut
         val replies = exchange.replies.filterIndexed { place, reply ->
-            out == null || place < out.replies || reply is Reply.Played
+            // The hit that Direct Hit has answered stays so.
+            out == null || place < out.replies || reply is Reply.Played || (reply as? Reply.Took)?.directHit == true
         }
         return replying(replies).run { copy(exchange = exchange.copy(handedOut = null)) }
             .copy(steps = passedOver, passedOver = emptyList(), open = emptyList()).proceed()
@@ -499,16 +509,18 @@ data class Fight(
             ending == null && explodes && !hitsAreDue -> exploded().proceed()
             next is FightStep.Window -> openWindow(next.window)
             next is FightStep.Settle -> settle(next).proceed()
-            next is FightStep.Roll && someoneIsGone -> if (hasFought) passingOver().proceed() else concluded()
+            next is FightStep.Roll && someoneIsGone -> if (hasRolled) passingOver().proceed() else concluded()
             next is FightStep.Roll && isIdle(next) -> copy(steps = steps.drop(1)).proceed()
             next is FightStep.Roll -> this
             else -> if (ending != null) this else concluded()
         }
     }
 
-    private val hasFought get() = salvos.any { it.round == round && it.roll == RollType.Combat }
+    /** Whether somebody has rolled for combat in this round, or for a barrage whose hits are not handed out yet. */
+    private val hasRolled get() = salvos.any { it.round == round && it.roll == RollType.Combat } ||
+        (exchanged.isNotEmpty() && exchange.handedOut == null)
 
-    /** A side was wiped out between the rolls: nobody else rolls, but the round is finished. */
+    /** A side was wiped out between the rolls: nobody else rolls, but what was rolled counts. */
     private fun passingOver() = copy(steps = steps.drop(1), passedOver = passedOver.ifEmpty { steps })
 
     /** A side without a barrage is not asked to roll one. */
@@ -537,10 +549,14 @@ data class Fight(
 
     /** Only now do the fighters and ground forces of both sides need something to carry them. */
     private fun over(ending: Ending): Fight {
-        val checks = Side.entries.map { FightStep.Settle(it, Aftermath.Capacity) }
-        // Neither side can hit, but they still face each other.
-        return copy(ending = ending, left = steps, steps = if (ending == Ending.Stalemate) emptyList() else checks)
-            .proceed()
+        // At a stalemate neither side can hit, but they still face each other.
+        val checked = if (ending == Ending.Stalemate) emptyList() else Side.entries
+        return copy(
+            ending = ending,
+            afloat = docksAfloat(ending),
+            left = steps,
+            steps = checked.map { FightStep.Settle(it, Aftermath.Capacity) },
+        ).proceed()
     }
 
     /** Queues the steps of a round. */

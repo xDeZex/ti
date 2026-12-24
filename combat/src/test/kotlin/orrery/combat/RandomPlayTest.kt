@@ -27,6 +27,10 @@ class RandomPlayTest {
             party(Flagship to 1, Destroyer to 1, Dreadnought to 1, Fighter to 3).of("yin").using("da"),
         party(Flagship to 1, Dreadnought to 2, Fighter to 2).of("l1z1x").using("da") to
             party(Flagship to 1, Dreadnought to 2, Fighter to 3).of("mentak"),
+        party(Flagship to 1, Destroyer to 1, Carrier to 1, Fighter to 4).of("saar")
+            .copy(cargo = Cargo(infantry = 7, mechs = 1, spaceDock = true)) to
+            party(Destroyer to 2, Dreadnought to 1, Carrier to 1, Fighter to 5).of("mentak")
+                .copy(cargo = Cargo(infantry = 4, spaceDock = true)),
     )
 
     @Test
@@ -37,7 +41,9 @@ class RandomPlayTest {
 
     private fun battle(seed: Int, advised: Boolean) {
         val random = Random(seed)
-        val (one, two) = setups[seed % setups.size]
+        // Often nobody has said what a side carries.
+        val (one, two) = setups[seed % setups.size].toList()
+            .map { fleet -> fleet.takeIf { random.nextInt(3) > 0 } ?: fleet.copy(cargo = null) }
         val start = if (random.nextBoolean()) fight(one, two, seed.toLong()) else fight(two, one, seed.toLong())
         val log = mutableListOf<FightCommand>()
         var now = start
@@ -56,6 +62,13 @@ class RandomPlayTest {
             assertEquals(next, next.perform(command), "a second tap, $where")
             assertEquals(next, Json.decodeFromString(Json.encodeToString(next)), where)
             next.assertAccounted(where)
+            assertEquals(next.open.distinct(), next.open, "windows, $where")
+            if (next.ending != null && next.ending != Ending.Stalemate && next.step == null) next.assertRoom(where)
+            if (isPlayed && play is Play.CancelHits && now.due().any { it.side == play.on }) {
+                val left = maxOf(now.openHits(play.on) - play.hits, 0)
+                assertEquals(left, next.openHits(play.on), "cancels what is due, $where")
+                assertTrue(next.round >= now.round, "goes back, $where")
+            }
             if (isPlayed && play is Play.AddHits) {
                 assertEquals(now.openHits(play.on) + play.hits, next.openHits(play.on), "added on top, $where")
             }
@@ -77,6 +90,19 @@ class RandomPlayTest {
         val isShot = isAsked && exchanged.lastOrNull()?.roll == AntiFighterBarrage &&
             FightStep.Settle(Side.Defender, Aftermath.Barrage) !in steps
         if (isShot) Side.entries.forEach { assertShot(it, where) }
+    }
+
+    /** Nobody has more at the end than there is room for, or has lost what there was room for. */
+    private fun Fight.assertRoom(where: String) {
+        for (side in holdsToCheck()) {
+            assertTrue(!hold(side).isKnown && standing(side).isNotEmpty(), "$side has something to look at, $where")
+        }
+        Side.entries.map { it to hold(it) }.filter { it.second.isKnown }.forEach { (side, hold) ->
+            assertEquals(0, hold.over, "$side has no room, $where")
+            val removed = (squads(side) + cargo(side)).sumOf { it.removed }
+            val inShips = hold.groundForces + maxOf(hold.fighters - hold.besideDock, 0)
+            assertTrue(removed == 0 || inShips >= hold.room, "$side had room, $where")
+        }
     }
 
     /** Every hit that was made on [side] is somewhere, but for those that a card has cancelled. */

@@ -96,13 +96,14 @@ internal fun Fight.sustained(side: Side): Set<Int> =
 internal fun Fight.sustainedInRound(side: Side): Set<Int> =
     sustained(side) + exchange.sustained[side].orEmpty().takeIf { exchange.round == round }.orEmpty()
 
-/** Whether a ship of the enemy keeps [side] from sustaining: also in the round that it is lost in. */
+/** Whether a ship of the enemy keeps [side] from sustaining: also in the round that it is lost in, but no longer. */
 internal fun Fight.cannotSustain(side: Side): Boolean {
-    val began = exchange.began(side.enemy)
+    fun forbids(squad: Squad) = powers(side.enemy).of(squad.card).any { it.forbidsSustain }
+    val now = squads(side.enemy).filter(::forbids)
+    if (exchange.round != round) return now.any { it.standing > 0 }
+    val began = exchange.began(side.enemy).filter(::forbids)
     val gone = began.flatMap { it.ships }.filterNot { it.stands }.map { it.id }.toSet()
-    return (began + squads(side.enemy)).any { squad ->
-        squad.ships.any { it.id !in gone } && powers(side.enemy).of(squad.card).any { it.forbidsSustain }
-    }
+    return (began + now).any { squad -> squad.ships.any { it.id !in gone } }
 }
 
 /** The ships of [side] that can sustain a hit now, the best first. */

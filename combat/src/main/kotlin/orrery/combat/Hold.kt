@@ -29,10 +29,8 @@ data class Hold(
 fun Fight.hold(side: Side): Hold {
     val ships = squads(side).sumOf { it.card.capacity * it.standing }
     val dock = docks[side]
-    // One that moves is as good as a ship, but does not outlive the last one while an enemy is there.
-    val floats = dock != null && dock.move > 0
-    val hasShips = squads(side).any { it.standing > 0 }
-    val afloat = floats && (hasShips || squads(side.enemy).none { it.standing > 0 })
+    val floats = floats(side)
+    val afloat = side in (afloat ?: docksAfloat(ending))
     val leaves = ending == Ending.Retreated(side)
     val capacity = dock?.capacity ?: 0
     val (fighters, others) = riders(side).partition { it.card.type == UnitType.Fighter }
@@ -44,6 +42,17 @@ fun Fight.hold(side: Side): Hold {
         isKnown = matchup.party(side).cargo != null,
     )
 }
+
+private fun Fight.floats(side: Side): Boolean = (docks[side]?.move ?: 0) > 0
+
+/**
+ * The sides with a space dock that moves, and so is as good as a ship. But it does not outlive the last one while an
+ * enemy is there, who is not there any more after a retreat.
+ */
+internal fun Fight.docksAfloat(ending: Ending?): Set<Side> = Side.entries.filter { side ->
+    val isAlone = ending == Ending.Retreated(side.enemy) || squads(side.enemy).none { it.standing > 0 }
+    floats(side) && (isAlone || squads(side).any { it.standing > 0 })
+}.toSet()
 
 /** The units of [side] that take up room. Some ground forces take none, as long as there is a ship with any. */
 private fun Fight.riders(side: Side): List<Squad> {
