@@ -100,14 +100,15 @@ private fun startOfCombat(a: Corps, d: Corps): List<Step> = startTurns {
 }
 
 private fun invasion(a: Corps, d: Corps): Battle {
+    val bombs = { now: Standing ->
+        if (d.isShielded(now.defender, a, now.attacker)) {
+            Volley.none
+        } else {
+            a.abilityVolley(now.attacker, RollType.Bombardment) { it.isShip }
+        }
+    }
     val bombardment = Step(
-        attackerRolls = { now ->
-            if (d.isShielded(now.defender, a, now.attacker)) {
-                Volley.none
-            } else {
-                a.abilityVolley(now.attacker, RollType.Bombardment) { it.isShip }
-            }
-        },
+        attackerRolls = bombs,
         settle = { now, _, hits -> now.copy(defender = d.hit(now.defender, hits, Assignment.Sustain)) },
     )
     val landing = Step(
@@ -123,7 +124,19 @@ private fun invasion(a: Corps, d: Corps): Battle {
         settle = { now, hits, _ -> now.copy(attacker = a.hit(now.attacker, hits, assignment(d, now.defender))) },
     )
     // L1Z1X bombard again after every round.
-    val again = if (a.effect<CombatEffect.Bombard>() != null) listOf(bombardment) else emptyList()
+    val again = if (a.effect<CombatEffect.Bombard>() == null) {
+        emptyList()
+    } else {
+        listOf(
+            Step(
+                attackerRolls = bombs,
+                settle = { now, _, hits ->
+                    val hurt = now.copy(defender = d.hit(now.defender, hits, Assignment.Sustain))
+                    thrownBack(a, d, now, hurt, assignment(d, now.defender), Assignment.Sustain)
+                },
+            ),
+        )
+    }
     return Battle(
         a,
         d,

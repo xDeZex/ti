@@ -2,6 +2,7 @@ package orrery.combat
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import orrery.catalog.RollType
 import orrery.catalog.UnitProfile
 import orrery.catalog.UnitType
 
@@ -53,8 +54,11 @@ data class Exchange(
     /** The ships that had sustained in that round by then. */
     val sustained: Map<Side, Set<Int>> = emptyMap(),
 ) {
-    /** The ships [side] began it with. */
-    internal fun began(side: Side): List<Squad> = units(side).filter { it.card.isShip }
+    /**
+     * The round that its dice go by. The bombardment before a landing is not in the first one: another can end that, and
+     * must not show the same faces.
+     */
+    internal fun roundOf(salvo: Salvo): Int = if (salvo.roll == RollType.Bombardment) round else salvo.round
 
     internal fun units(side: Side): List<Squad> = if (side == Side.Attacker) attacker else defender
 
@@ -73,6 +77,9 @@ data class HandedOut(
     /** How many replies there were by then. */
     val replies: Int = 0,
 )
+
+/** The units [side] began the current exchange with. */
+internal fun Fight.began(side: Side): List<Squad> = exchange.units(side).filter { field.fights(it.card) }
 
 internal val Fight.exchanged: List<Salvo> get() = salvos.drop(exchange.firstSalvo)
 
@@ -99,9 +106,10 @@ internal fun Fight.sustainedInRound(side: Side): Set<Int> =
 /** Whether a ship of the enemy keeps [side] from sustaining: also in the round that it is lost in, but no longer. */
 internal fun Fight.cannotSustain(side: Side): Boolean {
     fun forbids(squad: Squad) = powers(side.enemy).of(squad.card).any { it.forbidsSustain }
+    if (isBeforeLanding) return false
     val now = squads(side.enemy).filter(::forbids)
     if (exchange.round != fought) return now.any { it.standing > 0 }
-    val began = exchange.began(side.enemy).filter(::forbids)
+    val began = began(side.enemy).filter(::forbids)
     val gone = began.flatMap { it.ships }.filterNot { it.stands }.map { it.id }.toSet()
     return (began + now).any { squad -> squad.ships.any { it.id !in gone } }
 }

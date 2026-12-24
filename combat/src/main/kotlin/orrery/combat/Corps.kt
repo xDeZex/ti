@@ -4,7 +4,6 @@ import orrery.catalog.AbilityRoll
 import orrery.catalog.Amount
 import orrery.catalog.CombatEffect
 import orrery.catalog.Dice
-import orrery.catalog.EffectTarget
 import orrery.catalog.RollType
 import orrery.catalog.UnitAbility
 import orrery.catalog.UnitProfile
@@ -317,10 +316,7 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
     }
 
     /** Whether this side has switched off [ability] on the enemy's [card]. */
-    fun disables(card: UnitProfile, ability: UnitAbility) = effects.any { (effect) ->
-        effect is CombatEffect.RemoveAbility && effect.target == EffectTarget.Opponent && ability in effect.ability &&
-            card.type.selector in effect.units
-    }
+    fun disables(card: UnitProfile, ability: UnitAbility) = force.powers.disables(card, ability)
 }
 
 /** The number itself. The effects the engine plays all have one written out. */

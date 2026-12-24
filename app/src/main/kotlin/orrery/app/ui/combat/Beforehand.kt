@@ -34,40 +34,57 @@ import orrery.combat.mostDamaged
 // What a battle can begin with beside its ships. Nobody has to say any of it.
 
 /** How many of each kind come in damaged: never more than there are, or than can sustain. */
-private fun Catalog.damaged(party: Party): Map<UnitType, Int> = party.damaged
-    .mapValues { (type, count) -> minOf(count, mostDamaged(party, type, Battlefield.Space)) }.filterValues { it > 0 }
+private fun Catalog.damaged(party: Party, field: Battlefield): Map<UnitType, Int> = party.damaged
+    .mapValues { (type, count) -> minOf(count, mostHurt(party, type, field)) }.filterValues { it > 0 }
 
-/** Whether a ship comes in damaged, which the odds know nothing of. */
+/** The most of [type] that can come in damaged and fight. */
+private fun Catalog.mostHurt(party: Party, type: UnitType, field: Battlefield): Int = if (field == Battlefield.Ground &&
+    card(party, type, field)?.isGroundForce != true
+) {
+    0
+} else {
+    mostDamaged(party, type, field)
+}
+
+/** Whether a unit comes in damaged, which the odds know nothing of. */
 internal fun Catalog.hasDamage(matchup: Matchup): Boolean =
-    matchup.field == Battlefield.Space && Side.entries.any { damaged(matchup.party(it)).isNotEmpty() }
+    Side.entries.any { damaged(matchup.party(it), matchup.field).isNotEmpty() }
 
-/** Damaged ships and cargo, behind one row that says what was entered. */
+/** Damaged units and in space cargo, behind one row that says what was entered. */
 @Composable
 internal fun Beforehand(catalog: Catalog, matchup: Matchup, onChange: (Matchup) -> Unit) {
-    if (matchup.field != Battlefield.Space) return
+    val field = matchup.field
+    val inSpace = field == Battlefield.Space
+    // Of what lands on a planet only mechs and the like sustain damage.
+    if (!inSpace && Side.entries.none { side ->
+            UNIT_ROWS.any { catalog.mostHurt(matchup.party(side), it, field) > 0 }
+        }
+    ) {
+        return
+    }
     var open by remember { mutableStateOf(false) }
     Section("Before a battle") {
         ListRow(
-            "Damaged ships and cargo",
+            if (inSpace) "Damaged ships and cargo" else "Damaged units",
             { open = !open },
             support = Side.entries.mapNotNull { side ->
-                catalog.entered(matchup.party(side))?.let { "${side.label}: $it" }
+                catalog.entered(matchup.party(side), field)?.let { "${side.label}: $it" }
             }
-                .joinToString("\n").ifEmpty { "Optional. Ships begin whole." },
+                .joinToString("\n").ifEmpty { "Optional. ${field.pieces(2).capital()} begin whole." },
             trailing = { Icon(OrreryIcons.ChevronDown, contentDescription = null, Modifier.size(20.dp)) },
         )
         if (open) {
             Side.entries.forEach { side ->
-                BeforehandOf(catalog, side, matchup.party(side)) { onChange(matchup.with(side, it)) }
+                BeforehandOf(catalog, field, side, matchup.party(side)) { onChange(matchup.with(side, it)) }
             }
         }
     }
 }
 
 /** What was said of [party], or null for nothing. */
-private fun Catalog.entered(party: Party): String? {
-    val damaged = damaged(party).map { (type, count) -> "$count ${type(party, type).name} damaged" }
-    val cargo = party.cargo?.let { cargo ->
+private fun Catalog.entered(party: Party, field: Battlefield): String? {
+    val damaged = damaged(party, field).map { (type, count) -> "$count ${type(party, type, field).name} damaged" }
+    val cargo = party.cargo?.takeIf { field == Battlefield.Space }?.let { cargo ->
         listOfNotNull(
             "${cargo.infantry} infantry".takeIf { cargo.infantry > 0 },
             (
@@ -85,25 +102,27 @@ private fun Catalog.entered(party: Party): String? {
     return (damaged + cargo).joinToString().ifEmpty { null }
 }
 
-private fun Catalog.type(party: Party, type: UnitType): UnitProfile = checkNotNull(card(party, type, Battlefield.Space))
+private fun Catalog.type(party: Party, type: UnitType, field: Battlefield): UnitProfile =
+    checkNotNull(card(party, type, field))
 
 @Composable
-private fun BeforehandOf(catalog: Catalog, side: Side, party: Party, onChange: (Party) -> Unit) {
+private fun BeforehandOf(catalog: Catalog, field: Battlefield, side: Side, party: Party, onChange: (Party) -> Unit) {
     Padded { Text(side.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
-    val hurt = catalog.damaged(party)
+    val hurt = catalog.damaged(party, field)
     UNIT_ROWS.forEach { type ->
-        val most = catalog.mostDamaged(party, type, Battlefield.Space)
+        val most = catalog.mostHurt(party, type, field)
         if (most > 0) {
-            val ship = catalog.type(party, type).name
+            val ship = catalog.type(party, type, field).name
             Stepper(
                 "$ship, damaged",
                 hurt[type] ?: 0,
-                { onChange(party.copy(damaged = hurt + (type to it))) },
+                { onChange(party.copy(damaged = party.damaged + (type to it))) },
                 0..most,
                 name = "${side.label} $ship damaged",
             )
         }
     }
+    if (field != Battlefield.Space) return
     val cargo = party.cargo
     SwitchRow(
         "${side.label}'s cargo is known",

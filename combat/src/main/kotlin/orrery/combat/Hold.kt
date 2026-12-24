@@ -82,6 +82,7 @@ internal fun Fight.tooMany(side: Side): List<Ship> {
  * after hits before the combat until somebody rolls again.
  */
 fun Fight.holdsToCheck(): List<Side> = Side.entries.filter { side ->
+    if (field != Battlefield.Space) return emptyList()
     val hold = hold(side)
     val lostRoom = squads(side).any { it.lost > 0 && it.card.capacity > 0 }
     !hold.isKnown && squads(side).any { it.standing > 0 } && when (ending) {

@@ -37,7 +37,7 @@ sealed interface Screen {
     @SerialName("library")
     data object Library : Screen
 
-    /** The combat odds, opened from home, outside any game. */
+    /** The sides of a fight, opened from home, outside any game. */
     @Serializable
     @SerialName("battle")
     data object Battle : Screen
@@ -47,7 +47,7 @@ sealed interface Screen {
     @SerialName("join")
     data object Join : Screen
 
-    /** A battle played out, over the odds opened from home. */
+    /** A battle played out, over the sides opened from home. */
     @Serializable
     @SerialName("skirmish")
     data object Skirmish : Screen
@@ -88,7 +88,7 @@ sealed interface Screen {
     @SerialName("combat")
     data object Combat : InGame
 
-    /** A battle played out, over the odds of a game. */
+    /** A battle played out, over the sides of a game. */
     @Serializable
     @SerialName("fight")
     data object Fight : InGame
@@ -136,6 +136,9 @@ class Navigator(start: List<Screen> = listOf(Screen.Home), private val onChange:
     val destination: Screen.Destination get() = stack.filterIsInstance<Screen.Destination>().lastOrNull() ?: Screen.Now
 
     fun open(screen: Screen) = change { stack.add(screen) }
+
+    /** To [screen]: back to it where it lies right under this one, so that the two do not pile up. */
+    fun openOrReturn(screen: Screen) = if (stack.getOrNull(stack.lastIndex - 1) == screen) back() else open(screen)
 
     fun back() = change {
         // Not removeLast(): with JDK 21 that compiles to a List method Android has only since API 35.

@@ -59,4 +59,4 @@ internal val Fight.isAmbushed: Boolean
     get() = exchange.handedOut == null && exchanged.lastOrNull()?.roll == RollType.Ambush
 
 /** The rolls that their owner need not make. */
-internal val optionalRolls = setOf(RollType.SpaceCannon, RollType.Ambush)
+internal val optionalRolls = setOf(RollType.SpaceCannon, RollType.Bombardment, RollType.Ambush)

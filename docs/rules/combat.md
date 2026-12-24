@@ -15,7 +15,7 @@ Confidence tags: **[R]** official rules (LRR 2.0 or Thunder's Edge rulebook), **
   2. **Unit ability rolls**: anti-fighter barrage (AFB), space cannon, bombardment. Combat-roll modifiers and rerolls never apply. [R]
   3. Other die rolls (Courageous to the End, gravity rift, infantry revival, Ambush).
 - Rerolls happen straight after rolling, before anything else is resolved. The new result replaces the old. One ability cannot reroll the same die twice; different abilities can each reroll it. [R]
-- Within a combat round the attacker makes all rolls (and rerolls) first, then the defender. This matters for War Funding, which rerolls the opponent's dice. [R]
+- Within a round of space combat the attacker makes all rolls (and rerolls) first, then the defender. For ground combat no order is given; we use the same [I]. This matters for War Funding, which rerolls the opponent's dice. [R]
 - A player rolls dice grouped by combat value, lowest number first. Which unit a die belongs to matters (Thalnos, Jol-Nar flagship, unit-specific modifiers). [R]
 
 ### Per-die order of operations (recommended)
@@ -23,7 +23,7 @@ Confidence tags: **[R]** official rules (LRR 2.0 or Thunder's Edge rulebook), **
 2. Roll.
 3. Rerolls (Fire Team, Munitions, War Funding, Jol-Nar commander, Scramble, Thalnos).
 4. Result modifiers (printed, round effects, per-die effects such as Hacan flagship and Heart of Ixth).
-5. Count hits; add extra hits (natural 9/10 effects, Valkyrie Particle Weave); double or triple (X-89 ΩΩ, Conventions Abandoned).
+5. Count hits; add extra hits (natural 9/10 effects); double or triple (X-89 ΩΩ, Conventions Abandoned). Valkyrie Particle Weave adds its hit after the other side has rolled, so we do not double it [I].
 6. On-roll side effects (Strike Wing Alpha II, Raid Formation).
 7. Restrictions on assignment, then cancellation, then assignment.
 
@@ -72,22 +72,22 @@ Each round:
 
 Only the active player invades, and only after winning or skipping space combat.
 
-1. **Start of invasion:** Bunker (-4 bombardment), Disable, Blitz, Tekklar (start of invasion combat). 
+1. **Start of invasion:** Bunker (-4 bombardment), Disable, Blitz.
 2. **Bombardment.** The attacker assigns each bombarding unit to a planet before rolling. The planet's owner chooses which ground forces die. Surplus hits are lost. [R]
 3. **Commit ground forces** (to any planets in the system, including defended ones). Parley, Ghost Squad, Ragh's Call act here. The Custodians token on Mecatol Rex costs 6 influence. [R]
-4. **Space cannon defence.** Defender's space cannon units **on the invaded planet** fire at the committed forces. No adjacent-system fire. L4 Disruptors prevents it. Attacker chooses the order of planets. Sustain can absorb. [R]
+4. **Space cannon defence.** Space cannon units **on the invaded planet** fire, with or without ground forces beside them, at the committed forces. No adjacent-system fire. L4 Disruptors prevents it. Attacker chooses the order of planets. Sustain can absorb. [R]
 5. **Ground combat**, one planet at a time in the attacker's chosen order.
    - Start of combat: Magen ΩΩ hit, Indoctrination, Greyfire, Sol commander, Tekklar.
    - Each round: start-of-round effects (Sol agent, Morale Boost, Dunlain deploy, Proxima, Supercharge); both roll; rerolls (Fire Team); Valkyrie Particle Weave; assign hits (Sustain, then destroy own ground forces); Duranium.
    - End of round: Harrow (attacker's ships bombard again), Alarum reinforcements.
-   - There is **no retreat**. Repeat until at most one side has ground forces. Both gone = draw, defender keeps the planet. [R]
+   - There is **no retreat**. Repeat until at most one side has ground forces. Both gone = draw, defender keeps the planet. [R] What happens when neither side can ever win is not said for the ground; the stalemate rule is for space.
 6. **Establish control.** Attacker takes each planet where its ground forces remain; enemy structures are destroyed (Titans PDS included if not already dead). Fighters committed via the Naalu flagship return to space and do not count. [R]
 
 ### Bombardment and Planetary Shield
 - A planet with a Planetary Shield unit cannot be bombarded. [R]
 - War Sun (all versions) and Letnev flagship in the system remove the shield of other players' units. L1Z1X commander ignores it. Disable removes it from PDS. [R]/[C]
 - X-89 is not bombardment and is not stopped by shields (older versions). [R]
-- Shield also blocks Harrow. [R]
+- Shield also blocks Harrow. [R] Whoever may use it chooses each round, as with any bombardment.
 - Harrow is attacker only; it does not let the L1Z1X bombard when defending. [F]
 
 ## 6. Sustain Damage

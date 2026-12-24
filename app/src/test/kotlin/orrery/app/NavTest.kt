@@ -25,7 +25,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import orrery.app.ui.combat.awaitOdds
 import orrery.catalog.ObjectiveId
 import orrery.game.agenda.abstain
 import orrery.game.agenda.onTable
@@ -252,7 +251,7 @@ class NavTest {
         app = device.start(game(seats = 3))
         show()
         compose.onNodeWithContentDescription("More").performClick()
-        compose.onNodeWithText("Combat odds").performClick()
+        compose.onNodeWithText("Combat").performClick()
         compose.onNodeWithText("Now").assertIsSelected()
 
         compose.back()
@@ -263,7 +262,7 @@ class NavTest {
     fun `combat opened on Tools leads back to Tools, which stays marked`() {
         app = device.start(game(seats = 3), Screen.Tools)
         show()
-        compose.onNodeWithText("Combat odds").performScrollTo().performClick()
+        compose.onNodeWithText("Combat").performScrollTo().performClick()
         compose.onNodeWithText("Tools").assertIsSelected()
 
         compose.back()
@@ -283,19 +282,18 @@ class NavTest {
         compose.runOnIdle { assertEquals(Screen.Now, app.navigator.current) }
     }
 
-    /** One cruiser on each side, from the odds that are on the screen. */
+    /** One cruiser on each side, from the sides that are on the screen. */
     private fun intoBattle() {
         compose.tapDescribed("More: Attacker Cruiser")
         compose.tapDescribed("More: Defender Cruiser")
-        compose.awaitOdds()
-        compose.tapAsShown("Fight it out")
+        compose.tapAsShown("Start the battle")
         compose.onNodeWithText("Battle").assertIsDisplayed()
     }
 
     @Test
-    fun `a battle leads back to the odds and goes on from there, until it is done`() {
+    fun `a battle leads back to the sides and goes on from there, until it is done`() {
         show()
-        compose.tap("Combat odds")
+        compose.tap("Combat")
         intoBattle()
         compose.onNodeWithText("Attacker rolls 1 die").performClick()
 
@@ -314,7 +312,7 @@ class NavTest {
     @Test
     fun `a battle that is over can be opened again until it is done, and another in its place is said`() {
         show()
-        compose.tap("Combat odds")
+        compose.tap("Combat")
         intoBattle()
         compose.tapAsShown("Fast")
         compose.fightToTheEnd()
@@ -325,19 +323,18 @@ class NavTest {
         compose.onNodeWithText("Done").assertIsDisplayed()
 
         compose.back()
-        compose.tapAsShown("Fight it out")
+        compose.tapAsShown("Start the battle")
         compose.onNodeWithText("Attacker rolls 1 die").assertIsDisplayed()
     }
 
     @Test
     fun `other fleets leave the battle where it was`() {
         show()
-        compose.tap("Combat odds")
+        compose.tap("Combat")
         intoBattle()
         compose.onNodeWithText("Attacker rolls 1 die").performClick()
         compose.back()
-        compose.onNodeWithText("Fight it out").assertDoesNotExist()
-        compose.awaitOdds()
+        compose.onNodeWithText("Start the battle").assertDoesNotExist()
         compose.tapDescribed("More: Defender Fighter")
         compose.onNodeWithText("Round 1 · with other fleets than here").assertIsDisplayed()
         compose.onNodeWithText("Takes the place of the battle above").assertIsDisplayed()
@@ -348,7 +345,7 @@ class NavTest {
     @Test
     fun `the way back to a battle says that space cannon are still to fire`() {
         show()
-        compose.tap("Combat odds")
+        compose.tap("Combat")
         compose.tapDescribed("More: Attacker PDS")
         intoBattle()
         compose.back()
@@ -356,7 +353,7 @@ class NavTest {
     }
 
     @Test
-    fun `a battle in a game stands over its odds, and says round and phase`() {
+    fun `a battle in a game stands over its sides, and says round and phase`() {
         app = device.start(game(seats = 3), Screen.Combat)
         show()
         intoBattle()
@@ -565,7 +562,6 @@ class NavTest {
         val acts = app.session.state.value?.log?.records?.size
         compose.onNodeWithText("Undo").assertIsNotEnabled()
         compose.onNodeWithText("Redo").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("More").assertDoesNotExist()
 
         compose.onNodeWithText("Attacker rolls 1 die").performClick()
         compose.onNodeWithText("Undo: Attacker rolled").performClick()

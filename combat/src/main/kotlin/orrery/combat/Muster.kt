@@ -12,30 +12,32 @@ private fun Catalog.cards(matchup: Matchup, side: Side): Map<UnitProfile, Int> {
     }.toMap()
 }
 
-/** Null until this is a space battle with a ship on each side, or on one and cannon to fire at it on the other. */
+/** Null until there is something to fight on each side, or on one and on the other what can fire at it. */
 fun Matchup.fight(catalog: Catalog, seed: Long): Fight? {
-    if (field != Battlefield.Space) return null
     fun units(side: Side): List<Squad> {
-        val cards = catalog.cards(this, side).filterKeys { it.isShip }.toList()
+        val cards = catalog.cards(this, side).filterKeys(field::fights).toList()
             .sortedWith(compareBy(lossOrder.reversed()) { it.first })
         var next = 0
         val ships = cards.map { (card, count) ->
             val hurt = minOf(party(side).damaged[card.type] ?: 0, catalog.mostDamaged(party(side), card.type, field))
             Squad(card, List(count) { Ship(next++, if (it < hurt) ShipState.Damaged else ShipState.Whole) })
         }
+        if (field == Battlefield.Ground) return ships
         val carried = catalog.carried(party(side)).map { (card, count) -> Squad(card, List(count) { Ship(next++) }) }
         return if (ships.isEmpty()) ships else ships + carried
     }
     fun guns(side: Side, clearOf: List<Squad>): List<Squad> {
         var next = clearOf.sumOf { it.ships.size }
-        return catalog.cards(this, side).filterKeys { !it.isShip && it.abilities.spaceCannon != null }
+        return catalog.cards(this, side).filterKeys { !field.fights(it) && catalog.takesPart(it, field, side) }
             .map { (card, count) -> Squad(card, List(count) { Ship(next++) }) }
     }
     val attackers = units(Side.Attacker)
     val defenders = units(Side.Defender)
     if (attackers.isEmpty() && defenders.isEmpty()) return null
-    val powers = Side.entries.associateWith { catalog.powers(this, it, catalog.shipsOf(party(it))) }
-    val docks = Side.entries.filter { party(it).cargo?.spaceDock == true }.mapNotNull { side ->
+    val powers = Side.entries.associateWith { catalog.powers(this, it, catalog.cardsOf(party(it))) }
+    val docks = Side.entries.filter {
+        field == Battlefield.Space && party(it).cargo?.spaceDock == true
+    }.mapNotNull { side ->
         catalog.card(party(side), UnitType.SpaceDock, field)?.let { side to it }
     }.toMap()
     val guns = mapOf(Side.Attacker to guns(Side.Attacker, attackers), Side.Defender to guns(Side.Defender, defenders))
@@ -52,6 +54,6 @@ private fun Catalog.carried(party: Party): List<Pair<UnitProfile, Int>> {
         .mapNotNull { (type, count) -> card(party, type, Battlefield.Ground)?.let { it to count } }
 }
 
-/** Every ship that [party] can have, also one that joins later. */
-private fun Catalog.shipsOf(party: Party): List<UnitProfile> =
-    units.filter { it.current && it.isShip && (it.factionId == null || it.factionId == party.faction) }
+/** Every unit that [party] can have, also one that joins later. */
+private fun Catalog.cardsOf(party: Party): List<UnitProfile> =
+    units.filter { it.current && (it.factionId == null || it.factionId == party.faction) }

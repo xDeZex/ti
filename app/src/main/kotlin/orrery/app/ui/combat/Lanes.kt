@@ -83,7 +83,7 @@ internal fun Lanes(
                         salvo?.origin(round, roll)?.let { "from $it" },
                         change.takeIf { side !in open },
                     ).joinToString(" · "),
-                    result.takeIf { side !in open },
+                    result.takeIf { side !in open || (salvo == null && waiting.isEmpty()) },
                     // A lane that closes over the dice that just fell takes with it what would be read out.
                     news = salvo != null && tumble.settled && side == fight.lastToRoll(salvos),
                 )
@@ -114,6 +114,7 @@ internal fun Fight.toCome(side: Side): String {
     val none = when (rollType) {
         RollType.AntiFighterBarrage -> "no barrage".takeIf { count == 0 }
         RollType.SpaceCannon -> withoutCannonDice(side)
+        RollType.Bombardment -> withoutBombardment(side)
         RollType.Ambush -> withoutAmbush(side)
         else -> null
     }
@@ -125,6 +126,7 @@ internal fun Salvo.origin(round: Int, roll: RollType): String? = when {
     this.round != round -> "round ${this.round}"
     this.roll == roll -> null
     this.roll == RollType.SpaceCannon -> "the space cannon"
+    this.roll == RollType.Bombardment -> "the bombardment"
     this.roll == RollType.Ambush -> "the ambush"
     this.roll == RollType.AntiFighterBarrage -> "the barrage"
     else -> null

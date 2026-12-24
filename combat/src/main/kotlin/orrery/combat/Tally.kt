@@ -32,12 +32,20 @@ internal data class Tally(
         copy(barrage = barrage + salvo.hits)
     } else {
         val (heavy, free) = salvo.dice.partition { it.nonFighterFirst }
-        copy(open = Hits(free = open.free + free.sumOf { it.worth }, heavy = open.heavy + heavy.sumOf { it.worth }))
+        copy(
+            open = Hits(
+                free = open.free + free.sumOf { it.worth } * salvo.times,
+                heavy = open.heavy + heavy.sumOf { it.worth } * salvo.times,
+            ),
+        )
     }
 
-    /** Hits on a side that has no ship are for nobody. */
-    internal fun withoutTarget(): Tally = if (units.any {
-            it.card.isShip && it.standing > 0
+    /** Hits that no die of a salvo shows. */
+    internal fun hitBy(more: Int): Tally = copy(open = open.copy(free = open.free + more))
+
+    /** Hits on a side that has nothing in the fight are for nobody. */
+    internal fun withoutTarget(field: Battlefield): Tally = if (units.any {
+            field.fights(it.card) && it.standing > 0
         }
     ) {
         this
@@ -96,9 +104,12 @@ internal fun Fight.tally(side: Side): Tally {
     val replies = exchange.replies
     val salvos = exchanged.filter { it.side == side.enemy }.groupBy { it.after }
     return (0..replies.size).fold(Tally(exchange.units(side))) { before, place ->
-        val now = salvos[place].orEmpty().fold(before, Tally::hitBy).withoutTarget()
-        val reply = replies.getOrNull(place)?.takeIf { it.side == side }
-        if (reply == null) now else after(now, place, reply).withoutTarget()
+        val answered = if (place == placeOfAnswer) answeringHits(side) else 0
+        val now = salvos[place].orEmpty().fold(before, Tally::hitBy).hitBy(answered).withoutTarget(field)
+        when (val reply = replies.getOrNull(place)) {
+            null -> now
+            else -> if (reply.side == side) after(now, place, reply) else now.hitBy(thrownBack(reply))
+        }.withoutTarget(field)
     }
 }
 

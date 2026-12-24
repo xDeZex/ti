@@ -246,7 +246,7 @@ open class TapBudgetTest {
     }
 
     @Test
-    fun `combat odds are one tap from Now on a tablet and two on a phone`() = fromNow("Combat odds", Screen.Combat)
+    fun `combat is one tap from Now on a tablet and two on a phone`() = fromNow("Combat", Screen.Combat)
 
     @Test
     fun `the rules are one tap from Now on a tablet and two on a phone`() = fromNow("Rules", Screen.Reference)

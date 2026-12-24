@@ -163,8 +163,7 @@ class LateTapTest {
         }
         compose.tapDescribed("More: Attacker Cruiser")
         compose.tapDescribed("More: Defender Cruiser")
-        compose.awaitOdds()
-        compose.tapAsShown("Fight it out")
+        compose.tapAsShown("Start the battle")
         compose.tapAsShown("Fast")
         compose.fightToTheEnd()
         compose.onNodeWithText("Done").performTouchInput {
@@ -184,8 +183,7 @@ class LateTapTest {
         }
         compose.tapDescribed("More: Attacker Cruiser")
         compose.tapDescribed("More: Defender Cruiser")
-        compose.awaitOdds()
-        compose.tapAsShown("Fight it out")
+        compose.tapAsShown("Start the battle")
         compose.tapAsShown("Fast")
         compose.fightToTheEnd()
         stopClock()

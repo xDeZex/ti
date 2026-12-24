@@ -154,7 +154,7 @@ class CombatSeatsTest {
     @Test
     fun `outside a game there are no seats to choose`() {
         compose.setContent { Shell(Device().start()) }
-        compose.onNodeWithText("Combat odds").performClick()
+        compose.onNodeWithText("Combat").performClick()
 
         compose.onNodeWithContentDescription("Attacker is", substring = true).assertDoesNotExist()
     }

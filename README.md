@@ -26,8 +26,8 @@ You still play with the board, the cards and the plastic. The app remembers thin
 - **Points:** public and secret objectives, the custodians, Imperial and the rest, with a list of where each player's points came from.
 - **Status phase:** every step in order, so nobody forgets to ready their cards.
 - **Agenda phase:** voting order, votes, the result, and the laws in play.
-- **Combat odds:** put in both fleets or ground forces and see who is likely to win.
-- **Space battles:** let the app roll the dice, and choose your losses [round by round](#space-battles).
+- **Combat:** put in both fleets or ground forces, then roll the battle, or look up who is likely to win.
+- **Battles:** in space and on the ground, let the app roll the dice, and choose your losses [round by round](#battles).
 - **Turn timer, if you want one:** time for each turn, and a [time bank](#turn-timer) for the long ones.
 - **Looking things up:** factions, technologies, units, objectives, planets, agendas, relics and more, in short summaries of our own.
 - **If you want it:** each player's command tokens, trade goods, technologies, planets, leaders and relics. Skip this and the rest still works.
@@ -44,7 +44,7 @@ The action phase, and the summary you can share (here from a game that was ended
 
 <p><img src="docs/images/action-phase-tablet.png" alt="Action phase on a tablet: Cleo has the turn, Dan is next, and the turn order of six players is listed with their strategy cards" width="380"> <img src="docs/images/summary-tablet.png" alt="Summary: final standings, points by source, a chart of points by round, and time per player" width="380"></p>
 
-On a phone: who follows a strategy card, the score, combat odds, and a drafted map:
+On a phone: who follows a strategy card, the score, the odds of a fight, and a drafted map:
 
 <p><img src="docs/images/secondaries-phone.png" alt="Anna plays Politics; two players have answered, the others not yet" width="150"> <img src="docs/images/score-phone.png" alt="Standings of six players above a public objective and who has scored it" width="150"> <img src="docs/images/combat-phone.png" alt="Space combat with a 92 % chance for the attacker, above the units of both sides" width="150"> <img src="docs/images/draft-phone.png" alt="A finished draft: the galaxy map, and each player's seat, faction and slice" width="150"></p>
 
@@ -78,20 +78,20 @@ One device is enough. Whoever sits closest can do the tapping, or pass it around
 
 Tapped the wrong thing? **Undo** is at the bottom of the screen. For older mistakes, open **Tools**, then **Timeline**.
 
-## Space battles
+## Battles
 
 <img src="docs/images/battle-phone.png" alt="Round 2 of a space battle: the attacker has rolled 5 hits, the defender's dice show 3, and the attacker chooses which ships take them" width="150" align="right">
 
-You can roll a space battle in the app instead of with your own dice.
+You can roll a space or ground battle in the app instead of with your own dice. The screen opens without saying who is likely to win; **Odds**, at the top, shows that if you want to know before you roll.
 
-1. Open **Tools**, then **Combat odds**. Choose who fights and add the ships on both sides; the app does not know what is on your board.
-2. Tap **Fight it out**. The app goes through space cannon, anti-fighter barrage and the combat rounds, and either side can announce a retreat.
+1. Open **Tools**, then **Combat**. Choose **Space** or **Ground**, who fights, and add the units on both sides; the app does not know what is on your board.
+2. Tap **Start the battle**. The app goes through space cannon, anti-fighter barrage and the combat rounds, and either side can announce a retreat. On the ground it goes through bombardment, space cannon defence and the rounds.
 3. With **Normal** dice, each side rolls in turn and you see every die. **Fast** rolls a round for both sides at once and shows only the hits.
-4. Each side taps the ships that take its hits. **Suggest** fills in a choice that you can change.
+4. Each side taps the ships or ground forces that take its hits. **Suggest** fills in a choice that you can change.
 
 Some technologies, action cards and leaders can be switched on before the battle, under the modifiers. For anything else, use **Play a card** and enter what it does: reroll or change dice, add or cancel hits, and so on. The app does not remind you of cards. A wrong tap is taken back with **Undo** at the bottom of the screen, which on the battle screen undoes the battle and never the game (outside a game: **Step back** in the ⋮ menu).
 
-The result is not written into the game: take the lost ships off the board yourselves. Ground combat has odds only, and you cannot enter the rolls of real dice.
+The result is not written into the game: take the lost units off the board yourselves. You cannot enter the rolls of real dice.
 
 <br clear="right">
 
@@ -136,7 +136,7 @@ A tablet in the middle and a phone for each player, or just two phones: they can
   - Every device that joins keeps its own copy of the game, also after it leaves.
   - Sharing goes on in the background, with a notification, until nothing has happened for up to 3 hours. It starts again when you come back to the game. **Stop sharing** ends it.
 - **Uninstalling deletes your games.** To keep a copy or move to another device, tap **All in the archive** on the home screen, then **Export all games**. On the other device, use **Import games** in the same place.
-- **Combat odds are a guide.** The app lists the effects it does not count, and gives no odds for ships that are already damaged.
+- **The combat odds are a guide.** The app lists the effects it does not count, and gives no odds for ships that are already damaged.
 - **It is in English**, and only for Android.
 
 Found a mistake, or is something missing? [Open an issue](https://github.com/xDeZex/ti/issues).

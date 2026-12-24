@@ -487,6 +487,11 @@ private fun combat(app: (Picker) -> AppState) = listOf(
     Sight("units", app) {
         pressDescribed("More: Attacker Fighter")
         pressDescribed("More: Defender Fighter")
+    },
+    Sight("the odds", app) {
+        pressDescribed("More: Attacker Fighter")
+        pressDescribed("More: Defender Fighter")
+        pressDescribed("Odds")
         awaitOdds()
     },
     Sight("a faction to choose", app) { pressDescribed("Attacker faction") },
@@ -515,7 +520,7 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
             pressDescribed("More: $it")
         }
         options()
-        press("Fight it out")
+        press("Start the battle")
         then()
     }
 
@@ -605,7 +610,6 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
             press("Attacker rolls 2 dice")
             pressDescribed("Back")
             pressDescribed("More: Defender Fighter")
-            awaitOdds()
         },
         at("a card to play on a barrage", "Attacker Destroyer") {
             press("Attacker rolls 2 barrage dice")

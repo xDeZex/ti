@@ -68,7 +68,7 @@ private data class Look(
 /** What a tap may still do: lead somewhere else, or change the view. Anything else that takes one would only act. */
 private val LEADS = setOf(
     "Now", "Score", "Players", "Tools", "Back", "Close", "All games", "More",
-    "Table view", "Combat odds", "Rules", "Reference", "Laws", "Expedition", "Timeline", "Timer", "Seats",
+    "Table view", "Combat", "Rules", "Reference", "Laws", "Expedition", "Timeline", "Timer", "Seats",
     "More times",
     "Leave table view", "Stand", "Flat", "Turn the middle", "Shift the seats", "Day", "Night",
     "Acts", "Summary", "Share as image", "Game summary", "Score objectives", "Checklist", "Several devices",

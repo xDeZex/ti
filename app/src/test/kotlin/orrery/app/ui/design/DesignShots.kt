@@ -54,7 +54,7 @@ private val Phases = listOf("Strategy", "Action", "Status", "Agenda")
 
 private val LookUps = listOf(
     MenuAct("Table view", OrreryIcons.Table) {},
-    MenuAct("Combat odds", OrreryIcons.Combat) {},
+    MenuAct("Combat", OrreryIcons.Combat) {},
     MenuAct("Rules", OrreryIcons.Rules) {},
 )
 
@@ -271,7 +271,7 @@ private fun Rows() = Parts(
     },
     {
         Section("Look up") {
-            ListRow("Combat odds", {}, trailing = { Chevron() })
+            ListRow("Combat", {}, trailing = { Chevron() })
             ListRow("Laws", {}, support = "2 in play", leading = { Icon(OrreryIcons.Laws, null) })
             ListRow("Minister of War", {}, trailing = { RowMenu("Minister of War", listOf(MenuAct("Remove") {})) })
             ListRow("The one that is open", {}, support = "Chosen", selected = true)
@@ -359,7 +359,7 @@ private val AllIcons = OrreryIcons.run {
 private fun Stages() = Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
     StageBar(2, Phases, 1, actions = LookUps)
     StageBar(12, Phases.take(3), 0, note = "Paused", actions = LookUps)
-    TopBar("Combat odds", {}, support = "Round 2 · Action", actions = LookUps.take(1))
+    TopBar("Combat", {}, support = "Round 2 · Action", actions = LookUps.take(1))
     TopBar("Galaxy", null)
     Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(24.dp)) {
         StageHead(Seats[2], "The Federation of Sol", "Next: Dag") {

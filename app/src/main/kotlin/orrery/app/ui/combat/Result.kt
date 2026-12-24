@@ -29,7 +29,7 @@ import orrery.catalog.UnitProfile
 import orrery.combat.Odds
 
 /**
- * What is likely, unless ships come in [damaged], and under it the way to the [fight], where there can be one. While
+ * What is likely, unless ships come in [damaged], and under it the [way] back to a battle that is there. While
  * the odds are [working] out, [odds] are those of the sides before, and look it.
  */
 @Composable
@@ -38,13 +38,9 @@ internal fun Result(
     rounds: Int?,
     damaged: Boolean,
     working: Boolean = false,
-    fight: (@Composable () -> Unit)? = null,
+    way: (@Composable () -> Unit)? = null,
 ) {
-    Surface(
-        Modifier.fillMaxWidth().grouped(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    Card {
         // In a column beside the fleets of a phone on its side, little shows without scrolling.
         val beside = LocalLow.current && LocalRail.current
         val likely = @Composable {
@@ -52,7 +48,7 @@ internal fun Result(
                 if (odds == null) {
                     Text(
                         when {
-                            damaged -> "No odds with damaged ships: they count every ship as whole"
+                            damaged -> "No odds with damaged units: they count every unit as whole"
                             working -> WORKING
                             else -> "Add units to both sides"
                         },
@@ -64,21 +60,51 @@ internal fun Result(
                 }
             }
         }
-        if (LocalLow.current && !LocalRail.current && fight != null) {
+        if (LocalLow.current && !LocalRail.current && way != null) {
             // No height for a row below: the units must still show under the card.
             Row(Modifier.padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 Box(Modifier.weight(3f)) { likely() }
-                Box(Modifier.weight(2f)) { fight() }
+                Box(Modifier.weight(2f)) { way() }
             }
         } else {
             Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
                 likely()
-                fight?.invoke()
+                way?.invoke()
                 if (beside && odds != null) Survivors(odds, working)
             }
         }
     }
 }
+
+/** In the place of the odds, on the face that begins a battle: what is [missing] for one, and the [ways] to one. */
+@Composable
+internal fun Ways(missing: String?, ways: List<@Composable () -> Unit>) {
+    if (missing == null && ways.isEmpty()) return
+    Card {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+            if (missing != null) Text(missing, style = MaterialTheme.typography.bodyLarge)
+            ways.forEach { it() }
+        }
+    }
+}
+
+/** The way [back] to a battle from the odds, which are not those of the battle. */
+@Composable
+internal fun OfTheSides(back: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(
+        "Odds of the sides as entered, not of the battle as it stands.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    back()
+}
+
+@Composable
+private fun Card(content: @Composable () -> Unit) = Surface(
+    Modifier.fillMaxWidth().grouped(),
+    shape = MaterialTheme.shapes.medium,
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    content = content,
+)
 
 @Composable
 private fun Chances(odds: Odds, rounds: Int?, old: Boolean) = Faded(old) {
@@ -126,10 +152,10 @@ internal fun UnreadableRow() = ListRow(
 /** The battle that a new one would take the place of. */
 enum class Kept { None, Here, Elsewhere }
 
-/** From the odds to a battle of their own, which takes the place of one that is [kept]. */
+/** Begins a battle, which takes the place of one that is [kept]. */
 @Composable
 internal fun FightRow(kept: Kept, onFight: () -> Unit) = ListRow(
-    "Fight it out",
+    "Start the battle",
     onFight,
     support = when (kept) {
         Kept.None -> "Roll the dice, round by round"

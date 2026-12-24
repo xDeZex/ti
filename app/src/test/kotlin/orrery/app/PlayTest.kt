@@ -160,7 +160,7 @@ class PlayTest {
     fun `every tool opens and leads back`() {
         app = device.start(game(seats = 3))
         compose.setContent { Shell(app) }
-        for (tool in listOf("Table view", "Combat odds", "Reference", "Laws", "Timeline", "Seats")) {
+        for (tool in listOf("Table view", "Combat", "Reference", "Laws", "Timeline", "Seats")) {
             compose.tapAsShown("Tools")
             row(tool).performClick()
             compose.onNodeWithText("All games").assertDoesNotExist()

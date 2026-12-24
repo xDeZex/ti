@@ -172,8 +172,8 @@ private fun Fight.followed(on: Side, effect: Aftermath, ships: List<Ship>): Figh
     }
 
 /** Whether a ship was destroyed since the last roll that has yet to take the others with it. */
-internal val Fight.explodes: Boolean get() = Side.entries.any { side ->
-    val gone = exchange.began(side).flatMap { it.ships }.filter { it.state == ShipState.Lost }.map { it.id }.toSet()
+internal val Fight.explodes: Boolean get() = this.field == Battlefield.Space && Side.entries.any { side ->
+    val gone = began(side).flatMap { it.ships }.filter { it.state == ShipState.Lost }.map { it.id }.toSet()
     squads(side).any { squad ->
         powers(side).of(squad.card).any { it.takesEveryShip } &&
             squad.ships.any { it.state == ShipState.Lost && it.id !in gone }

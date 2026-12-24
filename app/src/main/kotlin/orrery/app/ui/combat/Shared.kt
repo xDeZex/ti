@@ -33,7 +33,7 @@ internal data class Due(val seat: Seat, val side: Side, val words: String)
 internal fun Fight.due(game: GameState): Due? {
     val (side, words) = when (val step = step) {
         is FightStep.TakeHits -> step.side to "${hitsText(step.hits)} to take"
-        is FightStep.Choose -> step.side to "ships to choose"
+        is FightStep.Choose -> step.side to "${matchup.field.pieces(2)} to choose"
         else -> return null
     }
     return game.playerOf(matchup.party(side))?.let { Due(it, side, words) }

@@ -29,6 +29,7 @@ import orrery.app.ui.design.Segments
 import orrery.app.ui.design.StageTitle
 import orrery.app.ui.design.grouped
 import orrery.catalog.RollType
+import orrery.combat.Battlefield
 import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.Salvo
@@ -92,6 +93,8 @@ internal fun HitCounts(course: Course) = Row(Modifier.fillMaxWidth(), Arrangemen
         val none = when (apart ?: fight.salvos.lastOrNull()?.roll ?: fight.rollType) {
             RollType.SpaceCannon -> fight.withoutCannonDice(side)
 
+            RollType.Bombardment -> fight.withoutBombardment(side)
+
             RollType.Ambush -> fight.withoutAmbush(side)
 
             RollType.AntiFighterBarrage -> "no barrage".takeIf {
@@ -119,20 +122,23 @@ internal fun Head(course: Course, moment: Moment, onFast: (Boolean) -> Unit) =
 
 @Composable
 private fun Round(course: Course, moment: Moment) = Column {
-    val isAtCannon = course.roll(moment) == RollType.SpaceCannon
+    val opening = course.now.opening(course.roll(moment))
     Text(
-        if (isAtCannon) "Space cannon" else "Round ${course.round(moment)}",
+        opening ?: "Round ${course.round(moment)}",
         Modifier.semantics { heading() },
         style = MaterialTheme.typography.run { if (LocalLow.current) titleLarge else headlineMedium },
     )
     val step = when {
-        isAtCannon -> "Before round 1"
+        opening != null -> "Before round 1"
 
         moment.isAssault -> ASSAULT_CANNON
 
         course.roll(moment) == RollType.Ambush -> "Ambush"
 
         course.roll(moment) == RollType.AntiFighterBarrage -> "Anti-fighter barrage"
+
+        // Harrow, at the end of a round.
+        course.roll(moment) == RollType.Bombardment -> "Bombardment"
 
         // The dice of the last round still lie there, and cards of its end can still be played.
         moment is Moment.Ready && course.now.isBetweenRounds -> "Not rolled yet"
@@ -143,7 +149,7 @@ private fun Round(course: Course, moment: Moment) = Column {
     val leaves = course.now.retreating
     if (leaves != null) {
         Text(
-            "${leaves.label} retreats after ${if (isAtCannon) "round 1" else "this round"}",
+            "${leaves.label} retreats after ${if (opening != null) "round 1" else "this round"}",
             style = MaterialTheme.typography.bodyMedium,
         )
     }
@@ -165,6 +171,7 @@ private fun RowScope.HitCount(side: Side, salvo: Salvo?, none: String, changes: 
         when (it.roll) {
             RollType.AntiFighterBarrage -> "$hits in the barrage"
             RollType.SpaceCannon -> "$hits of the cannon"
+            RollType.Bombardment -> "$hits of the bombardment"
             RollType.Ambush -> "$hits of the ambush"
             else -> "$hits in round ${it.round}"
         }
@@ -193,11 +200,15 @@ internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = Stag
     ending.said(),
     listOfNotNull(
         when (ending) {
-            Ending.Stalemate -> "The attacker has to retreat"
-            is Ending.NoCombat -> ending.standing?.let { "Only ${it.the} has ships left" } ?: "Nobody has ships left"
+            Ending.Stalemate -> "The attacker has to retreat".takeIf { fight.field == Battlefield.Space }
+
+            is Ending.NoCombat -> ending.standing?.let { "Only ${it.the} has ${fight.field.pieces(2)} left" }
+                ?: if (fight.field == Battlefield.Space) "Nobody has ships left" else "No ground forces are left"
+
             else -> null
         },
     )
+        .plus(fight.planet(ending))
         .plus(
             Side.entries.filter { keeps }.mapNotNull { side ->
                 left(fight.squads(side) + fight.cargo(side))?.let { "${side.label} keeps $it" }

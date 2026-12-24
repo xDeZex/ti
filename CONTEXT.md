@@ -21,10 +21,10 @@ The code uses these words.
 | Decision | One thing the turn timer waits for: a turn, a pick, a secondary, a vote, or what the whole table does together |
 | Allowance | The time one decision has before it costs anything; what is left of it is gone |
 | Bank | A seat's extra time for the whole game, which runs once an allowance is used up |
-| Fight | A space battle being played out, one step at a time; the screen calls it "Battle" |
-| Squad | The ships of one kind on one side of a fight, each with its own state |
-| Salvo | The dice one side rolled at one time: for combat, a barrage, space cannon or an ambush |
-| Guns | What fires space cannon in a fight beside the ships of a side, such as a PDS in range. Nothing hits it there |
+| Fight | A space or ground battle being played out, one step at a time; the screen calls it "Battle" |
+| Squad | The ships, or on a planet the ground forces, of one kind on one side of a fight, each with its own state |
+| Salvo | The dice one side rolled at one time: for combat, a barrage, bombardment, space cannon or an ambush |
+| Guns | What fires in a fight without taking part in its combat: a PDS in range, or the ships that bombard a planet. Nothing hits it there |
 | Exchange | The last roll of a fight and all that came of it. Until somebody rolls again, all of it can still change |
 | Moment | The number of a state of a fight, one more with every command that did something. A command names the one it was made for, and does nothing at any other |
 | Aftermath | What the cards in play do to ships in a fight without anyone playing them: a barrage's losses, a repair, an explosion, the ship Assault Cannon takes. Only which ship is ever asked for |

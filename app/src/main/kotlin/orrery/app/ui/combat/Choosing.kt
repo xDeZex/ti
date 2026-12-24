@@ -2,6 +2,7 @@ package orrery.app.ui.combat
 
 import orrery.catalog.RollType
 import orrery.combat.Aftermath
+import orrery.combat.Battlefield
 import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Ship
@@ -47,31 +48,42 @@ internal val Fight.rollType: RollType
         isAssaulted -> steps.filterIsInstance<FightStep.Roll>()
             .firstOrNull { toRoll(it.side, it.roll).isNotEmpty() }?.roll ?: RollType.Combat
 
+        // Before the first dice of the round: what fired before it has nothing to do with it any more.
+        step !is FightStep.Roll && field == Battlefield.Ground && hasBegun && exchange.round == 0 -> RollType.Combat
+
         else -> (step as? FightStep.Roll)?.roll ?: salvos.lastOrNull()?.roll ?: RollType.Combat
     }
 
-/** The kind of roll that cards can work on. Nothing modifies an ambush, so there they are for the round. */
-internal val Fight.changeableRoll: RollType get() = rollType.takeUnless { it == RollType.Ambush } ?: RollType.Combat
+/** The kind of roll whose hits cards can work on: before a bombardment at the end of a round still those of the round. */
+internal val Fight.rollOfHits: RollType
+    get() = if (rollType == RollType.Bombardment && step is FightStep.Roll && hasBegun) RollType.Combat else rollType
 
-internal fun shipsText(ships: Int) = if (ships == 1) "1 ship" else "$ships ships"
+/** The kind of roll that cards can work on. Nothing modifies an ambush, so there they are for the round. */
+internal val Fight.changeableRoll: RollType get() = rollOfHits.takeUnless { it == RollType.Ambush } ?: RollType.Combat
+
+/** What fights here, in a word. */
+internal fun Battlefield.pieces(count: Int): String = when (this) {
+    Battlefield.Space -> if (count == 1) "ship" else "ships"
+    Battlefield.Ground -> if (count == 1) "unit" else "units"
+}
 
 /** So many of what the choice is about, or so many [more] than are chosen by now. */
-private fun FightStep.Choose.counted(count: Int, more: Boolean = false): String =
+private fun FightStep.Choose.counted(field: Battlefield, count: Int, more: Boolean = false): String =
     "$count " + (if (more) "more " else "") + when {
-        effect != Aftermath.Capacity -> if (count == 1) "ship" else "ships"
+        effect != Aftermath.Capacity -> field.pieces(count)
         count == 1 -> "unit without room"
         else -> "units without room"
     }
 
 /** What the owner of the choice does in the end. */
-internal fun FightStep.Choose.said(): String = "${effect.verb()} ${counted(ships)}".capital()
+internal fun FightStep.Choose.said(field: Battlefield): String = "${effect.verb()} ${counted(field, ships)}".capital()
 
 /** What [due] waits for, when so many are [chosen] by now. */
 internal fun Fight.asks(due: FightStep.Choose, chosen: Set<Int>): String {
     val left = due.ships - chosen.size
     val whose = if (due.side == due.on) "" else " of ${due.on.the}"
     return "${due.side.label}: " + when {
-        left > 0 -> "${due.counted(left, more = chosen.isNotEmpty())}$whose to ${due.effect.verb()}" +
+        left > 0 -> "${due.counted(field, left, more = chosen.isNotEmpty())}$whose to ${due.effect.verb()}" +
             if (due.effect == Aftermath.Assault) " to $ASSAULT_CANNON" else ""
 
         acceptsChoice(chosen) -> "all chosen"

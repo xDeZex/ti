@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import java.util.logging.Level
 import kotlinx.serialization.Serializable
 import okio.IOException
+import orrery.app.ui.combat.CombatFace
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.SavedCourse
 import orrery.app.ui.combat.courseJson
@@ -42,6 +43,9 @@ class Combatants internal constructor(
 ) {
     private val matchups = mutableStateMapOf<GameId?, Matchup>()
     private var battle by mutableStateOf<Battle?>(null)
+
+    /** Which face of the screen is open. Not saved: a start shows no odds that nobody asked for. */
+    var face by mutableStateOf(CombatFace.Battle)
 
     /** By game, what [bringBack] can have back. */
     private val aside = mutableStateMapOf<GameId?, Course>()

@@ -61,11 +61,12 @@ class CombatScreenTest {
     @Test
     fun `from home, one fighter against one`() {
         compose.setContent { Shell(Device().start()) }
-        compose.onNodeWithText("Combat odds").performClick()
+        compose.onNodeWithText("Combat").performClick()
         compose.onNodeWithText("Add units to both sides").assertIsDisplayed()
 
         compose.tapDescribed("More: Attacker Fighter")
         compose.tapDescribed("More: Defender Fighter")
+        compose.tapDescribedAsShown("Odds")
         expect("Attacker wins 44 %", "Defender wins 44 %", "Both gone 11 %")
     }
 
@@ -73,13 +74,14 @@ class CombatScreenTest {
     fun `from the tools of a game, and the fleets are still there afterwards`() {
         val app = Device().start(game(seats = 3) {}, Screen.Tools)
         compose.setContent { Shell(app) }
-        compose.onNodeWithText("Combat odds").performClick()
+        compose.onNodeWithText("Combat").performClick()
+        compose.tapDescribedAsShown("Odds")
         compose.tapDescribed("More: Attacker Fighter")
         compose.tapDescribed("More: Defender Fighter")
         expect("Attacker wins 44 %")
 
         compose.onNodeWithText("Tools").performClick()
-        compose.onNodeWithText("Combat odds").performClick()
+        compose.onNodeWithText("Combat").performClick()
         expect("Attacker wins 44 %")
     }
 
@@ -91,7 +93,9 @@ class CombatScreenTest {
             defender = Party(counts = mapOf(UnitType.Cruiser to 3, UnitType.Destroyer to 1)),
         )
         var matchup by mutableStateOf(fleets)
-        compose.setContent { CombatScreen(catalog, matchup, onChange = { matchup = it }, onBack = {}) }
+        compose.setContent {
+            CombatScreen(catalog, matchup, onChange = { matchup = it }, onBack = {}, face = CombatFace.Odds)
+        }
 
         listOf(fleets, fleets.swapped(), fleets.copy(rounds = 1)).forEach { case ->
             compose.runOnUiThread { matchup = case }
@@ -104,7 +108,9 @@ class CombatScreenTest {
     fun `sides swap, and the field, faction, upgrades and rounds are chosen`() {
         var matchup by mutableStateOf(Matchup())
         val catalog = Catalog.load()
-        compose.setContent { CombatScreen(catalog, matchup, onChange = { matchup = it }, onBack = {}) }
+        compose.setContent {
+            CombatScreen(catalog, matchup, onChange = { matchup = it }, onBack = {}, face = CombatFace.Odds)
+        }
 
         compose.tapDescribed("More: Attacker Cruiser")
         compose.fromMore("Swap sides")
@@ -155,24 +161,29 @@ class CombatScreenTest {
         }
         compose.onNodeWithText("Optional. Ships begin whole.").assertExists()
         compose.onNodeWithText("Attacker's cargo is known").assertDoesNotExist()
-        compose.onNodeWithText("Fight it out").performClick()
+        compose.onNodeWithText("Start the battle").performClick()
         assertEquals(1, fights)
     }
 
     @Test
     fun `with a damaged ship there are no odds, but a battle`() {
         var matchup by mutableStateOf(fleets())
-        compose.setContent { CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}) }
+        var face by mutableStateOf(CombatFace.Odds)
+        compose.setContent {
+            CombatScreen(Catalog.load(), matchup, { matchup = it }, onBack = {}, face = face, onFace = { face = it })
+        }
         compose.awaitOdds()
 
         compose.onNodeWithText("Damaged ships and cargo").performScrollTo().performClick()
         compose.tapDescribed("Attacker Dreadnought I damaged plus 1")
         assertEquals(mapOf(UnitType.Dreadnought to 1), matchup.attacker.damaged)
         assertEquals(null, matchup.attacker.cargo)
-        compose.onNodeWithText("No odds with damaged ships", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("No odds with damaged units", substring = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("Attacker wins", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Fight it out").assertIsDisplayed()
         compose.onNodeWithText("Attacker: 1 Dreadnought I damaged").assertExists()
+        compose.tapDescribedAsShown("Battle")
+        compose.onNodeWithText("Start the battle").assertIsDisplayed()
+        compose.tapDescribedAsShown("Odds")
 
         // Without the ship there is nothing damaged either.
         repeat(2) { compose.tapDescribed("Fewer: Attacker Dreadnought") }
@@ -184,7 +195,6 @@ class CombatScreenTest {
         var matchup by mutableStateOf(fleets())
         compose.setContent { CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}) }
         fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
-        compose.awaitOdds()
         tap("Damaged ships and cargo")
         compose.onNodeWithText("Infantry on board").assertDoesNotExist()
         tap("Attacker's cargo is known")
@@ -206,26 +216,24 @@ class CombatScreenTest {
         tap("Attacker's dock is Space Dock II")
         assertEquals(Cargo(infantry = 1, mechs = 1, spaceDock = true), matchup.attacker.cargo)
         assertEquals(setOf(UnitType.SpaceDock), matchup.attacker.upgraded)
-        compose.awaitOdds()
 
         tap("Attacker's cargo is known")
         assertEquals(null, matchup.attacker.cargo)
     }
 
     @Test
-    fun `damage and cargo go from the odds through the battle to its end`() {
+    fun `damage and cargo go from the sides through the battle to its end`() {
         compose.setContent { Shell(Device().start()) }
         fun tap(text: String) = compose.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
-        compose.onNodeWithText("Combat odds").performClick()
+        compose.onNodeWithText("Combat").performClick()
         listOf("Attacker Dreadnought", "Attacker Carrier", "Defender Cruiser").forEach {
             compose.tapDescribed("More: $it")
         }
-        compose.awaitOdds()
         tap("Damaged ships and cargo")
         compose.tapDescribed("Attacker Dreadnought I damaged plus 1")
         tap("Attacker's cargo is known")
         repeat(3) { compose.tapDescribed("Attacker infantry on board plus 1") }
-        compose.tapAsShown("Fight it out")
+        compose.tapAsShown("Start the battle")
         compose.onNodeWithContentDescription("Dreadnought I: 0 whole, 1 damaged").assertExists()
 
         // The carrier is lost, and with it the room for two of three.
@@ -279,7 +287,9 @@ class CombatScreenTest {
         val held = Held()
         var matchup by mutableStateOf(fleets())
         compose.setContent {
-            CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}, worker = held)
+            CombatScreen(Catalog.load(), matchup, onChange = {
+                matchup = it
+            }, onBack = {}, face = CombatFace.Odds, worker = held)
         }
         compose.onNodeWithText("Working out the odds").assertIsDisplayed()
         compose.onNodeWithText("Add units to both sides").assertDoesNotExist()
@@ -299,27 +309,37 @@ class CombatScreenTest {
     }
 
     @Test
-    fun `on the ground it says why there is nothing to fight out`() {
+    fun `a ground battle is begun like one in space`() {
         var matchup by mutableStateOf(fleets())
-        compose.setContent { CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}) }
-        val line = "Only a space battle can be fought out here."
-        compose.onNodeWithText(line).assertDoesNotExist()
+        var begun = 0
+        compose.setContent {
+            CombatScreen(Catalog.load(), matchup, onChange = { matchup = it }, onBack = {}, onFight = { begun++ })
+        }
         compose.onNodeWithContentDescription("Ground").performClick()
-        // Ships are units, but none that make odds on the ground.
-        compose.waitUntilAtLeastOneExists(hasText("Add units to both sides"), 10_000)
-        compose.onNodeWithText(line).assertDoesNotExist()
         compose.tapDescribed("More: Attacker Infantry")
         compose.tapDescribed("More: Defender Infantry")
-        compose.waitUntilAtLeastOneExists(hasText(line), 10_000)
+        compose.onNodeWithText("Start the battle").performClick()
+        assertEquals(1, begun)
+        assertEquals(Battlefield.Ground, matchup.field)
+    }
+
+    @Test
+    fun `it says what a ground battle lacks`() {
+        val party = Party(counts = mapOf(UnitType.Cruiser to 1))
+        val ships = Matchup(field = Battlefield.Ground, attacker = party, defender = party)
+        compose.setContent { CombatScreen(Catalog.load(), ships, onChange = {}, onBack = {}) }
+        compose.onNodeWithText("A ground battle needs ground forces, or something to fire at them.").assertIsDisplayed()
+        compose.onNodeWithText("Start the battle").assertDoesNotExist()
     }
 
     @Test
     @Config(qualifiers = PHONE_SIDEWAYS_INSET)
     fun `on a phone on its side the result stands beside the fleets and stays there`() {
-        compose.setContent { CombatScreen(Catalog.load(), fleets(), onChange = {}, onBack = {}) }
+        compose.setContent {
+            CombatScreen(Catalog.load(), fleets(), onChange = {}, onBack = {}, face = CombatFace.Odds)
+        }
         compose.awaitOdds()
         compose.onNodeWithText("Not counted", substring = true).performScrollTo()
-        compose.onNodeWithText("Fight it out").assertWhole()
 
         compose.onNodeWithContentDescription("More: Defender Cruiser").performScrollTo()
         val units = compose.onNodeWithContentDescription("More: Defender Cruiser").getUnclippedBoundsInRoot()
@@ -376,7 +396,7 @@ class CombatScreenTest {
             attacker = Party(counts = mapOf(UnitType.Fighter to 1)),
             defender = Party(counts = mapOf(UnitType.Fighter to 1)),
         )
-        compose.setContent { CombatScreen(Catalog.load(), fleets, onChange = {}, onBack = {}) }
+        compose.setContent { CombatScreen(Catalog.load(), fleets, onChange = {}, onBack = {}, face = CombatFace.Odds) }
         expect("Attacker wins 44 %")
 
         compose.onNodeWithText("Not counted", substring = true).performScrollTo()
@@ -389,7 +409,7 @@ class CombatScreenTest {
         compose.setContent { Shell(app) }
 
         compose.tapDescribedAsShown("More")
-        compose.onNodeWithText("Combat odds").performClick()
+        compose.onNodeWithText("Combat").performClick()
         compose.tapDescribedAsShown("More")
         compose.onNodeWithText("Swap sides").assertIsDisplayed()
         compose.onNodeWithText("Swap sides").performClick()
@@ -411,7 +431,12 @@ class CombatScreenTest {
     /** With something to clear, and the menu that a phone holds the acts in opened as well. */
     private fun audit() {
         val fleets = Matchup(attacker = Party(counts = mapOf(UnitType.Fighter to 1)))
-        compose.setContent { CombatScreen(Catalog.load(), fleets, onChange = {}, onBack = {}) }
+        var face by mutableStateOf(CombatFace.Battle)
+        compose.setContent {
+            CombatScreen(Catalog.load(), fleets, {}, onBack = {}, face = face, onFace = { face = it })
+        }
+        compose.assertScreenRules()
+        compose.tapDescribedAsShown("Odds")
         compose.assertScreenRules()
 
         if (compose.onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty()) {

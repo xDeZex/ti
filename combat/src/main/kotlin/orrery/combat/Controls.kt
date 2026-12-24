@@ -39,6 +39,7 @@ data class DirectHitTarget(val card: UnitProfile, val ship: Ship, val immune: Bo
 
 /** The ships of [side] that sustained in its latest answer. */
 fun Fight.directHitOn(side: Side): List<DirectHitTarget> {
+    if (field != Battlefield.Space) return emptyList()
     val last = answers(side).lastOrNull()?.takeIf { canPlay && !it.directHit } ?: return emptyList()
     return squads(side).flatMap { squad ->
         squad.ships.filter {
@@ -59,14 +60,16 @@ fun Fight.damageable(side: Side): List<Ship> = if (canPlay) {
 
 fun Fight.repairable(side: Side): List<Ship> = standing(side).filter { it.state == ShipState.Damaged }
 
-/** The cards of the ships that can join [side]. */
+/** The cards of the units that can join [side]. */
 fun Catalog.arrivals(fight: Fight, side: Side): List<UnitProfile> = if (fight.canPlay) {
-    UnitType.entries.mapNotNull { card(fight.matchup.party(side), it, Battlefield.Space) }.filter { it.isShip }
+    UnitType.entries.mapNotNull { card(fight.matchup.party(side), it, fight.field) }.filter(fight.field::fights)
 } else {
     emptyList()
 }
 
-fun Fight.canForceRetreat(side: Side): Boolean = ending == null && retreating != side && standing(side).isNotEmpty()
+/** Nobody retreats from a planet. */
+fun Fight.canForceRetreat(side: Side): Boolean =
+    field == Battlefield.Space && ending == null && retreating != side && standing(side).isNotEmpty()
 
 /** Whether [side] has announced a retreat that can be stopped; at the latest when it has just left. */
 fun Fight.canBlockRetreat(side: Side): Boolean = canPlay && retreating == side
@@ -98,7 +101,7 @@ fun Fight.fits(play: Play): Boolean {
 
         is Play.Repair -> repairable(on).has(play.ships)
 
-        is Play.Add -> play.count in 1..MOST_AT_ONCE && play.card.isShip
+        is Play.Add -> play.count in 1..MOST_AT_ONCE && field.fights(play.card)
 
         is Play.Retreat -> if (play.leaves) canForceRetreat(on) else canBlockRetreat(on)
 

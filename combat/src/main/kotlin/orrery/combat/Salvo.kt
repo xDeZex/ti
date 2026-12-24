@@ -38,6 +38,8 @@ data class Salvo(
     val roll: RollType = RollType.Combat,
     /** How many replies the [Exchange] had when it was rolled: its ships are those of that moment. */
     val after: Int = 0,
+    /** What a card multiplies its hits by. */
+    val times: Int = 1,
 ) {
-    val hits: Int get() = dice.sumOf { it.worth }
+    val hits: Int get() = dice.sumOf { it.worth } * times
 }

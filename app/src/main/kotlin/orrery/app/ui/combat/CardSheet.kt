@@ -140,7 +140,7 @@ internal fun CardSheet(
             chosen = Play.Reroll(by, emptySet())
             advised = null
         }
-        Arrivals(by, remember(fight, by) { catalog.arrivals(fight, by) }, play)
+        Arrivals(fight.field, by, remember(fight, by) { catalog.arrivals(fight, by) }, play)
         RollForCard(by, play)
         Endings(fight, by, play)
     }
@@ -164,7 +164,7 @@ private fun PlayedBy(seats: Map<Side, Seat?>, by: Side, onBy: (Side) -> Unit) = 
 }
 
 /** Nobody has rolled in this round, which is not the first. */
-internal val Fight.isBetweenRounds: Boolean get() = round > 1 && canAnnounce
+internal val Fight.isBetweenRounds: Boolean get() = round > 1 && isBeforeRolls
 
 /** Which cards the moment is for, where a player could think that it has passed. It is the same for every table. */
 private fun Fight.stillCounts(): String? = when {
@@ -174,7 +174,7 @@ private fun Fight.stillCounts(): String? = when {
 
     isBetweenRounds -> "Cards for the end of round ${round - 1} and for the start of round $round both count now."
 
-    step is FightStep.Roll && salvos.none { !it.roll.isOptional } && rollType != RollType.SpaceCannon ->
+    step is FightStep.Roll && salvos.none { !it.roll.isOptional } && !isOpening(rollType) ->
         "Cards for the start of the battle count now."
 
     else -> null
@@ -201,7 +201,7 @@ private fun Fight.against(command: FightCommand.Play): String = advice(command).
         val ship = squad.ships.first { it.id == play.ship }
         "$DIRECT_HIT cannot destroy ${play.on.the}'s ${squad.nameOf(ship)}."
     } else {
-        one.text
+        one.text(field)
     }
 }
 
@@ -263,7 +263,8 @@ private fun DirectHits(fight: Fight, on: Side, targets: List<DirectHitTarget>, o
 @Composable
 private fun Hits(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section(
     when {
-        fight.rollType == RollType.SpaceCannon -> "Hits of the space cannon"
+        fight.rollOfHits == RollType.SpaceCannon -> "Hits of the space cannon"
+        fight.rollOfHits == RollType.Bombardment -> "Hits of the bombardment"
         fight.rollType == RollType.Ambush && fight.step is FightStep.TakeHits -> "Hits of the ambush"
         else -> "Hits"
     },
@@ -340,7 +341,7 @@ private fun Bonuses(fight: Fight, by: Side, roll: RollType, onPlay: (Play) -> Un
                     ) {
                         "All cannon"
                     } else {
-                        "All ships"
+                        "All ${fight.field.pieces(2)}"
                     },
                     only == null,
                 ) { only = null }

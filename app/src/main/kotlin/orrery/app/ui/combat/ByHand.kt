@@ -24,6 +24,7 @@ import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Stepper
 import orrery.catalog.UnitProfile
+import orrery.combat.Battlefield
 import orrery.combat.Fight
 import orrery.combat.MOST_AT_ONCE
 import orrery.combat.Play
@@ -70,7 +71,7 @@ internal fun ShipsByHand(fight: Fight, first: Side, picked: Picked, onPick: (Pic
             faction = null,
             player = null,
             tiles = { ship -> if (ship.id in able) tile(ship, side, chosen, onPick) else null },
-            title = "${side.label}: ships to destroy or change",
+            title = "${side.label}: ${fight.field.pieces(2)} to destroy or change",
         )
     }
 
@@ -93,7 +94,7 @@ internal fun ShipActs(fight: Fight, picked: Picked, onPlay: (Play) -> Unit) = Co
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     val (on, ships) = picked
-    Text("${shipsText(ships.size)} of ${on.the}", style = MaterialTheme.typography.bodyLarge)
+    Text("${ships.size} ${fight.field.pieces(ships.size)} of ${on.the}", style = MaterialTheme.typography.bodyLarge)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -112,10 +113,10 @@ internal fun ShipActs(fight: Fight, picked: Picked, onPlay: (Play) -> Unit) = Co
 
 /** Ships of the [cards] that a card brings to the side of [by]. */
 @Composable
-internal fun Arrivals(by: Side, cards: List<UnitProfile>, onPlay: (Play) -> Unit) {
+internal fun Arrivals(field: Battlefield, by: Side, cards: List<UnitProfile>, onPlay: (Play) -> Unit) {
     if (cards.isEmpty()) return
     var count by remember { mutableIntStateOf(1) }
-    Section("Ships that join ${by.the}") {
+    Section("${field.pieces(2).capital()} that join ${by.the}") {
         Stepper("How many", count, { count = it }, 1..MOST_AT_ONCE)
         Padded {
             FlowRow(

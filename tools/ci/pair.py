@@ -371,10 +371,10 @@ class Pair:
     def battle(self):
         """A begins one, B finds it on Now, and each rolls for a side. It is left open for the steps that follow."""
         a, b = self.a, self.b
-        a.tool("Combat odds")
+        a.tool("Combat")
         for side in ("Attacker", "Defender"):
             a.tap(f"More: {side} Cruiser", 15)
-        a.tap("Fight it out", 30)
+        a.tap("Start the battle", 30)
         if not b.wait("Battle", 30):
             raise Missing(f"device B does not show the way to the battle; on screen: {' | '.join(b.texts())}")
         self.capture("battle-begun")

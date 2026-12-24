@@ -97,7 +97,7 @@ data class Course internal constructor(
      * card, and only after it can a retreat be announced.
      */
     fun rollRound(): Course {
-        val due = now.steps.filterIsInstance<FightStep.Roll>()
+        val due = now.steps.filterIsInstance<FightStep.Roll>().filterNot { it.roll.isOptional }
         val barrage = due.filter { it.roll == RollType.AntiFighterBarrage }
         return actInTurn(barrage.ifEmpty { due }.map { roll -> { it.rolling(roll) } })
     }
@@ -213,8 +213,7 @@ data class Course internal constructor(
         val ending = now.ending
         return when {
             ending != null -> ending.said()
-            roll(moment(rolling = null)) == RollType.SpaceCannon -> "Space cannon, before round 1"
-            else -> "Round ${now.round}"
+            else -> now.opening(roll(moment(rolling = null)))?.let { "$it, before round 1" } ?: "Round ${now.round}"
         }
     }
 

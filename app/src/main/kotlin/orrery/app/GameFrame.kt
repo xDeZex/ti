@@ -161,7 +161,7 @@ internal fun stagePhases(game: GameState): List<Phase> =
 /** What the table reaches for in the middle of a turn, one tap from Now. */
 private fun lookUps(onOpen: (Screen.InGame) -> Unit, onHome: () -> Unit) = listOf(
     MenuAct("Table view", OrreryIcons.Table) { onOpen(Screen.Table) },
-    MenuAct("Combat odds", OrreryIcons.Combat) { onOpen(Screen.Combat) },
+    MenuAct("Combat", OrreryIcons.Combat) { onOpen(Screen.Combat) },
     MenuAct("Rules", OrreryIcons.Rules) { onOpen(Screen.Reference) },
     // Where a mistake is noticed is usually here, and what puts it right is there.
     MenuAct("Timeline", OrreryIcons.Timeline) { onOpen(Screen.Timeline) },
@@ -173,7 +173,7 @@ internal const val GALACTIC_EVENTS = "Galactic events"
 
 /** Null for a destination, and for the table view, which has no frame. */
 private fun toolTitle(screen: Screen.InGame, game: GameState): String? = when (screen) {
-    Screen.Combat -> "Combat odds"
+    Screen.Combat -> "Combat"
     Screen.Fight -> "Battle"
     Screen.Reference -> "Reference"
     Screen.Laws -> "Laws"

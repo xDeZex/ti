@@ -76,8 +76,8 @@ import orrery.combat.suggestedChoice
 import orrery.game.log.GameState
 
 /**
- * A space battle played out by the two who fight it. Outside a game [onBack] leads away from a bar of its own; in a
- * [game] the frame has that bar.
+ * A battle in space or for a planet, played out by the two who fight it. Outside a game [onBack] leads away from a bar of its own; in a
+ * [game] the frame has that bar. [onOdds] leads to what is likely, for who wants to know.
  *
  * @param seed what the dice of another battle come from
  * @param live false where it can only be looked at and left: the device that orders the battle cannot be reached, or
@@ -100,6 +100,7 @@ fun FightScreen(
         onCourse(it)
         true
     },
+    onOdds: (() -> Unit)? = null,
 ) {
     val again = { onCourse(course.again(seed())) }
     var logOpen by remember { mutableStateOf(false) }
@@ -109,6 +110,7 @@ fun FightScreen(
         MenuAct("Step back", run = stepBack).takeIf { onBack != null && live && course.canStepBack },
         MenuAct("Cards played") { logOpen = true }.takeIf { live && course.now.plays.any { it.isCard } },
         MenuAct("Start over", run = again).takeIf { live && course.now.salvos.isNotEmpty() },
+        onOdds?.let { MenuAct("Odds", run = it) },
     )
     // Within the window, which says how large things to tap are.
     val log = @Composable {
@@ -164,7 +166,7 @@ private fun Battle(
     val held by press.collectIsPressedAsState()
     // The dice of the last round are taken up with the first touch, and do not lie down again.
     var takenUp by remember(table) { mutableStateOf(false) }
-    LaunchedEffect(held, table) { if (held && fight.canAnnounce) takenUp = true }
+    LaunchedEffect(held, table) { if (held && fight.isBeforeRolls) takenUp = true }
     val salvos = Side.entries.associateWith { side -> course.salvo(side).takeIf { !takenUp } }
     val played = remember(course) { course.played() }
     val tumbles = salvos.mapValues { (side, salvo) ->
@@ -266,7 +268,7 @@ private fun Battle(
 
             is Moment.Choose -> Acts({ SecondaryButton("Suggest", { chosen = fight.suggestedChoice() }) }) {
                 ActButton(
-                    moment.due.said(),
+                    moment.due.said(fight.field),
                     { onCourse(course.act(fight.choosing(moment.due, chosen))) },
                     brass = concerns(moment.due.side, fight, game),
                     enabled = fight.acceptsChoice(chosen),
@@ -395,12 +397,16 @@ private fun hint(course: Course, moment: Moment, losing: Losing, chosen: Set<Int
         is Moment.Rolling -> "${moment.side.label} rolls"
 
         is Moment.Hit -> "${course.now.owner(moment.side, game)}: " + when {
-            losing.isAgainstTheRules(course.now) -> course.now.advice(losing.losses).joinToString(" ") { it.text }
+            losing.isAgainstTheRules(course.now) -> course.now.advice(losing.losses).joinToString(" ") {
+                it.text(course.now.field)
+            }
 
             losing.left == 0 -> "all hits placed"
 
             // Ships that could have sustained were given up.
-            course.now.accepts(losing.losses) -> "every ship lost, ${hitsText(losing.left)} left over"
+            course.now.accepts(
+                losing.losses,
+            ) -> "every ${course.now.field.pieces(1)} lost, ${hitsText(losing.left)} left over"
 
             else -> "${hitsText(losing.left)} to take" +
                 when (val ships = moment.due.nonFighter) {
@@ -468,7 +474,7 @@ private fun BothFleets(
             tiles = tiles.takeIf { taking },
             // What they carry matters only when some of it may have to go.
             cargo = fight.ending != null || (moment as? Moment.Choose)?.due?.effect == Aftermath.Capacity,
-            guns = fight.ending == null && course.roll(moment) == RollType.SpaceCannon,
+            guns = course.roll(moment).takeIf { fight.ending == null && it in firedFromBeside },
             modifier = modifier.intoView(taking),
             // The hint above says whose they are, unless another side chooses.
             title = side.label.takeUnless { sideways && taking && moment.asked == side },
@@ -561,7 +567,7 @@ private fun Retreat(fight: Fight, modifier: Modifier, onAnnounce: (Side?) -> Uni
                 if (doubtful == null) onAnnounce(leaver)
             })
             doubtful?.let { side ->
-                val against = fight.doubts(side).joinToString(" ") { it.text }
+                val against = fight.doubts(side).joinToString(" ") { it.text(fight.field) }
                 Doubt(against, { onAnnounce(side) }) { doubtful = null }
             }
         }

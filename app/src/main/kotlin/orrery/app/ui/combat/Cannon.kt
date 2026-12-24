@@ -18,6 +18,7 @@ import orrery.app.ui.design.dim
 import orrery.app.ui.design.rowHeight
 import orrery.catalog.RollType
 import orrery.combat.Aftermath
+import orrery.combat.Battlefield
 import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Play
@@ -27,16 +28,23 @@ import orrery.combat.Squad
 import orrery.combat.changeable
 import orrery.combat.holdsToCheck
 
-// Space cannon fire before the first round, and an ambush at its start: each a step of its own, for one side after the
-// other, that its owner may leave out.
+// Bombardment and space cannon before the first round, and an ambush at its start: each a step of its own, for one side
+// after the other, that its owner may leave out.
 
-/** Nobody has to fire space cannon or make an ambush. So in Fast as well each side is asked. */
-internal val RollType.isOptional: Boolean get() = this == RollType.SpaceCannon || this == RollType.Ambush
+/** Nobody has to bombard, fire space cannon or make an ambush. So in Fast as well each side is asked. */
+internal val RollType.isOptional: Boolean get() = this == RollType.Ambush || this in firedFromBeside
+
+/** The rolls that units beside the fight make too. */
+internal val firedFromBeside = setOf(RollType.SpaceCannon, RollType.Bombardment)
 
 /** The other answer of a side that need not roll; null when it has to. */
 internal fun leaveOut(course: Course, onCourse: (Course) -> Unit, moment: Moment.Ready): (@Composable () -> Unit)? {
     if (!moment.roll.isOptional) return null
-    val text = if (moment.roll == RollType.Ambush) "No ambush" else "Hold fire"
+    val text = when (moment.roll) {
+        RollType.Ambush -> "No ambush"
+        RollType.Bombardment -> "No bombardment"
+        else -> "Hold fire"
+    }
     return { SecondaryButton(text, { onCourse(course.act(course.now.holding(moment.due))) }) }
 }
 
@@ -55,9 +63,15 @@ internal fun Fight.withoutAmbush(side: Side): String? = "no ambush".takeUnless {
 
 /** Why [side] has rolled no cannon dice, or null when it has yet to. */
 internal fun Fight.withoutCannonDice(side: Side): String? = when {
+    // Leaving out a bombardment is a play like holding fire.
+    field == Battlefield.Ground && side == Side.Attacker -> "no cannon"
+
     holdsFire(side) -> "holds its fire"
+
     toRoll(side, RollType.SpaceCannon).isNotEmpty() -> null
+
     guns[side].orEmpty().isNotEmpty() -> "cannot fire"
+
     else -> "no cannon"
 }
 
@@ -69,7 +83,11 @@ internal fun Fight.fired(): List<String> {
     val salvo = Side.entries.firstNotNullOfOrNull(::changeable)?.takeIf { it.roll.isOptional } ?: return emptyList()
     val target = salvo.side.enemy
     val isCannon = salvo.roll == RollType.SpaceCannon
-    val source = if (isCannon) "space cannon" else "ambush"
+    val source = when (salvo.roll) {
+        RollType.SpaceCannon -> "space cannon"
+        RollType.Bombardment -> "bombardment"
+        else -> "ambush"
+    }
     val made = when {
         salvo.hits == 0 -> if (isCannon) "do not hit" else "does not hit"
         else -> "${if (isCannon) "make" else "makes"} ${hitsText(salvo.hits)}"
@@ -105,9 +123,13 @@ private fun Fight.kinds(side: Side, ids: Set<Int>): String = (squads(side) + car
 
 /** What fires beside the ships of [side]. It is no ship, so there is nothing to tap and nothing to lose. */
 @Composable
-internal fun Guns(fight: Fight, side: Side) {
-    val due = fight.toRoll(side, RollType.SpaceCannon)
-    fight.guns[side].orEmpty().forEach { squad -> Gun(squad, due.filter { it.card == squad.card }.map { it.needs }) }
+internal fun Guns(fight: Fight, side: Side, roll: RollType) {
+    val due = fight.toRoll(side, roll)
+    fight.guns[side].orEmpty().forEach { squad ->
+        val needs = due.filter { it.card == squad.card }.map { it.needs }
+        // Ships above a planet are nothing to its cannon, nor a cannon to them.
+        if (needs.isNotEmpty() || fight.field == Battlefield.Space) Gun(squad, needs)
+    }
 }
 
 @Composable

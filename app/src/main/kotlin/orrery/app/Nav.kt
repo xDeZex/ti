@@ -33,6 +33,7 @@ import orrery.app.ui.agenda.AgendaPanel
 import orrery.app.ui.agenda.LawsScreen
 import orrery.app.ui.archive.ArchiveScreen
 import orrery.app.ui.combat.BattleWay
+import orrery.app.ui.combat.CombatFace
 import orrery.app.ui.combat.CombatScreen
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.FightScreen
@@ -330,7 +331,7 @@ private fun RefreshWhileShown(sharing: SharingActs) {
 }
 
 /**
- * The odds, with the way to the battle on [fight]. In a game its [session] is given, and its frame has the way back;
+ * The sides of a fight, with the way to the battle on [fight] or to the odds. In a game its [session] is given, and its frame has the way back;
  * outside one, [onBack] is.
  */
 @Composable
@@ -350,11 +351,13 @@ private fun Odds(app: AppState, fight: Screen, onBack: (() -> Unit)? = null, ses
         live = combat.takesActs(session?.id),
         note = combat.note(session?.id),
         lastBattle = combat.setAside(session?.id),
-        onBringBack = { if (combat.bringBack(session?.id)) app.navigator.open(fight) },
-        onBattle = { app.navigator.open(fight) },
+        face = combat.face,
+        onFace = { combat.face = it },
+        onBringBack = { if (combat.bringBack(session?.id)) app.navigator.openOrReturn(fight) },
+        onBattle = { app.navigator.openOrReturn(fight) },
         onFight = {
             val begun = matchup.fight(app.catalog, app.random.nextLong())?.let(::Course)
-            if (begun != null && combat.begin(session?.id, begun, battle)) app.navigator.open(fight)
+            if (begun != null && combat.begin(session?.id, begun, battle)) app.navigator.openOrReturn(fight)
         },
     )
 }
@@ -362,11 +365,13 @@ private fun Odds(app: AppState, fight: Screen, onBack: (() -> Unit)? = null, ses
 private const val GONE = "The shared game has no battle any more."
 private const val ANOTHER = "Another device has begun a new battle."
 
-/** The battle. A start on its screen that finds none it can read leads back to the odds. */
+/** The battle. A start on its screen that finds none it can read leads back to the sides. */
 @Composable
 private fun Battle(app: AppState, onBack: (() -> Unit)? = null, session: SessionState? = null) {
     val current = app.combat.battle(session?.id)
     val isOwnAct = app.combat.isOwnAct(session?.id)
+    // Whoever is back at the battle has seen what they wanted to: the sides show no odds unasked after it.
+    LaunchedEffect(Unit) { app.combat.face = CombatFace.Battle }
     // Where others have put it away or begun another, whoever still looks at how it ended leaves when they want to.
     var ended by remember { mutableStateOf<Course?>(null) }
     val read = ended?.takeIf { current == null || !(isOwnAct || current.isSameFight(it)) }
@@ -395,6 +400,11 @@ private fun Battle(app: AppState, onBack: (() -> Unit)? = null, session: Session
             app.navigator.back()
         },
         onBack = onBack,
+        onOdds = {
+            // Over the battle, so that back returns to it.
+            app.combat.face = CombatFace.Odds
+            app.navigator.open(if (session == null) Screen.Battle else Screen.Combat)
+        },
         game = session?.game,
         live = read == null && app.combat.takesActs(session?.id),
         note = when {
@@ -759,7 +769,7 @@ private fun tools(session: SessionState, shared: SharingState, navigator: Naviga
         ToolGroup(
             "Look up",
             listOf(
-                tool(OrreryIcons.Combat, "Combat odds", "Who is likely to win a fight", Screen.Combat),
+                tool(OrreryIcons.Combat, "Combat", "Fight a battle out, or see the odds", Screen.Combat),
                 tool(OrreryIcons.Rules, "Reference", "Rules, cards and factions", Screen.Reference),
                 tool(OrreryIcons.Laws, "Laws", if (laws == 0) "None in play" else "$laws in play", Screen.Laws),
             ),

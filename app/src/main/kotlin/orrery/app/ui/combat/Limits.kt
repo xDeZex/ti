@@ -4,7 +4,6 @@ import orrery.catalog.Catalog
 import orrery.catalog.Dice
 import orrery.catalog.UnitProfile
 import orrery.catalog.UnitType
-import orrery.combat.Battlefield
 import orrery.combat.FightCommand
 import orrery.combat.MOST_AT_ONCE
 import orrery.combat.Matchup
@@ -59,7 +58,7 @@ internal fun isWithinLimits(catalog: Catalog, matchup: Matchup, acts: List<Cours
 /** The units that [side] ever has: those it begins with, and the ones [joining]. */
 private fun Catalog.units(matchup: Matchup, side: Side, joining: List<Play.Add>): List<Pair<UnitProfile, Int>> {
     val party = matchup.party(side)
-    return party.counts.mapNotNull { (type, count) -> card(party, type, Battlefield.Space)?.let { it to count } } +
+    return party.counts.mapNotNull { (type, count) -> card(party, type, matchup.field)?.let { it to count } } +
         joining.filter { it.on == side }.map { it.card to it.count }
 }
 
@@ -75,5 +74,10 @@ private fun UnitProfile.mostDice(targets: Int): Int {
         is Dice.Fixed -> dice.count
         Dice.PerOpponentNonFighterShip -> targets
     }
-    return maxOf(inCombat, abilities.antiFighterBarrage?.dice ?: 0, abilities.spaceCannon?.dice ?: 0)
+    return maxOf(
+        inCombat,
+        abilities.antiFighterBarrage?.dice ?: 0,
+        abilities.spaceCannon?.dice ?: 0,
+        abilities.bombardment?.dice ?: 0,
+    )
 }

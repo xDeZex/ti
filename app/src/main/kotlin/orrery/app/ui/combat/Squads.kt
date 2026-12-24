@@ -40,6 +40,7 @@ import orrery.app.ui.design.dim
 import orrery.app.ui.design.rowHeight
 import orrery.app.ui.design.tappable
 import orrery.app.ui.design.tile
+import orrery.catalog.RollType
 import orrery.catalog.UnitType
 import orrery.catalog.label
 import orrery.combat.Fight
@@ -61,7 +62,7 @@ private const val LARGE = 1.15f
  * The ships of one [side]. Those that have one of the [tiles] are things to tap, and show what would become of them.
  *
  * @param cargo whether the ground forces that the ships carry stand with them
- * @param guns whether what fires beside the ships stands with them
+ * @param guns the roll for which what helps from beside the fight stands with them, or null for none
  * @param title null where the height is short, and what stands above has said whose they are
  */
 @Composable
@@ -74,7 +75,7 @@ internal fun Squads(
     modifier: Modifier = Modifier,
     title: String? = side.label,
     cargo: Boolean = false,
-    guns: Boolean = false,
+    guns: RollType? = null,
 ) = Section(title, modifier) {
     if (title != null && faction != null) Owner(faction, player)
     val dice = fight.toRoll(side)
@@ -113,7 +114,7 @@ internal fun Squads(
             }
         }
     }
-    if (guns && !(low && tiles != null)) Guns(fight, side)
+    if (guns != null && !(low && tiles != null)) Guns(fight, side, guns)
 }
 
 @Composable

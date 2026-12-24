@@ -70,8 +70,28 @@ class CombatShots {
     fun phone() = shoot("combat-phone", space)
 
     @Test
+    @Config(qualifiers = PHONE)
+    fun oddsOnPhone() = shoot("combat-odds-phone", space, CombatFace.Odds)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun oddsOnTablet() = shoot("combat-odds-tablet", space, CombatFace.Odds)
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun oddsOnPhoneLargeText() = shoot("combat-odds-phone-large-text", space, CombatFace.Odds)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun oddsOnPhoneSideways() = shoot("combat-odds-phone-sideways", space, CombatFace.Odds)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun oddsBesideABattle() = left("combat-odds-battle-left-phone", face = CombatFace.Odds)
+
+    @Test
     @Config(qualifiers = "w411dp-h2400dp-port-420dpi")
-    fun wholePhonePage() = shoot("combat-phone-whole", space)
+    fun wholePhonePage() = shoot("combat-phone-whole", space, CombatFace.Odds)
 
     @Test
     @Config(qualifiers = TABLET)
@@ -105,7 +125,6 @@ class CombatShots {
     @Config(qualifiers = PHONE)
     fun beforehandClosedOnPhone() {
         compose.setContent { StillTheme { CombatScreen(Catalog.load(), space, onChange = {}, onBack = {}) } }
-        compose.awaitOdds()
         compose.onNodeWithText("Damaged ships and cargo").performScrollTo()
         compose.shoot("combat-beforehand-closed-phone")
     }
@@ -143,7 +162,7 @@ class CombatShots {
     fun inGameOnTablet() = inGame("combat-in-game-tablet")
 
     /** A battle that was left, once other fleets are entered, or when it is [over]. */
-    private fun left(name: String, over: Boolean = false) {
+    private fun left(name: String, over: Boolean = false, face: CombatFace = CombatFace.Battle) {
         val catalog = Catalog.load()
         val fleets = Matchup(
             attacker = Party(counts = mapOf(UnitType.Cruiser to 1)),
@@ -155,9 +174,11 @@ class CombatShots {
         }
         val now = if (over) fleets else space
         compose.setContent {
-            StillTheme { CombatScreen(catalog, now, onChange = {}, onBack = {}, battle = Course(fight)) }
+            StillTheme {
+                CombatScreen(catalog, now, onChange = {}, onBack = {}, battle = Course(fight), face = face)
+            }
         }
-        compose.awaitOdds()
+        if (face == CombatFace.Odds) compose.awaitOdds()
         compose.shoot(name)
     }
 
@@ -212,10 +233,10 @@ class CombatShots {
         compose.shoot(name)
     }
 
-    private fun shoot(name: String, matchup: Matchup) {
+    private fun shoot(name: String, matchup: Matchup, face: CombatFace = CombatFace.Battle) {
         val catalog = Catalog.load()
-        compose.setContent { StillTheme { CombatScreen(catalog, matchup, onChange = {}, onBack = {}) } }
-        compose.awaitOdds()
+        compose.setContent { StillTheme { CombatScreen(catalog, matchup, onChange = {}, onBack = {}, face = face) } }
+        if (face == CombatFace.Odds) compose.awaitOdds()
         compose.shoot(name)
     }
 }

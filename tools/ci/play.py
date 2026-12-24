@@ -515,22 +515,42 @@ def sheets(p):
     p.pages("sheet-filled")
 
 
-def combat(p):
-    p.tool("Combat odds")
-    p.shot("combat-empty")
-    for unit, count in (("Attacker Dreadnought", 2), ("Attacker Fighter", 3), ("Defender Cruiser", 3)):
-        for _ in range(count):
-            p.tap(f"More: {unit}")
-    p.wait(re.compile("Attacker wins .*"), 15)
-    p.pages("combat")
-    p.tool("Combat odds")
+def swap_sides(p):
     # A phone holds the acts in a menu.
     if not p.sees("Swap sides"):
         p.tap("More")
     p.tap("Swap sides")
+
+
+def combat(p):
+    p.tool("Combat")
+    p.shot("combat-empty")
+    for unit, count in (("Attacker Dreadnought", 2), ("Attacker Fighter", 3), ("Defender Cruiser", 3)):
+        for _ in range(count):
+            p.tap(f"More: {unit}")
+    p.pages("combat-battle")
+    p.tap("Odds")
+    p.wait(re.compile("Attacker wins .*"), 15)
+    p.pages("combat")
+    p.tool("Combat")
+    swap_sides(p)
     p.shot("combat-swapped")
     p.tap("Ground")
     p.pages("combat-ground", most=2)
+    p.tool("Combat")
+    # The dreadnoughts have the attacker's side, and bombard before anyone lands.
+    swap_sides(p)
+    for unit, count in (("Attacker Infantry", 3), ("Defender Infantry", 3)):
+        for _ in range(count):
+            p.tap(f"More: {unit}")
+    # The face with the odds was the last one open.
+    p.tap("Battle")
+    p.tap("Start the battle")
+    p.wait("No bombardment")
+    p.shot("battle-ground-bombardment")
+    p.tap("No bombardment")
+    p.wait("Round 1")
+    p.shot("battle-ground")
 
 
 def reference(p):

@@ -4,6 +4,7 @@ import orrery.catalog.RollType
 import orrery.catalog.UnitType
 import orrery.catalog.label
 import orrery.combat.Aftermath
+import orrery.combat.Battlefield
 import orrery.combat.Fight
 import orrery.combat.FightAdvice
 import orrery.combat.FightCommand
@@ -15,6 +16,7 @@ import orrery.combat.Rollers
 import orrery.combat.Ship
 import orrery.combat.Side
 import orrery.combat.Squad
+import orrery.combat.answeringHits
 import orrery.combat.cancelled
 import orrery.combat.changeable
 
@@ -60,7 +62,7 @@ internal class Played(private val before: Fight, private val now: Fight, private
             val reopened = before.answers(side) > now.answers(side)
             when {
                 hits == null -> "${side.label} takes no hits after all".takeIf { reopened && play !is Play.DirectHit }
-                reopened -> "${side.label} chooses anew which ships take ${hitsText(hits)}"
+                reopened -> "${side.label} chooses anew which ${now.field.pieces(2)} take ${hitsText(hits)}"
                 back || revived -> "${side.label} has ${hitsText(hits)} to take"
                 else -> null
             }
@@ -88,7 +90,7 @@ private fun Course.said(commands: List<FightCommand>): String = when (val first 
 
     is FightCommand.Take -> "${first.side.label} took hits"
 
-    is FightCommand.Choose -> "${first.side.label} chose ships"
+    is FightCommand.Choose -> "${first.side.label} chose ${now.field.pieces(2)}"
 
     is FightCommand.Announce -> commands.filterIsInstance<FightCommand.Announce>().firstOrNull { it.leaves }
         ?.let { "${it.side.label} announced a retreat" } ?: "Retreat called off"
@@ -96,6 +98,7 @@ private fun Course.said(commands: List<FightCommand>): String = when (val first 
     is FightCommand.Play -> "${first.side.label} " + when {
         first.play !is Play.HoldFire -> "played ${first.card ?: "a card"}"
         stepBack().now.rollType == RollType.Ambush -> "made no ambush"
+        stepBack().now.rollType == RollType.Bombardment -> "did not bombard"
         else -> "held fire"
     }
 
@@ -123,7 +126,7 @@ private fun Course.followed(): List<String> {
 private fun Fight.following(): List<String> {
     // One that found no ship is no news.
     val replies = exchange.replies.filterIsInstance<Reply.Followed>().filter { it.ships.isNotEmpty() }
-    return fired() + Side.entries.flatMap(::barrageOn) +
+    return onTheGround() + fired() + Side.entries.flatMap(::barrageOn) +
         replies.mapNotNull { reply ->
             val ships = named(reply.side, reply.ships)
             when (reply.effect) {
@@ -206,8 +209,7 @@ internal fun Course.logged(): List<Logged> {
     // Each in the last state that has not had it: the battle may have been started over, or be known only from later on.
     val before = states().associateBy { it.plays.size }
     return now.plays.mapIndexed { at, card ->
-        val isAtCannon = before[at]?.rollType == RollType.SpaceCannon
-        val stage = if (isAtCannon) "Space cannon" else "Round ${card.round}"
+        val stage = before[at]?.let { it.opening(it.rollType) } ?: "Round ${card.round}"
         Logged(at, card, now.cardDice(at)?.listed ?: (before[at] ?: now).told(card.play), stage)
     }.filter { it.card.isCard }
 }
@@ -257,7 +259,11 @@ internal fun Fight.told(play: Play): String {
 
         is Play.FreeRoll -> "${on.label} rolls ${dice(play.dice)} for a card"
 
-        is Play.HoldFire -> "${on.label} " + if (rollType == RollType.Ambush) "makes no ambush" else "holds its fire"
+        is Play.HoldFire -> "${on.label} " + when (rollType) {
+            RollType.Ambush -> "makes no ambush"
+            RollType.Bombardment -> "does not bombard"
+            else -> "holds its fire"
+        }
 
         is Play.Draw -> "The battle ends as a draw"
     }
@@ -267,6 +273,7 @@ internal fun Fight.told(play: Play): String {
 internal fun RollType.rolls(): String = when (this) {
     RollType.AntiFighterBarrage -> "barrage rolls"
     RollType.SpaceCannon -> "cannon rolls"
+    RollType.Bombardment -> "bombardment rolls"
     else -> "rolls"
 }
 
@@ -279,7 +286,7 @@ internal fun signed(amount: Int) = if (amount < 0) "−${-amount}" else "+$amoun
 
 private fun Fight.named(side: Side, ships: Set<Int>): String = squads(side).flatMap { squad ->
     squad.ships.filter { it.id in ships }.map(squad::nameOf)
-}.joinToString().ifEmpty { "ships that are gone" }
+}.joinToString().ifEmpty { "${field.pieces(2)} that are gone" }
 
 /** Its number has a sign of its own, since a card's name can end in one: "Dreadnought I #2". */
 internal fun Squad.nameOf(ship: Ship): String =
@@ -294,23 +301,26 @@ internal fun Fight.changesToHits(side: Side): String? {
     // Hits that came once the round was over are none of these dice, unless the battle went back to them.
     val added = onHits.zip(rounds).filter { (play, on) ->
         play.on == side.enemy && (on <= salvo.round || round <= salvo.round)
-    }.sumOf { (play) -> play.hits }
+    }.sumOf { (play) -> play.hits } + if (salvo.roll == RollType.Combat) answeringHits(side.enemy) else 0
     // Also by a card that was chosen beforehand and that nobody plays.
     val cancelled = minOf(cancelled(side.enemy), salvo.hits + added)
     return listOfNotNull(
         "$cancelled cancelled".takeIf { cancelled > 0 },
         "$added added".takeIf { added > 0 },
+        "doubled".takeIf { salvo.times == 2 && salvo.hits > 0 },
     ).joinToString().ifEmpty { null }
 }
 
-internal val FightAdvice.text: String
-    get() = when (this) {
+internal fun FightAdvice.text(field: Battlefield): String {
+    val piece = field.pieces(1)
+    return when (this) {
         FightAdvice.FighterTakesShipHit -> "These hits are for other ships than fighters first."
-        FightAdvice.SustainsAgain -> "A ship sustains only once in a round."
-        FightAdvice.SustainForbidden -> "An enemy ship keeps these ships from sustaining."
+        FightAdvice.SustainsAgain -> "A $piece sustains only once in a round."
+        FightAdvice.SustainForbidden -> "An enemy $piece keeps these ${field.pieces(2)} from sustaining."
         FightAdvice.ImmuneToDirectHit -> "Direct Hit cannot destroy this ship."
         FightAdvice.RetreatBlocked -> "This retreat was stopped for the round."
     }
+}
 
 /** The ships of [side] that are left, by kind. */
 internal fun Fight.standingSquads(side: Side): List<Squad> = squads(side).filter { squad -> squad.standing > 0 }

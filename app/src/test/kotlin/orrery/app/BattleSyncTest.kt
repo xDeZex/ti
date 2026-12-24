@@ -24,7 +24,9 @@ import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.naming
 import orrery.app.ui.combat.playing
 import orrery.app.ui.combat.taking
+import orrery.catalog.RollType
 import orrery.catalog.UnitType
+import orrery.combat.Battlefield
 import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Matchup
@@ -103,6 +105,26 @@ class BattleSyncTest {
             other.untilBattle { if (here == null) it == null else it?.isAs(here) == true }
             assertEquals(battle?.now, other.battle?.now)
         }
+    }
+
+    @Test
+    fun `a ground battle is shared from the bombardment to its end`() = evening {
+        val (host, guest) = pair()
+        val invasion = Matchup(
+            Battlefield.Ground,
+            attacker = Party(counts = mapOf(UnitType.WarSun to 1, UnitType.Infantry to 3)),
+            defender = Party(counts = mapOf(UnitType.Infantry to 4, UnitType.Pds to 1)),
+        )
+        host.app.combat.play(host.shown.id, course(matchup = invasion), host.battle)
+        host.untilSameOn(guest)
+        assertEquals(FightStep.Roll(Side.Attacker, RollType.Bombardment), guest.fight.step)
+        val turns = generateSequence(listOf(guest, host)) { it.reversed() }.iterator()
+        while (host.fight.ending == null) {
+            val (one, other) = turns.next()
+            one.act { if (now.step is FightStep.Roll) roll() else act(now.taking(now.suggestion())) }
+            one.untilSameOn(other)
+        }
+        assertEquals(host.fight.ending, guest.fight.ending)
     }
 
     @Test

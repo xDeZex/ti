@@ -48,7 +48,7 @@ internal val LargeFleets = Matchup(
     ),
 )
 
-/** Opens a battle in a game by way of its odds: Anna of L1Z1X attacks Bartholomew of Sol with the ships of [matchup]. */
+/** Opens a battle in a game by way of its sides: Anna of L1Z1X attacks Bartholomew of Sol with the ships of [matchup]. */
 internal fun ComposeContentTestRule.fightInGame(matchup: Matchup) {
     val seats = defaultSeats(6).mapIndexed { index, seat ->
         val name = listOf("Anna", "Bartholomew the Great", "Cleo", "Dan", "Eve", "Finn")[index]
@@ -65,8 +65,7 @@ internal fun ComposeContentTestRule.fightInGame(matchup: Matchup) {
             repeat(count) { more.performSemanticsAction(SemanticsActions.OnClick) }
         }
     }
-    awaitOdds()
-    tapAsShown("Fight it out")
+    tapAsShown("Start the battle")
 }
 
 /** The odds come when they are ready, and move what lies under them. What is tapped next must wait for them. */

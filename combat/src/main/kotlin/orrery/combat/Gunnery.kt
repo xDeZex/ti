@@ -22,6 +22,12 @@ data class Powers(val effects: List<Active> = emptyList(), val texts: Map<UnitId
 
     /** The effect of this kind for the whole side. */
     internal inline fun <reified E : CombatEffect> effect(): E? = effects.firstNotNullOfOrNull { it.effect as? E }
+
+    /** Whether this side has switched off [ability] on the enemy's [card]. */
+    internal fun disables(card: UnitProfile, ability: UnitAbility): Boolean = effects.any { (effect) ->
+        effect is CombatEffect.RemoveAbility && effect.target == EffectTarget.Opponent && ability in effect.ability &&
+            card.type.selector in effect.units
+    }
 }
 
 /**

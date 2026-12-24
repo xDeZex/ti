@@ -34,7 +34,7 @@ class FightTest {
         val screened = party(Flagship to 1).of("argent")
         assertNull(Matchup(attacker = screened, defender = party(Pds to 2)).fight(catalog, 1))
         assertNull(Matchup(attacker = party(Cruiser to 1), defender = party(Cruiser to 0)).fight(catalog, 1))
-        assertNull(Matchup(Battlefield.Ground, party(Infantry to 1), party(Infantry to 1)).fight(catalog, 1))
+        assertNull(Matchup(Battlefield.Ground, party(Cruiser to 1), party(Cruiser to 1)).fight(catalog, 1))
     }
 
     @Test

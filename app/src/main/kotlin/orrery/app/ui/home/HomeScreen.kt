@@ -89,7 +89,7 @@ fun HomeScreen(
     val without = @Composable {
         Section("Without a game") {
             Link("Galaxy and draft", onGalaxy)
-            Link("Combat odds", onCombat)
+            Link("Combat", onCombat)
             Link("Reference", onReference)
         }
     }
