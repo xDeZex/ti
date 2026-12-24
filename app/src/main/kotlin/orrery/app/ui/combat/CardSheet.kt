@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +62,7 @@ import orrery.combat.canAddHits
 import orrery.combat.cancellable
 import orrery.combat.changeable
 import orrery.combat.directHitOn
+import orrery.combat.fits
 
 /**
  * What a card can do to the battle, for whatever the app does not play by itself. Everything that can be done stands
@@ -192,7 +194,9 @@ private fun DirectHits(fight: Fight, on: Side, targets: List<DirectHitTarget>, o
     }
 
 @Composable
-private fun Hits(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section("Hits") {
+private fun Hits(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section(
+    if (fight.rollType == RollType.SpaceCannon) "Hits of the space cannon" else "Hits",
+) {
     var shipsFirst by remember { mutableStateOf(false) }
     val most = fight.cancellable(by)
     if (most == 0) {
@@ -231,19 +235,27 @@ private fun Hits(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section("Hits
 }
 
 @Composable
-private fun Rolls(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section(
-    if (fight.rollType == RollType.AntiFighterBarrage) "Barrage rolls" else "Rolls in round ${fight.round}",
-) {
-    val roll = fight.rollType
-    val barrage = roll == RollType.AntiFighterBarrage
+private fun Rolls(fight: Fight, by: Side, onPlay: (Play) -> Unit) {
+    // Without cannon or a barrage of its own it can still have a card for the round.
+    val roll = fight.rollType.takeIf {
+        fight.fits(Play.Bonus(by, 1, setOf(it))) && (fight.waiting(by).isNotEmpty() || fight.changeable(by) != null)
+    } ?: RollType.Combat
+    Section(if (roll == RollType.Combat) "Rolls in round ${fight.round}" else roll.rolls().capital()) {
+        key(roll) { Bonuses(fight, by, roll, onPlay) }
+    }
+}
+
+@Composable
+private fun Bonuses(fight: Fight, by: Side, roll: RollType, onPlay: (Play) -> Unit) {
+    val isOnce = roll != RollType.Combat
     val kinds = fight.toRoll(by, roll).map { it.card.type }.distinct()
     var only by remember(by) { mutableStateOf<UnitType?>(null) }
     var lasting by remember { mutableStateOf(false) }
-    val rolls = if (barrage) "barrage rolls" else "rolls"
-    val whose = only?.let { "${by.the}'s ${it.label.lowercase()} $rolls" } ?: "${by.the}'s $rolls"
+    val rolls = roll.rolls()
+    val whose = only?.let { "${by.the}'s ${it.within} $rolls" } ?: "${by.the}'s $rolls"
     Amounts("On $whose", Changes.map(::signed)) {
         val ships = only?.let(Rollers::OfType) ?: Rollers.All
-        onPlay(Play.Bonus(by, Changes[it], setOf(roll), ships, wholeBattle = lasting && !barrage))
+        onPlay(Play.Bonus(by, Changes[it], setOf(roll), ships, wholeBattle = lasting && !isOnce))
     }
     if (kinds.size > 1) {
         Padded {
@@ -251,13 +263,22 @@ private fun Rolls(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ToggleChip("All ships", only == null) { only = null }
+                ToggleChip(
+                    if (roll ==
+                        RollType.SpaceCannon
+                    ) {
+                        "All cannon"
+                    } else {
+                        "All ships"
+                    },
+                    only == null,
+                ) { only = null }
                 kinds.forEach { kind -> ToggleChip(kind.label, only == kind) { only = kind } }
             }
         }
     }
-    // A barrage comes once.
-    if (!barrage) SwitchRow("In every later round too", lasting, { lasting = it })
+    // A barrage comes once, and so do cannon.
+    if (!isOnce) SwitchRow("In every later round too", lasting, { lasting = it })
 }
 
 /** What the dice on the table were for, and so the hits, when that is over: a change to them leads back to it. */

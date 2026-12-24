@@ -38,17 +38,17 @@ internal fun PlaysSheet(catalog: Catalog, course: Course, onName: (FightCommand.
     val plays = remember(course) { course.logged() }
     var naming by remember { mutableStateOf<Int?>(null) }
     var typed by remember { mutableStateOf("") }
-    val asked = naming?.let(plays::getOrNull)
+    val asked = plays.firstOrNull { it.place == naming }
     if (asked == null) {
         Sheet("Cards played", onClose, long = true) {
-            plays.withIndex().groupBy { it.value.card.round }.forEach { (round, played) ->
-                Section("Round $round") {
-                    played.forEach { (at, play) ->
+            plays.groupBy { it.stage }.forEach { (stage, played) ->
+                Section(stage) {
+                    played.forEach { play ->
                         ListRow(
                             play.text,
                             {
                                 typed = play.card.card.orEmpty()
-                                naming = at
+                                naming = play.place
                             },
                             support = "${play.card.side.label} · ${play.card.card ?: "card not named"}",
                             trailing = { Chevron() },

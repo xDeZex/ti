@@ -180,6 +180,21 @@ class SidewaysTest {
     }
 
     @Test
+    @Config(qualifiers = SMALL_PHONE_SIDEWAYS_INSET, fontScale = 1.3f)
+    fun `space cannon on a small phone with large text`() {
+        val battery = LargeFleets.defender.copy(counts = LargeFleets.defender.counts + (UnitType.Pds to 6))
+        outside(Matchup(attacker = battery, defender = battery))
+        compose.onNodeWithText("Space cannon").assertIsDisplayed()
+        lane("To roll").assertIsDisplayed()
+        button("Hold fire").assertInReach()
+        button("Play a card").assertInReach()
+        button("Attacker rolls 6 cannon dice").assertInReach().performClick()
+        while (shows("Take ")) takeHits()
+        button("Hold fire").assertInReach().performClick()
+        button("barrage dice").assertInReach()
+    }
+
+    @Test
     fun `the ships of the next to lose some are shown from the top`() {
         outside(LargeFleets)
         rollBarrage()

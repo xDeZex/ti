@@ -37,6 +37,7 @@ import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.catalog.label
+import orrery.combat.Cargo
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
@@ -252,6 +253,103 @@ class FightShots {
     @Test
     @Config(qualifiers = TABLET)
     fun raidOnTablet() = barrage("fight-raid-tablet", raid = true)
+
+    /** What to shoot of the space cannon. */
+    private enum class Cannon { Ready, Hit, Room, Fast, Sheet, Over }
+
+    /** Three PDS and a flagship that has cannon, against ships that carry something; Maneuvering Jets cancel a hit. */
+    private fun cannon(name: String, at: Cannon) {
+        val attacker = Party(
+            faction = FactionId("xxcha"),
+            counts = mapOf(UnitType.Flagship to 1, UnitType.Cruiser to 1, UnitType.Pds to 3),
+        )
+        val carrying = Party(
+            faction = FactionId("sol"),
+            counts = mapOf(
+                UnitType.Carrier to 1,
+                UnitType.Dreadnought to 1,
+                UnitType.Fighter to 3,
+                UnitType.Pds to 2,
+            ),
+            modifiers = setOf(CombatModifierId("mjets")),
+            cargo = Cargo(infantry = 1),
+        )
+        val alone = Party(faction = FactionId("sol"), counts = mapOf(UnitType.Cruiser to 1))
+        val matchup = Matchup(attacker = attacker, defender = if (at == Cannon.Over) alone else carrying)
+        course = (0L..5_000L).firstNotNullOf { seed ->
+            matchup.fight(CATALOG, seed)?.takeIf { it.roll().salvos.single().hits == 2 }
+        }.let(::Course).copy(fast = at == Cannon.Fast)
+        show()
+        if (at != Cannon.Ready) {
+            compose.onNode(hasText("Attacker rolls", substring = true) and hasClickAction()).performClick()
+        }
+        when (at) {
+            Cannon.Ready, Cannon.Hit, Cannon.Fast -> Unit
+
+            Cannon.Room -> {
+                compose.tapDescribed("Defender Advanced Carrier I")
+                compose.tapAsShown("Take 1 hit")
+                compose.tapDescribed("Defender Fighter I #1")
+            }
+
+            Cannon.Sheet -> compose.tapAsShown("Play a card")
+
+            Cannon.Over -> compose.tapAsShown("Take 1 hit")
+        }
+        if (at == Cannon.Sheet) compose.shoot(name, compose.onNode(isDialog())) else compose.shoot(name)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun cannonReadyOnPhone() = cannon("fight-cannon-ready-phone", Cannon.Ready)
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun cannonReadyOnPhoneLargeText() = cannon("fight-cannon-ready-phone-large-text", Cannon.Ready)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun cannonReadyOnPhoneSideways() = cannon("fight-cannon-ready-phone-sideways", Cannon.Ready)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun cannonReadyOnTablet() = cannon("fight-cannon-ready-tablet", Cannon.Ready)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun cannonHitOnPhone() = cannon("fight-cannon-hit-phone", Cannon.Hit)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun cannonHitOnPhoneSideways() = cannon("fight-cannon-hit-phone-sideways", Cannon.Hit)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun cannonHitOnTablet() = cannon("fight-cannon-hit-tablet", Cannon.Hit)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun cannonRoomOnPhone() = cannon("fight-cannon-room-phone", Cannon.Room)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun cannonInFastOnPhone() = cannon("fight-cannon-fast-phone", Cannon.Fast)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun cannonSheetOnPhone() = cannon("fight-cannon-card-phone", Cannon.Sheet)
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun cannonSheetOnPhoneLargeText() = cannon("fight-cannon-card-phone-large-text", Cannon.Sheet)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun noCombatOnPhone() = cannon("fight-no-combat-phone", Cannon.Over)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun noCombatOnPhoneSideways() = cannon("fight-no-combat-phone-sideways", Cannon.Over)
 
     /** A die that counts three hits, and an answer that the Mentak flagship speaks against. */
     private fun forbidden(name: String) {

@@ -55,6 +55,7 @@ import orrery.app.ui.design.rememberHandover
 import orrery.app.ui.design.sideMargin
 import orrery.catalog.Catalog
 import orrery.catalog.RollType
+import orrery.combat.Aftermath
 import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Losses
@@ -89,7 +90,7 @@ fun FightScreen(
     var logOpen by remember { mutableStateOf(false) }
     val acts = listOfNotNull(
         MenuAct("Step back") { onCourse(course.stepBack()) }.takeIf { course.canStepBack },
-        MenuAct("Cards played") { logOpen = true }.takeIf { course.now.plays.isNotEmpty() },
+        MenuAct("Cards played") { logOpen = true }.takeIf { course.now.plays.any { it.isCard } },
         MenuAct("Start over", run = again).takeIf { course.now.salvos.isNotEmpty() },
     )
     // Within the window, which says how large things to tap are.
@@ -272,6 +273,7 @@ private fun Battle(
                         round = course.round(moment),
                         roll = course.roll(moment),
                         taking = moment.asked != null,
+                        changes = course::changesToHits,
                         highest = highest,
                     )
                 }
@@ -357,8 +359,9 @@ private fun BothFleets(
             faction = party.faction?.let(names::get),
             player = game?.playerOf(party),
             tiles = tiles.takeIf { taking },
-            // What they carry matters only then.
-            cargo = fight.ending != null,
+            // What they carry matters only when some of it may have to go.
+            cargo = fight.ending != null || (moment as? Moment.Choose)?.due?.effect == Aftermath.Capacity,
+            guns = fight.ending == null && course.roll(moment) == RollType.SpaceCannon,
             modifier = modifier.intoView(taking),
             // The hint above says whose they are, unless another side chooses.
             title = side.label.takeUnless { sideways && taking && moment.asked == side },

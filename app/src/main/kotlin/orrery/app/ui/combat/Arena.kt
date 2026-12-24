@@ -77,7 +77,11 @@ internal fun Course.showsDice(moment: Moment): Boolean = moment is Moment.Rollin
 @Composable
 internal fun HitCounts(course: Course) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
     Side.entries.forEach { side ->
-        HitCount(side, course.now.salvos.lastOrNull { it.side == side }, course.now.changesToHits(side))
+        val fight = course.now
+        val atCannon = (fight.salvos.lastOrNull()?.roll ?: fight.rollType) == RollType.SpaceCannon
+        val salvo = fight.salvos.lastOrNull { it.side == side && (atCannon || it.roll != RollType.SpaceCannon) }
+        val none = if (atCannon) fight.withoutCannonDice(side) else null
+        HitCount(side, salvo, none ?: "not rolled yet", course.changesToHits(side))
     }
 }
 
@@ -96,17 +100,22 @@ internal fun Head(course: Course, moment: Moment, onFast: (Boolean) -> Unit) =
 
 @Composable
 private fun Round(course: Course, moment: Moment) = Column {
+    val isAtCannon = course.roll(moment) == RollType.SpaceCannon
     Text(
-        "Round ${course.round(moment)}",
+        if (isAtCannon) "Space cannon" else "Round ${course.round(moment)}",
         Modifier.semantics { heading() },
         style = MaterialTheme.typography.run { if (LocalLow.current) titleLarge else headlineMedium },
     )
     if (course.roll(moment) == RollType.AntiFighterBarrage) {
         Text("Anti-fighter barrage", style = MaterialTheme.typography.bodyMedium)
     }
+    if (isAtCannon) Text("Before round 1", style = MaterialTheme.typography.bodyMedium)
     val leaves = course.now.retreating
     if (leaves != null && !course.now.canAnnounce) {
-        Text("${leaves.label} retreats after it", style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "${leaves.label} retreats after ${if (isAtCannon) "round 1" else "it"}",
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
@@ -116,16 +125,19 @@ private fun Pace(fast: Boolean, onFast: (Boolean) -> Unit) = Box(Modifier.groupe
 }
 
 @Composable
-private fun RowScope.HitCount(side: Side, salvo: Salvo?, changes: String?) = Surface(
+private fun RowScope.HitCount(side: Side, salvo: Salvo?, none: String, changes: String?) = Surface(
     Modifier.weight(1f),
     shape = MaterialTheme.shapes.medium,
     color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
-    val round =
-        salvo?.let {
-            "${if (it.hits == 1) "hit" else "hits"} in ${if (it.roll == RollType.AntiFighterBarrage) "the barrage" else "round ${it.round}"}"
+    val round = salvo?.let {
+        val hits = if (it.hits == 1) "hit" else "hits"
+        when (it.roll) {
+            RollType.AntiFighterBarrage -> "$hits in the barrage"
+            RollType.SpaceCannon -> "$hits of the cannon"
+            else -> "$hits in round ${it.round}"
         }
-            ?: "not rolled yet"
+    } ?: none
     Column(
         Modifier.padding(if (LocalLow.current) 8.dp else 12.dp).clearAndSetSemantics {
             contentDescription =
@@ -155,7 +167,13 @@ internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = Stag
         Ending.Draw -> "A draw"
         Ending.Stalemate -> "Neither side can hit"
     },
-    listOfNotNull("The attacker has to retreat".takeIf { ending == Ending.Stalemate })
+    listOfNotNull(
+        when (ending) {
+            Ending.Stalemate -> "The attacker has to retreat"
+            is Ending.NoCombat -> ending.standing?.let { "Only ${it.the} has ships left" } ?: "Nobody has ships left"
+            else -> null
+        },
+    )
         .plus(
             Side.entries.filter { keeps }.mapNotNull { side ->
                 left(fight.squads(side) + fight.cargo(side))?.let { "${side.label} keeps $it" }
@@ -173,7 +191,7 @@ private fun Fight.withoutRoom(side: Side): String? {
         removed.isNotEmpty() ->
             "${side.label} has no room for " + removed.joinToString { "${it.removed} ${it.card.name}" }
 
-        side in holdsToCheck() -> "${side.label}: see what the ships left can carry"
+        side in holdsToCheck() -> side.toCheck()
 
         else -> null
     }

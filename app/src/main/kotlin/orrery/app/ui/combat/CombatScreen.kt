@@ -80,7 +80,20 @@ fun CombatScreen(
     val canFight = remember(catalog, matchup) { matchup.fight(catalog, seed = 0) != null }
     val result = @Composable {
         val shown = odds.takeUnless { damaged }
-        Result(shown, matchup.rounds, damaged && canFight, if (canFight) ({ FightRow(round, onFight) }) else null)
+        Result(
+            shown,
+            matchup.rounds,
+            damaged && (canFight || odds != null),
+            if (canFight) {
+                (
+                    {
+                        FightRow(round, onFight)
+                    }
+                    )
+            } else {
+                null
+            },
+        )
     }
     if (onBack == null) {
         ActsInBar(acts)

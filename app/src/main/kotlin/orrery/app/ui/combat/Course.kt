@@ -13,6 +13,7 @@ import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Salvo
 import orrery.combat.Side
+import orrery.combat.changeable
 
 /** What the table looks at, and so what the dock offers. */
 internal sealed interface Moment {
@@ -164,6 +165,18 @@ data class Course internal constructor(
     /** What is rolled at this [moment], or was last. */
     internal fun roll(moment: Moment): RollType =
         (moment as? Moment.Ready)?.roll ?: now.salvos.lastOrNull()?.roll ?: RollType.Combat
+
+    /** What was done to the hits of [side]'s dice that lie there, also once those are settled. */
+    internal fun changesToHits(side: Side): String? {
+        val salvo = salvo(side) ?: return null
+        // Each side's cannon are done with when the other's fire, but their dice still lie there.
+        val last = if (now.changeable(side) == null && salvo.roll == RollType.SpaceCannon) {
+            states().lastOrNull { it.changeable(side) == salvo }
+        } else {
+            now
+        }
+        return last?.changesToHits(side)
+    }
 
     /** The round to be named at this [moment]: the one of the dice while they tumble, though the battle is ahead. */
     internal fun round(moment: Moment): Int = if (moment is Moment.Rolling) now.salvos.last().round else now.round

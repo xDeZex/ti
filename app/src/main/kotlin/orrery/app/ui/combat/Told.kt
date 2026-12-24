@@ -1,6 +1,7 @@
 package orrery.app.ui.combat
 
 import orrery.catalog.RollType
+import orrery.catalog.UnitType
 import orrery.catalog.label
 import orrery.combat.Aftermath
 import orrery.combat.Fight
@@ -13,6 +14,7 @@ import orrery.combat.Rollers
 import orrery.combat.Ship
 import orrery.combat.Side
 import orrery.combat.Squad
+import orrery.combat.cancelled
 import orrery.combat.changeable
 
 // What was played and what came of it, in words.
@@ -85,7 +87,7 @@ private fun Course.followed(): List<String> {
 private fun Fight.following(): List<String> {
     // One that found no ship is no news.
     val replies = exchange.replies.filterIsInstance<Reply.Followed>().filter { it.ships.isNotEmpty() }
-    return Side.entries.flatMap(::barrageOn) +
+    return cannonFire() + Side.entries.flatMap(::barrageOn) +
         replies.mapNotNull { reply ->
             val ships = named(reply.side, reply.ships)
             when (reply.effect) {
@@ -150,13 +152,20 @@ internal fun Course.played(): Played? {
 private fun String.by(card: String?) = if (card == null || startsWith(card)) this else "$card: $this"
 
 /** A card that was played, and what it did in words. */
-internal class Logged(val card: PlayedCard, val text: String)
+internal class Logged(val place: Int, val card: PlayedCard, val text: String, val stage: String)
 
-/** Every play of the battle, in order. */
+/** That a side held its fire was no card. */
+internal val PlayedCard.isCard: Boolean get() = play !is Play.HoldFire
+
+/** Every card of the battle, in order. */
 internal fun Course.logged(): List<Logged> {
     // Each in the last state that has not had it: the battle may have been started over, or be known only from later on.
     val before = states().associateBy { it.plays.size }
-    return now.plays.mapIndexed { at, card -> Logged(card, (before[at] ?: now).told(card.play)) }
+    return now.plays.mapIndexed { at, card ->
+        val isAtCannon = before[at]?.rollType == RollType.SpaceCannon
+        val stage = if (isAtCannon) "Space cannon" else "Round ${card.round}"
+        Logged(at, card, (before[at] ?: now).told(card.play), stage)
+    }.filter { it.card.isCard }
 }
 
 /** What [play] does to this battle, which has not had it yet. */
@@ -164,15 +173,15 @@ internal fun Fight.told(play: Play): String {
     val on = play.on
     return when (play) {
         is Play.Bonus -> {
-            val barrage = RollType.AntiFighterBarrage in play.rolls
-            val rolls = if (barrage) "barrage rolls" else "rolls"
+            val isOnce = RollType.Combat !in play.rolls
+            val rolls = play.rolls.first().rolls()
             val whom = when (val ships = play.ships) {
                 Rollers.All -> "${on.the}'s $rolls"
-                is Rollers.OfType -> "${on.the}'s ${ships.unit.label.lowercase()} $rolls"
+                is Rollers.OfType -> "${on.the}'s ${ships.unit.within} $rolls"
                 is Rollers.One -> "the $rolls of ${named(on, setOf(ships.ship))}"
             }
             "${signed(play.amount)} on $whom" + when {
-                barrage -> ""
+                isOnce -> ""
                 play.wholeBattle -> " in every round from now on"
                 else -> " in round $round"
             }
@@ -208,6 +217,16 @@ internal fun Fight.told(play: Play): String {
     }
 }
 
+/** The rolls of this kind, as they stand within a sentence. */
+internal fun RollType.rolls(): String = when (this) {
+    RollType.AntiFighterBarrage -> "barrage rolls"
+    RollType.SpaceCannon -> "cannon rolls"
+    else -> "rolls"
+}
+
+/** As it stands within a sentence; "PDS" stays as it is. */
+internal val UnitType.within get() = if (this == UnitType.Pds) label else label.lowercase()
+
 internal fun String.capital() = replaceFirstChar { it.uppercase() }
 
 internal fun signed(amount: Int) = if (amount < 0) "−${-amount}" else "+$amount"
@@ -220,37 +239,18 @@ private fun Fight.named(side: Side, ships: Set<Int>): String = squads(side).flat
 internal fun Squad.nameOf(ship: Ship): String =
     if (ships.size == 1) card.name else "${card.name} #${ships.indexOfFirst { it.id == ship.id } + 1}"
 
-private fun isOnHits(play: Play) = play is Play.AddHits || play is Play.CancelHits
-
 /** What was done to the hits that [side] rolled, once its dice were counted: "2 cancelled, 1 added". */
 internal fun Fight.changesToHits(side: Side): String? {
     val salvo = changeable(side) ?: return null
-    var left = salvo.hits
-    var cancelled = 0
-    var added = 0
-    val onHits = exchange.replies.filterIsInstance<Reply.Played>().map { it.play }.filter(::isOnHits)
+    val onHits = exchange.replies.filterIsInstance<Reply.Played>().map { it.play }.filterIsInstance<Play.AddHits>()
     // The replies know no round, but the same plays do.
-    val rounds = plays.filter { isOnHits(it.play) }.takeLast(onHits.size).map { it.round }
+    val rounds = plays.filter { it.play is Play.AddHits }.takeLast(onHits.size).map { it.round }
     // Hits that came once the round was over are none of these dice, unless the battle went back to them.
-    val counted = onHits.zip(rounds).filter { (play, on) ->
-        play.on == side.enemy && (play is Play.CancelHits || on <= salvo.round || round <= salvo.round)
-    }
-    counted.forEach { (play) ->
-        when (play) {
-            is Play.AddHits -> {
-                added += play.hits
-                left += play.hits
-            }
-
-            is Play.CancelHits -> {
-                val gone = minOf(play.hits, left)
-                cancelled += gone
-                left -= gone
-            }
-
-            else -> Unit
-        }
-    }
+    val added = onHits.zip(rounds).filter { (play, on) ->
+        play.on == side.enemy && (on <= salvo.round || round <= salvo.round)
+    }.sumOf { (play) -> play.hits }
+    // Also by a card that was chosen beforehand and that nobody plays.
+    val cancelled = minOf(cancelled(side.enemy), salvo.hits + added)
     return listOfNotNull(
         "$cancelled cancelled".takeIf { cancelled > 0 },
         "$added added".takeIf { added > 0 },

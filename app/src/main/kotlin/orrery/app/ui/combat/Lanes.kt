@@ -21,7 +21,9 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.dim
 import orrery.catalog.RollType
+import orrery.catalog.UnitProfile
 import orrery.combat.Fight
+import orrery.combat.FightStep
 import orrery.combat.Salvo
 import orrery.combat.Side
 
@@ -37,6 +39,7 @@ private const val MANY = 12
  * @param shaken the side whose dice are in the hand
  * @param round what the table calls the present; older dice say when they were thrown
  * @param roll what is rolled at present; dice of another kind say so
+ * @param changes what was done to the hits of a side
  * @param highest what the dice of one side may take of the height; beyond it they scroll
  */
 @Composable
@@ -49,6 +52,7 @@ internal fun Lanes(
     round: Int,
     roll: RollType,
     taking: Boolean,
+    changes: (Side) -> String?,
     highest: Dp,
 ) {
     val open = when {
@@ -60,7 +64,7 @@ internal fun Lanes(
     BothSides(gap = 8.dp) { side, modifier ->
         val salvo = salvos.getValue(side)
         val tumble = tumbles.getValue(side)
-        val waiting = fight.dice(side)
+        val waiting = fight.waiting(side)
         Surface(
             modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
@@ -68,12 +72,12 @@ internal fun Lanes(
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
                 val result = if (salvo == null) fight.toCome(side) else hitsText(salvo.hits).takeIf { tumble.settled }
-                val changes = fight.changesToHits(side).takeIf { salvo != null && tumble.settled }
+                val change = changes(side).takeIf { salvo != null && tumble.settled }
                 Title(
                     side,
                     listOfNotNull(
                         salvo?.origin(round, roll)?.let { "from $it" },
-                        changes.takeIf { side !in open },
+                        change.takeIf { side !in open },
                     ).joinToString(" · "),
                     result.takeIf { side !in open },
                 )
@@ -82,7 +86,7 @@ internal fun Lanes(
                     // The hits stand below the dice.
                     LaunchedEffect(tumble.settled, salvo) { if (tumble.settled) scroll.scrollTo(scroll.maxValue) }
                     Box(Modifier.heightIn(max = highest).verticalScroll(scroll)) {
-                        DiceLane(waiting, salvo, tumble, shaken == side, changes = changes)
+                        DiceLane(waiting, salvo, tumble, shaken == side, changes = change)
                     }
                 }
             }
@@ -92,18 +96,29 @@ internal fun Lanes(
 
 /** Whose dice came down last, or before any has whoever begins. */
 internal fun Fight.lastToRoll(salvos: Map<Side, Salvo?>): Side = Side.entries.lastOrNull { salvos.getValue(it) != null }
-    ?: Side.entries.firstOrNull { dice(it).isNotEmpty() } ?: Side.Attacker
+    ?: (step as? FightStep.Roll)?.side ?: Side.entries.firstOrNull { waiting(it).isNotEmpty() } ?: Side.Attacker
 
-/** What [side] has to roll. Not every side has a barrage. */
+/** The dice [side] has for the roll that is in question, with what each needs. */
+internal fun Fight.waiting(side: Side): List<Pair<UnitProfile, Int>> =
+    toRoll(side, rollType).map { it.card to it.needs }
+
+/** What [side] has to roll. Not every side has a barrage or space cannon. */
 internal fun Fight.toCome(side: Side): String {
-    val count = dice(side).size
-    return if (count == 0 && rollType == RollType.AntiFighterBarrage) "no barrage" else dice(count)
+    val count = waiting(side).size
+    val none = when (rollType) {
+        RollType.AntiFighterBarrage -> "no barrage".takeIf { count == 0 }
+        RollType.SpaceCannon -> withoutCannonDice(side)
+        else -> null
+    }
+    return none ?: dice(count)
 }
 
 /** Where dice are from that are not of this [round] and [roll]. */
 internal fun Salvo.origin(round: Int, roll: RollType): String? = when {
     this.round != round -> "round ${this.round}"
-    this.roll != roll -> "the barrage"
+    this.roll == roll -> null
+    this.roll == RollType.SpaceCannon -> "the space cannon"
+    this.roll == RollType.AntiFighterBarrage -> "the barrage"
     else -> null
 }
 

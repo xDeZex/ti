@@ -497,6 +497,23 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
             press("Attacker rolls 2 barrage dice")
             press("Play a card")
         },
+        at("space cannon to fire", "Attacker PDS", "Defender PDS"),
+        at("space cannon fired", "Attacker PDS", "Defender PDS") { press("Attacker rolls 1 cannon die") },
+        at("space cannon that hold fire", "Attacker PDS", "Defender PDS") { press("Hold fire") },
+        at("space cannon, fast", "Attacker PDS", "Defender PDS") {
+            press("Fast")
+            press("Attacker rolls 1 cannon die")
+        },
+        at("a card to play on space cannon", "Attacker PDS", "Defender PDS") {
+            press("Attacker rolls 1 cannon die")
+            press("Play a card")
+        },
+        at("no combat", "Defender PDS") {
+            press("Play a card")
+            listOf("Defender Cruiser I #1", "Defender Cruiser I #2").forEach { pressDescribed(it) }
+            press("Destroy")
+            press("Hold fire")
+        },
         at("fast") { press("Fast") },
         at("fast, a round fought") {
             press("Fast")

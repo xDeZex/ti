@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -32,6 +33,7 @@ import orrery.app.TABLET
 import orrery.app.assertScreenRules
 import orrery.app.assertWhole
 import orrery.app.fromMore
+import orrery.app.tapAsShown
 import orrery.app.tapDescribed
 import orrery.app.tapDescribedAsShown
 import orrery.catalog.Catalog
@@ -190,6 +192,39 @@ class CombatScreenTest {
 
         tap("Attacker's cargo is known")
         assertEquals(null, matchup.attacker.cargo)
+    }
+
+    @Test
+    fun `damage and cargo go from the odds through the battle to its end`() {
+        compose.setContent { Shell(Device().start()) }
+        fun tap(text: String) = compose.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithText("Combat odds").performClick()
+        listOf("Attacker Dreadnought", "Attacker Carrier", "Defender Cruiser").forEach {
+            compose.tapDescribed("More: $it")
+        }
+        tap("Damaged ships and cargo")
+        compose.tapDescribed("Attacker Dreadnought I damaged plus 1")
+        tap("Attacker's cargo is known")
+        repeat(3) { compose.tapDescribed("Attacker infantry on board plus 1") }
+        compose.tapAsShown("Fight it out")
+        compose.onNodeWithContentDescription("Dreadnought I: 0 whole, 1 damaged").assertExists()
+
+        // The carrier is lost, and with it the room for two of three.
+        compose.tapAsShown("Play a card")
+        compose.tapDescribed("Attacker Carrier I")
+        compose.tapAsShown("Destroy")
+        compose.tapAsShown("Play a card")
+        tap("The battle ends as a draw")
+        compose.onNodeWithText("A draw").assertIsDisplayed()
+        compose.onNodeWithText(
+            "Attacker keeps 1 Dreadnought I (1 damaged), 1 Infantry I",
+            substring = true,
+        ).assertExists()
+        compose.onNodeWithText("Attacker has no room for 2 Infantry I", substring = true).assertExists()
+
+        // The odds have it all still.
+        compose.tapAsShown("Done")
+        compose.onNodeWithText("Attacker: 1 Dreadnought I damaged, 3 infantry").assertExists()
     }
 
     @Test

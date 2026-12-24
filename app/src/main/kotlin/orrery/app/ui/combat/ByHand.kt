@@ -58,7 +58,10 @@ internal data class Picked(val on: Side, val ships: Set<Int> = emptySet())
 @Composable
 internal fun ShipsByHand(fight: Fight, first: Side, picked: Picked, onPick: (Picked) -> Unit) =
     listOf(first, first.enemy).forEach { side ->
-        val able = (fight.standing(side) + fight.extraDieFor(side, fight.rollType)).map { it.id }.toSet()
+        // What fires beside the ships is none of them.
+        val ships = fight.squads(side).flatMap { it.ships }.map { it.id }.toSet()
+        val able =
+            (fight.standing(side) + fight.extraDieFor(side, fight.rollType)).map { it.id }.toSet() intersect ships
         if (able.isEmpty()) return@forEach
         val chosen = if (picked.on == side) picked.ships else emptySet()
         Squads(

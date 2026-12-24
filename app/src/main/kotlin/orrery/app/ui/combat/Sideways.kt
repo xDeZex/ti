@@ -65,6 +65,7 @@ internal fun SidewaysArena(
                 shaken,
                 course.round(moment),
                 course.roll(moment),
+                course::changesToHits,
                 Modifier.weight(1f),
             )
         }
@@ -81,6 +82,7 @@ private fun OpenDice(
     shaken: Side?,
     round: Int,
     roll: RollType,
+    changes: (Side) -> String?,
     modifier: Modifier,
 ) = Column(modifier.fillMaxWidth()) {
     val ground = MaterialTheme.colorScheme.surfaceContainerLow
@@ -98,7 +100,7 @@ private fun OpenDice(
                 },
                 note = listOfNotNull(
                     salvo?.origin(round, roll),
-                    fight.changesToHits(side).takeIf { salvo != null && tumbles.getValue(side).settled },
+                    changes(side).takeIf { salvo != null && tumbles.getValue(side).settled },
                 ).joinToString(" · "),
                 open = side == open,
                 modifier = Modifier.weight(1f).background(
@@ -111,7 +113,7 @@ private fun OpenDice(
     val under = if (open == Side.Attacker) corner.copy(topStart = none) else corner.copy(topEnd = none)
     Box(Modifier.weight(1f).background(ground, under).padding(horizontal = 12.dp, vertical = 8.dp)) {
         DiceLane(
-            fight.dice(open),
+            fight.waiting(open),
             salvos.getValue(open),
             tumbles.getValue(open),
             shaken == open,
