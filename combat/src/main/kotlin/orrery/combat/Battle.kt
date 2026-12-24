@@ -67,10 +67,10 @@ private fun spaceBattle(a: Corps, d: Corps) = Battle(
             attackerRolls = { a.ambushVolley(it.attacker) },
             defenderRolls = { d.ambushVolley(it.defender) },
             settle = explosive(a, d) { now, onAttacker, onDefender ->
-                Standing(
-                    a.hit(now.attacker, onAttacker, assignment(d, now.defender)),
-                    d.hit(now.defender, onDefender, assignment(a, now.attacker)),
-                )
+                val attacker = a.hit(now.attacker, onAttacker, assignment(d, now.defender))
+                val defender = d.hit(now.defender, onDefender, assignment(a, now.attacker))
+                // The start of combat lies in the first round.
+                Standing(a.sustainedEarly(now.attacker, attacker), d.sustainedEarly(now.defender, defender))
             },
         ),
         Step(

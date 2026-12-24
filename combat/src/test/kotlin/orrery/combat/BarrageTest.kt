@@ -246,6 +246,9 @@ class BarrageTest {
             "both barrages" to (party(Destroyer to 2, Fighter to 3) to party(Destroyer to 1, Fighter to 4)),
             "Raid Formation" to
                 (party(Destroyer to 3).of("argent").upgraded(Destroyer) to party(Dreadnought to 2, Fighter to 1)),
+            // What Raid Formation damages has not sustained, so Duranium Armor repairs it in the same round.
+            "Raid Formation at Duranium Armor" to
+                (party(Destroyer to 3).of("argent") to party(Dreadnought to 2, Fighter to 1).using("da")),
             "Argent commander" to (destroyers.of("argent").using("argentcommander") to swarm),
             "Jol-Nar commander" to (destroyers.of("jolnar").using("jolnarcommander") to swarm),
             "Saar flagship" to (party(Flagship to 1).of("saar") to party(Cruiser to 1, Fighter to 6)),

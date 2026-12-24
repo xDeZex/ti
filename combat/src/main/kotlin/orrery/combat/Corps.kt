@@ -20,6 +20,9 @@ internal class Group(val card: UnitProfile, val size: Int, val texts: List<Comba
 /** What the losing side may do with hits. */
 internal enum class Assignment { Sustain, NoSustain, Barrage, RaidingBarrage }
 
+/** The numbers a state has for each group: whole units, damaged ones, and which of those were spent early. */
+private const val PER_GROUP = 3
+
 /**
  * One side in battle. Its groups stand in the order they are lost. A state says how many of each group are whole and
  * how many are damaged; states are numbered as they are met, and [full] is the first.
@@ -37,15 +40,26 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
 
     private val states = ArrayList<IntArray>()
     private val ids = HashMap<List<Int>, Int>()
-    val full: Int = number(IntArray(groups.size * 2) { if (it % 2 == 0) groups[it / 2].size else 0 })
+    val full: Int = number(groups.flatMap { listOf(it.size, 0, 0) }.toIntArray())
 
     private fun number(state: IntArray): Int = ids.getOrPut(state.asList()) {
         states += state
         states.lastIndex
     }
 
-    private fun IntArray.whole(group: Int) = this[group * 2]
-    private fun IntArray.damaged(group: Int) = this[group * 2 + 1]
+    private fun IntArray.whole(group: Int) = this[group * PER_GROUP]
+    private fun IntArray.damaged(group: Int) = this[group * PER_GROUP + 1]
+
+    /** Those of the damaged that sustained in the first round, but before its combat rolls. */
+    private fun IntArray.spent(group: Int) = this[group * PER_GROUP + 2]
+
+    /** With so many more whole and damaged ones. */
+    private fun IntArray.change(group: Int, whole: Int, damaged: Int) {
+        this[group * PER_GROUP] += whole
+        this[group * PER_GROUP + 1] += damaged
+        this[group * PER_GROUP + 2] = minOf(spent(group), damaged(group))
+    }
+
     private fun IntArray.count(group: Int) = whole(group) + damaged(group)
 
     fun count(state: Int, group: Int): Int = states[state].count(group)
@@ -192,8 +206,7 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
     private fun IntArray.damage(group: Int, most: Int): Int {
         if (!groups[group].sustains) return 0
         val uses = minOf(most, whole(group))
-        this[group * 2] -= uses
-        this[group * 2 + 1] += uses
+        change(group, whole = -uses, damaged = uses)
         return uses
     }
 
@@ -201,8 +214,7 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
     private fun IntArray.lose(group: Int, hits: Int): Int {
         val damaged = minOf(hits, damaged(group))
         val whole = minOf(hits - damaged, whole(group))
-        this[group * 2 + 1] -= damaged
-        this[group * 2] -= whole
+        change(group, whole = -whole, damaged = -damaged)
         return hits - damaged - whole
     }
 
@@ -234,21 +246,39 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
         )
     }
 
+    private val repairs = effect<CombatEffect.Repair>()?.value?.fixed
+
+    /** [after], where [repairAfter] will know the units that have sustained since [before]. */
+    fun sustainedEarly(before: Int, after: Int): Int {
+        if (repairs == null || before == after) return after
+        val old = states[before]
+        val new = states[after].copyOf()
+        for (group in groups.indices) {
+            new[group * PER_GROUP + 2] = new.damaged(group) - unspent(old, new, group)
+        }
+        return number(new)
+    }
+
+    /** How many damaged units of [old] stand in [new] and have not sustained in this round. The damaged go first. */
+    private fun unspent(old: IntArray, new: IntArray, group: Int): Int {
+        val lost = old.count(group) - new.count(group)
+        return minOf(new.damaged(group), maxOf(old.damaged(group) - old.spent(group) - lost, 0))
+    }
+
     /** Duranium Armor: one unit that was damaged [before] the round and did not sustain in it. */
     fun repairAfter(before: Int, after: Int): Int {
-        val repairs = effect<CombatEffect.Repair>()?.value?.fixed ?: return after
+        if (repairs == null) return after
         val old = states[before]
-        val new = states[after]
-        val group = groups.indices.lastOrNull { group ->
-            val lost = old.count(group) - new.count(group)
-            minOf(new.damaged(group), old.damaged(group) - lost) > 0
-        } ?: return after
-        return number(new.copyOf().also { it.repair(group, repairs) })
+        val new = states[after].copyOf()
+        val group = groups.indices.lastOrNull { unspent(old, new, it) > 0 }
+        if (group != null) new.repair(group, repairs)
+        // In the next round all of them can be repaired.
+        groups.indices.forEach { new[it * PER_GROUP + 2] = 0 }
+        return number(new)
     }
 
     private fun IntArray.repair(group: Int, count: Int) {
-        this[group * 2] += count
-        this[group * 2 + 1] -= count
+        change(group, whole = count, damaged = -count)
     }
 
     /** Hits thrown back by units that sustained between two states of one assignment. */
@@ -266,7 +296,7 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
             groups[group].texts.any { it.takesEveryShip }
     }
 
-    val nothing: Int by lazy { number(IntArray(groups.size * 2)) }
+    val nothing: Int by lazy { number(IntArray(groups.size * PER_GROUP)) }
 
     /** Whether a unit in [state] keeps the enemy from sustaining. */
     fun forbidsSustain(state: Int) =

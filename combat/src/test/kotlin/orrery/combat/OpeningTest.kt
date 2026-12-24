@@ -230,11 +230,12 @@ class OpeningTest {
             "Assault Cannon after space cannon" to
                 (party(Cruiser to 3).using("asc") to party(Dreadnought to 1, Cruiser to 1, Pds to 2)),
             "Ambush" to (party(Cruiser to 1, Destroyer to 2).of("mentak") to party(Dreadnought to 1, Cruiser to 1)),
-            // Without Duranium Armor: the odds have it repair in the first round what an ambush damaged in it.
+            "Ambush at Duranium Armor" to
+                (party(Cruiser to 2, Fighter to 1).of("mentak") to party(Dreadnought to 2).using("da")),
             "Ambush and Assault Cannon" to
                 (
                     party(Cruiser to 2, Destroyer to 1).of("mentak").using("asc", "mb") to
-                        party(Destroyer to 2, Dreadnought to 1, Fighter to 2).using("asc")
+                        party(Destroyer to 2, Dreadnought to 1, Fighter to 2).using("asc", "da")
                     ),
         )
         for ((name, sides) in matchups) {
