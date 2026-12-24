@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -42,13 +44,13 @@ import orrery.app.ui.agenda.withNekro
 import orrery.app.ui.archive.finished
 import orrery.app.ui.archive.running
 import orrery.app.ui.archive.save
+import orrery.app.ui.combat.awaitOdds
 import orrery.app.ui.galaxy.MAP_STRING
 import orrery.app.ui.galaxy.finishDraft
 import orrery.app.ui.galaxy.hasNode
 import orrery.app.ui.galaxy.openDraft
 import orrery.app.ui.galaxy.openGalaxy
 import orrery.app.ui.galaxy.pickFirst
-import orrery.app.ui.galaxy.tapped
 import orrery.app.ui.table.midRound
 import orrery.app.ui.timeline.ACT
 import orrery.app.ui.timeline.summaryGame
@@ -213,19 +215,29 @@ private fun readOnly(screen: Screen.InGame): (Picker) -> AppState = {
 
 // What is done on it.
 
-private fun ComposeContentTestRule.press(text: String) = onNode(hasText(text) and hasClickAction()).tapped()
+/**
+ * How every state is entered. Not by touch: what comes when it is ready, such as the odds of a battle, moves what lies
+ * around it, and a tap could land beside its target.
+ */
+private fun SemanticsNodeInteraction.pressed(): SemanticsNodeInteraction {
+    // A dock has nothing to scroll.
+    runCatching { performScrollTo() }
+    return performSemanticsAction(SemanticsActions.OnClick)
+}
 
-private fun ComposeContentTestRule.pressDescribed(text: String) = onNodeWithContentDescription(text).tapped()
+private fun ComposeContentTestRule.press(text: String) = onNode(hasText(text) and hasClickAction()).pressed()
+
+private fun ComposeContentTestRule.pressDescribed(text: String) = onNodeWithContentDescription(text).pressed()
 
 private fun ComposeContentTestRule.type(field: String, text: String) =
     onNode(hasText(field) and hasSetTextAction()).performTextInput(text)
 
 /** The menu of the first row that has one. */
 private fun ComposeContentTestRule.openRowMenu() =
-    onAllNodesWithContentDescription("More: ", substring = true).onFirst().tapped()
+    onAllNodesWithContentDescription("More: ", substring = true).onFirst().pressed()
 
 private fun ComposeContentTestRule.inSheet(text: String) =
-    onNode(hasText(text) and hasClickAction() and hasAnyAncestor(isDialog())).tapped()
+    onNode(hasText(text) and hasClickAction() and hasAnyAncestor(isDialog())).pressed()
 
 // Outside a game.
 
@@ -335,7 +347,7 @@ private fun maps() = listOf(
     Sight("a map with a tile and the pull list", { homeWith() }) {
         openGalaxy(MAP_STRING)
         press("Pull list")
-        onNodeWithContentDescription("tile 18", substring = true).tapped()
+        onNodeWithContentDescription("tile 18", substring = true).pressed()
     },
 )
 
@@ -380,7 +392,7 @@ private fun drafts(): List<Sight> {
         draft("complete") { finishDraft() },
         draft("complete, with a tile") {
             finishDraft()
-            onNodeWithContentDescription("Centre: tile 112", substring = true).tapped()
+            onNodeWithContentDescription("Centre: tile 112", substring = true).pressed()
         },
     )
 }
@@ -401,6 +413,7 @@ private fun combat(app: (Picker) -> AppState) = listOf(
     Sight("units", app) {
         pressDescribed("More: Attacker Fighter")
         pressDescribed("More: Defender Fighter")
+        awaitOdds()
     },
     Sight("a faction to choose", app) { pressDescribed("Attacker faction") },
     Sight("on the ground", app) { press("Ground") },
@@ -425,8 +438,7 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
         then: ComposeContentTestRule.() -> Unit = {},
     ) = Sight(name, odds) {
         (ships + more).forEach {
-            // Not by touch: the odds come when they are ready, and move what lies under them.
-            onNodeWithContentDescription("More: $it").performSemanticsAction(SemanticsActions.OnClick)
+            pressDescribed("More: $it")
         }
         options()
         press("Fight it out")
@@ -439,7 +451,7 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
     }
 
     fun ComposeContentTestRule.assaultCannon() =
-        onNode(hasText("Assault Cannon") and hasAnyAncestor(hasTestTag("Attacker modifiers"))).tapped()
+        onNode(hasText("Assault Cannon") and hasAnyAncestor(hasTestTag("Attacker modifiers"))).pressed()
 
     fun ComposeContentTestRule.over() {
         press("Fast")
@@ -470,7 +482,7 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
             press("Attacker rolls 2 dice")
             press("Play a card")
             listOf("Fighter", "Dreadnought").forEach {
-                onNodeWithContentDescription("Attacker $it die 1", substring = true).tapped()
+                onNodeWithContentDescription("Attacker $it die 1", substring = true).pressed()
             }
         },
         at("a card played") {
@@ -480,7 +492,7 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
         at("one die to change") {
             press("Attacker rolls 2 dice")
             press("Play a card")
-            onNodeWithContentDescription("Attacker Fighter die 1", substring = true).tapped()
+            onNodeWithContentDescription("Attacker Fighter die 1", substring = true).pressed()
         },
         at("ships to change by a card") {
             press("Play a card")
@@ -491,7 +503,7 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
             press("Attacker has to retreat after round 1")
             press("Play a card")
             press("The attacker cannot retreat")
-            onNode(hasText("Attacker") and isSelectable()).tapped()
+            onNode(hasText("Attacker") and isSelectable()).pressed()
         },
         at("the cards played") {
             press("Play a card")
@@ -513,12 +525,13 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
             press("Roll the barrage")
         },
         at("a retreat announced") {
-            onNode(hasText("Defender") and isSelectable()).tapped()
+            onNode(hasText("Defender") and isSelectable()).pressed()
         },
         at("a battle that was left") {
             press("Attacker rolls 2 dice")
             pressDescribed("Back")
-            onNodeWithContentDescription("More: Defender Fighter").performSemanticsAction(SemanticsActions.OnClick)
+            pressDescribed("More: Defender Fighter")
+            awaitOdds()
         },
         at("a card to play on a barrage", "Attacker Destroyer") {
             press("Attacker rolls 2 barrage dice")
@@ -563,7 +576,7 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
             val take = hasText("Take ", substring = true) and hasClickAction()
             while (onAllNodes(take).fetchSemanticsNodes().isNotEmpty()) {
                 if (onAllNodesWithText("Suggest").fetchSemanticsNodes().isNotEmpty()) press("Suggest")
-                onNode(take).tapped()
+                onNode(take).pressed()
             }
             press("Play a card")
         },
@@ -690,7 +703,7 @@ private fun agenda() = listOf(
 )
 
 private fun ComposeContentTestRule.fillIn() {
-    onNode(hasText("For") and isSelectable()).tapped()
+    onNode(hasText("For") and isSelectable()).pressed()
     press("7")
 }
 
@@ -961,7 +974,7 @@ private fun timeline(): List<Sight> {
     fun timeline(name: String, play: () -> Script = { midRound(6) }, then: ComposeContentTestRule.() -> Unit = {}) =
         Sight(name, inGame(Screen.Timeline, play), then = then)
 
-    fun ComposeContentTestRule.openAct() = onAllNodesWithTag(ACT)[2].tapped()
+    fun ComposeContentTestRule.openAct() = onAllNodesWithTag(ACT)[2].pressed()
 
     fun form(name: String, play: () -> Script = { midRound(6) }, then: ComposeContentTestRule.() -> Unit = {}) =
         timeline("correct, $name", play) {
@@ -974,7 +987,7 @@ private fun timeline(): List<Sight> {
         timeline("an open act") { openAct() },
         timeline("a rewind asked for") {
             openAct()
-            onNode(hasContentDescription("Rewind to here: ", substring = true)).tapped()
+            onNode(hasContentDescription("Rewind to here: ", substring = true)).pressed()
         },
         timeline("correct") { press("Correct") },
         form("Points"),
