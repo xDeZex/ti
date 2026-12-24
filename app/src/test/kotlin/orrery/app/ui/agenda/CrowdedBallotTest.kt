@@ -3,10 +3,13 @@ package orrery.app.ui.agenda
 import android.view.View
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
@@ -30,8 +33,14 @@ import orrery.app.assertWhole
 import orrery.app.cover
 import orrery.app.longNamed
 import orrery.app.pinned
+import orrery.app.ui.design.MORE_BELOW
+import orrery.game.SeatId
 import orrery.game.agenda.Choice
+import orrery.game.agenda.openCard
+import orrery.game.agenda.playRider
+import orrery.testkit.Script
 import orrery.testkit.agendaPhase
+import orrery.testkit.game
 import orrery.testkit.openCard
 import orrery.testkit.vote
 
@@ -139,4 +148,48 @@ class CrowdedBallotTest {
     @Test
     @Config(qualifiers = TABLET_UPRIGHT, fontScale = LARGEST_TEXT)
     fun tabletUprightLargestText() = upright("ballot-tablet-upright-largest-text")
+
+    /** A tablet before the first vote, with a rider that keeps its seat from voting: the most beside the number pad. */
+    private fun beforeVoting(script: (Script.() -> Unit) -> Script): String {
+        val play = script {
+            agendaPhase()
+            openCard("minister_war")
+            act { playRider(SeatId(2), Choice.Player(SeatId(1)), true) }
+        }
+        val app = Device().start(play)
+        compose.setContent {
+            view = LocalView.current
+            Shell(app)
+        }
+        compose.runOnIdle { view.cover(top = 36, bottom = 48) }
+        compose.pinned("Rider or prediction").assertInReach()
+        compose.pinned("Counted at the table").assertInReach()
+        return checkNotNull(play.state.openCard(checkNotNull(play.state.agenda.open))).summary
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `the rows before the first vote leave the card text and the prediction in sight on a tablet`() {
+        val summary = beforeVoting { game(seats = 6, play = it) }
+        compose.onNodeWithText(summary).assertWhole()
+        compose.onNodeWithText("predicts", substring = true).assertWhole()
+        compose.onNodeWithTag(MORE_BELOW).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `with long names what goes on below the foot of a tablet's ballot is said to`() {
+        val summary = beforeVoting { longNamed(seats = 6, play = it) }
+        compose.onNodeWithText(summary).assertIsDisplayed()
+        compose.onNodeWithTag(MORE_BELOW).assertIsDisplayed()
+        compose.assertReads("ballot-tablet-before-voting")
+    }
+
+    /** The largest text with which a tablet's ballot still stands still. */
+    @Test
+    @Config(qualifiers = TABLET, fontScale = 1.3f)
+    fun `the rows before the first vote read with large text on a tablet`() {
+        beforeVoting { game(seats = 6, play = it) }
+        compose.assertReads("ballot-tablet-before-voting-large-text")
+    }
 }

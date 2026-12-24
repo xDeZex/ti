@@ -257,6 +257,7 @@ private class Fuzzed(val name: String, private val main: CoroutineScope, private
             settings = SettingsFile(crashing, "/files/settings.json".toPath()),
             battle = BattleFile(crashing, "/files/battle.json".toPath()),
             sides = BattleFile(crashing, "/files/sides.json".toPath()),
+            aside = BattleFile(crashing, "/files/aside.json".toPath()),
             sharedBattle = { BattleFile(crashing, "/files/battles/${it.value}.json".toPath()) },
             clock = clock,
             random = Random(name.hashCode() + deaths),

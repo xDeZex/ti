@@ -82,7 +82,8 @@ fun HomeScreen(
         }
     }
     val otherGames = @Composable {
-        Section(if (others.isEmpty()) "Saved games" else "Other games") {
+        // Without a game to continue, there is none that these are other than.
+        Section(if (current == null || others.isEmpty()) "Saved games" else "Other games") {
             others.forEach { GameRow(it, onOpen) }
             Link("All in the archive", onArchive)
         }

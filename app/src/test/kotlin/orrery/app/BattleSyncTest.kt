@@ -287,6 +287,44 @@ class BattleSyncTest {
     }
 
     @Test
+    fun `the battle that another took the place of is had back after a restart too`() = evening {
+        val (host, guest) = pair()
+        host.fightItOut()
+        host.act { roll() }
+        host.untilSameOn(guest)
+        val first = host.fight
+        guest.app.combat.begin(guest.shown.id, course(seed = 9))
+        guest.untilSameOn(host)
+        guest.die()
+        guest.start()
+        guest.untilActing()
+
+        assertEquals(first, guest.app.combat.setAside(guest.shown.id)?.now)
+        assertTrue(guest.app.combat.bringBack(guest.shown.id))
+        guest.untilSameOn(host)
+        assertEquals(first, host.fight)
+    }
+
+    @Test
+    fun `after a restart a battle that is on the table of the shared game is not offered`() = evening {
+        val (host, guest) = pair()
+        host.fightItOut()
+        host.act { roll() }
+        host.untilSameOn(guest)
+        val first = assertNotNull(host.battle)
+        host.app.combat.begin(host.shown.id, course(seed = 9))
+        host.untilSameOn(guest)
+        guest.app.combat.begin(guest.shown.id, first)
+        guest.untilSameOn(host)
+        assertEquals(first.now, host.fight)
+        host.die()
+        host.start()
+
+        assertNull(host.app.combat.setAside(host.shown.id))
+        assertEquals(9, guest.app.combat.setAside(guest.shown.id)?.now?.seed)
+    }
+
+    @Test
     fun `of two battles begun at once there is one`() = evening {
         val (host, guest) = pair()
         host.fightItOut(seed = 1)
@@ -310,6 +348,52 @@ class BattleSyncTest {
         guest.untilActing()
         assertNull(host.battle)
         assertNull(guest.battle)
+    }
+
+    /** A battle that is over, begun on the joined device from the fleets entered there. */
+    private suspend fun Player.fightToTheEndWith(host: Player) {
+        app.combat.choose(shown.id, FLEETS)
+        fightItOut()
+        act { act(now.playing(Side.Defender, Play.AddHits(Side.Attacker, 1))) }
+        while (fight.step != null) {
+            act { if (now.step is FightStep.Roll) roll() else act(now.taking(now.suggestion())) }
+        }
+        untilSameOn(host)
+        host.untilSettled(this)
+    }
+
+    @Test
+    fun `Done on a joined device leaves it clean sides once the host has it`() = evening {
+        val (host, guest) = pair()
+        guest.fightToTheEndWith(host)
+        guest.app.combat.done(guest.shown.id)
+        assertEquals(FLEETS, guest.app.combat.matchup(guest.shown.id), "nobody knows yet whether it counts")
+        host.untilBattle { it == null }
+        host.untilHeard(guest)
+        assertEquals(Matchup(), guest.app.combat.matchup(guest.shown.id))
+    }
+
+    @Test
+    fun `a Done that the host does not take costs a joined device no fleets`() = evening {
+        val (host, guest) = pair()
+        guest.fightToTheEndWith(host)
+        host.app.combat.begin(host.shown.id, course(seed = 5, matchup = FLEETS.swapped()))
+        guest.app.combat.done(guest.shown.id)
+        guest.untilTold()
+        host.untilSettled(guest)
+        assertEquals(5, guest.fight.seed)
+        assertEquals(FLEETS, guest.app.combat.matchup(guest.shown.id))
+    }
+
+    @Test
+    fun `fleets entered while a Done is on its way stay`() = evening {
+        val (host, guest) = pair()
+        guest.fightToTheEndWith(host)
+        guest.app.combat.done(guest.shown.id)
+        guest.app.combat.choose(guest.shown.id, FLEETS.swapped())
+        host.untilBattle { it == null }
+        host.untilHeard(guest)
+        assertEquals(FLEETS.swapped(), guest.app.combat.matchup(guest.shown.id))
     }
 
     @Test

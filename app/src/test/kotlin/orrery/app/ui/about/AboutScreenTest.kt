@@ -15,7 +15,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.Device
+import orrery.app.FakeSharing
 import orrery.app.PHONE
+import orrery.app.SharingState
 import orrery.app.Shell
 import orrery.app.update.UpdateState
 import orrery.app.update.release
@@ -29,10 +31,14 @@ class AboutScreenTest {
     private var update by mutableStateOf<UpdateState>(UpdateState.Idle)
     private val taps = mutableListOf<String>()
 
+    private val sharing = FakeSharing()
+
     @Before
     fun openAbout() {
         val app = Device().start()
-        compose.setContent { Shell(app, update, onCheck = { taps += "check" }, onUpdate = { taps += "update" }) }
+        compose.setContent {
+            Shell(app, update, onCheck = { taps += "check" }, onUpdate = { taps += "update" }, sharing = sharing)
+        }
         compose.onNodeWithText("About").performClick()
     }
 
@@ -75,6 +81,31 @@ class AboutScreenTest {
     fun `a downloaded update is installed by a tap`() {
         update = UpdateState.ReadyToInstall(release(57))
         compose.onNodeWithText("Ready to install").assertIsDisplayed()
+        compose.onNodeWithText("Install 0.57").performClick()
+        assertEquals(listOf("update"), taps)
+    }
+
+    @Test
+    fun `says what installing does to a shared game, and installs by the same tap`() {
+        val ready = UpdateState.ReadyToInstall(release(57))
+        val hosting = "This device shares a game. Installing disconnects the others until you open Orrery here again."
+        update = ready
+        compose.onNodeWithText("Installing ", substring = true).assertDoesNotExist()
+
+        sharing.state.value = SharingState.Hosting("K7QM-2XRP", listOf("192.168.1.2:4711"), guests = 1)
+        compose.onNodeWithText(hosting).assertIsDisplayed()
+        update = UpdateState.Failed("No luck.", release(57), still = ready)
+        compose.onNodeWithText(hosting).assertIsDisplayed()
+
+        sharing.state.value = SharingState.Following(connected = true)
+        compose.onNodeWithText(
+            "This device is in a shared game. Installing disconnects it until you open Orrery again.",
+        ).assertIsDisplayed()
+        sharing.state.value = SharingState.Following(connected = false)
+        compose.onNodeWithText("Installing ", substring = true).assertDoesNotExist()
+        sharing.state.value = SharingState.Joining
+        compose.onNodeWithText("This device is joining a game. Installing stops that.").assertIsDisplayed()
+
         compose.onNodeWithText("Install 0.57").performClick()
         assertEquals(listOf("update"), taps)
     }

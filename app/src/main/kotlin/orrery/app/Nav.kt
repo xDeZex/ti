@@ -180,6 +180,7 @@ fun OrreryApp(
             appName = appName,
             versionName = versionName,
             update = update,
+            sharing = shared,
             onCheck = onCheck,
             onUpdate = onUpdate,
             onBack = navigator::back,

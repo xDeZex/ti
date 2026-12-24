@@ -44,6 +44,7 @@ class AppGraph(context: Context) {
             settings = settings,
             battle = BattleFile(FileSystem.SYSTEM, files / "battle.json"),
             sides = BattleFile(FileSystem.SYSTEM, files / "sides.json"),
+            aside = BattleFile(FileSystem.SYSTEM, files / "aside.json"),
             sharedBattle = { BattleFile(FileSystem.SYSTEM, files / "battles" / "${it.value}.json") },
             clock = SystemClock,
             random = Random.Default,
@@ -80,7 +81,7 @@ class AppGraph(context: Context) {
         fileSystem = FileSystem.SYSTEM,
         directory = context.cacheDir.toOkioPath() / "update",
         installer = installer,
-        mayClose = { app.await().nothingOpen },
+        mayClose = { evenShared -> app.await().run { if (evenShared) nothingOnScreen else nothingOpen } },
         io = Dispatchers.IO,
     )
 }

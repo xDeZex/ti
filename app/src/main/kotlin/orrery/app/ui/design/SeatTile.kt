@@ -2,6 +2,7 @@ package orrery.app.ui.design
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,7 @@ fun SeatTile(
     next: Boolean = false,
     narrow: Boolean = false,
     spoken: String = seat.name,
+    brief: String? = detail,
     below: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
@@ -132,7 +135,7 @@ fun SeatTile(
                         next -> "Next"
                         else -> null
                     }
-                    if (state != null || detail != null) Standing(state, detail)
+                    if (state != null || detail != null) Standing(state, detail, brief ?: detail)
                 }
                 trailing()
             }
@@ -141,19 +144,30 @@ fun SeatTile(
     }
 }
 
-/** What holds for the seat, large, and the [detail] beside it, which is what gives way where the tile is narrow. */
+/**
+ * What holds for the seat, large, and the [detail] beside it, which is what gives way where the tile is narrow: [brief]
+ * is written where the whole has no room.
+ */
 @Composable
-private fun Standing(state: String?, detail: String?) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    val type = MaterialTheme.typography
-    if (state != null) {
-        val style = if (LocalExpanded.current) {
-            type.headlineLarge
-        } else {
-            type.titleMedium.copy(
-                fontWeight = FontWeight.Bold,
-            )
+private fun Standing(state: String?, detail: String?, brief: String?) =
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val type = MaterialTheme.typography
+        if (state != null) {
+            val style = if (LocalExpanded.current) {
+                type.headlineLarge
+            } else {
+                type.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(state, Modifier.alignByBaseline(), maxLines = 1, style = style)
         }
-        Text(state, Modifier.alignByBaseline(), maxLines = 1, style = style)
+        if (detail != null) {
+            val measurer = rememberTextMeasurer()
+            BoxWithConstraints(Modifier.alignByBaseline()) {
+                val style = type.bodyMedium
+                val fits = measurer.measure(detail, style, softWrap = false).size.width <= constraints.maxWidth
+                Text(if (fits) detail else brief.orEmpty(), maxLines = 1, style = style)
+            }
+        }
     }
-    if (detail != null) Text(detail, Modifier.alignByBaseline(), maxLines = 1, style = type.bodyMedium)
-}

@@ -226,7 +226,10 @@ class Sharing(
         val member = members.of(id)
         val opened = when (member.role) {
             Role.None, Role.Hosts -> session.open(id)
-            Role.Follows -> session.open(id, Followed(), NOT_CONNECTED + AGAIN)
+
+            Role.Follows ->
+                session.open(id, Followed(), if (member.newCode) HAS_NEW_CODE else NOT_CONNECTED + AGAIN)
+
             Role.Unknown -> session.open(id, Followed(), UNKNOWN + NOT_AGAIN)
         }
         if (!opened) return false
@@ -238,7 +241,7 @@ class Sharing(
         _state.value = when (member.role) {
             Role.None, Role.Hosts -> alone()
 
-            Role.Follows -> SharingState.Following(connected = false)
+            Role.Follows -> unconnected()
 
             Role.Unknown ->
                 SharingState.Following(connected = false, trying = false, canTakeOver = false, unknown = true)
@@ -909,17 +912,27 @@ class Sharing(
 
     private fun cutOff(end: GuestSide.End) {
         val trying = end.next != GuestSide.Next.GiveUp
-        // Its host shares on, so taking its place would leave two games.
-        val newCode = end.next == GuestSide.Next.NewCode
-        if (newCode) session.freeze(end.words + uncertain) else sayCutOff(end.words, trying)
-        _state.value = SharingState.Following(
+        if (end.next == GuestSide.Next.NewCode) {
+            standing?.let { keep(it.member.copy(newCode = true)) }
+            session.freeze(end.words + uncertain)
+        } else {
+            sayCutOff(end.words, trying)
+        }
+        _state.value = unconnected(trying, joining = wanted != null)
+        if (trying) tryAgain() else stopLooking()
+    }
+
+    /** Following the open game without a connection to its host. */
+    private fun unconnected(trying: Boolean = true, joining: Boolean = false): SharingState.Following {
+        // Its host shares on under a new code, so taking its place would leave two games.
+        val newCode = standing?.member?.newCode == true
+        return SharingState.Following(
             connected = false,
             trying = trying,
-            joining = wanted != null,
+            joining = joining,
             canTakeOver = !newCode,
             newCode = newCode,
         )
-        if (trying) tryAgain() else stopLooking()
     }
 
     /** What somebody asked to join came to nothing. A game that was followed before that still is, as it was. */
@@ -1007,13 +1020,15 @@ class Sharing(
         if (now.connected) uncertain = undecidedWith(following?.undecided ?: 0)
         noteLoss()
         rest()
-        session.freeze(DISCONNECTED + uncertain)
-        _state.value = SharingState.Following(connected = false, trying = false, canTakeOver = false)
+        val off = unconnected(trying = false)
+        // The way back is the new code, not opening the app again.
+        session.freeze((if (off.newCode) HAS_NEW_CODE else DISCONNECTED) + uncertain)
+        _state.value = off.copy(canTakeOver = false)
         waiting = means.scope.launch {
             // Out of sight and back again, also when the button was pressed over the app.
             screens.first { it == 0 }
             screens.first { it > 0 }
-            _state.value = SharingState.Following(connected = false, joining = wanted != null)
+            _state.value = unconnected(joining = wanted != null)
             tryAgain(atOnce = true)
         }
     }

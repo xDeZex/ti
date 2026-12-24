@@ -28,9 +28,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.Json
+import orrery.app.ui.design.MoreBelow
 import orrery.app.ui.design.NumberPad
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SecondaryButton
@@ -170,7 +172,10 @@ internal fun BesidePad(
     val margin = sideMargin()
     val open = if (informs) MaterialTheme.colorScheme.background else Color.Transparent
     Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            val scroll = rememberScrollState()
+            // The space under the last of it is nothing to scroll to.
+            val below = with(LocalDensity.current) { 8.dp.roundToPx() }
             // No height of its own, so that the pad beside it sets the row's.
             Column(
                 Modifier
@@ -181,13 +186,16 @@ internal fun BesidePad(
                         val left = margin.toPx()
                         drawRect(open, Offset(-left, 0f), Size(left + size.width + 8.dp.toPx(), size.height))
                     }
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(vertical = if (informs) 8.dp else 0.dp),
                 Arrangement.spacedBy(8.dp),
             ) { content() }
-            FromPlanets(draft)
-            Awaited(draft)
-            acts()
+            MoreBelow { scroll.maxValue - scroll.value > below }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FromPlanets(draft)
+                Awaited(draft)
+                acts()
+            }
         }
         NumberPad(draft.votes, draft::type)
     }

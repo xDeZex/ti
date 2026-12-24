@@ -50,6 +50,7 @@ class UpdateInGameTest {
         compose.setContent { Shell(app, update) }
         compose.onNodeWithText("Score").performClick()
         compose.runOnIdle { assertFalse(app.nothingOpen) }
+        compose.runOnIdle { assertFalse(app.nothingOnScreen) }
 
         compose.runOnIdle { app.navigator.home() }
         compose.runOnIdle { assertTrue(app.nothingOpen) }

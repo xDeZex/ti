@@ -24,6 +24,7 @@ import orrery.app.SMALL_PHONE_SIDEWAYS
 import orrery.app.assertInReach
 import orrery.app.assertReads
 import orrery.app.longNamed
+import orrery.app.ui.design.MORE_BELOW
 import orrery.app.ui.design.OrreryTheme
 import orrery.game.SeatId
 

@@ -22,19 +22,17 @@ import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.StageBar
 import orrery.app.ui.design.grouped
 import orrery.game.clock.pauseClock
-import orrery.game.clock.phaseTime
+import orrery.game.clock.thisPhaseTime
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.score.isOver
 import orrery.store.TableLook
 import orrery.store.Theme
 
-/** The phase with its time, and the battery while it is low: the table view covers the system's own sign of it. */
+/** The phase with its time in this round, and the battery while it is low: the table view covers the system's own sign of it. */
 @Composable
-internal fun clockLine(state: GameState, now: Long): String {
-    val phase = state.round.phase
-    return withBattery("${phase.name} ${spell(state.phaseTime(phase, now))}")
-}
+internal fun clockLine(state: GameState, now: Long): String =
+    withBattery("${state.round.phase.name} ${spell(state.thisPhaseTime(now))}")
 
 @Composable
 private fun withBattery(line: String): String =

@@ -219,6 +219,16 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `with nothing to continue no game is called another`() {
+        val device = Device()
+        device.start(game(seats = 3) { endGame(BEN) }).navigator.home()
+        compose.setContent { Shell(device.start()) }
+        compose.onNodeWithText("Ben won, round 1").assertExists()
+        compose.onNodeWithText("Saved games").assertExists()
+        compose.onNodeWithText("Other games").assertDoesNotExist()
+    }
+
+    @Test
     @Config(qualifiers = TABLET)
     fun `a tablet shows an update without scrolling`() {
         val device = Device()

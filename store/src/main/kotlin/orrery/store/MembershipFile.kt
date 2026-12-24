@@ -40,6 +40,8 @@ enum class Role {
  * @property lostAt the time of the game when the connection to the host was lost; 0 while there is one, and when that is
  *   not known because the process died first
  * @property battles whether the host shares the battle too, as it said last; an app before that says nothing
+ * @property newCode the host has said that it shares on under another code, and this device has not joined with it yet;
+ *   an app before that says nothing and, when it writes the file, forgets it
  */
 @Serializable
 data class Membership(
@@ -53,6 +55,7 @@ data class Membership(
     val claims: List<SeatId>? = null,
     val lostAt: Long = 0,
     val battles: Boolean = false,
+    val newCode: Boolean = false,
 )
 
 /**

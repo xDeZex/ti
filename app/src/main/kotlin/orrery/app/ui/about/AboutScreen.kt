@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import orrery.app.SharingState
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.Padded
@@ -27,6 +28,7 @@ fun AboutScreen(
     appName: String,
     versionName: String,
     update: UpdateState,
+    sharing: SharingState,
     onCheck: () -> Unit,
     onUpdate: () -> Unit,
     onBack: () -> Unit,
@@ -52,7 +54,7 @@ fun AboutScreen(
                     if (battleUnderWay && update.release != null) {
                         Padded { Paragraph("A battle is under way. An update may not keep it.") }
                     }
-                    Update(update, onCheck)
+                    Update(update, sharing, onCheck)
                 }
             }
         }
@@ -80,7 +82,7 @@ private fun nextAct(state: UpdateState, onCheck: () -> Unit, onUpdate: () -> Uni
 
 /** How the update stands. The smoke script in CI finds these texts word for word. */
 @Composable
-private fun Update(state: UpdateState, onCheck: () -> Unit) {
+private fun Update(state: UpdateState, sharing: SharingState, onCheck: () -> Unit) {
     when (state) {
         UpdateState.Idle -> CheckRow(onCheck)
 
@@ -102,6 +104,7 @@ private fun Update(state: UpdateState, onCheck: () -> Unit) {
             Padded {
                 Paragraph("Ready to install")
                 Paragraph("The app closes to install it.")
+                Disconnects(sharing)
             }
             CheckRow(onCheck)
         }
@@ -112,11 +115,31 @@ private fun Update(state: UpdateState, onCheck: () -> Unit) {
         }
 
         is UpdateState.Failed -> {
-            Padded { Paragraph(state.reason) }
+            Padded {
+                Paragraph(state.reason)
+                if (state.still is UpdateState.ReadyToInstall) Disconnects(sharing)
+            }
             // The release on offer may be the broken one, and a newer one out.
             if (state.release != null) CheckRow(onCheck)
         }
     }
+}
+
+/** What installing does to a game shared with other devices. Sharing goes on when the app is opened again. */
+@Composable
+private fun Disconnects(sharing: SharingState) {
+    val words = when {
+        sharing is SharingState.Hosting ->
+            "This device shares a game. Installing disconnects the others until you open Orrery here again."
+
+        sharing is SharingState.Following && sharing.connected ->
+            "This device is in a shared game. Installing disconnects it until you open Orrery again."
+
+        sharing.joining -> "This device is joining a game. Installing stops that."
+
+        else -> return
+    }
+    Paragraph(words)
 }
 
 @Composable

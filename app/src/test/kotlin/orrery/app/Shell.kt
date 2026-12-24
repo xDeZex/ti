@@ -118,6 +118,7 @@ class Device {
         settings = SettingsFile(fileSystem, "/files/settings.json".toPath()),
         battle = BattleFile(fileSystem, "/files/battle.json".toPath()),
         sides = BattleFile(fileSystem, "/files/sides.json".toPath()),
+        aside = BattleFile(fileSystem, "/files/aside.json".toPath()),
         sharedBattle = { BattleFile(fileSystem, "/files/battles/${it.value}.json".toPath()) },
         clock = clock,
         random = Random(1),

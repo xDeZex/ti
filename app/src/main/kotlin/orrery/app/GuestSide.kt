@@ -38,7 +38,7 @@ private val QUICKLY = 200.milliseconds
 
 private const val NOT_LET_IN =
     "The other device did not let this one in. Check the code: that device may have a new one by now."
-private const val HAS_NEW_CODE =
+internal const val HAS_NEW_CODE =
     "The other device has a new code: scan its QR code again. Until then the game shows as it was and takes no taps."
 private const val NO_ADDRESS = "That is not an address: it looks like 192.168.1.20:47800."
 private const val TOO_SOON = "You tapped again before your first tap showed, so only the first one counted."

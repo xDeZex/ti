@@ -14,7 +14,7 @@ sealed interface UpdateState {
 
     data class Downloading(override val release: Release, val percent: Int) : UpdateState
 
-    /** Downloaded while something was open on the screen, so installing needs another tap. */
+    /** Downloaded while something was open on the screen or a game was shared, so installing needs another tap. */
     data class ReadyToInstall(override val release: Release) : UpdateState
 
     /** Android has the APK. It ends this process when it replaces the app, so success is never seen here. */

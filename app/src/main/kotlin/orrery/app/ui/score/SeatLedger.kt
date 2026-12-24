@@ -180,7 +180,7 @@ private fun ByHand(seat: Seat, points: Int, most: Int, onAct: (Command) -> Unit)
         val key = Modifier.size(touchTarget())
         Column(Modifier.weight(1f)) {
             Text("Total", style = type.titleMedium)
-            Text("Points without a source", style = type.bodyMedium)
+            Text("− and + name no source", style = type.bodyMedium)
         }
         Key("−", { onAct { adjustPoints(seat.id, -1) } }, key, points > 0, "${seat.name} minus 1")
         Text(

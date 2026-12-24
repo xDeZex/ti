@@ -23,6 +23,9 @@ fun GameState.seatTime(seat: SeatId, now: Long): Long =
 fun GameState.phaseTime(phase: Phase, now: Long): Long =
     (clock.phases[phase] ?: 0) + if (phase == round.phase) runningFor(now) else 0
 
+/** How long the phase the game is in has taken in this round, the running time up to [now] included. */
+fun GameState.thisPhaseTime(now: Long): Long = (clock.roundPhases[round.number to round.phase] ?: 0) + runningFor(now)
+
 /** How long nobody has tapped anything; 0 while paused or over. */
 fun GameState.timeSinceLastAct(now: Long): Long = runningFor(now)
 

@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.logging.Level
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.decodeFromJsonElement
 import okio.IOException
 import orrery.app.ui.combat.CombatFace
 import orrery.app.ui.combat.Course
@@ -31,8 +33,8 @@ internal const val BATTLE_VERSION = 5
  * opened from home, whose game is null. There is one battle at a time, and only the game it began in shows it.
  *
  * The battle is in its [file] before it is on the screen, with the sides the odds show for it, and the sides of every
- * game are in [sides]. Building this reads both. The battle that another took the place of, or that Done put away, is
- * remembered as long as this lives.
+ * game are in [sides]. The battle of each game that another took the place of, or that Done put away, is in [putAside]
+ * until it is brought back, and there before the battle's own file lets go of it. Building this reads all three.
  *
  * @param shared has the battle of a shared game instead, which is beside the one here
  */
@@ -40,6 +42,7 @@ internal const val BATTLE_VERSION = 5
 class Combatants internal constructor(
     private val file: BattleFile,
     private val sides: BattleFile,
+    private val putAside: BattleFile,
     internal val shared: SharedBattles? = null,
 ) {
     private val matchups = mutableStateMapOf<GameId?, Matchup>()
@@ -53,14 +56,21 @@ class Combatants internal constructor(
 
     val placement = Placement()
 
-    /** By game, what [bringBack] can have back. */
-    private val aside = mutableStateMapOf<GameId?, Course>()
+    /**
+     * By game, what [bringBack] can have back: the last of them that is not on the table. There are two only while one
+     * takes the place of the other and the battle's own file may not say so yet.
+     */
+    private val aside = mutableStateMapOf<GameId?, List<Course>>()
 
     private class Battle(val game: GameId?, val course: Course)
 
     /** [version] has no default: a file without one is older than all that have it. */
     @Serializable
     private class Saved(val version: Int, val game: GameId? = null, val matchup: Matchup, val course: SavedCourse)
+
+    /** One of [aside] in its file, with a [version] as [Saved] has it. */
+    @Serializable
+    private class Aside(val version: Int, val game: GameId? = null, val course: SavedCourse)
 
     /** What can be told of a battle that cannot be read. */
     @Serializable
@@ -90,6 +100,22 @@ class Combatants internal constructor(
             }
         } catch (e: RuntimeException) {
             logger.log(Level.WARNING, "The sides cannot be read", e)
+        }
+        try {
+            putAside.read()?.let { courseJson.decodeFromString<List<JsonElement>>(it).forEach(::readAside) }
+        } catch (e: RuntimeException) {
+            logger.log(Level.WARNING, "The battles set aside cannot be read", e)
+        }
+    }
+
+    /** One that cannot be read does not cost the others. */
+    private fun readAside(element: JsonElement) {
+        try {
+            val saved = courseJson.decodeFromJsonElement<Aside>(element)
+            require(saved.version == BATTLE_VERSION) { "It has version ${saved.version}, not $BATTLE_VERSION" }
+            aside[saved.game] = aside[saved.game].orEmpty() + saved.course.course()
+        } catch (e: RuntimeException) { // As for the battle itself.
+            logger.log(Level.WARNING, "A battle set aside cannot be read", e)
         }
     }
 
@@ -159,49 +185,62 @@ class Combatants internal constructor(
         } else {
             battle
         }
-        if (!play(game, course, seen)) return false
-        replaced?.let { aside[it.game] = it.course }
-        return true
+        if (replaced == null) return play(game, course, seen)
+        val before = aside[replaced.game].orEmpty()
+        // Both until the battle's own file is written: a kill in between loses neither.
+        keepAside(replaced.game, before + replaced.course)
+        val counts = play(game, course, seen)
+        keepAside(replaced.game, if (counts) listOf(replaced.course) else before)
+        return counts
     }
 
     /** The battle that [game] can have back; null where there is none. */
-    fun setAside(game: GameId?): Course? = aside[game]?.takeUnless { battle(game)?.isAs(it) == true }
+    fun setAside(game: GameId?): Course? = aside[game]?.lastOrNull { battle(game)?.isAs(it) != true }
 
     /**
      * Has [setAside] again, which takes the place of the battle there is as any other does. Its sides come with it,
      * unless others have been entered that no battle holds. False when it does not count.
      */
     fun bringBack(game: GameId?): Boolean {
-        val back = aside[game] ?: return false
+        val back = setAside(game) ?: return false
         val now = battle(game)
         val here = matchup(game)
-        aside.remove(game)
-        if (!begin(game, back, now)) {
-            aside[game] = back
-            return false
-        }
+        if (!begin(game, back, now)) return false
+        // It is on the table now, and in the battle's own file.
+        keepAside(game, aside[game].orEmpty().filterNot { it === back })
         val noUnits = Side.entries.all { side -> here.party(side).counts.values.all { it == 0 } }
         if (noUnits || here == now?.now?.matchup) choose(game, back.now.matchup)
         return true
     }
 
-    /** Puts the battle away that was [seen] in [game]. */
+    /** Puts the battle away that was [seen] in [game]. On a joined device the sides stay until the host has done so. */
     fun done(game: GameId? = null, seen: Course? = battle(game)) {
+        val before = aside[game].orEmpty()
+        // Before the battle's own file lets go of it.
+        seen?.let { keepAside(game, before + it) }
         if (shared?.of(game) != null) {
-            if (!shared.play(null, seen)) return
+            if (!shared.putAway(seen) { seen?.let { clearSides(game, it) } }) return keepAside(game, before)
+            seen?.let { keepAside(game, listOf(it)) }
         } else {
             putAway()
+            seen?.let { leave(game, it) }
         }
-        seen?.let { leave(game, it) }
+    }
+
+    /** Done on [course], also where others have put it away already. It can be had back. */
+    fun leave(game: GameId?, course: Course) {
+        keepAside(game, listOf(course))
+        clearSides(game, course)
     }
 
     /**
-     * Done on [course], also where others have put it away already. It can be had back. Once it is over, the next fight
-     * of [game] starts from clean sides.
+     * Once [course] is over, the next fight of [game] starts from clean sides. Fleets entered since are not its own, and
+     * stay.
      */
-    fun leave(game: GameId?, course: Course) {
-        aside[game] = course
-        if (course.now.step == null && matchups.remove(game) != null) saveSides()
+    private fun clearSides(game: GameId?, course: Course) {
+        if (course.now.step != null || matchups[game] != course.now.matchup) return
+        matchups.remove(game)
+        saveSides()
     }
 
     /**
@@ -212,13 +251,14 @@ class Combatants internal constructor(
         val fought = battle?.game == game || (lost?.game == game && battle == null)
         if (battle?.game == game) battle = null
         if (lost?.game == game) lost = null
-        aside.remove(game)
+        val asideLeft = if (aside.remove(game) != null) encodedAside() else null
         shared?.close(game)
         val left = if (matchups.remove(game) != null) encodedSides() else null
         return {
             shared?.remove(game)
             if (fought) keep(file) { clear() }
             left?.let { keep(sides) { write(it) } }
+            asideLeft?.let { keep(putAside) { write(it) } }
         }
     }
 
@@ -251,6 +291,16 @@ class Combatants internal constructor(
         battle = null
     }
 
+    private fun keepAside(game: GameId?, courses: List<Course>) {
+        if (courses == aside[game].orEmpty()) return
+        if (courses.isEmpty()) aside.remove(game) else aside[game] = courses
+        keep(putAside) { write(encodedAside()) }
+    }
+
+    private fun encodedAside() = courseJson.encodeToString(
+        aside.flatMap { (game, courses) -> courses.map { Aside(BATTLE_VERSION, game, it.saved()) } },
+    )
+
     private fun saveSides() = keep(sides) { write(encodedSides()) }
 
     private fun encodedSides() = courseJson.encodeToString(matchups.map { Sides(it.key, it.value) })
@@ -263,6 +313,6 @@ class Combatants internal constructor(
     private fun keep(file: BattleFile, change: BattleFile.() -> Unit) = try {
         file.change()
     } catch (e: IOException) {
-        logger.log(Level.WARNING, "The battle or the sides were not saved", e)
+        logger.log(Level.WARNING, "The battle, the sides or a battle set aside were not saved", e)
     }
 }

@@ -161,6 +161,8 @@ class LedgerTest {
         compose.onNodeWithContentDescription("Ben plus 1").assertDoesNotExist()
         compose.tapDescribed("1. Ben 1")
         compose.onNodeWithText("Adjust by hand").assertExists()
+        // The total may be all from sources; what has none is what these keys add.
+        compose.onNodeWithText("− and + name no source").assertExists()
         compose.onNodeWithContentDescription("Ben has 1").assertExists()
         compose.tapDescribed("Ben plus 1")
         compose.tapDescribed("Ben minus 1")

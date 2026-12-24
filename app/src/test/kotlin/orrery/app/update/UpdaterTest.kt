@@ -75,7 +75,7 @@ class UpdaterTest {
     private fun updater(
         installed: Int = INSTALLED,
         http: Http = this.http,
-        mayClose: suspend () -> Boolean = { true },
+        mayClose: suspend (evenShared: Boolean) -> Boolean = { true },
         io: CoroutineContext = EmptyCoroutineContext,
     ) = Updater(installed, http, clock, settings, files, directory, installer, mayClose, io)
 
@@ -327,6 +327,31 @@ class UpdaterTest {
         updater.update()
         assertEquals(UpdateState.ReadyToInstall(release(57)), updater.state.value)
         assertEquals(emptyList(), installer.installed)
+    }
+
+    @Test
+    fun `a shared game holds up the download's end but not a tap on Install`() = runTest {
+        publish(release(57))
+        val updater = updater(mayClose = { evenShared -> evenShared })
+        updater.check()
+        updater.update()
+        assertEquals(UpdateState.ReadyToInstall(release(57)), updater.state.value)
+        assertEquals(emptyList(), installer.installed)
+
+        updater.update()
+        assertEquals(listOf(APK), installer.installed)
+    }
+
+    @Test
+    fun `a tap on Install after a failed check installs although a game is shared`() = runTest {
+        publish(release(57))
+        val updater = updater(mayClose = { evenShared -> evenShared })
+        updater.check()
+        updater.update()
+        goOffline()
+        updater.check()
+        updater.update()
+        assertEquals(listOf(APK), installer.installed)
     }
 
     @Test

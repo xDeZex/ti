@@ -277,7 +277,12 @@ private fun about() = mapOf(
     "installing" to UpdateState.Installing(release(57)),
     "a failed check" to UpdateState.Failed("No connection.", null),
     "a failed download" to UpdateState.Failed("No connection.", release(57)),
-).map { (name, update) -> Sight(name, outside(Screen.About), update) }
+).map { (name, update) -> Sight(name, outside(Screen.About), update) } + Sight(
+    "ready to install while a game is shared",
+    outside(Screen.About),
+    UpdateState.ReadyToInstall(release(57)),
+    sharing = SharingState.Hosting("K7QM-2XRP", listOf("192.168.1.2:4711"), guests = 1),
+)
 
 private fun setup(): List<Sight> {
     val new = outside(Screen.Setup)

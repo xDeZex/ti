@@ -38,6 +38,7 @@ import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.assertScreenRules
+import orrery.app.assertWhole
 import orrery.app.tap
 import orrery.game.GrantId
 import orrery.game.event.VpGranted
@@ -101,6 +102,17 @@ class ArchiveScreenTest {
         compose.onAllNodesWithText("Last played 15 Jan 2027", substring = true).assertCountEquals(2)
         val tops = listOf(unreadable, won, open).map { it.fetchSemanticsNode().positionInRoot.y }
         assertEquals(tops.sorted(), tops)
+    }
+
+    @Test
+    fun `the row that exports all games stays whole under what it says`() {
+        val app = Device().start()
+        repeat(3) { app.save(finished) }
+        picker.pick(folder.newFile("games.orrery"))
+        showArchive(app)
+        compose.onNodeWithText("Export all games").performScrollTo().performClick()
+        says("3 games exported.").assertIsDisplayed()
+        compose.onNodeWithText("Export all games").assertWhole()
     }
 
     @Test

@@ -15,6 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -161,12 +164,18 @@ internal fun CombatStepper(
         Column(Modifier.width(valueWidth), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(value, style = MaterialTheme.typography.titleLarge)
             if (note.isNotEmpty()) {
-                // "2×5+" is one thing to read, also with large text.
+                // Several dice are each unit's own, however many the count above says.
+                val dice = note.substringBefore('×', "").toIntOrNull()
+                val said = dice?.let { "$it dice each, ${note.substringAfter('×')}" }
+                // One line, but with large text "each" takes a second one rather than run out.
+                val lines = if (LocalDensity.current.fontScale > 1f) 2 else 1
                 Text(
-                    note,
+                    if (dice == null) note else "$note each",
+                    if (said == null) Modifier else Modifier.semantics { contentDescription = said },
                     autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
-                    softWrap = false,
-                    maxLines = 1,
+                    softWrap = lines > 1,
+                    maxLines = lines,
+                    textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

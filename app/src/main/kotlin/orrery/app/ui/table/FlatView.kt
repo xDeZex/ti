@@ -246,14 +246,14 @@ private fun EdgeTile(state: GameState, seat: Seat, now: Long, timer: RunningTime
         val passed = seat.id in state.round.passed
         val next = seat.id == state.nextSeat()
         val time = timeOf(state, seat.id, now, timer)
-        // Beside a word of its own a phone's tile has room for the time alone.
-        val brief = !LocalExpanded.current && (passed || next)
         SeatTile(
             seat,
             active,
             passed,
             Modifier.fillMaxSize(),
-            detail = time.takeUnless { out || (narrow && passed) }?.let { if (brief) it.removePrefix(BANK) else it },
+            detail = time.takeUnless { out || (narrow && passed) },
+            // Where there is no width for the word, the time alone.
+            brief = time.removePrefix(BANK),
             out = out,
             next = next,
             narrow = narrow,
@@ -343,7 +343,7 @@ private fun Seating(done: () -> Unit) {
     }
 }
 
-/** Whose turn it is, in which round, and how long the phase has run. */
+/** Whose turn it is, in which round, and how long that round's phase has run. */
 @Composable
 private fun Round(state: GameState, now: Long) {
     val type = MaterialTheme.typography

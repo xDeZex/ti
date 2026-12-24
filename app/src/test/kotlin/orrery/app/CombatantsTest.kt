@@ -2,20 +2,26 @@ package orrery.app
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import okio.ForwardingFileSystem
+import okio.Path
 import okio.Path.Companion.toPath
 import orrery.app.ui.combat.Course
+import orrery.app.ui.combat.playing
 import orrery.app.ui.combat.taking
 import orrery.catalog.UnitType
 import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.Play
+import orrery.combat.Side
 import orrery.combat.fight
 import orrery.game.GameId
 import orrery.store.BattleFile
@@ -38,9 +44,32 @@ class CombatantsTest {
 
     private val sides = "/files/sides.json".toPath()
 
-    private fun start() = Combatants(BattleFile(disk, path), BattleFile(disk, sides))
+    private fun start() = Combatants(
+        BattleFile(mortal, path),
+        BattleFile(mortal, sides),
+        BattleFile(mortal, putAside),
+    )
+
+    private val putAside = "/files/aside.json".toPath()
 
     private val others = fleets.swapped()
+
+    /** The process ends where it is about to change the battle's own file, once [killing]. */
+    private var killing = false
+
+    private class Killed : Error()
+
+    private val mortal = object : ForwardingFileSystem(disk) {
+        override fun atomicMove(source: Path, target: Path) {
+            if (killing && target == this@CombatantsTest.path) throw Killed()
+            super.atomicMove(source, target)
+        }
+
+        override fun delete(path: Path, mustExist: Boolean) {
+            if (killing && path == this@CombatantsTest.path) throw Killed()
+            super.delete(path, mustExist)
+        }
+    }
 
     private fun course(matchup: Matchup = fleets, seed: Long = 1) = Course(checkNotNull(matchup.fight(CATALOG, seed)))
 
@@ -155,6 +184,41 @@ class CombatantsTest {
     }
 
     @Test
+    fun `Done on a battle that is over keeps the fleets entered since`() {
+        val combat = start()
+        combat.begin(gameA)
+        combat.fightToTheEnd(gameA)
+        combat.choose(gameA, others)
+        combat.done(gameA)
+        for (each in listOf(combat, start())) assertEquals(others, each.matchup(gameA))
+    }
+
+    @Test
+    fun `leaving a battle that others have put away keeps the fleets entered since`() {
+        val combat = start()
+        combat.begin(gameA)
+        combat.fightToTheEnd(gameA)
+        val over = checkNotNull(combat.battle(gameA))
+        combat.choose(gameA, others)
+        combat.leave(gameA, over)
+        assertEquals(others, combat.matchup(gameA))
+        combat.choose(gameA, fleets)
+        combat.leave(gameA, over)
+        assertEquals(Matchup(), combat.matchup(gameA))
+    }
+
+    @Test
+    fun `a card played in a battle does not keep Done from leaving clean sides`() {
+        val combat = start()
+        combat.begin()
+        combat.act { it.act(it.now.playing(Side.Defender, Play.AddHits(Side.Attacker, 1))) }
+        combat.fightToTheEnd()
+        assertTrue(checkNotNull(combat.battle(null)).now.plays.isNotEmpty())
+        combat.done()
+        assertEquals(Matchup(), combat.matchup(null))
+    }
+
+    @Test
     fun `a battle put away with Done can be had back, with its sides`() {
         val combat = start()
         combat.begin()
@@ -217,6 +281,91 @@ class CombatantsTest {
     }
 
     @Test
+    fun `a battle put away with Done can be had back after the process, until it is`() {
+        val combat = start()
+        combat.begin()
+        combat.fightToTheEnd()
+        val over = checkNotNull(combat.battle(null))
+        combat.done()
+
+        val next = start()
+        assertEquals(over.now, next.setAside(null)?.now)
+        assertTrue(next.bringBack(null))
+        assertEquals(over.now, next.assertKept().now)
+        assertEquals(fleets, next.matchup(null))
+        assertNull(start().setAside(null))
+    }
+
+    @Test
+    fun `battles that others took the place of are there after the process, each in its own game`() {
+        val combat = start()
+        combat.begin(gameA)
+        combat.act(gameA) { it.roll() }
+        val first = checkNotNull(combat.battle(gameA))
+        combat.begin(gameB, course(seed = 2))
+        val second = checkNotNull(combat.battle(gameB))
+        combat.begin(null, course(seed = 3))
+
+        val next = start()
+        assertEquals(first.now, next.setAside(gameA)?.now)
+        assertEquals(second.now, next.setAside(gameB)?.now)
+        assertNull(next.setAside(null))
+        assertEquals(first.stepBack().now, next.setAside(gameA)?.stepBack()?.now)
+        assertTrue(next.bringBack(gameA))
+        assertNull(start().setAside(gameA))
+        assertEquals(3, start().setAside(null)?.now?.seed)
+        assertEquals(second.now, start().setAside(gameB)?.now)
+    }
+
+    private fun killed(act: () -> Unit) {
+        killing = true
+        assertFailsWith<Killed> { act() }
+        killing = false
+    }
+
+    @Test
+    fun `a kill before the battle's file is changed loses neither it nor the one set aside`() {
+        val combat = start()
+        combat.begin(seed = 1)
+        killed { combat.done() }
+        assertEquals(1, start().battle(null)?.now?.seed)
+        assertNull(start().setAside(null), "it is on the table")
+
+        killed { start().begin(null, course(seed = 2)) }
+        assertEquals(1, start().battle(null)?.now?.seed)
+        assertNull(start().setAside(null))
+
+        start().begin(null, course(seed = 2))
+        killed { start().begin(null, course(seed = 3)) }
+        assertEquals(2, start().battle(null)?.now?.seed)
+        assertEquals(1, start().setAside(null)?.now?.seed)
+
+        killed { start().bringBack(null) }
+        assertEquals(2, start().battle(null)?.now?.seed)
+        assertEquals(1, start().setAside(null)?.now?.seed)
+        assertTrue(start().bringBack(null))
+        assertEquals(1, start().battle(null)?.now?.seed)
+        assertEquals(2, start().setAside(null)?.now?.seed)
+    }
+
+    @Test
+    fun `a file of battles set aside that cannot be read costs neither the battle nor the sides`() {
+        start().begin(seed = 1)
+        start().begin(null, course(seed = 2))
+        val whole = device.fileSystem.read(putAside) { readUtf8() }
+        val older = whole.replace("\"version\":$BATTLE_VERSION", "\"version\":${BATTLE_VERSION - 1}")
+        for (broken in listOf("", "{", "{}", "[{}]", "[1]", whole.dropLast(20), older)) {
+            device.fileSystem.write(putAside) { writeUtf8(broken) }
+            val combat = start()
+            assertNull(combat.setAside(null), broken)
+            assertEquals(2, combat.battle(null)?.now?.seed, broken)
+            assertEquals(fleets, combat.matchup(null), broken)
+        }
+        start().begin(null, course(seed = 3))
+        assertEquals(2, start().setAside(null)?.now?.seed)
+    }
+
+    @Test
     fun `a battle is only in the game it began in, and one from home in none`() {
         val combat = start()
         combat.begin(gameA)
@@ -251,6 +400,7 @@ class CombatantsTest {
         val id = checkNotNull(app.session.state.value).id
         app.combat.choose(id, fleets)
         app.combat.play(id, course())
+        app.combat.begin(id, course(seed = 2))
         app.navigator.home()
         runBlocking { app.delete(id, Dispatchers.Unconfined) }
         assertFalse(app.combat.isElsewhere(null), "nothing is left that cannot be reached")
@@ -259,6 +409,8 @@ class CombatantsTest {
         assertNull(app.combat.battle(id))
         assertEquals(Matchup(), app.combat.matchup(id))
         assertEquals(Matchup(), device.start().combat.matchup(id))
+        assertNull(app.combat.setAside(id))
+        assertNull(device.start().combat.setAside(id))
     }
 
     @Test

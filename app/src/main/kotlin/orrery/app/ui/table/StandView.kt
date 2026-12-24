@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalReadOnly
+import orrery.app.ui.design.MoreBelow
 import orrery.app.ui.design.NameSize
 import orrery.app.ui.design.RunningTimer
 import orrery.app.ui.design.SeatGlyph
@@ -180,23 +181,30 @@ private fun Seats(state: GameState, now: Long, timer: RunningTimer?, width: Dp, 
     val activeRow = remember { BringIntoViewRequester() }
     // Also when the list gets another height, as when the phone is turned.
     LaunchedEffect(state.activeSeat(), scroll.viewportSize, scroll.maxValue) { activeRow.bringIntoView() }
-    Column(modifier.verticalScroll(scroll), Arrangement.spacedBy(if (expanded) 4.dp else 2.dp)) {
-        state.seatsInOrder().forEach { seat ->
-            val out = state.isEliminated(seat.id)
-            val active = seat.id == state.activeSeat()
-            val time = timeOf(state, seat.id, now, timer)
-            SeatTile(
-                seat,
-                active,
-                passed = seat.id in state.round.passed,
-                Modifier.fillMaxWidth().then(if (active) Modifier.bringIntoViewRequester(activeRow) else Modifier),
-                detail = time.takeIf { under && !out },
-                out = out,
-                spoken = spoken(state, seat, time),
-            ) {
-                if (!out && !under) Text(time, style = if (expanded) type.headlineSmall else type.titleMedium)
-                Text("${state.points(seat.id)}", style = if (expanded) type.displayMedium else type.headlineMedium)
+    // The cue stands outside what scrolls, and takes no room from a list that is all in sight.
+    Column(modifier) {
+        val apart = Arrangement.spacedBy(if (expanded) 4.dp else 2.dp)
+        Column(Modifier.weight(1f, fill = false).verticalScroll(scroll), apart) {
+            state.seatsInOrder().forEach { seat ->
+                val out = state.isEliminated(seat.id)
+                val active = seat.id == state.activeSeat()
+                val time = timeOf(state, seat.id, now, timer)
+                SeatTile(
+                    seat,
+                    active,
+                    passed = seat.id in state.round.passed,
+                    Modifier.fillMaxWidth().then(if (active) Modifier.bringIntoViewRequester(activeRow) else Modifier),
+                    detail = time.takeIf { under && !out },
+                    out = out,
+                    spoken = spoken(state, seat, time),
+                ) {
+                    if (!out && !under) Text(time, style = if (expanded) type.headlineSmall else type.titleMedium)
+                    Text("${state.points(seat.id)}", style = if (expanded) type.displayMedium else type.headlineMedium)
+                }
             }
+        }
+        if (scroll.canScrollForward || scroll.canScrollBackward) {
+            MoreBelow { scroll.canScrollForward }
         }
     }
 }

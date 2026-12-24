@@ -82,6 +82,18 @@ class CombatScreenTest {
     }
 
     @Test
+    fun `under a count stand the dice of each unit, not of all of them`() {
+        compose.setContent { Shell(Device().start()) }
+        compose.onNodeWithText("Combat").performClick()
+        compose.onNodeWithContentDescription("Ground").performClick()
+
+        // A war sun bombards with three dice, however many there are.
+        repeat(2) { compose.tapDescribed("More: Attacker War sun") }
+        compose.onNodeWithText("3×3+ each").assertExists()
+        compose.onNodeWithContentDescription("3 dice each, 3+").assertExists()
+    }
+
+    @Test
     fun `from the tools of a game, and the fleets are still there afterwards`() {
         val app = Device().start(game(seats = 3) {}, Screen.Tools)
         compose.setContent { Shell(app) }

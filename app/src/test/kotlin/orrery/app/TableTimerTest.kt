@@ -76,6 +76,15 @@ class TableTimerTest {
     }
 
     @Test
+    fun `a tile with room says Bank also beside Passed and Next`() {
+        show(look = TableLook(flat = true))
+
+        compose.onNodeWithText("Passed").assertExists()
+        compose.onNodeWithText("Next").assertExists()
+        compose.onAllNodesWithText("10:00").assertCountEquals(0)
+    }
+
+    @Test
     fun `a pause covers the clock and holds it`() {
         show()
         pass(MINUTE)

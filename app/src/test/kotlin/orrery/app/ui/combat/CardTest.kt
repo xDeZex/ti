@@ -140,6 +140,26 @@ class CardTest {
     }
 
     @Test
+    fun `between two rounds the line by the cards says that Direct Hit still has a ship`() {
+        show(sure(Dreadnought to 2), sure(Dreadnought to 2))
+        gone("Direct Hit still possible")
+        rollBoth()
+        repeat(2) { takeAsSuggested() }
+        told("Direct Hit still possible")
+        rollBoth()
+        gone("Direct Hit still possible")
+    }
+
+    @Test
+    fun `nothing is said of Direct Hit where only an immune ship has sustained`() {
+        val immune = sure(Dreadnought to 2).copy(upgraded = setOf(Dreadnought))
+        show(immune, immune)
+        rollBoth()
+        repeat(2) { takeAsSuggested() }
+        gone("Direct Hit still possible")
+    }
+
+    @Test
     fun `Direct Hit in two taps, before the other side has answered`() {
         show(sure(Dreadnought to 2), sure(Dreadnought to 2))
         rollBoth()

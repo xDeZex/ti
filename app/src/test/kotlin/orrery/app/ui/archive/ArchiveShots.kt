@@ -58,6 +58,21 @@ class ArchiveShots {
     @Config(qualifiers = TABLET)
     fun longerCopyTablet() = shootLongerCopy("archive-longer-copy-tablet")
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun exportedPhone() = shootExported("archive-exported-phone")
+
+    private fun shootExported(name: String) {
+        val app = Device().start()
+        repeat(3) { app.save(finished) }
+        app.navigator.open(Screen.Archive)
+        val picker = Picker()
+        picker.pick(folder.newFile("games.orrery"))
+        compose.show(app, picker)
+        compose.onNodeWithText("Export all games").performScrollTo().performClick()
+        compose.shoot(name)
+    }
+
     private fun shootLongerCopy(name: String) {
         val device = Device()
         val app = device.start()

@@ -126,7 +126,7 @@ private fun Step(
 
 /**
  * [text] in at most two lines. Where it does not fit, the players' [names] in it are written shorter, then all of it
- * smaller. What still does not fit goes out of its middle, after the name it starts with: whose act it was, and at the
+ * smaller. Then what followed from the act is left out, and what still does not fit goes out of its middle, after the name it starts with: whose act it was, and at the
  * end what was done and to whom. TalkBack still says all of it.
  */
 @Composable
@@ -171,6 +171,9 @@ private fun fitted(
     styles.forEach { style -> written.firstOrNull { fits(it, style) }?.let { return it to style } }
     val style = styles.last()
     val least = written.last()
+    // What followed from the act stands after a comma, and goes before the act itself loses a word.
+    val first = "${least.substringBefore(", ")}, …"
+    if (", " in least && fits(first, style)) return first to style
     // "Undo: " and the name that follows it, which the cut leaves alone.
     val after = least.indexOf(": ") + 2
     val whose = long.flatMap(forms::getValue).filter { least.startsWith(it, after) }.minByOrNull { it.length }

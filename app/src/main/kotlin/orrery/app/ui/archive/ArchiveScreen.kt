@@ -13,13 +13,22 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,7 +69,8 @@ fun ArchiveScreen(archive: Archive, catalog: Catalog, onOpen: (GameId) -> Unit, 
                 // The files are rarely wanted, so they come last; what an import asks stands where it was tapped.
                 val files = @Composable {
                     archive.longer.forEach { Offer(it, archive.replace, archive.keep) }
-                    Files(archive.games.orEmpty().any { it.game != null }, archive.import, archive.exportAll)
+                    val exportable = archive.games.orEmpty().any { it.game != null }
+                    Files(exportable, archive.message, archive.import, archive.exportAll)
                 }
                 val list = @Composable { archive.games?.let { Games(it, onOpen, archive.export, archive.delete) } }
                 val totals = @Composable { archive.statistics?.let { StatisticsSection(it, catalog) } }
@@ -94,10 +104,33 @@ fun ArchiveScreen(archive: Archive, catalog: Catalog, onOpen: (GameId) -> Unit, 
 }
 
 @Composable
-private fun Files(exportable: Boolean, onImport: () -> Unit, onExportAll: () -> Unit) = Section("Files") {
-    ListRow("Import games", onImport)
-    if (exportable) ListRow("Export all games", onExportAll)
-}
+private fun Files(exportable: Boolean, message: String?, onImport: () -> Unit, onExportAll: () -> Unit) =
+    Section("Files") {
+        val exportRow = remember { BringIntoViewRequester() }
+        var exported by rememberSaveable { mutableStateOf(false) }
+        // The message takes its room from below the list, which would cut off the row that was tapped.
+        LaunchedEffect(message) {
+            if (exported && message != null) {
+                // The list is shorter only once the message has been laid out.
+                withFrameNanos {}
+                exportRow.bringIntoView()
+            }
+        }
+        ListRow("Import games", {
+            exported = false
+            onImport()
+        })
+        if (exportable) {
+            ListRow(
+                "Export all games",
+                {
+                    exported = true
+                    onExportAll()
+                },
+                Modifier.bringIntoViewRequester(exportRow),
+            )
+        }
+    }
 
 /** The user decides; both sides are described, as the standings alone may not tell them apart. */
 @Composable

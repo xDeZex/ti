@@ -58,6 +58,8 @@ class AppState(
     battle: BattleFile,
     /** Where the sides entered on the odds are kept. */
     sides: BattleFile,
+    /** Where the battles are kept that can be brought back. */
+    aside: BattleFile,
     /** Where the battle of each shared game is kept. */
     sharedBattle: (GameId) -> BattleFile,
     /** The device's own; see [AppState.clock]. */
@@ -80,6 +82,7 @@ class AppState(
     val combat = Combatants(
         battle,
         sides,
+        aside,
         means?.takeIf {
             it.battles
         }?.let {
@@ -377,8 +380,10 @@ class AppState(
     /**
      * Nothing that is being worked on, a game above all, is on the screen, and no other device could be connected.
      */
-    val nothingOpen: Boolean
-        get() = (navigator.current == Screen.Home || navigator.current == Screen.About) && !sharing.busy
+    val nothingOpen: Boolean get() = nothingOnScreen && !sharing.busy
+
+    /** As [nothingOpen], for somebody who knows that closing the app cuts the other devices off. */
+    val nothingOnScreen: Boolean get() = navigator.current == Screen.Home || navigator.current == Screen.About
 
     /** Newest first. Reads every file, so not from the main thread. */
     fun savedGames(): List<GameEntry> = files.ids().sortedByDescending { it.value }.map {

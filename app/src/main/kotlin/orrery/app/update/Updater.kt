@@ -42,7 +42,8 @@ internal val INSTALL_LIMIT = 2.minutes
  *
  * Call it from one thread; blocking work moves to [io].
  *
- * @param mayClose whether nothing is lost if the app closes now, as installing makes it do
+ * @param mayClose whether the app may close now, as installing makes it do; `evenShared` when somebody asked for it who
+ *   was told that this disconnects a shared game
  * @param directory holds only the updater's files and is deleted when there is nothing to offer
  */
 class Updater(
@@ -53,7 +54,7 @@ class Updater(
     private val fileSystem: FileSystem,
     private val directory: Path,
     private val installer: Installer,
-    private val mayClose: suspend () -> Boolean,
+    private val mayClose: suspend (evenShared: Boolean) -> Boolean,
     private val io: CoroutineContext,
 ) {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
@@ -109,11 +110,13 @@ class Updater(
 
     /**
      * Downloads the release on offer, unless that is done, and installs it. When the app may not close by then,
-     * it waits for the next call: an installation never starts on its own.
+     * it waits for the next call: an installation never starts on its own. That call is the answer to
+     * [UpdateState.ReadyToInstall], which says what becomes of a shared game, so sharing holds it up no more.
      */
     suspend fun update() {
         val release = _state.value.release ?: return
         if (installingOrDownloading()) return
+        val wasReady = _state.value.offer() is UpdateState.ReadyToInstall
         if (!installer.mayInstall()) {
             _state.value =
                 UpdateState.Failed("Allow this app to install apps in Android's settings, then try again.", release)
@@ -123,7 +126,7 @@ class Updater(
         _state.value = UpdateState.Downloading(release, 0)
         val failure = try {
             withContext(io) { if (!isDownloaded(release)) download(release) }
-            if (!mayClose()) {
+            if (!mayClose(wasReady)) {
                 _state.value = UpdateState.ReadyToInstall(release)
                 return
             }

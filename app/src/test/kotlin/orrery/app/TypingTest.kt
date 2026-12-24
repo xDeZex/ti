@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -155,6 +157,13 @@ class TypingTest {
         val field = compose.onNodeWithText("Corn").assertIsDisplayed().fetchSemanticsNode()
         val seen = with(field.layoutInfo.density) { field.boundsInRoot.height.toDp() }
         assertTrue(seen >= 48.dp, "$seen of the field")
+        // And the first match can be read and tapped: whole, not a sliver under the field.
+        val match = compose.onNodeWithText("Corner the Market · stage 1", useUnmergedTree = false)
+            .fetchSemanticsNode()
+        with(match.layoutInfo.density) {
+            assertTrue(match.boundsInRoot.height.toDp() >= 48.dp, "${match.boundsInRoot.height.toDp()} of the match")
+            assertEquals(match.size.height, match.boundsInRoot.height.roundToInt(), "the match is cut")
+        }
         compose.shoot("typing-objective-sideways", compose.onNode(isDialog()))
         compose.runOnIdle { sheetView().cover() }
         compose.onNodeWithContentDescription("Close").assertIsDisplayed()

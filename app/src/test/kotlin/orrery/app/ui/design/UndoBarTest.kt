@@ -1,7 +1,9 @@
 package orrery.app.ui.design
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -9,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -60,6 +64,20 @@ class UndoBarTest {
         val shown = results.single().layoutInput.text.text
 
         assertTrue(shown.startsWith("Undo: Max") && shown.endsWith("used Leadership"), shown)
+    }
+
+    @Test
+    fun `of an act and what followed from it, what was done stays whole`() {
+        val act = "Anna is eliminated, Ben is speaker"
+        compose.setContent {
+            OrreryTheme { Window { UndoBar(act, null, {}, {}, Modifier.width(300.dp), listOf("Anna", "Ben")) } }
+        }
+
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithContentDescription("Undo: $act", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        assertEquals("Undo: Anna is eliminated, …", results.single().layoutInput.text.text)
+        assertFalse(results.single().hasVisualOverflow)
     }
 
     @Test

@@ -78,6 +78,7 @@ import orrery.combat.advice
 import orrery.combat.canPlay
 import orrery.combat.choosable
 import orrery.combat.combatFactions
+import orrery.combat.directHitOn
 import orrery.combat.landing
 import orrery.combat.room
 import orrery.combat.suggestedChoice
@@ -232,7 +233,11 @@ private fun Battle(
     // Shorter than elsewhere: "Show all" answers a second tap, and a step back takes nothing from anybody.
     val busy = rememberGuard(course to (moment is Moment.Rolling), HANDOVER_MILLIS)
     val onFast = { fast: Boolean -> onCourse(course.copy(fast = fast)) }
-    val awaited = hint(course, moment, losing, chosen, game)
+    // By what lies on the table alone, so it tells nothing of any hand. As in the sheet, an immune ship is no target.
+    val directHit = moment is Moment.Ready && fight.isBeforeRolls &&
+        Side.entries.any { side -> fight.directHitOn(side).any { !it.immune } }
+    // A low window has no height for the words on Direct Hit and those on shaking the dice, which every round says.
+    val awaited = hint(course, moment, losing, chosen, game).takeUnless { directHit && live && LocalLow.current }
     val hint = if (live || moment is Moment.Rolling) {
         awaited
     } else {
@@ -255,17 +260,27 @@ private fun Battle(
         null
     } else {
         {
-            // Large text in a narrow window leaves them no single line.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                if (landsAside && land != null) TextAction(LAND, land)
-                if (leads) {
-                    TextAction("Retreat", { scope.launch { retreat.bringIntoView() } })
+            Column(horizontalAlignment = Alignment.End) {
+                // Inset as the words of the acts under it are.
+                if (directHit) {
+                    Text(
+                        "Direct Hit still possible",
+                        Modifier.padding(end = 12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
-                TextAction("Play a card", {
-                    // Nobody plays on dice that have not been seen.
-                    tumbles.values.forEach { it.finish() }
-                    playing = true
-                })
+                // Large text in a narrow window leaves them no single line.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    if (landsAside && land != null) TextAction(LAND, land)
+                    if (leads) {
+                        TextAction("Retreat", { scope.launch { retreat.bringIntoView() } })
+                    }
+                    TextAction("Play a card", {
+                        // Nobody plays on dice that have not been seen.
+                        tumbles.values.forEach { it.finish() }
+                        playing = true
+                    })
+                }
             }
         }
     }

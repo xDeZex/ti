@@ -30,8 +30,8 @@ class SetupDiceTest {
     fun `what a faction always adds is in the number`() {
         show(Matchup(attacker = Party(FactionId("sardakk")), defender = Party()))
         // Their war sun hits on 2 and another on 3.
-        dice("3×2+", 1)
-        dice("3×3+", 1)
+        dice("3×2+ each", 1)
+        dice("3×3+ each", 1)
     }
 
     @Test

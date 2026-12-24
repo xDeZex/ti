@@ -124,7 +124,8 @@ internal fun Voted(
 
 /** A row of a group, for a table that counts aloud. */
 @Composable
-internal fun CountedButton(onCounted: () -> Unit) = ListRow("Counted at the table", onCounted, trailing = { Chevron() })
+internal fun CountedButton(onCounted: () -> Unit, modifier: Modifier = Modifier) =
+    ListRow("Counted at the table", onCounted, modifier, trailing = { Chevron() })
 
 /** The outcome alone, of a vote nobody entered: any that can be, as the app knows of no votes. */
 @Composable

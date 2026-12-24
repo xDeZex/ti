@@ -388,6 +388,7 @@ class SyncTest {
         val code = host.share()
         host.app.navigator.home()
         assertFalse(host.app.nothingOpen, "hosting")
+        assertTrue(host.app.nothingOnScreen, "a tap on Install may close it")
         host.app.sharing.stop()
         assertTrue(host.app.nothingOpen)
         host.app.sharing.host()

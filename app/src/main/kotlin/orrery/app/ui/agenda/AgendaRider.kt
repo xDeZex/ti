@@ -77,7 +77,8 @@ internal fun rememberRiding(open: OpenAgenda): MutableState<Boolean> {
 
 /** A row of a group. */
 @Composable
-internal fun RiderButton(onRide: () -> Unit) = ListRow("Rider or prediction", onRide, trailing = { Chevron() })
+internal fun RiderButton(onRide: () -> Unit, modifier: Modifier = Modifier) =
+    ListRow("Rider or prediction", onRide, modifier, trailing = { Chevron() })
 
 @Composable
 internal fun RiderSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> Unit, onClose: () -> Unit) {

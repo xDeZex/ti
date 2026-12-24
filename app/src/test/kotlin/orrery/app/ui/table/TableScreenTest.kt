@@ -17,8 +17,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import kotlin.math.PI
@@ -46,12 +48,17 @@ import orrery.app.assertGrouped
 import orrery.app.assertInReach
 import orrery.app.assertOneBrass
 import orrery.app.assertWhole
+import orrery.app.ui.design.MORE_BELOW
 import orrery.app.ui.design.THEIR_TURN
 import orrery.game.clock.timeSinceLastAct
 import orrery.game.event.PassedSet
 import orrery.game.event.PhaseEntered
 import orrery.game.round.Phase
 import orrery.game.round.endTurn
+import orrery.game.round.finishStatus
+import orrery.game.round.pass
+import orrery.game.round.pick
+import orrery.game.round.startActionPhase
 import orrery.store.TableLook
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
@@ -480,6 +487,40 @@ class TableScreenTest {
         compose.onAllNodesWithText("12 min").assertCountEquals(1)
         compose.onAllNodesWithText("1 h 06").assertCountEquals(2)
         compose.onNodeWithText("Action 1 h 18").assertIsDisplayed()
+    }
+
+    @Test
+    fun `beside the round the bar says how long this round's phase has run`() {
+        val app = device.start(game(seats = 3), Screen.Table)
+        compose.setContent { Shell(app) }
+
+        minutes(12)
+        repeat(3) { app.session.perform { pass() } }
+        app.session.perform { finishStatus(Phase.Strategy) }
+        repeat(6) { app.session.perform { pick(setup.ruleset.strategyCards().first { it.id !in round.picks }.id) } }
+        app.session.perform { startActionPhase() }
+        minutes(2)
+
+        compose.onNodeWithText("Round 2", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Action 2 min").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun `a phone on its side shows that more seats are below`() {
+        device.start(game(seats = 6), Screen.Table).also { app -> compose.setContent { Shell(app) } }
+
+        compose.onNodeWithTag(MORE_BELOW, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Finn").performScrollTo()
+        compose.onNodeWithTag(MORE_BELOW, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun `where every seat is in sight nothing says there is more`() {
+        device.start(game(seats = 3), Screen.Table).also { app -> compose.setContent { Shell(app) } }
+
+        compose.onNodeWithTag(MORE_BELOW, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

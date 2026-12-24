@@ -101,6 +101,9 @@ internal class SharedBattles(
     private var state = SharedBattle.None
     private var pending = emptyList<Pending>()
 
+    /** What is still to do once the host says that the battle, put away here, is. */
+    private var leaving: (() -> Unit)? = null
+
     /** Whether this device has said over this connection what only it knew of. */
     private var brought = false
 
@@ -157,6 +160,7 @@ internal class SharedBattles(
         if (this.game == game) return
         this.game = game
         pending = emptyList()
+        leaving = null
         state = SharedBattle.None
         val saved = try {
             file(game).read()?.let { json.decodeFromString<Saved>(it) }
@@ -180,6 +184,7 @@ internal class SharedBattles(
         val game = game ?: return
         state = SharedBattle.None
         pending = emptyList()
+        leaving = null
         remove(game)
         show(id = "", course = null, unreadable = false, here = false)
     }
@@ -190,6 +195,7 @@ internal class SharedBattles(
         this.game = null
         state = SharedBattle.None
         pending = emptyList()
+        leaving = null
         shown = null
         _now.value = null
     }
@@ -271,6 +277,16 @@ internal class SharedBattles(
         return true
     }
 
+    /**
+     * [play] to put away the battle that was [seen]. [counted] runs once it is put away for all: at once where this
+     * device orders, else when the host says that there is no battle, and never when the host has another answer.
+     */
+    fun putAway(seen: Course?, counted: () -> Unit): Boolean {
+        if (!play(null, seen)) return false
+        if (table() is BattleTable.Asks) leaving = counted else counted()
+        return true
+    }
+
     private fun refused(why: String): Boolean {
         tell(why)
         return false
@@ -344,6 +360,9 @@ internal class SharedBattles(
         val mine = pending.indexOfFirst { it.battle.stamp.id == battle.stamp.id }
         val repeated = battle.stamp == state.stamp
         state = battle
+        if (battle.battle == null) leaving?.invoke()
+        // Else the answer is another one, unless it is to a tap before that one.
+        if (battle.battle == null || mine < 0 || mine == pending.lastIndex) leaving = null
         // It has come to the host, if this device brought it.
         if (repeated && battle.battle != null && save()) shown?.let { settled(it.game, it.course) }
         when {

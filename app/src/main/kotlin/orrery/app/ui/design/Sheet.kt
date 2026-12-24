@@ -8,15 +8,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -81,15 +77,7 @@ fun Sheet(
                             Arrangement.spacedBy(if (crowded) 8.dp else 16.dp),
                             content = content,
                         )
-                        if (long && !crowded) {
-                            // Its height is always there, so that nothing moves as the end is reached.
-                            Box(Modifier.fillMaxWidth().height(12.dp), contentAlignment = Alignment.TopCenter) {
-                                if (scroll.canScrollForward) {
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                                    Icon(OrreryIcons.ChevronDown, null, Modifier.size(16.dp))
-                                }
-                            }
-                        }
+                        if (long && !crowded) MoreBelow { scroll.canScrollForward }
                         if (!crowded) act?.invoke()
                     }
                 }

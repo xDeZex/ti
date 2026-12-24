@@ -24,6 +24,7 @@ import orrery.game.setup.seatsPlaying
  *
  * @property seats how long each seat has had the move, up to [lastAt]
  * @property phases how long each phase has taken, over all rounds, up to [lastAt]
+ * @property roundPhases the same for each round by itself
  * @property lastAt when the latest act was done; null before the first
  * @property latest what the latest act added, so that [TimeAway] can take it off again
  * @property breaks what does not count although no live act says so
@@ -33,6 +34,7 @@ import orrery.game.setup.seatsPlaying
 data class ClockState(
     val seats: Map<SeatId, Long> = emptyMap(),
     val phases: Map<Phase, Long> = emptyMap(),
+    val roundPhases: Map<Pair<Int, Phase>, Long> = emptyMap(),
     val lastAt: Long? = null,
     val paused: Boolean = false,
     val latest: Interval? = null,
@@ -41,8 +43,8 @@ data class ClockState(
     val since: Long? = null,
 )
 
-/** Time counted for [phase], and for [seat] when one had the move. */
-data class Interval(val millis: Long, val phase: Phase, val seat: SeatId?)
+/** Time counted for [phase] of [round], and for [seat] when one had the move. */
+data class Interval(val millis: Long, val round: Int, val phase: Phase, val seat: SeatId?)
 
 /**
  * The clock as [act] finds it, before any of its events: the time since the act before has gone to whoever had the
@@ -50,7 +52,7 @@ data class Interval(val millis: Long, val phase: Phase, val seat: SeatId?)
  */
 internal fun takeIn(state: GameState, act: Act): ClockState {
     val millis = state.runningFor(act.at)
-    val latest = if (millis > 0) Interval(millis, state.round.phase, state.onTheMove()) else null
+    val latest = if (millis > 0) Interval(millis, state.round.number, state.round.phase, state.onTheMove()) else null
     val playsOn = !state.isOver() && act.playsOn
     val decision = if (state.clock.timer.rules == null) null else state.deciding()
     val clock = state.clock.copy(
@@ -60,7 +62,7 @@ internal fun takeIn(state: GameState, act: Act): ClockState {
         latest = latest,
         timer = state.clock.timer.taking(decision, state.timerRuns(act.at)),
     )
-    return if (latest == null) clock else clock.add(latest.millis, latest.phase, latest.seat)
+    return if (latest == null) clock else clock.add(latest)
 }
 
 internal fun reduce(state: GameState, event: ClockEvent, at: Long): ClockState {
@@ -93,12 +95,13 @@ private fun ClockState.leaveOut(millis: Long): ClockState {
     val without = timer.without(millis)
     val added = latest ?: return copy(timer = without)
     val off = millis.coerceIn(0, added.millis)
-    return add(-off, added.phase, added.seat).copy(latest = added.copy(millis = added.millis - off), timer = without)
+    return add(added.copy(millis = -off)).copy(latest = added.copy(millis = added.millis - off), timer = without)
 }
 
-private fun ClockState.add(millis: Long, phase: Phase, seat: SeatId?): ClockState = copy(
-    phases = phases.add(phase, millis),
-    seats = if (seat == null) seats else seats.add(seat, millis),
+private fun ClockState.add(time: Interval): ClockState = copy(
+    phases = phases.add(time.phase, time.millis),
+    roundPhases = roundPhases.add(time.round to time.phase, time.millis),
+    seats = if (time.seat == null) seats else seats.add(time.seat, time.millis),
 )
 
 /** A clock back at nothing is no entry, as if it had never run. */

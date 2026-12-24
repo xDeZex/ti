@@ -58,7 +58,7 @@ Orrery is not in an app store, so you install it from a file. You need a phone o
 
 ### Updates
 
-Orrery looks for a new version when you start it, at most once a day. If there is one, the home screen shows **Update available**. Tap that, then **Update to** the new version. The first time, Android asks you to allow Orrery to install apps: allow it, go back and tap **Try again**. Android may also ask you to confirm. The app closes to update, so open it again afterwards.
+Orrery looks for a new version when you start it, at most once a day. If there is one, the home screen shows **Update available**. Tap that, then **Update to** the new version. The first time, Android asks you to allow Orrery to install apps: allow it, go back and tap **Try again**. Android may also ask you to confirm. The app closes to update, so open it again afterwards. While you share a game, the update waits for one more tap, on **Install**: the devices are disconnected until you open Orrery again.
 
 It never installs anything unless you tap, and it never asks during a game. Your saved games stay. If a game is open, **Tools** and then **All games** takes you to the home screen.
 
