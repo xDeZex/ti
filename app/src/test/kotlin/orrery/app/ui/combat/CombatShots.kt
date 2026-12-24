@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -95,6 +96,17 @@ class CombatShots {
         compose.onNodeWithText("Damaged ships and cargo").performScrollTo().performClick()
         compose.onNodeWithText("Defender's cargo is known").performScrollTo()
         compose.shoot(name)
+    }
+
+    /** As most players leave it. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun beforehandClosedOnPhone() {
+        compose.setContent { StillTheme { CombatScreen(Catalog.load(), space, onChange = {}, onBack = {}) } }
+        // The odds take room when they come.
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Attacker wins", substring = true), 10_000)
+        compose.onNodeWithText("Damaged ships and cargo").performScrollTo()
+        compose.shoot("combat-beforehand-closed-phone")
     }
 
     @Test
