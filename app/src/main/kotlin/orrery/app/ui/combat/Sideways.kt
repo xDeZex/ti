@@ -48,7 +48,7 @@ internal fun SidewaysArena(
     } else {
         Head(course, moment, onFast)
     }
-    if (told != null) Told(told)
+    if (told != null) Told(told, course.cardDice())
     if (course.showsDice(moment)) {
         if (course.fast) {
             HitCounts(course)

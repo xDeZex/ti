@@ -131,8 +131,13 @@ private fun Battle(
     val highest = (maxHeight - Reserved).coerceAtLeast(0.dp)
     val sideways = LocalLow.current && maxWidth >= BesideWidth
     val fight = course.now
-    // A card that is given its name changes nothing on the table.
-    val table = remember(fight) { fight.copy(plays = fight.plays.map { it.copy(card = null) }, moment = 0) }
+    // A card that is given its name changes nothing on the table, and neither do dice that no ship rolls.
+    val table = remember(fight) {
+        fight.copy(
+            plays = fight.plays.filter { it.play !is Play.FreeRoll }.map { it.copy(card = null) },
+            moment = 0,
+        )
+    }
     val press = remember { MutableInteractionSource() }
     val held by press.collectIsPressedAsState()
     // The dice of the last round are taken up with the first touch, and do not lie down again.
@@ -175,12 +180,12 @@ private fun Battle(
                 SecondaryButton("Show all", { tumbles.values.forEach { it.finish() } })
             }
 
-            is Moment.Ready -> if (course.fast && !moment.isOptional) {
+            is Moment.Ready -> if (course.fast && !moment.roll.isOptional) {
                 Acts(null) {
                     PrimaryButton("Fight round ${fight.round}", { onCourse(course.rollRound()) })
                 }
             } else {
-                Acts(holdFire(course, onCourse, moment)) {
+                Acts(leaveOut(course, onCourse, moment)) {
                     PrimaryButton(
                         "${moment.side.label} rolls ${dice(fight.dice(moment.side).size, moment.roll)}",
                         { onCourse(course.act(fight.rolling(moment.due))) },
@@ -217,7 +222,13 @@ private fun Battle(
                 )
             }
 
-            is Moment.Over -> Acts({ SecondaryButton("Fight again", onAgain) }) { PrimaryButton("Done", onDone) }
+            is Moment.Over -> {
+                // Other dice lead nowhere else when it was over before any.
+                val again = fight.salvos.isNotEmpty() || course.canStepBack
+                Acts(if (again) ({ SecondaryButton("Fight again", onAgain) }) else null) {
+                    PrimaryButton("Done", onDone)
+                }
+            }
         }
     }
     val ships = @Composable {
@@ -331,7 +342,7 @@ private fun Awaited(hint: String, side: Side?, fight: Fight, game: GameState?) =
         )
     }
 
-/** The ships of both sides, who retreats, and what the battle leaves out. */
+/** The ships of both sides, who retreats, and what is for the odds only. */
 @Composable
 private fun BothFleets(
     catalog: Catalog,
@@ -372,7 +383,7 @@ private fun BothFleets(
     val rounds = fight.matchup.rounds
     if (rounds != null) {
         Text(
-            "Not played: Stop after round $rounds",
+            "The battle goes on after round $rounds: to stop there is for the odds only.",
             color = MaterialTheme.colorScheme.dim,
             style = MaterialTheme.typography.bodyMedium,
         )

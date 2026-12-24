@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelectable
@@ -417,14 +418,28 @@ private fun combat(app: (Picker) -> AppState) = listOf(
 private fun fight(odds: (Picker) -> AppState): List<Sight> {
     val ships = listOf("Attacker Fighter", "Attacker Dreadnought", "Defender Cruiser", "Defender Cruiser")
 
-    fun at(name: String, vararg more: String, then: ComposeContentTestRule.() -> Unit = {}) = Sight(name, odds) {
+    fun at(
+        name: String,
+        vararg more: String,
+        options: ComposeContentTestRule.() -> Unit = {},
+        then: ComposeContentTestRule.() -> Unit = {},
+    ) = Sight(name, odds) {
         (ships + more).forEach {
             // Not by touch: the odds come when they are ready, and move what lies under them.
             onNodeWithContentDescription("More: $it").performSemanticsAction(SemanticsActions.OnClick)
         }
+        options()
         press("Fight it out")
         then()
     }
+
+    fun ComposeContentTestRule.mentak() {
+        pressDescribed("Defender faction")
+        press("Mentak Coalition")
+    }
+
+    fun ComposeContentTestRule.assaultCannon() =
+        onNode(hasText("Assault Cannon") and hasAnyAncestor(hasTestTag("Attacker modifiers"))).tapped()
 
     fun ComposeContentTestRule.over() {
         press("Fast")
@@ -506,6 +521,38 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
         },
         at("a card to play on space cannon", "Attacker PDS", "Defender PDS") {
             press("Attacker rolls 1 cannon die")
+            press("Play a card")
+        },
+        at("an ambush to make", options = { mentak() }),
+        at("an ambush made", options = { mentak() }) { press("Defender rolls 2 ambush dice") },
+        at("an ambush left out", options = { mentak() }) { press("No ambush") },
+        at("an ambush, fast", options = { mentak() }) {
+            press("Fast")
+            press("Defender rolls 2 ambush dice")
+        },
+        at("a card to play on an ambush", options = { mentak() }) {
+            press("Defender rolls 2 ambush dice")
+            press("Play a card")
+        },
+        at(
+            "a ship to lose to Assault Cannon",
+            "Attacker Dreadnought",
+            "Attacker Dreadnought",
+            "Defender Carrier",
+            options = { assaultCannon() },
+        ) { pressDescribed("Defender Carrier I") },
+        at("dice of a card") {
+            press("Play a card")
+            press("Roll 1 die for the attacker")
+        },
+        at("between two rounds") {
+            press("Fast")
+            press("Fight round 1")
+            val take = hasText("Take ", substring = true) and hasClickAction()
+            while (onAllNodes(take).fetchSemanticsNodes().isNotEmpty()) {
+                if (onAllNodesWithText("Suggest").fetchSemanticsNodes().isNotEmpty()) press("Suggest")
+                onNode(take).tapped()
+            }
             press("Play a card")
         },
         at("no combat", "Defender PDS") {

@@ -81,13 +81,13 @@ internal fun Modifier.die(
     numerals: DieNumerals,
     colors: ColorScheme,
     rolled: RolledDie? = null,
+    hit: Boolean = (rolled?.worth ?: 0) > 0,
     pose: () -> DiePose,
 ): Modifier = drawWithCache {
     val shape = DieShape(size)
     val worth = rolled?.worth ?: 0
     val rerolled = rolled?.rerolled
     val plus = rolled?.plus ?: 0
-    val hit = worth > 0
     val first = firstFaceSize(size.width.toDp()).toPx()
     onDrawBehind {
         val now = pose()

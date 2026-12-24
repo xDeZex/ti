@@ -377,9 +377,9 @@ class FightScreenTest {
     }
 
     @Test
-    fun `what is left out is said`() {
+    fun `a stop after some rounds is for the odds only`() {
         show(fleets.copy(rounds = 2, attacker = Party(counts = mapOf(UnitType.Cruiser to 1, UnitType.Pds to 1))))
-        compose.onNodeWithText("Not played: Stop after round 2").assertExists()
+        compose.onNodeWithText("The battle goes on after round 2: to stop there is for the odds only.").assertExists()
     }
 
     @Test

@@ -28,6 +28,9 @@ internal val Side.the get() = "the ${label.lowercase()}"
 internal class Played(private val before: Fight, private val now: Fight, private val card: PlayedCard) {
     val play: Play get() = card.play
 
+    /** What was rolled for it alone. */
+    val cardDice: CardDice? get() = now.cardDice(now.plays.lastIndex)
+
     /** The side whose dice it was about. */
     val dice: Side?
         get() = when (play) {
@@ -36,7 +39,10 @@ internal class Played(private val before: Fight, private val now: Fight, private
         }
 
     /** What it did, and where that leaves the battle when it is not where it was. */
-    fun told(): String = (listOf(before.told(play).by(card.card)) + consequences()).joinToString(" ") { "$it." }
+    fun told(): String =
+        (listOf((cardDice?.told ?: before.told(play)).by(card.card)) + consequences()).joinToString(" ") {
+            "$it."
+        }
 
     private fun consequences(): List<String> {
         val back = now.round < before.round
@@ -87,13 +93,13 @@ private fun Course.followed(): List<String> {
 private fun Fight.following(): List<String> {
     // One that found no ship is no news.
     val replies = exchange.replies.filterIsInstance<Reply.Followed>().filter { it.ships.isNotEmpty() }
-    return cannonFire() + Side.entries.flatMap(::barrageOn) +
+    return fired() + Side.entries.flatMap(::barrageOn) +
         replies.mapNotNull { reply ->
             val ships = named(reply.side, reply.ships)
             when (reply.effect) {
                 Aftermath.Repair -> "${reply.side.label} repairs $ships"
 
-                Aftermath.Assault -> "${reply.side.label} loses $ships to Assault Cannon"
+                Aftermath.Assault -> "${reply.side.label} loses $ships to $ASSAULT_CANNON"
 
                 Aftermath.SelfRepair -> "$ships of ${reply.side.the} repairs itself"
 
@@ -104,6 +110,9 @@ private fun Fight.following(): List<String> {
         listOfNotNull(
             "The ship that was lost takes every other ship with it"
                 .takeIf { replies.any { it.effect == Aftermath.Explosion } },
+            (step as? FightStep.Choose)?.takeIf { it.effect == Aftermath.Assault }?.let {
+                "${it.on.enemy.the.capital()}'s $ASSAULT_CANNON takes one ship of ${it.on.the}, but no fighter"
+            },
         )
 }
 
@@ -142,6 +151,9 @@ private fun Fight.barrageOn(side: Side): List<String> {
 
 private fun fightersText(count: Int) = if (count == 1) "1 fighter" else "$count fighters"
 
+/** The dice of the last act, where that was a card that has some of its own. */
+internal fun Course.cardDice(): CardDice? = played()?.cardDice
+
 internal fun Course.played(): Played? {
     val led = beforeNames()
     if (!led.canStepBack) return null
@@ -156,7 +168,7 @@ private fun String.by(card: String?) = if (card == null || startsWith(card)) thi
 /** A card that was played, and what it did in words. */
 internal class Logged(val place: Int, val card: PlayedCard, val text: String, val stage: String)
 
-/** That a side held its fire was no card. */
+/** That a side held its fire or made no ambush was no card. */
 internal val PlayedCard.isCard: Boolean get() = play !is Play.HoldFire
 
 /** Every card of the battle, in order. */
@@ -166,7 +178,7 @@ internal fun Course.logged(): List<Logged> {
     return now.plays.mapIndexed { at, card ->
         val isAtCannon = before[at]?.rollType == RollType.SpaceCannon
         val stage = if (isAtCannon) "Space cannon" else "Round ${card.round}"
-        Logged(at, card, (before[at] ?: now).told(card.play), stage)
+        Logged(at, card, now.cardDice(at)?.listed ?: (before[at] ?: now).told(card.play), stage)
     }.filter { it.card.isCard }
 }
 
@@ -215,7 +227,7 @@ internal fun Fight.told(play: Play): String {
 
         is Play.FreeRoll -> "${on.label} rolls ${dice(play.dice)} for a card"
 
-        is Play.HoldFire -> "${on.label} holds its fire"
+        is Play.HoldFire -> "${on.label} " + if (rollType == RollType.Ambush) "makes no ambush" else "holds its fire"
 
         is Play.Draw -> "The battle ends as a draw"
     }

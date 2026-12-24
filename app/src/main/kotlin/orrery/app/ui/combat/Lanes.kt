@@ -108,6 +108,7 @@ internal fun Fight.toCome(side: Side): String {
     val none = when (rollType) {
         RollType.AntiFighterBarrage -> "no barrage".takeIf { count == 0 }
         RollType.SpaceCannon -> withoutCannonDice(side)
+        RollType.Ambush -> withoutAmbush(side)
         else -> null
     }
     return none ?: dice(count)
@@ -118,6 +119,7 @@ internal fun Salvo.origin(round: Int, roll: RollType): String? = when {
     this.round != round -> "round ${this.round}"
     this.roll == roll -> null
     this.roll == RollType.SpaceCannon -> "the space cannon"
+    this.roll == RollType.Ambush -> "the ambush"
     this.roll == RollType.AntiFighterBarrage -> "the barrage"
     else -> null
 }

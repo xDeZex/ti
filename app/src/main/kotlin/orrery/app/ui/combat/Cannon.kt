@@ -27,18 +27,31 @@ import orrery.combat.Squad
 import orrery.combat.changeable
 import orrery.combat.holdsToCheck
 
-// Space cannon fire: a step of its own before the first round, for one side after the other.
+// Space cannon fire before the first round, and an ambush at its start: each a step of its own, for one side after the
+// other, that its owner may leave out.
 
 /** Nobody has to fire space cannon or make an ambush. So in Fast as well each side is asked. */
-internal val Moment.Ready.isOptional: Boolean get() = roll == RollType.SpaceCannon || roll == RollType.Ambush
+internal val RollType.isOptional: Boolean get() = this == RollType.SpaceCannon || this == RollType.Ambush
 
 /** The other answer of a side that need not roll; null when it has to. */
-internal fun holdFire(course: Course, onCourse: (Course) -> Unit, moment: Moment.Ready): (@Composable () -> Unit)? {
-    if (!moment.isOptional) return null
-    return { SecondaryButton("Hold fire", { onCourse(course.act(course.now.holding(moment.due))) }) }
+internal fun leaveOut(course: Course, onCourse: (Course) -> Unit, moment: Moment.Ready): (@Composable () -> Unit)? {
+    if (!moment.roll.isOptional) return null
+    val text = if (moment.roll == RollType.Ambush) "No ambush" else "Hold fire"
+    return { SecondaryButton(text, { onCourse(course.act(course.now.holding(moment.due))) }) }
 }
 
-private fun Fight.holdsFire(side: Side): Boolean = plays.any { it.play == Play.HoldFire(side) }
+private fun Fight.isAwaited(side: Side, roll: RollType): Boolean =
+    FightStep.Roll(side, roll) in steps && toRoll(side, roll).isNotEmpty()
+
+/** One play says both, and an ambush comes after the cannon. */
+private fun Fight.holdsFire(side: Side): Boolean {
+    val leavesOutAmbush = toRoll(side, RollType.Ambush).isNotEmpty() && !isAwaited(side, RollType.Ambush) &&
+        salvos.none { it.side == side && it.roll == RollType.Ambush }
+    return plays.count { it.play == Play.HoldFire(side) } > if (leavesOutAmbush) 1 else 0
+}
+
+/** That [side] makes no ambush, or null when it has yet to say so. */
+internal fun Fight.withoutAmbush(side: Side): String? = "no ambush".takeUnless { isAwaited(side, RollType.Ambush) }
 
 /** Why [side] has rolled no cannon dice, or null when it has yet to. */
 internal fun Fight.withoutCannonDice(side: Side): String? = when {
@@ -48,14 +61,21 @@ internal fun Fight.withoutCannonDice(side: Side): String? = when {
     else -> "no cannon"
 }
 
-/** What the space cannon of the last roll came to: the hits, what was lost to them, and what has no room since. */
-internal fun Fight.cannonFire(): List<String> {
-    val salvo = Side.entries.firstNotNullOfOrNull(::changeable)?.takeIf { it.roll == RollType.SpaceCannon }
-        ?: return emptyList()
+/**
+ * What the space cannon or the ambush of the last roll came to: the hits, what was lost to them, and what has no room
+ * since.
+ */
+internal fun Fight.fired(): List<String> {
+    val salvo = Side.entries.firstNotNullOfOrNull(::changeable)?.takeIf { it.roll.isOptional } ?: return emptyList()
     val target = salvo.side.enemy
-    val made = if (salvo.hits == 0) "do not hit" else "make ${hitsText(salvo.hits)}"
+    val isCannon = salvo.roll == RollType.SpaceCannon
+    val source = if (isCannon) "space cannon" else "ambush"
+    val made = when {
+        salvo.hits == 0 -> if (isCannon) "do not hit" else "does not hit"
+        else -> "${if (isCannon) "make" else "makes"} ${hitsText(salvo.hits)}"
+    }
     val hits = listOfNotNull(
-        "${salvo.side.the.capital()}'s space cannon $made",
+        "${salvo.side.the.capital()}'s $source $made",
         changesToHits(salvo.side),
     ).joinToString()
     // Not before the owner has said all of it.
@@ -67,11 +87,11 @@ internal fun Fight.cannonFire(): List<String> {
         .filter { it.side == target && it.effect == Aftermath.Capacity }.flatMap { it.ships }.toSet()
     return listOfNotNull(
         hits,
-        "${target.label} loses ${kinds(target, lost)} to the space cannon".takeIf { lost.isNotEmpty() },
+        "${target.label} loses ${kinds(target, lost)} to the $source".takeIf { lost.isNotEmpty() },
         "${kinds(target, sustained)} of ${target.the} damaged".takeIf { sustained.isNotEmpty() },
         // At the end that stands with how it ended.
         "${target.label} has no room for ${kinds(target, removed)}".takeIf { removed.isNotEmpty() && ending == null },
-        target.toCheck().takeIf { ending == null && target in holdsToCheck() },
+        target.toCheck().takeIf { isCannon && ending == null && target in holdsToCheck() },
     )
 }
 

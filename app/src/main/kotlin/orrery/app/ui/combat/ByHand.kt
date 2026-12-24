@@ -61,7 +61,7 @@ internal fun ShipsByHand(fight: Fight, first: Side, picked: Picked, onPick: (Pic
         // What fires beside the ships is none of them.
         val ships = fight.squads(side).flatMap { it.ships }.map { it.id }.toSet()
         val able =
-            (fight.standing(side) + fight.extraDieFor(side, fight.rollType)).map { it.id }.toSet() intersect ships
+            (fight.standing(side) + fight.extraDieFor(side, fight.changeableRoll)).map { it.id }.toSet() intersect ships
         if (able.isEmpty()) return@forEach
         val chosen = if (picked.on == side) picked.ships else emptySet()
         Squads(
@@ -70,7 +70,7 @@ internal fun ShipsByHand(fight: Fight, first: Side, picked: Picked, onPick: (Pic
             faction = null,
             player = null,
             tiles = { ship -> if (ship.id in able) tile(ship, side, chosen, onPick) else null },
-            title = "${side.label}: ships to change",
+            title = "${side.label}: ships to destroy or change",
         )
     }
 
@@ -103,7 +103,7 @@ internal fun ShipActs(fight: Fight, picked: Picked, onPlay: (Play) -> Unit) = Co
             "Damage" to Play.Damage(on, ships),
             "Repair" to Play.Repair(on, ships),
             "Remove" to Play.Remove(on, ships),
-            "One die more" to ships.singleOrNull()?.let { Play.ExtraDie(on, it, fight.rollType) },
+            "One die more" to ships.singleOrNull()?.let { Play.ExtraDie(on, it, fight.changeableRoll) },
         ).forEach { (text, play) ->
             SecondaryButton(text, { play?.let(onPlay) }, enabled = play != null && fight.fits(play))
         }

@@ -14,7 +14,8 @@ import orrery.combat.hold
 internal fun Aftermath.verb(): String = when (this) {
     Aftermath.Repair, Aftermath.SelfRepair -> "repair"
     Aftermath.Raid -> "damage"
-    Aftermath.Explosion, Aftermath.Barrage, Aftermath.Assault -> "destroy"
+    Aftermath.Explosion, Aftermath.Barrage -> "destroy"
+    Aftermath.Assault -> "lose"
     Aftermath.Capacity -> "remove"
 }
 
@@ -33,9 +34,24 @@ private fun Aftermath.state(): ShipState = when (this) {
     Aftermath.Capacity -> ShipState.Removed
 }
 
+internal const val ASSAULT_CANNON = "Assault Cannon"
+
+/** Whether an owner says which ship Assault Cannon takes. It is no part of any roll. */
+private val Fight.isAssaulted: Boolean get() = (step as? FightStep.Choose)?.effect == Aftermath.Assault
+
+internal val Moment.isAssault: Boolean get() = this is Moment.Choose && due.effect == Aftermath.Assault
+
 /** The kind of roll that is due, or else the one whose dice lie there and what comes of them. */
 internal val Fight.rollType: RollType
-    get() = (step as? FightStep.Roll)?.roll ?: salvos.lastOrNull()?.roll ?: RollType.Combat
+    get() = when {
+        isAssaulted -> steps.filterIsInstance<FightStep.Roll>()
+            .firstOrNull { toRoll(it.side, it.roll).isNotEmpty() }?.roll ?: RollType.Combat
+
+        else -> (step as? FightStep.Roll)?.roll ?: salvos.lastOrNull()?.roll ?: RollType.Combat
+    }
+
+/** The kind of roll that cards can work on. Nothing modifies an ambush, so there they are for the round. */
+internal val Fight.changeableRoll: RollType get() = rollType.takeUnless { it == RollType.Ambush } ?: RollType.Combat
 
 internal fun shipsText(ships: Int) = if (ships == 1) "1 ship" else "$ships ships"
 
@@ -54,7 +70,8 @@ internal fun Fight.asks(due: FightStep.Choose, chosen: Set<Int>): String {
     val left = due.ships - chosen.size
     val whose = if (due.side == due.on) "" else " of ${due.on.the}"
     return "${due.side.label}: " + when {
-        left > 0 -> "${due.counted(left)}$whose to ${due.effect.verb()}"
+        left > 0 -> "${due.counted(left)}$whose to ${due.effect.verb()}" +
+            if (due.effect == Aftermath.Assault) " to $ASSAULT_CANNON" else ""
 
         acceptsChoice(chosen) -> "all chosen"
 

@@ -1,0 +1,86 @@
+package orrery.app.ui.combat
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.dp
+import orrery.app.ui.design.LocalLow
+import orrery.app.ui.design.Padded
+import orrery.app.ui.design.SecondaryButton
+import orrery.app.ui.design.Section
+import orrery.app.ui.design.Stepper
+import orrery.combat.Fight
+import orrery.combat.MOST_AT_ONCE
+import orrery.combat.Play
+import orrery.combat.Side
+import orrery.combat.freeRoll
+
+// Dice that a card has of its own. No ship rolls them, and what they do is for the players to say, by another play.
+
+/** What a die shows at most. */
+private const val HIGHEST = 10
+
+/** The dice that [by] rolled for a card, and from which number on they hit. */
+internal class CardDice(private val by: Side, val faces: List<Int>, private val hitsOn: Int) {
+    private val hits = faces.count(::hits)
+
+    fun hits(face: Int) = face >= hitsOn
+
+    /** In words, for where the dice are drawn beside it. */
+    val told: String get() = "$rolled: $result"
+
+    /** In words, [faces] and all. */
+    val listed: String get() = "$rolled: ${faces.joinToString()}. ${result.capital()}"
+
+    private val rolled get() = "${by.label} rolls ${dice(faces.size)} for a card"
+
+    private val result get() = "${if (hits == 0) "no hit" else hitsText(hits)} with " +
+        if (hitsOn == HIGHEST) "a $HIGHEST" else "$hitsOn or more"
+}
+
+/** What was rolled for the card at this [place] among the plays, or null when that was another play. */
+internal fun Fight.cardDice(place: Int): CardDice? {
+    val play = plays.getOrNull(place)?.play as? Play.FreeRoll ?: return null
+    return CardDice(play.on, freeRoll(place).orEmpty(), play.hitsOn)
+}
+
+/** The faces of [dice], as they lie. */
+@Composable
+internal fun CardDiceRow(dice: CardDice) {
+    val size = if (LocalLow.current) 28.dp else 40.dp
+    val colors = MaterialTheme.colorScheme
+    val numerals = rememberDieNumerals(size)
+    FlowRow(
+        Modifier.clearAndSetSemantics { contentDescription = "Dice of the card: ${dice.faces.joinToString()}" },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        dice.faces.forEach { face ->
+            Spacer(
+                Modifier.size(size).die(numerals, colors, hit = dice.hits(face)) { DiePose(face, landed = true) },
+            )
+        }
+    }
+}
+
+/** Rolls dice for a card that [by] has played. */
+@Composable
+internal fun RollForCard(by: Side, onPlay: (Play) -> Unit) = Section("Dice of a card") {
+    var count by remember { mutableIntStateOf(1) }
+    var hitsOn by remember { mutableIntStateOf(6) }
+    Stepper("How many dice", count, { count = it }, 1..MOST_AT_ONCE)
+    Stepper("They hit from", hitsOn, { hitsOn = it }, 1..HIGHEST)
+    Padded {
+        SecondaryButton("Roll ${dice(count)} for ${by.the}", { onPlay(Play.FreeRoll(by, count, hitsOn)) })
+    }
+}

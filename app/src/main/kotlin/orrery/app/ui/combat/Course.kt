@@ -163,14 +163,17 @@ data class Course internal constructor(
     }
 
     /** What is rolled at this [moment], or was last. */
-    internal fun roll(moment: Moment): RollType =
-        (moment as? Moment.Ready)?.roll ?: now.salvos.lastOrNull()?.roll ?: RollType.Combat
+    internal fun roll(moment: Moment): RollType = when {
+        moment is Moment.Ready -> moment.roll
+        moment.isAssault -> now.rollType
+        else -> now.salvos.lastOrNull()?.roll ?: RollType.Combat
+    }
 
     /** What was done to the hits of [side]'s dice that lie there, also once those are settled. */
     internal fun changesToHits(side: Side): String? {
         val salvo = salvo(side) ?: return null
-        // Each side's cannon are done with when the other's fire, but their dice still lie there.
-        val last = if (now.changeable(side) == null && salvo.roll == RollType.SpaceCannon) {
+        // One side's cannon or ambush is done with when the other's comes, but the dice still lie there.
+        val last = if (now.changeable(side) == null && salvo.roll.isOptional) {
             states().lastOrNull { it.changeable(side) == salvo }
         } else {
             now

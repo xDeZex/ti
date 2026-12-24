@@ -350,6 +350,141 @@ class FightShots {
     @Config(qualifiers = PHONE_SIDEWAYS_INSET)
     fun noCombatOnPhoneSideways() = cannon("fight-no-combat-phone-sideways", Cannon.Over)
 
+    /** What to shoot of an ambush by two of three ships, against ships that can sustain. */
+    private fun ambush(name: String, rolled: Boolean, fast: Boolean = false) {
+        val attacker = Party(
+            faction = FactionId("mentak"),
+            counts = mapOf(UnitType.Cruiser to 2, UnitType.Destroyer to 1),
+        )
+        val defender = Party(
+            faction = FactionId("sol"),
+            counts = mapOf(UnitType.Dreadnought to 1, UnitType.Carrier to 1, UnitType.Fighter to 3),
+        )
+        val matchup = Matchup(attacker = attacker, defender = defender)
+        course = (0L..5_000L).firstNotNullOf { seed ->
+            matchup.fight(CATALOG, seed)?.takeIf { it.roll().salvos.single().hits == 1 }
+        }.let(::Course).copy(fast = fast)
+        show()
+        if (rolled) compose.tapAsShown("Attacker rolls 2 ambush dice")
+        compose.shoot(name)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun ambushReadyOnPhone() = ambush("fight-ambush-ready-phone", rolled = false)
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun ambushReadyOnPhoneLargeText() = ambush("fight-ambush-ready-phone-large-text", rolled = false)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun ambushReadyOnPhoneSideways() = ambush("fight-ambush-ready-phone-sideways", rolled = false)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun ambushReadyOnTablet() = ambush("fight-ambush-ready-tablet", rolled = false)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun ambushHitOnPhone() = ambush("fight-ambush-hit-phone", rolled = true)
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun ambushHitOnPhoneLargeText() = ambush("fight-ambush-hit-phone-large-text", rolled = true)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun ambushHitOnPhoneSideways() = ambush("fight-ambush-hit-phone-sideways", rolled = true)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun ambushHitOnTablet() = ambush("fight-ambush-hit-tablet", rolled = true)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun ambushInFastOnPhone() = ambush("fight-ambush-fast-phone", rolled = true, fast = true)
+
+    /** Assault Cannon against several kinds of ship, one of them chosen, or against the only one there is. */
+    private fun assault(name: String, alone: Boolean = false) {
+        val attacker = Party(
+            faction = FactionId("l1z1x"),
+            counts = mapOf(UnitType.Dreadnought to 2, UnitType.Cruiser to 1),
+            modifiers = setOf(CombatModifierId("asc")),
+        )
+        val defender = Party(
+            faction = FactionId("sol"),
+            counts = if (alone) {
+                mapOf(UnitType.Cruiser to 1)
+            } else {
+                mapOf(UnitType.Dreadnought to 1, UnitType.Carrier to 2, UnitType.Fighter to 3)
+            },
+        )
+        course = Course(checkNotNull(Matchup(attacker = attacker, defender = defender).fight(CATALOG, seed = 1)))
+        show()
+        if (!alone) compose.tapDescribed("Defender Advanced Carrier I #1")
+        compose.shoot(name)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun assaultOnPhone() = assault("fight-assault-phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun assaultOnPhoneLargeText() = assault("fight-assault-phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun assaultOnPhoneSideways() = assault("fight-assault-phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun assaultOnTablet() = assault("fight-assault-tablet")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun overBeforeTheDiceOnPhone() = assault("fight-over-before-dice-phone", alone = true)
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun overBeforeTheDiceOnPhoneLargeText() = assault("fight-over-before-dice-phone-large-text", alone = true)
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun overBeforeTheDiceOnPhoneSideways() = assault("fight-over-before-dice-phone-sideways", alone = true)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun overBeforeTheDiceOnTablet() = assault("fight-over-before-dice-tablet", alone = true)
+
+    private fun cardDice(name: String) {
+        sustained()
+        show()
+        compose.tapAsShown("Play a card")
+        repeat(3) { compose.tapDescribed("How many dice plus 1") }
+        compose.onNodeWithText("Roll 4 dice", substring = true).performScrollTo()
+        compose.shoot("fight-card-roll-$name", compose.onNode(isDialog()))
+        compose.onNodeWithText("Roll 4 dice", substring = true).performClick()
+        compose.shoot("fight-card-rolled-$name")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun cardDiceOnPhone() = cardDice("phone")
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 1.3f)
+    fun cardDiceOnPhoneLargeText() = cardDice("phone-large-text")
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun cardDiceOnPhoneSideways() = cardDice("phone-sideways")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun cardDiceOnTablet() = cardDice("tablet")
+
     /** A die that counts three hits, and an answer that the Mentak flagship speaks against. */
     private fun forbidden(name: String) {
         val matchup = Matchup(
@@ -520,7 +655,7 @@ class FightShots {
     @Config(qualifiers = PHONE_SIDEWAYS_INSET)
     fun hitOnPhoneSideways() = hit("fight-hit-phone-sideways")
 
-    /** Above and below the fold: the retreat, and what is not played. */
+    /** Above and below the fold: the retreat. */
     @Test
     @Config(qualifiers = "w411dp-h1600dp-port-420dpi")
     fun nextRoundOnPhoneWhole() = nextRound("fight-next-round-phone-whole")

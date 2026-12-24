@@ -39,6 +39,7 @@ import orrery.app.ui.design.Sheet
 import orrery.app.ui.design.SwitchRow
 import orrery.app.ui.design.TextAction
 import orrery.app.ui.design.ToggleChip
+import orrery.app.ui.design.dim
 import orrery.app.ui.design.tappable
 import orrery.app.ui.design.tile
 import orrery.app.ui.design.touchTarget
@@ -47,6 +48,7 @@ import orrery.catalog.RollType
 import orrery.catalog.UnitType
 import orrery.catalog.label
 import orrery.combat.DirectHitTarget
+import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.FightAdvice
 import orrery.combat.FightCommand
@@ -102,6 +104,12 @@ internal fun CardSheet(catalog: Catalog, fight: Fight, onPlay: (FightCommand.Pla
                 advised = null
             })
         }
+        Text(
+            listOfNotNull(fight.stillCounts(), "A card that does two things is played as two, one after the other.")
+                .joinToString(" "),
+            color = MaterialTheme.colorScheme.dim,
+            style = MaterialTheme.typography.bodyMedium,
+        )
         val targets = fight.directHitOn(by.enemy)
         if (targets.isNotEmpty()) DirectHits(fight, by.enemy, targets, play)
         val rolls = @Composable { Rolls(fight, by, play) }
@@ -122,8 +130,26 @@ internal fun CardSheet(catalog: Catalog, fight: Fight, onPlay: (FightCommand.Pla
             advised = null
         }
         Arrivals(by, remember(fight, by) { catalog.arrivals(fight, by) }, play)
+        RollForCard(by, play)
         Endings(fight, by, play)
     }
+}
+
+/** Nobody has rolled in this round, which is not the first. */
+internal val Fight.isBetweenRounds: Boolean get() = round > 1 && canAnnounce
+
+/** Which cards the moment is for, where a player could think that it has passed. It is the same for every table. */
+private fun Fight.stillCounts(): String? = when {
+    ending is Ending.NoCombat -> null
+
+    ending != null -> "The battle is over, but cards for the end of round $round still count."
+
+    isBetweenRounds -> "Cards for the end of round ${round - 1} and for the start of round $round both count now."
+
+    step is FightStep.Roll && salvos.none { !it.roll.isOptional } && rollType != RollType.SpaceCannon ->
+        "Cards for the start of the battle count now."
+
+    else -> null
 }
 
 /**
@@ -195,7 +221,11 @@ private fun DirectHits(fight: Fight, on: Side, targets: List<DirectHitTarget>, o
 
 @Composable
 private fun Hits(fight: Fight, by: Side, onPlay: (Play) -> Unit) = Section(
-    if (fight.rollType == RollType.SpaceCannon) "Hits of the space cannon" else "Hits",
+    when {
+        fight.rollType == RollType.SpaceCannon -> "Hits of the space cannon"
+        fight.rollType == RollType.Ambush && fight.step is FightStep.TakeHits -> "Hits of the ambush"
+        else -> "Hits"
+    },
 ) {
     var shipsFirst by remember { mutableStateOf(false) }
     val most = fight.cancellable(by)

@@ -49,15 +49,18 @@ internal fun Arena(
     lanes: @Composable () -> Unit,
 ) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     if (moment is Moment.Over) Outcome(course.now, moment.ending) else Head(course, moment, onFast)
-    if (told != null) Told(told)
+    if (told != null) Told(told, course.cardDice())
     if (course.showsDice(moment)) {
         if (course.fast) HitCounts(course) else lanes()
     }
 }
 
-/** What the last card did, and what followed by itself. It stays until the next act, for whoever looked away. */
+/**
+ * What the last card did, with the [dice] it had of its own, and what followed by itself. It stays until the next act,
+ * for whoever looked away.
+ */
 @Composable
-internal fun Told(text: String) {
+internal fun Told(text: String, dice: CardDice?) {
     val style = MaterialTheme.typography.bodyLarge
     val low = LocalLow.current
     Text(
@@ -68,6 +71,7 @@ internal fun Told(text: String) {
         maxLines = if (low) 2 else Int.MAX_VALUE,
         style = if (low) style.copy(lineHeight = 1.25.em) else style,
     )
+    if (dice != null) CardDiceRow(dice)
 }
 
 /** At the end, also while something is still to choose there, only dice that ended it still count: those of a last round without a hit. */
@@ -78,9 +82,16 @@ internal fun Course.showsDice(moment: Moment): Boolean = moment is Moment.Rollin
 internal fun HitCounts(course: Course) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
     Side.entries.forEach { side ->
         val fight = course.now
-        val atCannon = (fight.salvos.lastOrNull()?.roll ?: fight.rollType) == RollType.SpaceCannon
-        val salvo = fight.salvos.lastOrNull { it.side == side && (atCannon || it.roll != RollType.SpaceCannon) }
-        val none = if (atCannon) fight.withoutCannonDice(side) else null
+        // Cannon and an ambush are rolled apart from the round, so its hits and theirs never stand side by side.
+        val apart = (fight.salvos.lastOrNull()?.roll ?: fight.rollType).takeIf { it.isOptional }
+        val salvo = fight.salvos.lastOrNull {
+            it.side == side && if (apart == null) !it.roll.isOptional else it.roll == apart
+        }
+        val none = when (apart) {
+            RollType.SpaceCannon -> fight.withoutCannonDice(side)
+            RollType.Ambush -> fight.withoutAmbush(side)
+            else -> null
+        }
         HitCount(side, salvo, none ?: "not rolled yet", course.changesToHits(side))
     }
 }
@@ -106,10 +117,21 @@ private fun Round(course: Course, moment: Moment) = Column {
         Modifier.semantics { heading() },
         style = MaterialTheme.typography.run { if (LocalLow.current) titleLarge else headlineMedium },
     )
-    if (course.roll(moment) == RollType.AntiFighterBarrage) {
-        Text("Anti-fighter barrage", style = MaterialTheme.typography.bodyMedium)
+    val step = when {
+        isAtCannon -> "Before round 1"
+
+        moment.isAssault -> ASSAULT_CANNON
+
+        course.roll(moment) == RollType.Ambush -> "Ambush"
+
+        course.roll(moment) == RollType.AntiFighterBarrage -> "Anti-fighter barrage"
+
+        // The dice of the last round still lie there, and cards of its end can still be played.
+        moment is Moment.Ready && course.now.isBetweenRounds -> "Not rolled yet"
+
+        else -> null
     }
-    if (isAtCannon) Text("Before round 1", style = MaterialTheme.typography.bodyMedium)
+    if (step != null) Text(step, style = MaterialTheme.typography.bodyMedium)
     val leaves = course.now.retreating
     if (leaves != null && !course.now.canAnnounce) {
         Text(
@@ -135,6 +157,7 @@ private fun RowScope.HitCount(side: Side, salvo: Salvo?, none: String, changes: 
         when (it.roll) {
             RollType.AntiFighterBarrage -> "$hits in the barrage"
             RollType.SpaceCannon -> "$hits of the cannon"
+            RollType.Ambush -> "$hits of the ambush"
             else -> "$hits in round ${it.round}"
         }
     } ?: none
@@ -180,7 +203,13 @@ internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = Stag
             },
         )
         .plus(Side.entries.mapNotNull { fight.withoutRoom(it) })
-        .plus(listOfNotNull("Over in round ${fight.round}".takeIf { ending !is Ending.NoCombat }))
+        .plus(
+            when {
+                ending is Ending.NoCombat -> emptyList()
+                fight.salvos.isEmpty() -> listOf("Over before anyone rolled")
+                else -> listOf("Over in round ${fight.round}")
+            },
+        )
         .joinToString("\n"),
 )
 
