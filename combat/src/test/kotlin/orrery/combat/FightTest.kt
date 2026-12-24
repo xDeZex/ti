@@ -27,9 +27,12 @@ private fun Fight.squad(side: Side, type: UnitType) = squads(side).single { it.c
 
 class FightTest {
     @Test
-    fun `a fight needs ships on both sides of a space battle`() {
+    fun `a fight needs ships on both sides of a space battle, or cannon that can fire`() {
         assertNull(Matchup(attacker = party(Cruiser to 1)).fight(catalog, 1))
-        assertNull(Matchup(attacker = party(Cruiser to 1), defender = party(Pds to 2)).fight(catalog, 1))
+        assertNull(Matchup(attacker = party(Pds to 1), defender = party(Pds to 2)).fight(catalog, 1))
+        assertNull(Matchup(attacker = party(Cruiser to 1, Pds to 2)).fight(catalog, 1), "they have no target")
+        val screened = party(Flagship to 1).of("argent")
+        assertNull(Matchup(attacker = screened, defender = party(Pds to 2)).fight(catalog, 1))
         assertNull(Matchup(attacker = party(Cruiser to 1), defender = party(Cruiser to 0)).fight(catalog, 1))
         assertNull(Matchup(Battlefield.Ground, party(Infantry to 1), party(Infantry to 1)).fight(catalog, 1))
     }

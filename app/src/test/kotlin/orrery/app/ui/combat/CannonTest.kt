@@ -137,6 +137,13 @@ class CannonTest {
     }
 
     @Test
+    fun `a side with cannon and no ships only fires, and no combat follows`() {
+        show(party(Cruiser to 2), party(Pds to 1))
+        compose.tapAsShown("Hold fire")
+        shown("No combat took place")
+    }
+
+    @Test
     fun `a side without cannon says so`() {
         show(battery, party(Cruiser to 2)) { it.hits(0) }
         shown("no cannon")

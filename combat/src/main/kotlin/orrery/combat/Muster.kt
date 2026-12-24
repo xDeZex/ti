@@ -12,7 +12,7 @@ private fun Catalog.cards(matchup: Matchup, side: Side): Map<UnitProfile, Int> {
     }.toMap()
 }
 
-/** Null until this is a space battle with a ship on each side. */
+/** Null until this is a space battle with a ship on each side, or on one and cannon to fire at it on the other. */
 fun Matchup.fight(catalog: Catalog, seed: Long): Fight? {
     if (field != Battlefield.Space) return null
     fun units(side: Side): List<Squad> {
@@ -33,14 +33,16 @@ fun Matchup.fight(catalog: Catalog, seed: Long): Fight? {
     }
     val attackers = units(Side.Attacker)
     val defenders = units(Side.Defender)
-    if (attackers.isEmpty() || defenders.isEmpty()) return null
+    if (attackers.isEmpty() && defenders.isEmpty()) return null
     val powers = Side.entries.associateWith { catalog.powers(this, it, catalog.shipsOf(party(it))) }
     val docks = Side.entries.filter { party(it).cargo?.spaceDock == true }.mapNotNull { side ->
         catalog.card(party(side), UnitType.SpaceDock, field)?.let { side to it }
     }.toMap()
     val guns = mapOf(Side.Attacker to guns(Side.Attacker, attackers), Side.Defender to guns(Side.Defender, defenders))
         .filterValues { it.isNotEmpty() }
-    return Fight(this, attackers, defenders, seed, powers = powers, guns = guns, docks = docks).begin()
+    val fight = Fight(this, attackers, defenders, seed, powers = powers, guns = guns, docks = docks).begin()
+    // Over before anything was rolled for want of ships, it was no battle.
+    return fight.takeIf { (attackers.isNotEmpty() && defenders.isNotEmpty()) || it.ending == null }
 }
 
 /** The ground forces on board, as they are when they do not fight as ships. */

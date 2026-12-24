@@ -67,6 +67,21 @@ class CannonTest {
     }
 
     @Test
+    fun `a side without ships fires its cannon, and then there is no combat`() {
+        for (side in Side.entries) {
+            val matchup = Matchup(attacker = party(Cruiser to 2), defender = party(Pds to 2))
+            val start = checkNotNull((if (side == Defender) matchup else matchup.swapped()).fight(catalog, 1))
+            assertEquals(FightStep.Roll(side, SpaceCannon), start.step)
+            val after = start.fire(6, 5).lose(side.enemy, Cruiser)
+            assertEquals(Ending.NoCombat(side.enemy), after.ending)
+            assertEquals(1, after.standing(side.enemy, Cruiser))
+            assertEquals(Ending.NoCombat(null), start.fire(6, 6).lose(side.enemy, Cruiser, 2).ending)
+            assertEquals(Ending.NoCombat(side.enemy), start.play(Play.HoldFire(side)).ending)
+        }
+        assertAgrees("only cannon", Matchup(attacker = party(Cruiser to 1), defender = party(Pds to 3)))
+    }
+
+    @Test
     fun `the attacker is finished before the defender fires, and what is lost by then does not`() {
         val start = fight(party(Cruiser to 2, Pds to 1), party(Flagship to 1, Cruiser to 1, Pds to 1).of("xxcha"))
         assertEquals(FightStep.Roll(Attacker, SpaceCannon), start.step)
