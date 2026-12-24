@@ -67,6 +67,8 @@ class ChoosingTest {
     fun `after the end the owner says what is left without room`() {
         showWon(Party(counts = mapOf(UnitType.Dreadnought to 1, UnitType.Fighter to 1), cargo = Cargo(infantry = 1)))
         compose.onNodeWithText("Attacker: 1 unit without room to remove").assertExists()
+        // Nobody rolls any more.
+        compose.onNodeWithText("2 dice").assertDoesNotExist()
         compose.onNodeWithContentDescription("Attacker Infantry I").performScrollTo().performClick()
         compose.onNode(hasText("Remove 1 unit without room") and hasClickAction()).performClick()
         compose.onNodeWithText("Attacker wins").assertExists()

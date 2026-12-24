@@ -70,9 +70,9 @@ internal fun Told(text: String) {
     )
 }
 
-/** At the end only dice that ended it still count: those of a last round without a hit. */
-internal fun Course.showsDice(moment: Moment): Boolean =
-    moment !is Moment.Over || Side.entries.mapNotNull(::salvo).run { isNotEmpty() && all { it.hits == 0 } }
+/** At the end, also while something is still to choose there, only dice that ended it still count: those of a last round without a hit. */
+internal fun Course.showsDice(moment: Moment): Boolean = moment is Moment.Rolling || now.ending == null ||
+    Side.entries.mapNotNull(::salvo).run { isNotEmpty() && all { it.hits == 0 } }
 
 @Composable
 internal fun HitCounts(course: Course) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {

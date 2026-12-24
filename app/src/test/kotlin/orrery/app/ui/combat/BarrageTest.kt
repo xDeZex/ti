@@ -9,10 +9,15 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertEquals
 import org.junit.Rule
@@ -215,10 +220,8 @@ class BarrageTest {
         compose.tapAsShown("Attacker rolls 4 barrage dice")
         compose.tapAsShown("Play a card")
         compose.onNodeWithText("Rolls in round 1").assertIsDisplayed()
-        compose.onNodeWithText(
-            "Cancel hits of the barrage on the ",
-            substring = true,
-        ).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("Defender") and isSelectable() and hasAnyAncestor(isDialog())).performClick()
+        compose.onNodeWithText("Cancel hits of the barrage on the defender").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Attacker: dice of the barrage to change").performScrollTo().assertIsDisplayed()
     }
 

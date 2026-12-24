@@ -240,9 +240,12 @@ class ByHandTest {
 
     @Test
     fun `a ship that was repaired sustains no second time in the round, but can anyway`() {
-        show(party(Dreadnought to 2, bonus = -10), party(Cruiser to 1, bonus = 10))
+        // The defender has yet to answer, so the round goes on.
+        show(party(Dreadnought to 2, bonus = 10), party(Cruiser to 3)) {
+            it.roll().roll().step == FightStep.TakeHits(Side.Attacker, 1)
+        }
         compose.tapAsShown("Attacker rolls 2 dice")
-        compose.tapAsShown("Defender rolls 1 die")
+        compose.tapAsShown("Defender rolls 3 dice")
         compose.tapAsShown("Suggest")
         compose.tapAsShown("Take 1 hit")
         card()
