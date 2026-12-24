@@ -9,6 +9,7 @@ import orrery.game.SeatId
 import orrery.game.event.AgendaEvent
 import orrery.game.event.AgendaOpened
 import orrery.game.event.AgendaResolved
+import orrery.game.event.GameEvent
 import orrery.game.event.LawEnacted
 import orrery.game.event.LawRemoved
 import orrery.game.event.RiderPlayed
@@ -183,6 +184,27 @@ internal fun summarize(state: GameState, event: AgendaEvent): String = when (eve
     is LawEnacted -> "Law passed: ${event.name}"
 
     is LawRemoved -> state.agenda.laws.find { it.id == event.law }?.let { "Law repealed: ${it.name}" }.orEmpty()
+}
+
+/**
+ * The removal and the enactment in [events] that together hand a law in play to another holder, which is neither a
+ * repeal nor a law passed. Null for the outcome of an agenda, and where they are not of the same card.
+ */
+internal fun GameState.handover(events: List<GameEvent>): Handover? {
+    if (events.any { it is AgendaResolved }) return null
+    val enacted = events.filterIsInstance<LawEnacted>().singleOrNull() ?: return null
+    val removed = events.filterIsInstance<LawRemoved>().singleOrNull() ?: return null
+    val law = agenda.laws.find { it.id == removed.law } ?: return null
+    return Handover(removed, enacted).takeIf { law.card == enacted.card && law.name == enacted.name }
+}
+
+internal data class Handover(val removed: LawRemoved, val enacted: LawEnacted)
+
+/** What [event] says as a part of [handover]; null when it is none. */
+internal fun GameState.told(event: AgendaEvent, handover: Handover?): String? = when (event) {
+    handover?.removed -> ""
+    handover?.enacted -> "${handover.enacted.name} now with ${word(handover.enacted.elected)}"
+    else -> null
 }
 
 /** "4 For" or "4 for Anna". */

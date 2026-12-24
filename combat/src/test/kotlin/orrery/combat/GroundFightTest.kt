@@ -74,6 +74,51 @@ class GroundFightTest {
     }
 
     @Test
+    fun `the mech of the N'orr hits back for a hit at the start of combat, before anybody has rolled`() {
+        val fight = invasion(party(Infantry to 3), party(Mech to 1, Infantry to 1).of("sardakk"))
+        val mech = fight.ids(Side.Defender, Mech).toSet()
+        val taken = fight.play(Play.AddHits(Side.Defender, 1)).take(Losses(sustained = mech))
+        assertEquals(listOf(FightStep.TakeHits(Side.Attacker, 1)), taken.due())
+        assertEquals(1, taken.hitsThrownBack(Side.Defender))
+        val cannon = invasion(party(Mech to 1, Infantry to 1).of("sardakk"), party(Infantry to 3, Pds to 1))
+        val landing = cannon.play(Play.AddHits(Side.Attacker, 1))
+        val before = landing.take(Losses(sustained = landing.ids(Side.Attacker, Mech).toSet()))
+        assertEquals(emptyList(), before.due(), "not before combat")
+    }
+
+    /** The attacker sustains first. A sustain cancels hits that are there, and none that comes later. */
+    @Test
+    fun `Non-Euclidean Shielding also cancels a hit thrown back before it is used`() {
+        val letnev = party(Mech to 1).of("letnev").using("nes").sure()
+        val norr = party(Mech to 1).of("sardakk").sure()
+        fun Fight.exchange() = generateSequence(roll().roll()) { it.next() }.first { it.due().isEmpty() }
+        val defending = invasion(norr, letnev).exchange()
+        assertEquals(1, defending.squads(Side.Defender).single().standing)
+        val attacking = invasion(letnev, norr).exchange()
+        assertEquals(0, attacking.squads(Side.Attacker).single().standing)
+    }
+
+    @Test
+    fun `structures of an attacker stay at home`() {
+        val titans = party(Infantry to 3, Pds to 2).of("titans")
+        val fight = invasion(titans, party(Infantry to 3))
+        assertEquals(listOf(Infantry), fight.squads(Side.Attacker).map { it.card.type })
+        assertFalse(catalog.arrivals(fight, Side.Attacker).any { it.isStructure })
+        val holding = invasion(party(Infantry to 3), titans)
+        assertEquals(setOf(Infantry, Pds), holding.squads(Side.Defender).map { it.card.type }.toSet())
+        assertTrue(catalog.arrivals(holding, Side.Defender).any { it.isStructure })
+    }
+
+    @Test
+    fun `only who lands is offered cards against space cannon`() {
+        fun offered(field: Battlefield, side: Side) =
+            catalog.choices(field, side, faction = null).map { it.id.value }.filter { it == "amd" || it == "mjets" }
+        assertEquals(listOf("amd", "mjets"), offered(Battlefield.Ground, Side.Attacker))
+        assertEquals(emptyList(), offered(Battlefield.Ground, Side.Defender))
+        Side.entries.forEach { assertEquals(listOf("amd", "mjets"), offered(Battlefield.Space, it)) }
+    }
+
+    @Test
     fun `Valkyrie Particle Weave answers a round in which the other side hit`() {
         val weave = party(Infantry to 3).of("sardakk").using("vpw").hopeless()
         val answered = invasion(weave, party(Infantry to 3).sure()).roll().roll()
@@ -156,6 +201,11 @@ class GroundFightTest {
         agrees("hel-titan", party(Infantry to 5), party(Infantry to 1, Pds to 2).of("titans"))
         agrees("mentak", party(Infantry to 2, Mech to 1).of("mentak"), party(Infantry to 1, Mech to 1).of("sol"))
         agrees("shielding", party(Infantry to 2, Mech to 2).of("letnev").using("nes"), party(Infantry to 5))
+        agrees("hel-titans left at home", party(Infantry to 3, Pds to 2).of("titans"), party(Infantry to 3))
+        val norr = party(Infantry to 1, Mech to 1).of("sardakk")
+        val shielded = party(Infantry to 1, Mech to 1).of("letnev").using("nes")
+        agrees("shielding against mechs that hit back", norr, shielded)
+        agrees("shielding of who lands", shielded, norr)
         agrees("duranium", party(Mech to 2).of("sol").using("da"), party(Infantry to 5))
     }
 

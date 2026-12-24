@@ -71,7 +71,8 @@ private val Battlefield.nothingToFight: String get() = when (this) {
  * [onBattle] leads back to the [battle] that was left here; [elsewhere] says that there is one somewhere else, and
  * [unreadable] that there is one here that cannot be shown. One can be begun where battles are [live]. [note] is one line
  * on how they are shared, for where there is a battle or could be one. [lastBattle] is the one that another took the
- * place of or that Done put away, which [onBringBack] has again. The odds are worked out on [worker]. [onFace] turns the
+ * place of or that Done put away, which [onBringBack] has again. [lost] says that the one saved here cannot be read,
+ * and [onLostSeen] that this has been shown. The odds are worked out on [worker]. [onFace] turns the
  * screen over.
  */
 @Composable
@@ -87,6 +88,8 @@ fun CombatScreen(
     live: Boolean = true,
     note: String? = null,
     lastBattle: Course? = null,
+    lost: Boolean = false,
+    onLostSeen: () -> Unit = {},
     face: CombatFace = CombatFace.Battle,
     onFace: (CombatFace) -> Unit = {},
     worker: CoroutineDispatcher = oneAtATime,
@@ -139,6 +142,7 @@ fun CombatScreen(
         // Under two other rows it is one line, to keep the card low.
         { LastBattleRow(it, short = back != null && begin != null, onBringBack) }
     }
+    val gone: (@Composable () -> Unit)? = if (lost) ({ LostRow(onLostSeen) }) else null
     // Why there is nothing to begin, where that is so.
     val why = when {
         !manned -> null
@@ -158,7 +162,7 @@ fun CombatScreen(
         } else {
             Ways(
                 "Add units to both sides".takeUnless { manned },
-                listOfNotNull(back, begin, again, why?.let { { Quiet(it) } }, said),
+                listOfNotNull(gone, back, begin, again, why?.let { { Quiet(it) } }, said),
             )
         }
     }

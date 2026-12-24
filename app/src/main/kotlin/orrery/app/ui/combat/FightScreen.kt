@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -18,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +68,7 @@ import orrery.combat.Fight
 import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Losses
+import orrery.combat.Matchup
 import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.acceptsChoice
@@ -73,9 +76,29 @@ import orrery.combat.advice
 import orrery.combat.canPlay
 import orrery.combat.choosable
 import orrery.combat.combatFactions
+import orrery.combat.landing
 import orrery.combat.room
 import orrery.combat.suggestedChoice
 import orrery.game.log.GameState
+
+/**
+ * The hits half placed on the battle screen, for while something else lies over it. They are of one decision, and gone
+ * with it.
+ */
+class Placement {
+    private var held: Pair<Any?, Losing>? = null
+
+    internal fun of(asked: Any?): Losing? = held?.takeIf { it.first == asked }?.second
+
+    internal fun keep(asked: Any?, losing: Losing) {
+        held = asked to losing
+    }
+
+    /** The battle is at [course] now, also where its screen is not there to see that. */
+    fun follow(course: Course?) {
+        if (held?.first != course?.now?.asked()) held = null
+    }
+}
 
 /**
  * A battle in space or for a planet, played out by the two who fight it. Outside a game [onBack] leads away from a bar of its own; in a
@@ -103,6 +126,8 @@ fun FightScreen(
         true
     },
     onOdds: (() -> Unit)? = null,
+    onLand: ((Matchup) -> Unit)? = null,
+    placement: Placement = remember { Placement() },
 ) {
     val again = { onCourse(course.again(seed())) }
     var logOpen by remember { mutableStateOf(false) }
@@ -122,17 +147,20 @@ fun FightScreen(
         ActsInBar(acts)
         StepInBar(BarStep(course.lastStep().takeIf { live }, stepBack))
         log()
-        Battle(catalog, course, onCourse, onCard, again, onDone, game, live, note)
+        Battle(catalog, course, onCourse, onCard, again, onDone, onLand, game, live, note, placement)
     } else {
         Window {
             Column(Modifier.safeDrawingPadding()) {
                 TopBar("Battle", onBack, actions = acts)
                 log()
-                Battle(catalog, course, onCourse, onCard, again, onDone, game, live, note)
+                Battle(catalog, course, onCourse, onCard, again, onDone, onLand, game, live, note, placement)
             }
         }
     }
 }
+
+/** The way on from a space battle to the invasion. */
+private const val LAND = "Land on a planet"
 
 /** What the dice of a side must leave of the height, for what stands above them and for the dock. */
 private val Reserved = 340.dp
@@ -149,9 +177,11 @@ private fun Battle(
     onCard: (Course) -> Boolean,
     onAgain: () -> Unit,
     onDone: () -> Unit,
+    onLand: ((Matchup) -> Unit)?,
     game: GameState?,
     live: Boolean,
     note: String?,
+    placement: Placement,
 ) = BoxWithConstraints {
     // However many dice there are, they leave the dock its place.
     val highest = (maxHeight - Reserved).coerceAtLeast(0.dp)
@@ -184,7 +214,10 @@ private fun Battle(
     val asked = fight.asked()
     // Where a tap comes back because the other side was faster, the hits are still placed as they were taken.
     var taken by remember { mutableStateOf<Pair<Any?, Losing>?>(null) }
-    var losing by remember(asked) { mutableStateOf(taken?.takeIf { it.first == asked }?.second ?: fight.toLose()) }
+    var losing by remember(asked) {
+        mutableStateOf(taken?.takeIf { it.first == asked }?.second ?: placement.of(asked) ?: fight.toLose())
+    }
+    SideEffect { placement.keep(asked, losing) }
     // What was suggested is looked at before it is taken.
     var sought by remember(asked) { mutableStateOf<Int?>(null) }
     var chosen by remember(asked) { mutableStateOf(emptySet<Int>()) }
@@ -207,10 +240,19 @@ private fun Battle(
     val scope = rememberCoroutineScope()
     // The way to it, for who thinks of it: below the ships it is out of sight. A low and narrow dock has no width.
     val leads = live && moment.canAnnounce(fight) && (!LocalLow.current || sideways)
+    val ground = remember(fight) { fight.landing(catalog) }
+    val land: (() -> Unit)? = if (onLand != null && ground != null && moment is Moment.Over) {
+        { onLand(ground) }
+    } else {
+        null
+    }
+    // A low window has no height for a second button, but room on the line above it.
+    val landsAside = LocalLow.current && canPlay
     val aside: (@Composable () -> Unit)? = if (!canPlay) {
         null
     } else {
         {
+            if (landsAside && land != null) TextAction(LAND, land)
             if (leads) {
                 TextAction("Retreat", { scope.launch { retreat.bringIntoView() } })
             }
@@ -288,9 +330,18 @@ private fun Battle(
             is Moment.Over -> {
                 // Other dice lead nowhere else when it was over before any.
                 val again = live && (fight.salvos.isNotEmpty() || course.canStepBack)
-                Acts(if (again) ({ SecondaryButton("Fight again", onAgain) }) else null) {
-                    PrimaryButton("Done", onDone)
+                val button = land.takeUnless { landsAside }
+                val other: (@Composable () -> Unit)? = if (!again && button == null) {
+                    null
+                } else {
+                    {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (button != null) SecondaryButton(LAND, button, Modifier.fillMaxWidth())
+                            if (again) SecondaryButton("Fight again", onAgain, Modifier.fillMaxWidth())
+                        }
+                    }
                 }
+                Acts(other) { PrimaryButton("Done", onDone) }
             }
         }
     }

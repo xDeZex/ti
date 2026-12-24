@@ -10,6 +10,7 @@ import orrery.game.event.RelicGained
 import orrery.game.log.Act
 import orrery.game.log.advise
 import orrery.game.log.summary
+import orrery.game.score.ledger
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
@@ -72,6 +73,35 @@ class CardPointsTest {
             act { gainPlanet(BEN, STYX) }
         }
         assertEquals(listOf(0, 1, 0), play.scores())
+    }
+
+    @Test
+    fun `moving the point on Score moves the card that is with it, in one act`() {
+        val play = play {
+            act { gainRelic(ANNA, SHARD) }
+            act { gainPlanet(ANNA, STYX) }
+        }
+        play.state.ledger(ANNA).forEach { play.transfer(it.id, BEN) }
+        assertEquals(listOf(0, 2, 0), play.scores())
+        assertEquals(BEN, play.state.relicHolder(SHARD))
+        assertEquals(BEN, play.state.holderOf(STYX))
+        play.undo(2)
+        assertEquals(listOf(2, 0, 0), play.scores())
+        assertEquals(ANNA, play.state.relicHolder(SHARD))
+        assertEquals(ANNA, play.state.holderOf(STYX))
+    }
+
+    @Test
+    fun `a card that is with somebody else, or nobody, stays where it is when the point moves`() {
+        val play = play {
+            act { listOf(RelicGained(CLEO, SHARD)) }
+            addPoints(ANNA, "shard")
+            addPoints(ANNA, "styx")
+        }
+        play.state.ledger(ANNA).forEach { play.transfer(it.id, BEN) }
+        assertEquals(listOf(0, 2, 0), play.scores())
+        assertEquals(CLEO, play.state.relicHolder(SHARD))
+        assertEquals(null, play.state.holderOf(STYX))
     }
 
     @Test

@@ -16,6 +16,7 @@ import orrery.app.ui.design.Section
 import orrery.game.agenda.Choice
 import orrery.game.agenda.LawId
 import orrery.game.agenda.laws
+import orrery.game.agenda.passedIn
 import orrery.game.agenda.pointsLeaving
 import orrery.game.agenda.removeLaw
 import orrery.game.agenda.word
@@ -40,7 +41,7 @@ fun LawsScreen(state: GameState, onAct: (Command) -> Unit) = ScrollingPane {
                 }
                 Marked(state, (law.elected as? Choice.Player)?.seat, state.word(law.elected), type.headlineSmall)
                 cards.firstOrNull { it.id == law.card }?.let { Text(it.summary, style = type.bodyMedium) }
-                Text("Passed in round ${law.round}", style = type.bodyMedium)
+                Text("Passed in round ${state.passedIn(law)}", style = type.bodyMedium)
             }
         }
     }

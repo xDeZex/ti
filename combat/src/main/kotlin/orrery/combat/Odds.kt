@@ -9,7 +9,7 @@ data class Odds(
     val win: Double,
     /** Nobody has units left. */
     val draw: Double,
-    /** Only the defender has units left. */
+    /** Only the defender has units left, or on the ground never had any but structures and keeps the planet. */
     val lose: Double,
     /** Both still stand: the rounds ran out, or neither side can hit. */
     val undecided: Double,

@@ -114,14 +114,6 @@ fun JoinScreen(
                 },
             ) {
                 if (crowded) why?.let { Problem(it) }
-                OnThisNetwork(
-                    hosts,
-                    {
-                        fill(it)
-                        codeFocus.requestFocus()
-                    },
-                    Modifier.widthIn(max = ColumnWidth),
-                )
                 Section(null, Modifier.widthIn(max = ColumnWidth)) {
                     Padded {
                         Paragraph("Quickest: point this ${deviceWord()}'s camera at the QR code on the other device.")
@@ -146,6 +138,15 @@ fun JoinScreen(
                         )
                     }
                 }
+                // Below the fields: what is found while a finger is on its way to one moves neither.
+                OnThisNetwork(
+                    hosts,
+                    {
+                        fill(it)
+                        codeFocus.requestFocus()
+                    },
+                    Modifier.widthIn(max = ColumnWidth),
+                )
             }
         }
     }

@@ -130,6 +130,21 @@ class EndGamePromptTest {
     }
 
     @Test
+    fun `an end taken back for a changed score still asks about the seat that now has the target`() {
+        show(
+            Screen.Now,
+            game(seats = 3) {
+                points(BEN, 10)
+                endGame(BEN)
+                points(ANNA, 10)
+                points(BEN, -1)
+            },
+        )
+        compose.tap("Reopen game")
+        compose.onNodeWithText("Anna has 10. End the game?").assertIsDisplayed()
+    }
+
+    @Test
     fun `keep playing is not asked again on another screen`() {
         show(Screen.Now)
         compose.tapAsShown("Keep playing")

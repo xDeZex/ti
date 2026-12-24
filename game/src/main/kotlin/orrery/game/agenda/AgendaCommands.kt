@@ -23,6 +23,7 @@ import orrery.game.event.VoteChanged
 import orrery.game.log.GameState
 import orrery.game.log.after
 import orrery.game.round.speaker
+import orrery.game.score.Grant
 import orrery.game.score.PointChange
 import orrery.game.score.VpSource
 import orrery.game.score.grants
@@ -147,6 +148,22 @@ private fun GameState.tokenPassed(open: OpenAgenda, outcome: Choice): List<GameE
  * play.
  */
 fun GameState.removeLaw(law: LawId): List<GameEvent> = agenda.laws.find { it.id == law }?.let { leaving(it) }.orEmpty()
+
+/**
+ * The law whose card gave the point [held] names [to] as its holder, where the seat that has the point owns it. Nothing
+ * where it names [to] already.
+ */
+internal fun GameState.lawMovingWith(held: Grant, to: SeatId): List<GameEvent> = lawsOwnedBy(held.seat)
+    .firstOrNull { pointOf(it) == held.source }
+    ?.takeIf { it.elected != Choice.Player(to) }
+    ?.let { reElected(it, Choice.Player(to)) }.orEmpty()
+
+/**
+ * [law] with [elected] in place of what it named. The card is taken out and put in again, which every released version
+ * reads; [passedIn] still finds the round it was passed in.
+ */
+private fun GameState.reElected(law: Law, elected: Choice): List<GameEvent> =
+    listOf(LawRemoved(law.id), LawEnacted(LawId(agenda.lastLaw.number + 1), law.name, elected, law.card))
 
 private fun GameState.leaving(law: Law): List<GameEvent> {
     val source = setup.ruleset.pointLeavingWith(law.card)?.let(VpSource::Named)

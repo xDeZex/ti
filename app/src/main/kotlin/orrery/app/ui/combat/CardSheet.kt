@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Key
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalLow
+import orrery.app.ui.design.LocalMine
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SeatGlyph
@@ -88,7 +89,8 @@ internal fun CardSheet(
     onPlay: (FightCommand.Play) -> Unit,
     onClose: () -> Unit,
 ) {
-    var by by remember { mutableStateOf(set ?: fight.likelyPlayer()) }
+    val mine = LocalMine.current
+    var by by remember { mutableStateOf(set ?: game?.sideOf(fight.matchup, mine) ?: fight.likelyPlayer()) }
     SideEffect { onSet(by) }
     var chosen by remember(fight) { mutableStateOf(Play.Reroll(by, emptySet())) }
     var picked by remember(fight) { mutableStateOf(Picked(by)) }

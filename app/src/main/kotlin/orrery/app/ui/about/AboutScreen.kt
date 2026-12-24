@@ -30,6 +30,7 @@ fun AboutScreen(
     onCheck: () -> Unit,
     onUpdate: () -> Unit,
     onBack: () -> Unit,
+    battleUnderWay: Boolean = false,
 ) = Window {
     Column(Modifier.safeDrawingPadding()) {
         TopBar("About", onBack)
@@ -46,7 +47,13 @@ fun AboutScreen(
                         Paragraph(LEGAL_NOTICE)
                     }
                 }
-                Section("Updates", column) { Update(update, onCheck) }
+                Section("Updates", column) {
+                    // Battles are not promised to the next version (docs/ARCHITECTURE.md).
+                    if (battleUnderWay && update.release != null) {
+                        Padded { Paragraph("A battle is under way. An update may not keep it.") }
+                    }
+                    Update(update, onCheck)
+                }
             }
         }
     }

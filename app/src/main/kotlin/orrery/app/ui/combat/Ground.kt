@@ -1,6 +1,7 @@
 package orrery.app.ui.combat
 
 import orrery.catalog.RollType
+import orrery.catalog.label
 import orrery.combat.Battlefield
 import orrery.combat.Ending
 import orrery.combat.Fight
@@ -9,6 +10,7 @@ import orrery.combat.Side
 import orrery.combat.hitsThrownBack
 import orrery.combat.isBeforeLanding
 import orrery.combat.isShielded
+import orrery.combat.takesOverStructures
 
 // What is said of a battle for a planet and of none in space.
 
@@ -70,6 +72,12 @@ internal fun Fight.planet(ending: Ending): List<String> {
         !isTaken -> listOf("The defender keeps the planet")
 
         structures.isEmpty() -> listOf("The attacker takes the planet")
+
+        // Which card they become depends on the attacker's upgrades.
+        takesOverStructures -> listOf(
+            "The attacker takes the planet",
+            "Replaced by the attacker's own: ${structures.joinToString { "${it.standing} ${it.card.type.label}" }}",
+        )
 
         else -> listOf(
             "The attacker takes the planet",

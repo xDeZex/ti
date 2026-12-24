@@ -37,6 +37,6 @@ fun GameState.loseRelic(seat: SeatId, relic: RelicId): List<GameEvent> = if (rel
 }
 
 /** The source of the point that follows the relic; none for a relic that scores only now and then. */
-private fun GameState.heldPoint(relic: RelicId) = setup.ruleset.relic(relic)?.takeIf { it.vpMovable }?.vpSourceId
+internal fun GameState.heldPoint(relic: RelicId) = setup.ruleset.relic(relic)?.takeIf { it.vpMovable }?.vpSourceId
 
 fun GameState.relicName(id: RelicId): String = setup.ruleset.relic(id)?.name ?: id.value

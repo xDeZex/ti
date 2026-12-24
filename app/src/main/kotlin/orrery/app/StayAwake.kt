@@ -1,6 +1,9 @@
 package orrery.app
 
+import android.annotation.SuppressLint
 import android.provider.Settings
+import android.view.MotionEvent
+import android.view.View
 import android.view.Window
 import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 import androidx.activity.compose.LocalActivity
@@ -18,12 +21,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.window.DialogWindowProvider
 import kotlin.math.min
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
@@ -40,6 +45,9 @@ internal class Awake {
     var touches by mutableIntStateOf(0)
         private set
 
+    /** The window is dimmed now, so a touch that starts now only wakes. */
+    var dimmed = false
+
     /** Something on the screen has to stay readable without a touch: a running countdown. */
     var counting by mutableStateOf(false)
 
@@ -49,24 +57,59 @@ internal class Awake {
 
 internal val LocalAwake = staticCompositionLocalOf { Awake() }
 
-/** Tells [StayAwake] of a touch in a window of its own above the game, a dialog's. */
-@Composable
-fun Modifier.wakesOnTouch(): Modifier = onTouch(LocalAwake.current.touched)
+/**
+ * Tells [StayAwake] of a touch in a window of its own above the game, a dialog's or a menu's, and there too lets the
+ * touch that wakes do nothing else.
+ */
+fun Modifier.wakesOnTouch(): Modifier = composed {
+    val awake = LocalAwake.current
+    // Beside a dialog the content sees no touch, and the window would close the dialog.
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    DisposableEffect(window, awake) {
+        window?.decorView?.setOnTouchListener(WakingBeside(awake))
+        onDispose { window?.decorView?.setOnTouchListener(null) }
+    }
+    onTouch(awake)
+}
 
-/** Sees every touch before the content does and takes none of them. */
-private fun Modifier.onTouch(touched: () -> Unit): Modifier = pointerInput(touched) {
+/** Takes the gesture that wakes, where no content of the window has it. */
+private class WakingBeside(private val awake: Awake) : View.OnTouchListener {
+    private var waking = false
+
+    @SuppressLint("ClickableViewAccessibility") // It clicks nothing.
+    override fun onTouch(view: View, event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            waking = awake.dimmed
+            if (waking) awake.touched()
+        }
+        return waking
+    }
+}
+
+/**
+ * Sees every touch before the content does. It takes only the gesture that starts on a dimmed window, all of it: from
+ * the first finger down until the last is up.
+ */
+private fun Modifier.onTouch(awake: Awake): Modifier = pointerInput(awake) {
     awaitPointerEventScope {
+        var waking = false
         while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            // No finger was down before: a new gesture, judged before this touch restores the brightness.
+            if (event.changes.none { it.previousPressed }) {
+                waking = event.type == PointerEventType.Press && awake.dimmed
+            }
+            if (waking) event.changes.forEach { it.consume() }
             // A finger that moves has been seen going down and will be seen going up.
-            if (awaitPointerEvent(PointerEventPass.Initial).type != PointerEventType.Move) touched()
+            if (event.type != PointerEventType.Move) awake.touched()
         }
     }
 }
 
 /**
  * Keeps the screen on while [content] is shown, and dims the window when it has not been touched for [DIM_AFTER].
- * A touch, or the window gaining or losing focus (a dialog, another app and back), restores the brightness. While a
- * countdown runs it does not dim, and the wait starts when that is over.
+ * A touch, or the window gaining or losing focus (a dialog, another app and back), restores the brightness; a touch on
+ * the dimmed window does nothing else. While a countdown runs it does not dim, and the wait starts when that is over.
  */
 @Composable
 fun StayAwake(content: @Composable () -> Unit) {
@@ -87,16 +130,18 @@ fun StayAwake(content: @Composable () -> Unit) {
     LaunchedEffect(window, windowInfo) {
         snapshotFlow { Triple(awake.touches, windowInfo.isWindowFocused, awake.counting) }.collectLatest {
             window?.brightness = BRIGHTNESS_OVERRIDE_NONE
+            awake.dimmed = false
             if (awake.counting) return@collectLatest
             delay(DIM_AFTER)
             // Never brighter than the user has the screen. The setting runs from 1 to 255; unread, it counts as lowest.
             val users = Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 1)
             window?.brightness = min(DIMMED, ((users - 1) / 254f).coerceAtLeast(0f))
+            awake.dimmed = window != null
         }
     }
 
     CompositionLocalProvider(LocalAwake provides awake) {
-        Box(Modifier.fillMaxSize().onTouch(awake.touched)) { content() }
+        Box(Modifier.fillMaxSize().onTouch(awake)) { content() }
     }
 }
 

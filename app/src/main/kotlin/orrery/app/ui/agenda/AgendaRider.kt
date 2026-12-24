@@ -4,11 +4,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.serialization.json.Json
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalExpanded
@@ -34,18 +39,54 @@ private enum class Played(val label: String) {
     Prediction("Prediction only"),
 }
 
+/** A rider as it is made up. */
+@Stable
+private class RiderDraft {
+    var seat by mutableStateOf<SeatId?>(null)
+    var prediction by mutableStateOf<Choice?>(null)
+    var played by mutableStateOf(Played.Rider)
+
+    companion object {
+        /** What was made up for another [agenda] is not brought back. */
+        fun saver(agenda: String) = listSaver<RiderDraft, String?>(
+            save = {
+                listOf(agenda, it.seat?.index?.toString(), Json.encodeToString(it.prediction), it.played.name)
+            },
+            restore = { (of, seat, prediction, played) ->
+                if (of != agenda) return@listSaver null
+                RiderDraft().also {
+                    it.seat = seat?.let { index -> SeatId(index.toInt()) }
+                    it.prediction = prediction?.let { text -> Json.decodeFromString<Choice?>(text) }
+                    it.played = Played.valueOf(checkNotNull(played))
+                }
+            },
+        )
+    }
+}
+
+/** Whether the sheet for a rider on [open] is up. A rider that is added changes the agenda, which closes it. */
+@Composable
+internal fun rememberRiding(open: OpenAgenda): MutableState<Boolean> {
+    val agenda = open.toString()
+    val saver = Saver<MutableState<Boolean>, String>(
+        save = { agenda.takeIf { _ -> it.value } },
+        restore = { of -> mutableStateOf(true).takeIf { of == agenda } },
+    )
+    return rememberSaveable(agenda, saver = saver) { mutableStateOf(false) }
+}
+
 /** A row of a group. */
 @Composable
 internal fun RiderButton(onRide: () -> Unit) = ListRow("Rider or prediction", onRide, trailing = { Chevron() })
 
 @Composable
 internal fun RiderSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> Unit, onClose: () -> Unit) {
-    var seat by remember { mutableStateOf<SeatId?>(null) }
-    var prediction by remember { mutableStateOf<Choice?>(null) }
-    var played by remember { mutableStateOf(Played.Rider) }
+    val agenda = open.toString()
+    val draft = rememberSaveable(agenda, saver = RiderDraft.saver(agenda)) { RiderDraft() }
     val on = state.onTable()
-    val rider = seat
-    val outcome = prediction
+    val rider = draft.seat
+    val outcome = draft.prediction
+    val played = draft.played
     val imperial = played == Played.Imperial
     val bars = played == Played.Rider
     val awaited = when {
@@ -68,12 +109,12 @@ internal fun RiderSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> 
     }
     Sheet("Rider or prediction", onClose, act = add) {
         Section("Who plays it?") {
-            Padded { SeatChips(state.seatsPlaying(), { seat = it.id }, chosen = setOfNotNull(rider)) }
+            Padded { SeatChips(state.seatsPlaying(), { draft.seat = it.id }, chosen = setOfNotNull(rider)) }
         }
         val perRow = if (LocalExpanded.current) 3 else 2
-        Section("Predicted outcome") { Padded { Choosing(state, open, outcome, perRow) { prediction = it } } }
+        Section("Predicted outcome") { Padded { Choosing(state, open, outcome, perRow) { draft.prediction = it } } }
         Section("What is played?") {
-            Padded { Segments(Played.entries, played, Played::label, { played = it }, Modifier.fillMaxWidth()) }
+            Padded { Segments(Played.entries, played, Played::label, { draft.played = it }, Modifier.fillMaxWidth()) }
         }
     }
 }

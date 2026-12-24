@@ -58,14 +58,17 @@ private fun String.plain() = filter { it.isLetterOrDigit() }.lowercase()
 fun GameState.gainPlanet(seat: SeatId, planet: PlanetId, from: SeatId? = holderOf(planet)): List<GameEvent> {
     val holder = holderOf(planet)
     if (holder != from || holder == seat || !isPlaying(seat)) return emptyList()
-    // The loss is said too: without it a home planet would go back home once the taker loses it.
-    // Exhausting is its own event, so that a PlanetGained in a saved game keeps meaning what it did.
-    return listOfNotNull(
-        holder?.let { PlanetLost(it, planet) },
-        PlanetGained(seat, planet),
-        PlanetExhaustedSet(seat, planet, true),
-    ) + pointGained(seat, setup.ruleset.planet(planet)?.vpSourceId)
+    return planetMoved(planet, holder, seat) + pointGained(seat, setup.ruleset.planet(planet)?.vpSourceId)
 }
+
+/** [planet] alone goes to [to] and arrives exhausted. */
+internal fun planetMoved(planet: PlanetId, from: SeatId?, to: SeatId): List<GameEvent> = listOfNotNull(
+    // The loss is said too: without it a home planet would go back home once the taker loses it.
+    from?.let { PlanetLost(it, planet) },
+    PlanetGained(to, planet),
+    // Exhausting is its own event, so that a PlanetGained in a saved game keeps meaning what it did.
+    PlanetExhaustedSet(to, planet, true),
+)
 
 fun GameState.losePlanet(seat: SeatId, planet: PlanetId): List<GameEvent> = if (holderOf(planet) == seat) {
     listOf(PlanetLost(seat, planet)) + pointLost(seat, setup.ruleset.planet(planet)?.vpSourceId)

@@ -233,8 +233,8 @@ window_brightness() {
         }' <<<"$windows" || true
 }
 
-# check_dim: leaves a game alone until it should have dimmed, then taps "Tools". It records the two readings and fails
-# nothing over them.
+# check_dim: leaves a game alone until it should have dimmed, then taps "Tools", which only wakes it. It records the two
+# readings and fails nothing over them.
 check_dim() {
     local idle woken found
     sleep 130

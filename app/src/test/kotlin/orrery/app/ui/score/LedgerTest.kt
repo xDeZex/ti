@@ -30,7 +30,11 @@ import orrery.app.ui.design.Window
 import orrery.catalog.ObjectiveId
 import orrery.catalog.VpSourceId
 import orrery.game.GrantId
+import orrery.game.agenda.Choice
+import orrery.game.agenda.laws
 import orrery.game.event.GameEvent
+import orrery.game.round.StatusStep
+import orrery.game.round.finishStep
 import orrery.game.score.addPoints
 import orrery.game.score.adjustPoints
 import orrery.game.score.endGame
@@ -48,6 +52,8 @@ import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.Script
 import orrery.testkit.game
+import orrery.testkit.openCard
+import orrery.testkit.resolve
 
 /** Each tap sends what the game's command makes of it. */
 @RunWith(RobolectricTestRunner::class)
@@ -80,6 +86,29 @@ class LedgerTest {
         compose.onNodeWithText("Move to Ben").assertDoesNotExist()
         compose.tapAsShown("Move to Anna")
         sent(play.state.losePoint(GrantId(1)), play.state.transferPoint(GrantId(1), ANNA))
+    }
+
+    @Test
+    fun `a law follows its point to another player, and Undo takes both back`() {
+        val app = Device().start(
+            game(seats = 3) {
+                openCard("shard_of_the_throne")
+                resolve(Choice.Player(BEN))
+                everyonePasses()
+                nextRound()
+            },
+            Screen.Score,
+        )
+        compose.setContent { Shell(app) }
+        fun holder() = (app.session.state.value!!.game.laws().single().elected as Choice.Player).seat
+        compose.tapDescribed("1. Ben 1")
+        compose.tapDescribed("More: Shard of the Throne (agenda)")
+        compose.tapAsShown("Move to Anna")
+        compose.waitForIdle()
+        assertEquals(ANNA, holder())
+        compose.onNodeWithText("Shard of the Throne now with Anna", substring = true).performClick()
+        compose.waitForIdle()
+        assertEquals(BEN, holder())
     }
 
     @Test
@@ -199,6 +228,7 @@ class LedgerTest {
         val play = game(seats = 3) {
             repeat(10) { act { listOfNotNull(unrevealed().firstOrNull()).flatMap { reveal(it.id) } } }
             everyonePasses()
+            act { finishStep(StatusStep.ScoreObjectives) }
         }
         show(play)
         compose.onNodeWithText("No card left to reveal", substring = true).assertExists()

@@ -5,8 +5,12 @@ sealed interface SharingState {
     /** Somebody has asked to join a game, and its host has not let this device in yet. */
     val joining: Boolean get() = false
 
-    /** Not shared: no socket is open. [problem] says why sharing or joining came to nothing, in words. */
-    data class Alone(val problem: String? = null) : SharingState
+    /**
+     * Not shared: no socket is open. [problem] says why sharing or joining came to nothing, in words.
+     *
+     * @property hosts the game is one that this device goes on sharing all the same, and tries again by itself
+     */
+    data class Alone(val problem: String? = null, val hosts: Boolean = false) : SharingState
 
     /**
      * This device hosts.

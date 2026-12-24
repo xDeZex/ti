@@ -11,5 +11,6 @@ import orrery.game.score.reveal
  */
 fun GameState.turnUp(card: ObjectiveId, faceUp: Int = score.revealed.size): List<GameEvent> {
     val revealed = reveal(card, faceUp)
-    return if (revealed.isEmpty()) revealed else revealed + finishStep(StatusStep.RevealObjective)
+    // The deck's last card brings the step with it already.
+    return if (revealed.isEmpty()) revealed else (revealed + finishStep(StatusStep.RevealObjective)).distinct()
 }

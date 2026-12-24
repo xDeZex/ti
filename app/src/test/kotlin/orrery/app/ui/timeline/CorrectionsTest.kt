@@ -114,6 +114,19 @@ class CorrectionsTest {
     }
 
     @Test
+    fun `strategy cards name the round they are of`() {
+        show(
+            game(seats = 3) {
+                everyonePasses()
+                nextRound()
+            },
+        )
+        compose.tap("Strategy cards")
+        compose.onNodeWithText("Strategy cards, round 2").assertExists()
+        compose.onNodeWithText("Earlier rounds stay as recorded.").assertExists()
+    }
+
+    @Test
     fun `a wrong card is put right in one tap, the one it replaces going back`() {
         show(
             game(seats = 3, startIn = Phase.Strategy) {

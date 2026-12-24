@@ -1660,6 +1660,23 @@ class SyncTest {
     }
 
     @Test
+    fun `a host that is gone is no longer said to be there`() = evening {
+        val (host, guest) = joinedPair()
+        val old = assertIs<SharingState.Hosting>(host.sharing).code
+        // Not there to hear of the new code.
+        guest.away()
+        guest.untilCutOff()
+        host.app.sharing.newCode()
+        host.untilSharing<SharingState.Hosting> { it.code != old && it.addresses.isNotEmpty() }
+        guest.back()
+        guest.app.session.state.first { "does not let this one in" in it?.problem.orEmpty() }
+        host.die()
+        guest.app.session.state.first { "does not let this one in" !in it?.problem.orEmpty() }
+        assertTrue("Not connected" in assertNotNull(guest.shown.problem))
+        guest.assertTakesNoActs()
+    }
+
+    @Test
     fun `a host says when nobody is connected any more`() = evening {
         val host = player()
         val code = host.share()
@@ -1685,6 +1702,38 @@ class SyncTest {
 
         guest.app.sharing.leave()
         host.untilSharing<SharingState.Hosting> { it.deserted }
+        assertNull(host.shown.problem)
+    }
+
+    @Test
+    fun `a host that is cut off goes on saying so while it plays on, until somebody is back`() = evening {
+        val (host, guest) = joinedPair()
+        host.away()
+        host.untilTold()
+        host.play { endTurn(ANNA) }
+        assertTrue("cut off" in assertNotNull(host.shown.problem), "after a turn")
+        host.app.session.undo(seen = 0)
+        assertTrue("moved on" in assertNotNull(host.shown.problem), "something else may be said meanwhile")
+        host.app.session.undo()
+        assertTrue("cut off" in assertNotNull(host.shown.problem), "after an undo, and after something else")
+        host.play { endTurn(ANNA) }
+
+        host.back()
+        guest.untilConnected()
+        host.app.session.state.first { it?.problem == null }
+        host.play { endTurn(BEN) }
+        assertNull(host.shown.problem)
+    }
+
+    @Test
+    fun `a host that is cut off and stops sharing says so no more`() = evening {
+        val (host, _) = joinedPair()
+        host.away()
+        host.untilTold()
+        host.play { endTurn(ANNA) }
+        host.app.sharing.stop()
+        assertNull(host.shown.problem)
+        host.play { endTurn(BEN) }
         assertNull(host.shown.problem)
     }
 

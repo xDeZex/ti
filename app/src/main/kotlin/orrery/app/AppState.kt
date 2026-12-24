@@ -14,6 +14,7 @@ import okio.BufferedSource
 import okio.ByteString
 import okio.IOException
 import orrery.app.platform.TimerAlarm
+import orrery.app.ui.combat.CombatFace
 import orrery.catalog.Catalog
 import orrery.catalog.RulesetConfig
 import orrery.game.GameId
@@ -177,7 +178,11 @@ class AppState(
         galaxyDraft = last.galaxyDraft
         navigator = Navigator(
             start = if (resumed) screens else screens.filter { it !is Screen.InGame },
-            onChange = ::remember,
+            onChange = {
+                // Odds asked for are gone with the sides they were asked on: seeing them unasked spoils the roll.
+                if (Screen.Battle !in it && Screen.Combat !in it) combat.face = CombatFace.Battle
+                remember(it)
+            },
         )
     }
 

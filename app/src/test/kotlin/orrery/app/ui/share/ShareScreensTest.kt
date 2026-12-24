@@ -47,6 +47,7 @@ import orrery.app.SharingState
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.tap
+import orrery.app.tapDescribedAsShown
 import orrery.app.typeOnPhone
 import orrery.game.GameId
 import orrery.game.clock.TimerRules
@@ -106,6 +107,15 @@ class ShareScreensTest {
         compose.onNodeWithText("Disconnects the others until it is shared again").assertExists()
         compose.tap("Stop sharing")
         asked("host", "stop")
+    }
+
+    @Test
+    fun `the bar's arrow closes the download's code and stays on Several devices`() {
+        inGame(Screen.Devices)
+        becomes(HOSTING)
+        compose.tap("Orrery is not on their phone yet?")
+        compose.tapDescribedAsShown("Back")
+        compose.onNodeWithText("How to join").assertExists()
     }
 
     @Test

@@ -20,9 +20,12 @@ fun GameState.winnerChoices(): WinnerChoices {
 private const val LAST_ROUND = 9
 
 /**
- * The game ends when a card is to be turned up and there is none, not when the last one is: in a status phase that has
- * not ticked its reveal off. It stays due through the agenda phase where the step was left out, and once the last round
- * the deck can fill is over.
+ * The game ends when a card is to be turned up and there is none, not when the last one is: in a status phase once the
+ * scoring is done and while its reveal is not. It stays due through the agenda phase where the step was left out, and
+ * once the last round the deck can fill is over.
  */
-private fun GameState.revealDue(): Boolean = round.number > LAST_ROUND ||
-    ((round.phase == Phase.Status || round.phase == Phase.Agenda) && StatusStep.RevealObjective !in round.stepsDone)
+private fun GameState.revealDue(): Boolean = round.number > LAST_ROUND || when (round.phase) {
+    Phase.Status -> StatusStep.ScoreObjectives in round.stepsDone && StatusStep.RevealObjective !in round.stepsDone
+    Phase.Agenda -> StatusStep.RevealObjective !in round.stepsDone
+    Phase.Strategy, Phase.Action -> false
+}

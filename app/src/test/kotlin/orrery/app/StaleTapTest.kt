@@ -95,9 +95,9 @@ class StaleTapTest {
     fun `the game is not ended for a leader who has been overtaken`() {
         val play = game(seats = 3) {
             points(ANNA, 1)
+            state.unrevealed().forEach { reveal(it.id) }
             everyonePasses()
             act { finishStep(StatusStep.ScoreObjectives) }
-            state.unrevealed().forEach { reveal(it.id) }
         }
         show(play.state)
         compose.onNodeWithText("End the game").performClick()

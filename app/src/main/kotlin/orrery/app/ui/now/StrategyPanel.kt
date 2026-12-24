@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ChoiceTile
+import orrery.app.ui.design.Hold
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalReadOnly
@@ -121,11 +122,13 @@ private fun Picking(
         // Where height is short the cards come first, and the order of the picks after them.
         val short = shortOfHeight()
         StageHead(picker.doing("picks"), support = order.takeUnless { short }, next = null)
+        var reading by rememberSaveable { mutableStateOf<String?>(null) }
         Section("Strategy cards".takeUnless { LocalLow.current }) {
             Padded {
                 BoxWithConstraints {
                     val cards = state.setup.ruleset.strategyCards()
-                    val across = if (cardsFitInPairs(cards, constraints.maxWidth)) 2 else 1
+                    // Four where there is width for them: two lines of cards leave room for the name and the clock.
+                    val across = listOf(4, 2).firstOrNull { cardsFit(cards, it, constraints.maxWidth) } ?: 1
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         cards.chunked(across).forEach { line ->
                             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
@@ -134,7 +137,7 @@ private fun Picking(
                                         tick()
                                         onAct { pick(card.id, picker.id) }
                                     }
-                                    CardChoice(state, card, Modifier.weight(1f), take)
+                                    CardChoice(state, card, Modifier.weight(1f), take) { reading = card.id.value }
                                 }
                             }
                         }
@@ -142,25 +145,30 @@ private fun Picking(
                 }
             }
         }
+        state.setup.ruleset.strategyCards().find { it.id.value == reading }?.let {
+            StrategyCardSheet(it) { reading = null }
+        }
         if (short) Text(order, style = MaterialTheme.typography.bodyLarge)
         setup()
         if (!LocalReadOnly.current) {
-            Section("Leave early") {
+            Section("Skip ahead") {
                 ListRow("Start action phase", { onAct { startActionPhase() } }, trailing = { Chevron() })
             }
         }
     }
 }
 
-/** Whether two tiles side by side have every card's name in words that need shrinking by a quarter at most. */
+/** Whether [across] tiles side by side have every card's name in words that need shrinking by a quarter at most. */
 @Composable
-private fun cardsFitInPairs(cards: List<StrategyCard>, width: Int): Boolean {
+private fun cardsFit(cards: List<StrategyCard>, across: Int, width: Int): Boolean {
     val type = MaterialTheme.typography
     val least = type.titleMedium.copy(fontSize = type.titleMedium.fontSize * 0.75f)
     val measurer = rememberTextMeasurer()
     val number = measurer.measure("8", type.headlineMedium).size.width
-    // The gap between the tiles, then a tile's sides and the gap after its number.
-    val room = with(LocalDensity.current) { (width - 8.dp.roundToPx()) / 2 - number - 36.dp.roundToPx() }
+    // The gaps between the tiles, then a tile's sides and the gap after its number.
+    val room = with(LocalDensity.current) {
+        (width - 8.dp.roundToPx() * (across - 1)) / across - number - 36.dp.roundToPx()
+    }
     return cards.all { measurer.holdsName(it.name, least, room) }
 }
 
@@ -172,7 +180,13 @@ private fun GameState.pickHint(picker: Seat) = if (picksGivenAway()) {
 
 /** A strategy card with who took it, or with the trade goods that come with taking it. */
 @Composable
-private fun CardChoice(state: GameState, card: StrategyCard, modifier: Modifier, onPick: (() -> Unit)?) {
+private fun CardChoice(
+    state: GameState,
+    card: StrategyCard,
+    modifier: Modifier,
+    onPick: (() -> Unit)?,
+    onRead: () -> Unit,
+) {
     val holder = state.round.picks[card.id]?.let(state::seat)
     val goods = state.round.tradeGoods[card.id] ?: 0
     val spoken = listOfNotNull(
@@ -189,6 +203,7 @@ private fun CardChoice(state: GameState, card: StrategyCard, modifier: Modifier,
         seat = holder,
         enabled = holder == null,
         description = spoken,
+        onHold = Hold("Read the card", onRead),
     )
 }
 

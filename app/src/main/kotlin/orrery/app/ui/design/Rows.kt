@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import orrery.app.wakesOnTouch
 import orrery.game.Seat
 
 @Composable
@@ -261,7 +262,7 @@ internal fun Menu(description: String, acts: List<MenuAct>) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconAction(OrreryIcons.More, description) { open = true }
-        DropdownMenu(open, { open = false }, Modifier.grouped(), border = itemLine()) {
+        DropdownMenu(open, { open = false }, Modifier.wakesOnTouch().grouped(), border = itemLine()) {
             acts.forEach { act ->
                 val icon = act.icon
                 DropdownMenuItem(

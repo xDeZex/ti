@@ -99,6 +99,9 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
     /** Whether the open game is one that this device hosts, also while nobody can connect yet. */
     internal var hosts: () -> Boolean = { false }
 
+    /** What stays true whatever is done in the open game, until it is withdrawn: every act shows it again. */
+    private var lasting: String? = null
+
     private fun leaveShared() = shared?.let {
         shared = null
         it.left()
@@ -109,6 +112,7 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
         val first = Act(at, events)
         files.create(id, first)
         leaveShared()
+        lasting = null
         _state.value = stateOf(id, GameLog(listOf(first)))
     }
 
@@ -131,6 +135,7 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
         val opened = stateOf(id, saved.log)
         leaveShared()
         this.shared = shared
+        lasting = null
         _state.value = opened.copy(
             readOnly = saved.readOnly || held != null,
             problem = when {
@@ -149,6 +154,7 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
 
     fun close() {
         leaveShared()
+        lasting = null
         _state.value = null
     }
 
@@ -259,7 +265,7 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
         val read = when (records.size) {
             0 -> this
             1 -> after(records.single())
-            else -> stateOf(id, GameLog(log.records + records)).copy(here = here)
+            else -> stateOf(id, GameLog(log.records + records)).copy(problem = lasting, here = here)
         }
         if (records.size == lines.size) return read
         return read.copy(readOnly = true, problem = unreadable(read.log.records.size + 2))
@@ -276,10 +282,17 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
         if (!now.readOnly) _state.value = now.copy(problem = problem)
     }
 
+    /** Shows [problem] until it is withdrawn. Something else may be told meanwhile; the next act brings this back. */
+    internal fun keepTelling(problem: String) {
+        lasting = problem
+        tell(problem)
+    }
+
     /** Takes back [problem], if it is what still stands there. */
     internal fun withdraw(problem: String) {
+        if (lasting == problem) lasting = null
         val now = _state.value ?: return
-        if (!now.readOnly && now.problem == problem) _state.value = now.copy(problem = null)
+        if (!now.readOnly && now.problem == problem) _state.value = now.copy(problem = lasting)
     }
 
     /** False when it is not saved. */
@@ -310,14 +323,14 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
 
     private fun SessionState.after(record: Record): SessionState {
         val log = log + record
-        if (record !is Act) return stateOf(id, log).copy(here = here)
+        if (record !is Act) return stateOf(id, log).copy(problem = lasting, here = here)
         val after = game + record
         return copy(
             log = log,
             game = after,
             undo = summary(game, record),
             redo = log.redoable?.let { summary(after, it) },
-            problem = null,
+            problem = lasting,
         )
     }
 

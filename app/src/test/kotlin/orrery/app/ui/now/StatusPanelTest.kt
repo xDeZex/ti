@@ -171,9 +171,10 @@ class StatusPanelTest {
     @Test
     fun `with the deck spent the game ends, won by the leader`() {
         show(
-            status {
+            game(seats = 3) {
                 points(BEN, 4)
                 state.unrevealed().take(10).forEach { reveal(it.id) }
+                everyonePasses()
                 done(StatusStep.ScoreObjectives)
             },
         )
@@ -189,8 +190,8 @@ class StatusPanelTest {
             game(seats = 3) {
                 points(BEN, 10)
                 points(ANNA, 10)
-                everyonePasses()
                 state.unrevealed().take(10).forEach { reveal(it.id) }
+                everyonePasses()
                 done(StatusStep.ScoreObjectives)
             },
         )

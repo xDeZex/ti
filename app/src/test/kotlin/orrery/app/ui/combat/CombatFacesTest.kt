@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineDispatcher
 import org.junit.Rule
 import org.junit.Test
@@ -28,8 +29,12 @@ import orrery.app.tapDescribed
 import orrery.app.tapDescribedAsShown
 import orrery.catalog.Catalog
 import orrery.catalog.UnitType
+import orrery.combat.Battlefield
+import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.fight
+import orrery.testkit.CATALOG
 
 /** Whoever rolls a battle has not been told what is likely, unless they asked. */
 @RunWith(RobolectricTestRunner::class)
@@ -120,5 +125,65 @@ class CombatFacesTest {
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(Screen.Battle, app.navigator.current) }
         noOdds()
+    }
+
+    @Test
+    fun `combat left on the odds opens on the battle again`() {
+        fromHome()
+        compose.tapDescribedAsShown("Odds")
+        compose.awaitOdds()
+        compose.tapDescribedAsShown("Back")
+
+        compose.onNodeWithText("Combat").performClick()
+        noOdds()
+    }
+
+    @Test
+    fun `hits half placed are still there after a look at the odds`() {
+        halfPlaced()
+        compose.fromMore("Odds")
+        compose.awaitOdds()
+        compose.tapDescribedAsShown("Back")
+
+        compose.onNodeWithText("all hits placed", substring = true).assertExists()
+    }
+
+    @Test
+    fun `hits half placed are gone once they were taken and undone during a look at the odds`() {
+        val hit = halfPlaced()
+        compose.fromMore("Odds")
+        compose.awaitOdds()
+        compose.runOnIdle {
+            app.combat.play(null, hit.act(hit.now.taking(hit.now.step as FightStep.TakeHits, hit.now.suggestion())))
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { app.combat.play(null, hit) }
+        compose.waitForIdle()
+        compose.tapDescribedAsShown("Back")
+
+        compose.onNodeWithText("all hits placed", substring = true).assertDoesNotExist()
+    }
+
+    /** A ground battle with one hit to take among three units, and the unit for it chosen. */
+    private fun halfPlaced(): Course {
+        compose.setContent { key(app) { Shell(app) } }
+        val fleets = Matchup(
+            Battlefield.Ground,
+            attacker = Party(counts = mapOf(UnitType.Infantry to 3)),
+            defender = Party(counts = mapOf(UnitType.Infantry to 3)),
+        )
+        val hit = (0L..500L).firstNotNullOf { seed ->
+            val fight = assertNotNull(fleets.fight(CATALOG, seed)).roll().roll()
+            fight.takeIf { (it.step as? FightStep.TakeHits)?.hits == 1 }?.let(::Course)
+        }
+        compose.runOnIdle {
+            app.navigator.open(Screen.Battle)
+            app.combat.choose(null, fleets)
+            app.combat.play(null, hit)
+        }
+        compose.tapAsShown("Continue the battle")
+        compose.tapAsShown("Suggest")
+        compose.onNodeWithText("all hits placed", substring = true).assertExists()
+        return hit
     }
 }

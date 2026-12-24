@@ -4,6 +4,7 @@ import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.Side
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.frontier.hasBreakthrough
@@ -48,11 +49,24 @@ internal fun Party.fielding(game: GameState?, faction: FactionId?): Party {
 }
 
 /**
- * The sides before anybody has chosen any: in a seat's turn that seat is the attacker, where it has a faction
+ * The sides before anybody has chosen any: in a seat's turn that seat is the attacker, where it has a faction, and the
+ * player of [mine], who has this device to themselves, is on the other side; with no turn, they attack
  * (docs/UX.md, "Combat, who attacks").
  */
-internal fun GameState.untouchedSides(): Matchup = activeSeat()?.takeIf { unitFaction(it) != null }
-    ?.let { Matchup(attacker = Party().playedBy(this, it)) } ?: Matchup()
+internal fun GameState.untouchedSides(mine: Set<SeatId> = emptySet()): Matchup {
+    val active = activeSeat()
+    fun party(seat: SeatId?) = seat?.takeIf { unitFaction(it) != null }?.let { Party().playedBy(this, it) } ?: Party()
+    val own = mine.singleOrNull()?.takeIf { it != active }
+    return if (active == null) {
+        Matchup(attacker = party(own))
+    } else {
+        Matchup(attacker = party(active), defender = party(own))
+    }
+}
+
+/** The side of the one player who has this device to themselves, where it is in this fight. */
+internal fun GameState.sideOf(matchup: Matchup, mine: Set<SeatId>): Side? =
+    mine.singleOrNull()?.let { own -> Side.entries.singleOrNull { playerOf(matchup.party(it))?.id == own } }
 
 /** Who can be meant by [party]: the seat that was tapped, while it has no faction, or else those with its faction. */
 private fun GameState.playersOf(party: Party): List<Seat> {

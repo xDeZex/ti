@@ -163,6 +163,15 @@ fun GameState.pointsLeaving(law: LawId): Map<SeatId, Int> {
         .filterValues { it > 0 }
 }
 
+/** Where the point of [law]'s card comes from; null for a card without one. */
+internal fun GameState.pointOf(law: Law): VpSource? =
+    law.card?.let(setup.ruleset::agenda)?.vpSourceId?.let(VpSource::Named)
+
+/** The round the table passed [law] in, whoever holds it since. One that was never voted on has the round it came in. */
+fun GameState.passedIn(law: Law): Int = agenda.resolved.lastOrNull {
+    it.round <= law.round && it.agenda.card == law.card && it.name.equals(law.name, ignoreCase = true)
+}?.round ?: law.round
+
 /** Whether a law in play has whoever picks a strategy card give it to another player. */
 fun GameState.picksGivenAway(): Boolean =
     agenda.laws.any { setup.ruleset.givesPicksAway(it.card) && it.elected == Choice.For }
@@ -172,7 +181,7 @@ fun GameState.picksGivenAway(): Boolean =
  * card may have moved on from the player it elected, and who was elected before keeps the point without the card.
  */
 fun GameState.lawsOwnedBy(seat: SeatId): List<Law> = agenda.laws.filter { law ->
-    val source = law.card?.let(setup.ruleset::agenda)?.vpSourceId?.let(VpSource::Named)
+    val source = pointOf(law)
     val holders = score.grants.filter { it.source == source }.groupBy { it.seat }
         .filterValues { grants -> grants.sumOf { it.points } > 0 }.keys
     val elected = (law.elected as? Choice.Player)?.seat

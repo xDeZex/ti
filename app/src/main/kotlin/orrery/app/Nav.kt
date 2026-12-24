@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -182,6 +183,7 @@ fun OrreryApp(
             onCheck = onCheck,
             onUpdate = onUpdate,
             onBack = navigator::back,
+            battleUnderWay = app.combat.isUnderWay,
         )
 
         Screen.Setup -> SetupScreen(
@@ -345,8 +347,10 @@ private fun RefreshWhileShown(sharing: SharingActs) {
 @Composable
 private fun Odds(app: AppState, fight: Screen, onBack: (() -> Unit)? = null, session: SessionState? = null) {
     val combat = app.combat
-    val matchup = combat.matchup(session?.id, session?.game?.untouchedSides() ?: Matchup())
+    val matchup = combat.matchup(session?.id, session?.game?.untouchedSides(LocalMine.current) ?: Matchup())
     val battle = combat.battle(session?.id)
+    // Others play on while these sides lie over the battle.
+    SideEffect { combat.placement.follow(battle) }
     CombatScreen(
         catalog = app.catalog,
         matchup = matchup,
@@ -359,6 +363,8 @@ private fun Odds(app: AppState, fight: Screen, onBack: (() -> Unit)? = null, ses
         live = combat.takesActs(session?.id),
         note = combat.note(session?.id),
         lastBattle = combat.setAside(session?.id),
+        lost = combat.isLost(session?.id),
+        onLostSeen = combat::seenLost,
         face = combat.face,
         onFace = { combat.face = it },
         onBringBack = { if (combat.bringBack(session?.id)) app.navigator.openOrReturn(fight) },
@@ -394,20 +400,29 @@ private fun Battle(app: AppState, onBack: (() -> Unit)? = null, session: Session
         return
     }
     LaunchedEffect(Unit) { wasThere = true }
+    // Out of reach there is nothing to put away, only to leave.
+    val finish = {
+        if (app.combat.takesActs(session?.id)) {
+            if (read == null) app.combat.done(session?.id, seen = current) else app.combat.leave(session?.id, read)
+        }
+        app.navigator.back()
+    }
     FightScreen(
         catalog = app.catalog,
         course = battle,
         onCourse = { app.combat.play(session?.id, it, seen = battle) },
         onCard = { app.combat.play(session?.id, it, seen = battle) },
         seed = app.random::nextLong,
-        onDone = {
-            // Out of reach there is nothing to put away, only to leave.
-            if (app.combat.takesActs(session?.id)) {
-                if (read == null) app.combat.done(session?.id, seen = current) else app.combat.leave(session?.id, read)
-            }
-            app.navigator.back()
+        onDone = finish,
+        onLand = { ground ->
+            finish()
+            // After Done, which leaves clean sides behind.
+            app.combat.choose(session?.id, ground)
+            val sides = if (session == null) Screen.Battle else Screen.Combat
+            if (app.navigator.current != sides) app.navigator.open(sides)
         },
         onBack = onBack,
+        placement = app.combat.placement,
         onOdds = {
             // Over the battle, so that back returns to it.
             app.combat.face = CombatFace.Odds
@@ -673,9 +688,9 @@ private fun Framed(
         pause = pauseAct(game, act).takeUnless { inStrip || session.readOnly || game.isOver() },
         onOpen = navigator::open,
         onHome = navigator::home,
-        // The arrow of Reference is system back, which closes an open entry before it leaves.
+        // The arrow is system back where a screen closes what is open on it before it leaves.
         onBack = {
-            if (screen == Screen.Reference || screen is Screen.FactionEntry) {
+            if (screen == Screen.Reference || screen is Screen.FactionEntry || screen == Screen.Devices) {
                 systemBack.onBackPressed()
             } else {
                 navigator.back()
@@ -723,7 +738,8 @@ private fun Framed(
                     act,
                     // Only while the game is nothing but its creation, and this device's own.
                     onSetUpAgain = { onSetUpAgain(formOf(app)) }.takeIf {
-                        session.log.records.size == 1 && !session.readOnly && shared is SharingState.Alone
+                        session.log.records.size == 1 && !session.readOnly &&
+                            (shared as? SharingState.Alone)?.hosts == false
                     },
                 ) {
                     // Only a shared game asks who plays here.

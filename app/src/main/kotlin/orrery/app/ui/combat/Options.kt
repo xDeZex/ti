@@ -34,6 +34,7 @@ import orrery.app.ui.design.Section
 import orrery.app.ui.design.ToggleChip
 import orrery.app.ui.design.grouped
 import orrery.app.ui.design.touchTarget
+import orrery.app.wakesOnTouch
 import orrery.catalog.Catalog
 import orrery.catalog.label
 import orrery.combat.Battlefield
@@ -168,7 +169,7 @@ private fun FighterRow(catalog: Catalog, side: Side, party: Party, game: GameSta
             leading = player?.let { { SeatGlyph(it.color) } },
             trailing = { Chevron() },
         )
-        DropdownMenu(open, onDismissRequest = { open = false }, Modifier.grouped()) {
+        DropdownMenu(open, onDismissRequest = { open = false }, Modifier.wakesOnTouch().grouped()) {
             game?.setup?.seats?.forEach { seat ->
                 val theirs = party.playedBy(game, seat.id)
                 DropdownMenuItem(

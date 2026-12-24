@@ -6,6 +6,7 @@ import orrery.catalog.CombatEffect
 import orrery.catalog.CombatModifierId
 import orrery.catalog.EffectCondition
 import orrery.catalog.FactionId
+import orrery.catalog.RollType
 import orrery.catalog.UnitForm
 import orrery.catalog.UnitProfile
 import orrery.catalog.UnitType
@@ -57,7 +58,10 @@ data class Matchup(
         val attackers = catalog.force(this, Side.Attacker)
         val defenders = catalog.force(this, Side.Defender)
         val ready = attackers.units.keys.any(field::fights) && defenders.units.isNotEmpty()
-        return if (ready) odds(field, attackers, defenders, rounds) else null
+        val odds = if (ready) odds(field, attackers, defenders, rounds) else return null
+        // Structures alone keep their planet from an attacker who has nobody left.
+        val holds = field == Battlefield.Ground && defenders.units.keys.none(field::fights)
+        return if (holds) odds.copy(draw = 0.0, lose = odds.lose + odds.draw) else odds
     }
 }
 
@@ -87,6 +91,21 @@ private val Battlefield.form get() = if (this == Battlefield.Space) UnitForm.Spa
 fun Catalog.canUpgrade(party: Party, type: UnitType, field: Battlefield): Boolean =
     card(party.copy(upgraded = setOf(type)), type, field)?.upgradesFrom != null
 
+/**
+ * What a [card] on [side] hits on in a [roll] before anything is chosen or stands beside it: its printed value with
+ * what the factions always add or take away. Null where it has no such dice.
+ */
+fun Catalog.hitsOn(matchup: Matchup, side: Side, card: UnitProfile, roll: RollType): Int? {
+    fun bare(of: Side) = powers(matchup.with(of, matchup.party(of).copy(modifiers = emptySet())), of, emptyList())
+    val gunnery = Gunnery(matchup.field, bare(side), bare(side.enemy), combatBonus = 0, combatReroll = false)
+    val shot = if (roll == RollType.Combat) {
+        gunnery.combat(card, emptyList(), firstRound = false, targets = 0)
+    } else {
+        gunnery.ability(card, roll)
+    }
+    return shot?.needs
+}
+
 /** How many of its [type] can come in damaged for [party]: all, if they can sustain damage. */
 fun Catalog.mostDamaged(party: Party, type: UnitType, field: Battlefield): Int =
     if (card(party, type, field)?.abilities?.sustainDamage == true) party.count(type) else 0
@@ -104,6 +123,10 @@ fun Catalog.takesPart(card: UnitProfile, field: Battlefield, side: Side): Boolea
 
     else -> card.isStructure && (card.abilities.spaceCannon != null || card.abilities.planetaryShield)
 }
+
+/** Whether [card] can be among the units of [side] that fight. */
+fun Catalog.canFight(card: UnitProfile, field: Battlefield, side: Side): Boolean =
+    field.fights(card) && takesPart(card, field, side)
 
 internal fun Catalog.force(matchup: Matchup, side: Side): Force {
     val party = matchup.party(side)

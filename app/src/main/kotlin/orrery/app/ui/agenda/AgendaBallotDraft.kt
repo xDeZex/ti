@@ -15,8 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,14 +50,30 @@ import orrery.game.agenda.votesFromPlanets
 import orrery.game.log.GameState
 
 /**
+ * What the game says of a vote at present, which can change while it is made up: what the voter has [fromPlanets],
+ * where that number comes from, and the seats that are [eliminated].
+ */
+internal data class BallotFacts(val fromPlanets: Int?, val basis: String?, val eliminated: Set<SeatId>)
+
+/**
  * A vote as it is made up. One opened again starts from what was [cast]; a new one, or an abstention, from what the
- * voter has [fromPlanets], and [basis] says where that number comes from.
+ * voter has from planets, for as long as nothing is typed.
  */
 @Stable
-internal class BallotDraft(cast: Vote?, private val fromPlanets: Int?, val basis: String?) {
-    var choice by mutableStateOf(cast?.choice)
+internal class BallotDraft(cast: Vote?, private val facts: State<BallotFacts>) {
+    private var chosen by mutableStateOf(cast?.choice)
+
+    /** A player who has been eliminated since can no longer be elected. */
+    var choice: Choice?
+        get() = chosen?.takeUnless { it is Choice.Player && it.seat in facts.value.eliminated }
+        set(value) {
+            chosen = value
+        }
     private var typed by mutableStateOf(cast?.votes?.takeIf { it > 0 })
-    val votes: Int get() = typed ?: fromPlanets ?: 0
+    val votes: Int get() = typed ?: facts.value.fromPlanets ?: 0
+
+    /** Where the number from the planets comes from. */
+    val basis: String? get() = facts.value.basis
 
     /** What it still needs before it can be cast. */
     val awaited: String?
@@ -72,12 +90,12 @@ internal class BallotDraft(cast: Vote?, private val fromPlanets: Int?, val basis
 
     companion object {
         /** What was made up for another [vote] is not brought back. */
-        fun saver(vote: String, cast: Vote?, fromPlanets: Int?, basis: String?) = listSaver<BallotDraft, String?>(
-            save = { listOf(vote, Json.encodeToString(it.choice), it.typed?.toString()) },
+        fun saver(vote: String, cast: Vote?, facts: State<BallotFacts>) = listSaver<BallotDraft, String?>(
+            save = { listOf(vote, Json.encodeToString(it.chosen), it.typed?.toString()) },
             restore = { (of, choice, typed) ->
                 if (of != vote) return@listSaver null
-                BallotDraft(cast, fromPlanets, basis).also {
-                    it.choice = choice?.let { text -> Json.decodeFromString<Choice?>(text) }
+                BallotDraft(cast, facts).also {
+                    it.chosen = choice?.let { text -> Json.decodeFromString<Choice?>(text) }
                     it.typed = typed?.toInt()
                 }
             },
@@ -85,7 +103,10 @@ internal class BallotDraft(cast: Vote?, private val fromPlanets: Int?, val basis
     }
 }
 
-/** Starts over with each voter, after each vote and after an undo, and is still there after a look at a tool. */
+/**
+ * Starts over with each voter, after each vote and after an undo that changes the vote, and is still there after a
+ * look at a tool and after planets are exhausted or readied.
+ */
 @Composable
 internal fun rememberBallotDraft(state: GameState, open: OpenAgenda, voter: SeatId, cast: Vote?): BallotDraft {
     val fromPlanets = state.votesFromPlanets(voter)
@@ -94,10 +115,10 @@ internal fun rememberBallotDraft(state: GameState, open: OpenAgenda, voter: Seat
     } else {
         fromPlanets?.let { basisOf(it, state.factionVotes(voter)) }
     }
-    val vote = listOf(state.onTable(), open, voter, cast, fromPlanets, basis).toString()
-    return rememberSaveable(vote, saver = BallotDraft.saver(vote, cast, fromPlanets, basis)) {
-        BallotDraft(cast, fromPlanets, basis)
-    }
+    val facts = rememberUpdatedState(BallotFacts(fromPlanets, basis, state.setup.eliminated))
+    // Under one vote each a typed number would mean something else, so that law starts the draft over.
+    val vote = listOf(state.onTable(), open, voter, cast, state.oneVoteEach()).toString()
+    return rememberSaveable(vote, saver = BallotDraft.saver(vote, cast, facts)) { BallotDraft(cast, facts) }
 }
 
 private fun basisOf(votes: Int, added: Int) = if (added == 0 || votes == 0) {

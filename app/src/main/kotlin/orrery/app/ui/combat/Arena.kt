@@ -218,8 +218,11 @@ internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = Stag
         .plus(
             when {
                 ending is Ending.NoCombat -> emptyList()
+
                 fight.salvos.isEmpty() -> listOf("Over before anyone rolled")
-                else -> listOf("Over in round ${fight.round}")
+
+                // Between two rounds the battle stands in the next one, which nobody has fought.
+                else -> listOf("Over in round ${fight.salvos.last().round}")
             },
         )
         .joinToString("\n"),

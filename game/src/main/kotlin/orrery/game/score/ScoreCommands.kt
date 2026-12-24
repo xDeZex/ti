@@ -5,6 +5,7 @@ import orrery.catalog.VpSourceId
 import orrery.catalog.VpValue
 import orrery.game.GrantId
 import orrery.game.SeatId
+import orrery.game.agenda.lawMovingWith
 import orrery.game.event.GameEnded
 import orrery.game.event.GameEvent
 import orrery.game.event.GameReopened
@@ -15,8 +16,12 @@ import orrery.game.event.VpGranted
 import orrery.game.event.VpRevoked
 import orrery.game.log.GameState
 import orrery.game.log.after
+import orrery.game.round.Phase
+import orrery.game.round.StatusStep
+import orrery.game.round.finishStep
 import orrery.game.setup.isPlaying
 import orrery.game.setup.seat
+import orrery.game.sheet.cardMovingWith
 
 // An eliminated seat gets no points, but it can lose those it has.
 
@@ -42,11 +47,16 @@ fun GameState.adjustPoints(seat: SeatId, change: Int): List<GameEvent> =
 /**
  * Turns a public objective face up; nothing when it already is or is not in this game. [faceUp] says which reveal this
  * is, by the number of cards the screen showed face up, so that two who reveal at once turn up one card.
+ *
+ * The deck's last card turned up in a status phase, with none missing before it, is that round's reveal wherever it was
+ * entered: the step is done with it, or the game would be offered to end a round early.
  */
-fun GameState.reveal(objective: ObjectiveId, faceUp: Int = score.revealed.size): List<GameEvent> = listOfNotNull(
-    objective.takeIf { id -> faceUp == score.revealed.size && unrevealed().any { it.id == id } }
-        ?.let(::ObjectiveRevealed),
-)
+fun GameState.reveal(objective: ObjectiveId, faceUp: Int = score.revealed.size): List<GameEvent> {
+    if (faceUp != score.revealed.size || unrevealed().none { it.id == objective }) return emptyList()
+    val turned = listOf(ObjectiveRevealed(objective))
+    val last = round.phase == Phase.Status && publicsToTurnUp() == 0 && after(turned).deckSpent()
+    return if (last) turned + finishStep(StatusStep.RevealObjective) else turned
+}
 
 /**
  * One tap of the scoring grid: the seat scores the objective, or takes it back when it already has. [scored] is what the
@@ -101,8 +111,18 @@ fun GameState.addPoints(seat: SeatId, source: VpSourceId, sign: Int = 1): List<G
     return listOf(VpGranted(nextGrant(), seat, from, points * sign, capped = true))
 }
 
-/** Moves a point to [to], in one act. */
+/**
+ * Moves a point to [to], in one act, and with it the card it hangs on: the law, relic or planet that is with whoever has
+ * the point.
+ */
 fun GameState.transferPoint(grant: GrantId, to: SeatId): List<GameEvent> {
+    val moved = movePoint(grant, to)
+    val held = score.grants.find { it.id == grant }?.takeIf { it.points > 0 && moved.isNotEmpty() } ?: return moved
+    return moved + lawMovingWith(held, to) + cardMovingWith(held, to)
+}
+
+/** Moves the point alone, for an act that moves its card itself. */
+internal fun GameState.movePoint(grant: GrantId, to: SeatId): List<GameEvent> {
     val held = score.grants.find { it.id == grant }
     if (held == null || held.seat == to || !isPlaying(to)) return emptyList()
     return revocations(listOf(held)) + VpGranted(nextGrant(), to, held.source, held.points, capped = true)

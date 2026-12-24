@@ -38,6 +38,10 @@ private fun Fight.groundRound(): List<FightStep> = listOfNotNull(
     )
 }
 
+/** Whether the attacker puts structures of its own in the place of those on a planet that it takes: L1Z1X. */
+val Fight.takesOverStructures: Boolean
+    get() = field == Battlefield.Ground && matchup.attacker.faction?.value == "l1z1x"
+
 /** Whether something keeps [side] from a [roll] altogether. */
 internal fun Fight.isPrevented(side: Side, roll: RollType): Boolean = when (roll) {
     RollType.SpaceCannon -> isScreened(side.enemy) ||
@@ -77,18 +81,14 @@ fun Fight.answeringHits(side: Side): Int {
     return if (checkNotNull(combatSalvo(side)).hits > 0) extra.value.fixed else 0
 }
 
-/** The hits that units of [side] have thrown back since both sides rolled, for those that they sustained. */
+/** The hits that units of [side] have thrown back since the last roll, for those that they sustained. */
 fun Fight.hitsThrownBack(side: Side): Int = exchange.replies.filter { it.side == side }.sumOf(::thrownBack)
-
-/** Whether the hits that are dealt with are those of a bombardment at the end of a round. */
-private val Fight.isBombedAgain: Boolean
-    get() = exchange.round > 0 && exchanged.lastOrNull()?.roll == RollType.Bombardment
 
 /** The hits that the units which have sustained in [reply] make at once on the other side. */
 internal fun Fight.thrownBack(reply: Reply): Int {
     if (reply !is Reply.Took || field != Battlefield.Ground) return 0
-    // Only during ground combat.
-    if (placeOfAnswer == null && !isBombedAgain) return 0
+    // Only during ground combat, which begins before its first roll.
+    if (reply.round == 0) return 0
     return squads(reply.side).sumOf { squad ->
         val text = powers(reply.side).of(squad.card).firstNotNullOfOrNull { it as? CombatEffect.ProduceHits }
         if (text == null) 0 else squad.ships.count { it.id in reply.losses.sustained } * text.value.fixed

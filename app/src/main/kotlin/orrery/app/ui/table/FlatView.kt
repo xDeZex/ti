@@ -35,6 +35,7 @@ import orrery.app.ui.design.Rotated
 import orrery.app.ui.design.RunningTimer
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatTile
+import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.forName
 import orrery.app.ui.design.grouped
 import orrery.app.ui.design.line
@@ -93,7 +94,8 @@ internal fun hasRoomToLieFlat(width: Dp, height: Dp): Boolean {
 /**
  * For a screen that lies on the table: every seat on an edge, turned to its player, [shift] seats further round. The
  * middle faces the active player, and [byHand] quarter turns further if somebody turned it. While there is something
- * else to do than to end a turn, the screen's one panel is turned to its actor the same way, see [turnsToFace].
+ * else to do than to end a turn, the screen's one panel is turned to its actor the same way, see [turnsToFace]; the
+ * ring takes its place while the seats are shifted, until [seated]. Then the middle faces [facing] and no tile acts.
  */
 @Composable
 internal fun FlatView(
@@ -106,35 +108,38 @@ internal fun FlatView(
     controls: @Composable (way: Boolean, rest: Boolean, tight: Boolean) -> Unit,
     problem: @Composable () -> Unit,
     undoBar: @Composable () -> Unit,
+    facing: SeatId? = state.activeSeat(),
+    seated: (() -> Unit)? = null,
 ) = BoxWithConstraints(Modifier.fillMaxSize().padding(space())) {
     val edges = Edges.of(state, shift, wide = maxWidth >= maxHeight)
     val gap = Arrangement.spacedBy(space())
+    val acting = state.actingSeat().takeIf { seated == null }
     val tile = @Composable { seat: Seat, turns: Int, modifier: Modifier ->
-        Rotated(turns, modifier) { EdgeTile(state, seat, now, timer, onAct) }
+        Rotated(turns, modifier) { EdgeTile(state, seat, now, timer, onAct.takeIf { seat.id == acting }) }
     }
     Column(Modifier.fillMaxSize(), gap) {
         if (edges.top.isNotEmpty()) {
-            Row(Modifier.height(depth(state, edges.top)), gap) {
+            Row(Modifier.height(depth(state, edges.top, acting)), gap) {
                 edges.top.forEach { tile(it, TOP, Modifier.weight(1f).fillMaxHeight()) }
             }
         }
         Row(Modifier.weight(1f), gap) {
             if (edges.left.isNotEmpty()) {
-                Column(Modifier.width(depth(state, edges.left)), gap) {
+                Column(Modifier.width(depth(state, edges.left, acting)), gap) {
                     edges.left.asReversed().forEach { tile(it, LEFT, Modifier.weight(1f).fillMaxWidth()) }
                 }
             }
-            Rotated(edges.turnsTo(state.activeSeat()) + byHand, Modifier.weight(1f).fillMaxHeight()) {
-                Middle(state, now, timer, controls, problem, undoBar)
+            Rotated(edges.turnsTo(facing) + byHand, Modifier.weight(1f).fillMaxHeight()) {
+                Middle(state, now, timer, controls, problem, undoBar, seated)
             }
             if (edges.right.isNotEmpty()) {
-                Column(Modifier.width(depth(state, edges.right)), gap) {
+                Column(Modifier.width(depth(state, edges.right, acting)), gap) {
                     edges.right.forEach { tile(it, RIGHT, Modifier.weight(1f).fillMaxWidth()) }
                 }
             }
         }
         if (edges.bottom.isNotEmpty()) {
-            Row(Modifier.height(depth(state, edges.bottom)), gap) {
+            Row(Modifier.height(depth(state, edges.bottom, acting)), gap) {
                 edges.bottom.asReversed().forEach { tile(it, BOTTOM, Modifier.weight(1f).fillMaxHeight()) }
             }
         }
@@ -185,8 +190,8 @@ private fun acting(rows: Int): Dp = max(resting(), header(active = true) + actHe
 
 /** How deep the tiles of an [edge] are. The active one holds its player's acts, so its edge is deeper. */
 @Composable
-private fun depth(state: GameState, edge: List<Seat>): Dp {
-    val active = edge.find { it.id == state.actingSeat() } ?: return resting()
+private fun depth(state: GameState, edge: List<Seat>, acting: SeatId?): Dp {
+    val active = edge.find { it.id == acting } ?: return resting()
     return acting(rows = if (state.playableCards(active.id).isEmpty()) 1 else 2)
 }
 
@@ -233,7 +238,7 @@ private class Edges(val top: List<Seat>, val right: List<Seat>, val bottom: List
 
 /** The active seat does all of its turn on its own side of the table; the one after it reads there that it is next. */
 @Composable
-private fun EdgeTile(state: GameState, seat: Seat, now: Long, timer: RunningTimer?, onAct: (Command) -> Unit) =
+private fun EdgeTile(state: GameState, seat: Seat, now: Long, timer: RunningTimer?, onAct: ((Command) -> Unit)?) =
     BoxWithConstraints {
         val narrow = maxWidth < NarrowTile * LocalDensity.current.fontScale
         val active = seat.id == state.activeSeat()
@@ -253,7 +258,7 @@ private fun EdgeTile(state: GameState, seat: Seat, now: Long, timer: RunningTime
             next = next,
             narrow = narrow,
             spoken = spoken(state, seat, time),
-            below = if (seat.id == state.actingSeat()) ({ EdgeActs(state, seat, onAct) }) else null,
+            below = onAct?.let { { EdgeActs(state, seat, it) } },
         ) {
             Text("${state.points(seat.id)}", style = pointsStyle())
         }
@@ -291,13 +296,18 @@ private fun Middle(
     controls: @Composable (way: Boolean, rest: Boolean, tight: Boolean) -> Unit,
     problem: @Composable () -> Unit,
     undoBar: @Composable () -> Unit,
+    seated: (() -> Unit)?,
 ) = BoxWithConstraints {
     val width = maxWidth
     val height = maxHeight
     val roomy = minOf(width, height) >= RoomyMiddle
     val scrolling = @Composable { modifier: Modifier ->
         Column(modifier.verticalScroll(rememberScrollState()), Arrangement.Center) {
-            if (timer == null) Round(state, now) else TimedRound(state, now, timer, width, height)
+            when {
+                seated != null -> Seating(seated)
+                timer == null -> Round(state, now)
+                else -> TimedRound(state, now, timer, width, height)
+            }
             if (roomy) controls(true, true, false)
             problem()
         }
@@ -318,6 +328,18 @@ private fun Middle(
             scrolling(Modifier.weight(1f))
             pinned(Modifier)
         }
+    }
+}
+
+/** What the last tap on "Seats" did, and the way back to the phase. */
+@Composable
+private fun Seating(done: () -> Unit) {
+    val type = MaterialTheme.typography
+    val expanded = LocalExpanded.current
+    Column(Modifier.padding(horizontal = if (expanded) 16.dp else 4.dp), Arrangement.spacedBy(8.dp)) {
+        Text("Everybody moved one place", style = if (expanded) type.headlineMedium else type.titleMedium)
+        Text("Tap Seats until each name lies before its player.", style = type.bodyLarge)
+        SecondaryButton("Done", done)
     }
 }
 

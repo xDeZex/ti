@@ -160,4 +160,10 @@ class OddsTest {
         assertEquals(1.0, odds.win + odds.draw + odds.lose + odds.undecided, 1e-9)
         assertEquals(odds.win, odds.lose, 0.01)
     }
+
+    @Test
+    fun `structures that nobody can take still stand`() {
+        // Each of the two hits half the time, and one hit is enough.
+        ground(party(Infantry to 1), party(Pds to 2)).assertOdds(win = 0.25, draw = 0.0, lose = 0.75)
+    }
 }

@@ -92,7 +92,7 @@ fun Corrections(state: GameState, onAct: (Command) -> Unit) {
             Note("Objectives are ticked and unticked on Score; technologies and planets are on Players.")
             return@Column
         }
-        FormHead(open.title) { form = null }
+        FormHead(if (open == Form.Cards) "${open.title}, round ${state.round.number}" else open.title) { form = null }
         when (open) {
             Form.Points -> Points(state, onAct)
             Form.Speaker -> Speaker(state, onAct)
@@ -255,6 +255,7 @@ private fun Cards(state: GameState, onAct: (Command) -> Unit) {
         Note("Nobody holds a strategy card in the agenda phase.")
         return
     }
+    Note("Earlier rounds stay as recorded.")
     if (state.turnsBegun()) {
         Note("Whoever has the turn keeps it.")
     }

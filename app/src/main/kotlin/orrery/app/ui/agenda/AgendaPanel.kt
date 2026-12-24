@@ -52,8 +52,7 @@ private fun OnTheTable(
     balloting: MutableState<SeatId?>,
     beside: Boolean,
 ) {
-    // A rider that is added changes the agenda, which closes the sheet.
-    var riding by remember(open) { mutableStateOf(false) }
+    var riding by rememberRiding(open)
     var counted by remember(open) { mutableStateOf(false) }
     var inSheet by balloting
     val voter = state.voter()

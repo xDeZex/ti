@@ -10,7 +10,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -234,7 +236,7 @@ class Sharing(
         last = Standing(id, member)
         combat.shared?.open(id)
         _state.value = when (member.role) {
-            Role.None, Role.Hosts -> SharingState.Alone()
+            Role.None, Role.Hosts -> alone()
 
             Role.Follows -> SharingState.Following(connected = false)
 
@@ -383,7 +385,7 @@ class Sharing(
                 onBattle = { from, said -> combat.shared?.told(from, said) },
                 onBroken = { stop(it) },
                 onLater = { later.value = it },
-                onDeserted = { session.tell(CUT_OFF) },
+                onDeserted = { session.keepTelling(CUT_OFF) },
                 onTaken = ::caughtUp,
             )
             door = null
@@ -404,6 +406,8 @@ class Sharing(
             }
             return true
         } catch (e: IOException) {
+            // It may have failed just before it was cancelled, and would still come here.
+            currentCoroutineContext().ensureActive()
             logger.log(Level.WARNING, "The game cannot be shared", e)
             notHosted("The game cannot be shared: ${e.message ?: "no network"}.")
             return false
@@ -415,8 +419,12 @@ class Sharing(
     /** Not for one that was cancelled: whoever did that has said already what holds now. */
     private fun notHosted(problem: String?) {
         session.shared = null
-        _state.value = SharingState.Alone(problem)
+        _state.value = alone(problem)
     }
+
+    /** As what this device is to the open game has it. */
+    private fun alone(problem: String? = null) =
+        SharingState.Alone(problem, hosts = standing?.member?.role == Role.Hosts)
 
     private fun showGuests() {
         val side = hosting ?: return
@@ -602,16 +610,24 @@ class Sharing(
                 "${it.message ?: "the file cannot be written"}. It shares the game again when the game is opened next."
         }
         stop(problem)
+        session.withdraw(CUT_OFF)
         problem?.let(session::tell)
     }
 
     /** With a [problem] the game is hosted again when it is opened next, or the app comes to the front. */
     private fun stop(problem: String?) {
         endOpening()
-        if (hosting == null && _state.value !is SharingState.Hosting) return
+        if (hosting == null && _state.value !is SharingState.Hosting) {
+            // Nothing is open, but it was being tried: that ends here, and what was said of it.
+            if ((_state.value as? SharingState.Alone)?.hosts == true) {
+                session.withdraw(NOT_HOSTED)
+                _state.value = alone(problem)
+            }
+            return
+        }
         session.shared = null
         endHosting()
-        _state.value = SharingState.Alone(problem)
+        _state.value = alone(problem)
     }
 
     /**
@@ -668,7 +684,7 @@ class Sharing(
         val now = _state.value
         if (!now.joining) return
         endWanted()
-        _state.value = if (now is SharingState.Following) now.copy(joining = false) else SharingState.Alone()
+        _state.value = if (now is SharingState.Following) now.copy(joining = false) else alone()
         if (standing?.member?.role == Role.Hosts) hostAgain()
     }
 
@@ -875,8 +891,11 @@ class Sharing(
                 tryAgain()
             }
 
-            // Nothing new, so nothing is said: the game says already that it is not connected.
-            end.next == GuestSide.Next.TryAgain -> tryAgain()
+            end.next == GuestSide.Next.TryAgain -> {
+                // Whoever refused is not there any more. Else nothing is new, and the game says already how it stands.
+                if (session.state.value?.problem == SHUT_OUT + uncertain) sayCutOff(NOT_CONNECTED, trying = true)
+                tryAgain()
+            }
 
             else -> cutOff(end)
         }
@@ -913,7 +932,7 @@ class Sharing(
             sayCutOff(why, now.trying)
         }
         _state.value =
-            if (now is SharingState.Following) now.copy(problem = why, joining = false) else SharingState.Alone(why)
+            if (now is SharingState.Following) now.copy(problem = why, joining = false) else alone(why)
         if (standing?.member?.role == Role.Hosts) hostAgain()
     }
 

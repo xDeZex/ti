@@ -20,7 +20,9 @@ import orrery.game.event.StrategyCardsSet
 import orrery.game.event.TurnEnded
 import orrery.game.event.TurnKept
 import orrery.game.log.GameState
+import orrery.game.log.after
 import orrery.game.log.keepingTurn
+import orrery.game.log.setPassed
 import orrery.game.score.isOver
 import orrery.game.setup.isPlaying
 import orrery.game.sheet.readyCards
@@ -116,9 +118,16 @@ fun GameState.play(card: StrategyCardId, seat: SeatId? = activeSeat()): List<Gam
     seat?.takeIf { holder -> holder == activeSeat() && unplayedCards(holder).any { it.id == card } }
         ?.let { listOf(StrategyCardPlayed(it, card)) }.orEmpty()
 
-/** A correction: [card] was not used this round. Nothing for one that is not marked so. */
-fun GameState.unplay(card: StrategyCardId): List<GameEvent> =
-    if (isOver() || card !in round.played) emptyList() else listOf(StrategyCardUnplayed(card))
+/**
+ * A correction: [card] was not used this round. Nothing for one that is not marked so. Nobody passes before their
+ * strategic action, so in the action phase a holder who had passed is back in.
+ */
+fun GameState.unplay(card: StrategyCardId): List<GameEvent> {
+    if (isOver() || card !in round.played) return emptyList()
+    val unused = listOf(StrategyCardUnplayed(card))
+    val holder = round.picks[card] ?: return unused
+    return unused + after(unused).setPassed(holder, false)
+}
 
 /** [used] is false for a seat that does not follow. Nothing once [card] is no longer the one being played. */
 fun GameState.answerSecondary(

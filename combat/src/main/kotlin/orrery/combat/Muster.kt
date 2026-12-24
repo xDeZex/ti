@@ -15,7 +15,7 @@ private fun Catalog.cards(matchup: Matchup, side: Side): Map<UnitProfile, Int> {
 /** Null until there is something to fight on each side, or on one and on the other what can fire at it. */
 fun Matchup.fight(catalog: Catalog, seed: Long): Fight? {
     fun units(side: Side): List<Squad> {
-        val cards = catalog.cards(this, side).filterKeys(field::fights).toList()
+        val cards = catalog.cards(this, side).filterKeys { catalog.canFight(it, field, side) }.toList()
             .sortedWith(compareBy(lossOrder.reversed()) { it.first })
         var next = 0
         val ships = cards.map { (card, count) ->

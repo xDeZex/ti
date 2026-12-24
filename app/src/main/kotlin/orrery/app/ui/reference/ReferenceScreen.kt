@@ -6,10 +6,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -67,6 +70,7 @@ private val TextWidth = 640.dp
  * With the [ruleset] of a game, what is not part of it is marked, never hidden.
  * It opens on the entry [about], where somebody asked for that one: back then leaves, and not to the list.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReferenceScreen(
     catalog: Catalog?,
@@ -107,8 +111,10 @@ fun ReferenceScreen(
     val list: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier.grouped(), Arrangement.spacedBy(8.dp)) {
             SearchField("Search", query) { query = it }
-            Filters(kinds, kind, { it.label }) { kind = it }
-            Filters(boxes, box, { it.label }) { box = it }
+            // With the keyboard up the room is for what is found; a filter that is on stays, as it narrows that.
+            val typing = WindowInsets.isImeVisible
+            if (!typing || kind != null) Filters(kinds, kind, { it.label }) { kind = it }
+            if (!typing || box != null) Filters(boxes, box, { it.label }) { box = it }
             Results(entries == null, results, open?.key, outside, listState) {
                 openKind = it.kind
                 openId = it.id

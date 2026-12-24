@@ -13,6 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -155,6 +156,17 @@ internal fun UnreadableRow() = ListRow(
     onClick = null,
     support = "Another version of Orrery began it. If every device is up to date, start a new one.",
 )
+
+/** In the place of a battle that was saved and cannot be read, mostly after an update. */
+@Composable
+internal fun LostRow(onSeen: () -> Unit) {
+    LaunchedEffect(Unit) { onSeen() }
+    ListRow(
+        "The battle saved here is gone",
+        onClick = null,
+        support = "This version of Orrery cannot read it, which can happen with an update.",
+    )
+}
 
 /** The battle that a new one would take the place of. */
 enum class Kept { None, Here, Elsewhere }

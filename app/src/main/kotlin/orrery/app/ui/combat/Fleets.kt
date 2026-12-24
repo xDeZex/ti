@@ -25,6 +25,7 @@ import orrery.app.ui.design.Section
 import orrery.app.ui.design.touchTarget
 import orrery.catalog.Catalog
 import orrery.catalog.Dice
+import orrery.catalog.RollType
 import orrery.catalog.UnitProfile
 import orrery.catalog.UnitType
 import orrery.catalog.label
@@ -32,6 +33,7 @@ import orrery.combat.Battlefield
 import orrery.combat.Matchup
 import orrery.combat.Side
 import orrery.combat.card
+import orrery.combat.hitsOn
 import orrery.combat.takesPart
 
 private val CountWidth = 44.dp
@@ -91,7 +93,7 @@ internal fun Fleets(catalog: Catalog, matchup: Matchup, onChange: (Matchup) -> U
                                     canLower = party.count(type) > 0,
                                     canRaise = party.count(type) < type.most,
                                     onStep = { onChange(matchup.with(side, party.with(type, party.count(type) + it))) },
-                                    note = card.dice(matchup.field),
+                                    note = catalog.dice(matchup, side, card),
                                 )
                             } else {
                                 Text(
@@ -122,18 +124,22 @@ private fun UnitName(type: UnitType, modifier: Modifier = Modifier) = Text(
 /** The kind of unit that every faction has its own version of and that has no generic one. */
 private val Battlefield.factionUnit get() = if (this == Battlefield.Space) UnitType.Flagship else UnitType.Mech
 
-/** What the unit rolls here: its combat dice if it fights, otherwise its ability. */
-private fun UnitProfile.dice(field: Battlefield): String {
-    val fights = if (field == Battlefield.Space) isShip else isGroundForce
+/** What the unit rolls here: its combat dice if it fights, otherwise its ability, with what [side] always adds. */
+private fun Catalog.dice(matchup: Matchup, side: Side, card: UnitProfile): String {
+    val space = matchup.field == Battlefield.Space
+    val fights = if (space) card.isShip else card.isGroundForce
     if (fights) {
-        return when (val dice = combat?.dice) {
+        val needs = hitsOn(matchup, side, card, RollType.Combat)
+        return when (val dice = card.combat?.dice) {
             null -> ""
-            is Dice.Fixed -> dice(dice.count, combat?.hitsOn)
-            Dice.PerOpponentNonFighterShip -> "?×${combat?.hitsOn}+"
+            is Dice.Fixed -> dice(dice.count, needs)
+            Dice.PerOpponentNonFighterShip -> "?×$needs+"
         }
     }
-    val roll = abilities.bombardment.takeIf { isShip } ?: abilities.spaceCannon ?: return ""
-    return dice(roll.dice, roll.hitsOn)
+    val bombards = card.abilities.bombardment.takeIf { card.isShip }
+    val roll = bombards ?: card.abilities.spaceCannon ?: return ""
+    val kind = if (bombards != null) RollType.Bombardment else RollType.SpaceCannon
+    return dice(roll.dice, hitsOn(matchup, side, card, kind))
 }
 
 internal fun dice(count: Int, hitsOn: Int?) = if (count == 1) "$hitsOn+" else "$count×$hitsOn+"

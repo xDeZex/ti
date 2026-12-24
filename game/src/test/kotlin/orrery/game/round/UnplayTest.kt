@@ -64,6 +64,25 @@ class UnplayTest {
         assertTrue(play.state.playableCards(BEN).isEmpty())
     }
 
+    /** Nobody passes before their strategic action, so without it the pass cannot stand. */
+    @Test
+    fun `a seat that had passed is back in and the turn stays`() {
+        val play = dealt {
+            play(1)
+            act { closeSecondaries() }
+            pass()
+        }
+        val active = play.state.activeSeat()
+
+        play.act { unplay(leadership) }
+
+        assertEquals(emptySet(), play.state.round.passed)
+        assertEquals(active, play.state.activeSeat())
+        play.undo()
+        assertEquals(setOf(ANNA), play.state.round.passed)
+        assertEquals(setOf(leadership), play.state.round.played)
+    }
+
     @Test
     fun `nothing for a card that is not used`() {
         assertEquals(emptyList(), dealt().state.unplay(leadership))

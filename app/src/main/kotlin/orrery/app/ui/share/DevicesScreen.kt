@@ -81,6 +81,9 @@ fun DevicesScreen(
                     (state as? SharingState.Alone)?.problem?.let { Problem(it) }
                     Section(null, column) {
                         Padded { Paragraph("Everyone sees the same game on their own screen; a phone is optional.") }
+                        if ((state as? SharingState.Alone)?.hosts == true) {
+                            ListRow("Stop sharing", onStop, support = "It is not tried again")
+                        }
                     }
                 }
             }

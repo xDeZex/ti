@@ -28,27 +28,25 @@ import orrery.combat.MOST_AT_ONCE
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Side
+import orrery.combat.canFight
 import orrery.combat.card
 import orrery.combat.mostDamaged
 
 // What a battle can begin with beside its ships. Nobody has to say any of it.
 
 /** How many of each kind come in damaged: never more than there are, or than can sustain. */
-private fun Catalog.damaged(party: Party, field: Battlefield): Map<UnitType, Int> = party.damaged
-    .mapValues { (type, count) -> minOf(count, mostHurt(party, type, field)) }.filterValues { it > 0 }
+private fun Catalog.damaged(party: Party, field: Battlefield, side: Side): Map<UnitType, Int> = party.damaged
+    .mapValues { (type, count) -> minOf(count, mostHurt(party, type, field, side)) }.filterValues { it > 0 }
 
 /** The most of [type] that can come in damaged and fight. */
-private fun Catalog.mostHurt(party: Party, type: UnitType, field: Battlefield): Int = if (field == Battlefield.Ground &&
-    card(party, type, field)?.isGroundForce != true
-) {
-    0
-} else {
-    mostDamaged(party, type, field)
+private fun Catalog.mostHurt(party: Party, type: UnitType, field: Battlefield, side: Side): Int {
+    val card = card(party, type, field) ?: return 0
+    return if (canFight(card, field, side)) mostDamaged(party, type, field) else 0
 }
 
 /** Whether a unit comes in damaged, which the odds know nothing of. */
 internal fun Catalog.hasDamage(matchup: Matchup): Boolean =
-    Side.entries.any { damaged(matchup.party(it), matchup.field).isNotEmpty() }
+    Side.entries.any { damaged(matchup.party(it), matchup.field, it).isNotEmpty() }
 
 /** Damaged units and in space cargo, behind one row that says what was entered. */
 @Composable
@@ -57,7 +55,7 @@ internal fun Beforehand(catalog: Catalog, matchup: Matchup, onChange: (Matchup) 
     val inSpace = field == Battlefield.Space
     // Of what lands on a planet only mechs and the like sustain damage.
     if (!inSpace && Side.entries.none { side ->
-            UNIT_ROWS.any { catalog.mostHurt(matchup.party(side), it, field) > 0 }
+            UNIT_ROWS.any { catalog.mostHurt(matchup.party(side), it, field, side) > 0 }
         }
     ) {
         return
@@ -68,7 +66,7 @@ internal fun Beforehand(catalog: Catalog, matchup: Matchup, onChange: (Matchup) 
             if (inSpace) "Damaged ships and cargo" else "Damaged units",
             { open = !open },
             support = Side.entries.mapNotNull { side ->
-                catalog.entered(matchup.party(side), field)?.let { "${side.label}: $it" }
+                catalog.entered(matchup.party(side), field, side)?.let { "${side.label}: $it" }
             }
                 .joinToString("\n").ifEmpty { "Optional. ${field.pieces(2).capital()} begin whole." },
             trailing = { Icon(OrreryIcons.ChevronDown, contentDescription = null, Modifier.size(20.dp)) },
@@ -82,8 +80,8 @@ internal fun Beforehand(catalog: Catalog, matchup: Matchup, onChange: (Matchup) 
 }
 
 /** What was said of [party], or null for nothing. */
-private fun Catalog.entered(party: Party, field: Battlefield): String? {
-    val damaged = damaged(party, field).map { (type, count) -> "$count ${type(party, type, field).name} damaged" }
+private fun Catalog.entered(party: Party, field: Battlefield, side: Side): String? {
+    val damaged = damaged(party, field, side).map { (type, count) -> "$count ${type(party, type, field).name} damaged" }
     val cargo = party.cargo?.takeIf { field == Battlefield.Space }?.let { cargo ->
         listOfNotNull(
             "${cargo.infantry} infantry".takeIf { cargo.infantry > 0 },
@@ -108,9 +106,9 @@ private fun Catalog.type(party: Party, type: UnitType, field: Battlefield): Unit
 @Composable
 private fun BeforehandOf(catalog: Catalog, field: Battlefield, side: Side, party: Party, onChange: (Party) -> Unit) {
     Padded { Text(side.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
-    val hurt = catalog.damaged(party, field)
+    val hurt = catalog.damaged(party, field, side)
     UNIT_ROWS.forEach { type ->
-        val most = catalog.mostHurt(party, type, field)
+        val most = catalog.mostHurt(party, type, field, side)
         if (most > 0) {
             val ship = catalog.type(party, type, field).name
             Stepper(

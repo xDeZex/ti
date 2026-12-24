@@ -36,6 +36,9 @@ internal val spentInFirstRound = setOf("mb", "f_prototype", "fire_team", "sc", "
 private val attackerOnly = setOf("harrow", "l4", "l1z1xcommander", "disable")
 private val defenderOnly = setOf("nebula", "bunker")
 
+/** Against space cannon, which on the ground fire only at who lands. */
+private val landingOnly = setOf("amd", "mjets")
+
 /** Agents that their owner can use on the units of any player, also from outside the fight. */
 private val agentsForAnyone =
     setOf("letnevagent", "solagent", "titansagent", "nomadagentthundarian", "yinagent", "bastionagent")
@@ -54,7 +57,8 @@ private fun CombatScope.covers(field: Battlefield) = when (this) {
 }
 
 private fun CombatModifier.appliesTo(field: Battlefield, side: Side) = scope.covers(field) &&
-    id.value !in if (side == Side.Attacker) defenderOnly else attackerOnly
+    id.value !in (if (side == Side.Attacker) defenderOnly else attackerOnly) &&
+    (field == Battlefield.Space || side == Side.Attacker || id.value !in landingOnly)
 
 /**
  * What a person can switch on for one side. Another faction's own technologies and leaders are not

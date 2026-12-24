@@ -2,8 +2,10 @@ package orrery.game.log
 
 import orrery.catalog.Catalog
 import orrery.game.agenda.advise as adviseAgenda
+import orrery.game.agenda.handover
 import orrery.game.agenda.reduce as reduceAgenda
 import orrery.game.agenda.summarize as summarizeAgenda
+import orrery.game.agenda.told
 import orrery.game.clock.advise as adviseClock
 import orrery.game.clock.reduce as reduceClock
 import orrery.game.clock.replay
@@ -80,17 +82,20 @@ fun advise(state: GameState, events: List<GameEvent>): List<Advice> =
     }.flatten().distinct()
 
 /** "Ben ended turn". [state] is the one the act was done in. A family may leave an event unsaid with "". */
-fun summary(state: GameState, act: Act): String = alongside(state, act.events.toTell(), act.at) { before, event ->
-    when (event) {
-        is SetupEvent -> summarizeSetup(before, event)
-        is RoundEvent -> summarizeRound(before, event)
-        is ScoreEvent -> summarizeScore(before, event)
-        is AgendaEvent -> summarizeAgenda(before, event)
-        is SheetEvent -> summarizeSheet(before, event)
-        is FrontierEvent -> summarizeFrontier(before, event)
-        is ClockEvent -> summarizeClock(before, event)
-    }
-}.filter { it.isNotEmpty() }.joinToString(", ")
+fun summary(state: GameState, act: Act): String {
+    val handover = state.handover(act.events)
+    return alongside(state, act.events.toTell(), act.at) { before, event ->
+        when (event) {
+            is SetupEvent -> summarizeSetup(before, event)
+            is RoundEvent -> summarizeRound(before, event)
+            is ScoreEvent -> summarizeScore(before, event)
+            is AgendaEvent -> before.told(event, handover) ?: summarizeAgenda(before, event)
+            is SheetEvent -> summarizeSheet(before, event)
+            is FrontierEvent -> summarizeFrontier(before, event)
+            is ClockEvent -> summarizeClock(before, event)
+        }
+    }.filter { it.isNotEmpty() }.joinToString(", ")
+}
 
 /** Each event of one act together with the state it meets, which includes the events before it. */
 private fun <T> alongside(

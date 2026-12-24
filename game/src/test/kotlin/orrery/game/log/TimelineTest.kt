@@ -41,12 +41,12 @@ class TimelineTest {
     }
 
     @Test
-    fun `an act belongs to the round it was done in`() {
+    fun `an act belongs to the round it was done in, and the one that begins a round to that round`() {
         val entries = finished().timeline()
 
-        assertEquals(listOf(2, 2, 2), entries.take(3).map { it.round })
-        // The act that ends the status phase is still round 1's.
-        assertEquals(1, entries[3].round)
+        val began = entries.indexOfFirst { "Round 2 began" in it.text }
+        assertEquals(listOf(2, 1), listOf(entries[began].round, entries[began + 1].round))
+        assertEquals(List(began + 1) { 2 }, entries.take(began + 1).map { it.round })
         assertEquals(1, entries.last().round)
     }
 

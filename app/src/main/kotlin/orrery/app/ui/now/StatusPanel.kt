@@ -195,7 +195,7 @@ private fun TableSteps(state: GameState, onAct: (Command) -> Unit, busy: Boolean
             }
         }
         if (!readOnly) {
-            Section("Leave differently") {
+            Section("Or go on to") {
                 val without = if (other == Phase.Strategy) " without agendas" else ""
                 ListRow(state.destination(other) + without, { onAct { finishStatus(other) } }, trailing = { Chevron() })
             }
@@ -267,7 +267,7 @@ private fun Then(state: GameState, step: StatusStep) {
 @Composable
 private fun LeaveEarly(state: GameState, onAct: (Command) -> Unit, more: @Composable () -> Unit = {}) {
     if (LocalReadOnly.current) return
-    Section("Leave early") {
+    Section("Skip ahead") {
         more()
         val next = state.phaseAfterStatus()
         val other = state.otherWay()

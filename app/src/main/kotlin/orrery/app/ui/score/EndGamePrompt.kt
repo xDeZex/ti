@@ -35,6 +35,7 @@ import orrery.game.score.isOver
 import orrery.game.score.levelAtEnd
 import orrery.game.score.points
 import orrery.game.score.winnerChoices
+import orrery.game.score.winnerStands
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 
@@ -47,7 +48,8 @@ import orrery.game.setup.seat
 fun EndGamePrompt(state: GameState, onAct: (Command) -> Unit, declined: SeatId?, onDecline: (SeatId?) -> Unit) {
     val contender = state.contender()
     val over = state.isOver()
-    val onReopening = if (over) state.contenderOnReopening() else null
+    // Taking back an end the score no longer bears out says nothing about whoever has the target now.
+    val onReopening = if (over && state.winnerStands()) state.contenderOnReopening() else null
     var reopening by remember { mutableStateOf<SeatId?>(null) }
     LaunchedEffect(over, onReopening, contender) {
         val takenBack = reopening

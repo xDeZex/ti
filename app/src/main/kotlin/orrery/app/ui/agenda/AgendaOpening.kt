@@ -182,7 +182,7 @@ internal fun BetweenAgendas(state: GameState, onAct: (Command) -> Unit, busy: Bo
         }
         // Under what is typed a slip would end the phase.
         if (!over && !typing && !readOnly) {
-            Section("Leave early") {
+            Section("Skip ahead") {
                 ListRow(startText, start, trailing = { Chevron() })
             }
         }

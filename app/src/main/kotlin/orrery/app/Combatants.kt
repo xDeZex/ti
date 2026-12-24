@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import okio.IOException
 import orrery.app.ui.combat.CombatFace
 import orrery.app.ui.combat.Course
+import orrery.app.ui.combat.Placement
 import orrery.app.ui.combat.SavedCourse
 import orrery.app.ui.combat.courseJson
 import orrery.app.ui.combat.shared
@@ -44,8 +45,13 @@ class Combatants internal constructor(
     private val matchups = mutableStateMapOf<GameId?, Matchup>()
     private var battle by mutableStateOf<Battle?>(null)
 
+    /** Of a battle that was in the file and that this version cannot read, until another one is saved. */
+    private var lost by mutableStateOf<Head?>(null)
+
     /** Which face of the screen is open. Not saved: a start shows no odds that nobody asked for. */
     var face by mutableStateOf(CombatFace.Battle)
+
+    val placement = Placement()
 
     /** By game, what [bringBack] can have back. */
     private val aside = mutableStateMapOf<GameId?, Course>()
@@ -56,20 +62,26 @@ class Combatants internal constructor(
     @Serializable
     private class Saved(val version: Int, val game: GameId? = null, val matchup: Matchup, val course: SavedCourse)
 
+    /** What can be told of a battle that cannot be read. */
+    @Serializable
+    private class Head(val game: GameId? = null)
+
     @Serializable
     private class Sides(val game: GameId? = null, val matchup: Matchup)
 
     init {
         shared?.onSettled = ::settled
+        val text = file.read()
         try {
-            file.read()?.let { text ->
-                val saved = courseJson.decodeFromString<Saved>(text)
+            text?.let {
+                val saved = courseJson.decodeFromString<Saved>(it)
                 require(saved.version == BATTLE_VERSION) { "It has version ${saved.version}, not $BATTLE_VERSION" }
                 battle = Battle(saved.game, saved.course.course())
                 matchups[saved.game] = saved.matchup
             }
         } catch (e: RuntimeException) { // Whatever a file throws, or a battle of another version: then there is none.
             logger.log(Level.WARNING, "The battle cannot be read", e)
+            lost = text?.let(::head)
         }
         // After the battle: the sides may have been changed since it was saved.
         try {
@@ -80,6 +92,25 @@ class Combatants internal constructor(
             logger.log(Level.WARNING, "The sides cannot be read", e)
         }
     }
+
+    private fun head(text: String): Head? = try {
+        courseJson.decodeFromString<Head>(text)
+    } catch (e: IllegalArgumentException) { // SerializationException is one.
+        logger.log(Level.WARNING, "Nothing can be told of that battle", e)
+        null
+    }
+
+    /** Whether the battle that was saved for [game] is gone, because this version cannot read it. */
+    fun isLost(game: GameId?): Boolean = lost.let { it != null && it.game == game } && battle(game) == null
+
+    /** Somebody has read that. It goes with the file, so that it is said no more after a restart. */
+    fun seenLost() {
+        if (battle == null) keep(file) { clear() }
+    }
+
+    /** Whether a battle is being fought that is not over yet. */
+    val isUnderWay: Boolean
+        get() = listOfNotNull(battle?.course, shared?.now?.value?.course).any { it.now.step != null }
 
     /** Where nobody has chosen the sides on this device, those of the battle that others began, or else [untouched]. */
     fun matchup(game: GameId?, untouched: Matchup = Matchup()): Matchup =
@@ -116,6 +147,7 @@ class Combatants internal constructor(
         if (shared?.of(game) != null) return shared.play(course, seen)
         val next = Battle(game, course)
         save(next, matchups[game] ?: course.now.matchup)
+        lost = null
         battle = next
         return true
     }
@@ -177,8 +209,9 @@ class Combatants internal constructor(
      * not for the main thread, on which this is called.
      */
     fun remove(game: GameId): () -> Unit {
-        val fought = battle?.game == game
-        if (fought) battle = null
+        val fought = battle?.game == game || (lost?.game == game && battle == null)
+        if (battle?.game == game) battle = null
+        if (lost?.game == game) lost = null
         aside.remove(game)
         shared?.close(game)
         val left = if (matchups.remove(game) != null) encodedSides() else null

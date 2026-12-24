@@ -147,6 +147,15 @@ class GroundTest {
     }
 
     @Test
+    fun `the L1Z1X put their own structures in the place of those they take`() {
+        show(party(Infantry to 2, faction = "l1z1x"), party(Pds to 1))
+        compose.tapAsShown("Hold fire")
+        assertEquals(Ending.NoCombat(Side.Attacker), now.ending)
+        compose.onNodeWithText("Replaced by the attacker's own: 1 PDS", substring = true).assertExists()
+        gone("Destroyed on it")
+    }
+
+    @Test
     fun `the mech that hits back says so`() {
         show(party(Infantry to 3), party(Mech to 1, Infantry to 1, faction = "sardakk")) {
             it.roll().roll().step == FightStep.TakeHits(Side.Defender, 1)

@@ -93,6 +93,8 @@ class CombatScreenTest {
 
         compose.onNodeWithText("Tools").performClick()
         compose.onNodeWithText("Combat").performClick()
+        // It was left, so it opens on the battle again.
+        compose.tapDescribedAsShown("Odds")
         expect("Attacker wins 44 %")
     }
 
@@ -198,6 +200,22 @@ class CombatScreenTest {
 
         // Without the ship there is nothing damaged either.
         repeat(2) { compose.tapDescribed("Fewer: Attacker Dreadnought") }
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Defender wins", substring = true), 10_000)
+    }
+
+    @Test
+    fun `structures of who lands cannot come in damaged`() {
+        val titans = Party(FactionId("titans"), mapOf(UnitType.Infantry to 1, UnitType.Pds to 1))
+            .copy(damaged = mapOf(UnitType.Pds to 1))
+        var matchup by mutableStateOf(
+            Matchup(Battlefield.Ground, Party(counts = mapOf(UnitType.Infantry to 1)), titans),
+        )
+        compose.setContent {
+            CombatScreen(Catalog.load(), matchup, { matchup = it }, onBack = {}, face = CombatFace.Odds)
+        }
+        compose.onNodeWithText("Defender: 1 Hel-Titan I damaged").assertExists()
+        compose.fromMore("Swap sides")
+        compose.onNodeWithText("Damaged units").assertDoesNotExist()
         compose.waitUntilAtLeastOneExists(hasContentDescription("Defender wins", substring = true), 10_000)
     }
 

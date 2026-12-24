@@ -155,11 +155,13 @@ private fun round(a: Corps, d: Corps, firstRound: Boolean) = Step(
         val now = if (firstRound) before else Standing(a.startRound(before.attacker), d.startRound(before.defender))
         val attackerSustains = assignment(d, now.defender)
         val defenderSustains = assignment(a, now.attacker)
-        val hurt = Standing(
-            a.hit(now.attacker, onAttacker.answered(d, onDefender), attackerSustains),
-            d.hit(now.defender, onDefender.answered(a, onAttacker), defenderSustains),
-        )
-        val after = thrownBack(a, d, now, hurt, attackerSustains, defenderSustains)
+        // The attacker answers first, as when it is played out: the defender's sustain finds what that throws back.
+        val attacker = a.hit(now.attacker, onAttacker.answered(d, onDefender), attackerSustains)
+        val back = if (attackerSustains == Assignment.Sustain) a.hitsBack(now.attacker, attacker) else 0
+        val onBoth = onDefender.answered(a, onAttacker).run { copy(free = free + back) }
+        val answered = now.copy(attacker = attacker)
+        val hurt = answered.copy(defender = d.hit(now.defender, onBoth, defenderSustains))
+        val after = thrownBack(a, d, answered, hurt, attackerSustains, defenderSustains)
         Standing(a.repairAfter(now.attacker, after.attacker), d.repairAfter(now.defender, after.defender))
     },
 )

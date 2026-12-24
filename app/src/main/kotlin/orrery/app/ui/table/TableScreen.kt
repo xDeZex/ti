@@ -1,5 +1,6 @@
 package orrery.app.ui.table
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,17 +92,25 @@ fun TableScreen(
     val actor = game.waitedFor()
     val turnWhenMoved = remember(actor) { look.turn }
     val byHand = look.turn - turnWhenMoved
+    // Outside the turns no seats are drawn, so a shift of them shows nothing: while it is done, the ring stands there.
+    var seating by remember(actor) { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val room = hasRoomToLieFlat(maxWidth, maxHeight)
         val flat = look.flat && room
         val controls = @Composable { way: Boolean, rest: Boolean, tight: Boolean ->
-            Controls(game, onAct, theme, onTheme, look, onLook, onBack, room, way, rest, tight)
+            val change = { new: TableLook ->
+                if (new.shift != look.shift) seating = true
+                onLook(new)
+            }
+            Controls(game, onAct, theme, onTheme, look, change, onBack, room, way, rest, tight)
         }
         val inside = Modifier.fillMaxSize().safeDrawingPadding()
-        if (flat && game.isTurn() && !paused) {
+        val done = { seating = false }.takeIf { seating && !game.isTurn() }
+        if (flat && (game.isTurn() || done != null) && !paused) {
             BoxWithConstraints(inside) {
                 Faces(turnsToFace(game, actor, look.shift, wide = maxWidth >= maxHeight))
-                FlatView(game, now, timer, onTurn, look.shift, byHand, controls, problem, undoBar)
+                if (done != null) BackHandler(onBack = done)
+                FlatView(game, now, timer, onTurn, look.shift, byHand, controls, problem, undoBar, actor, done)
             }
         } else {
             BoxWithConstraints(inside) {

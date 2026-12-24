@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -278,7 +280,7 @@ class AgendaScreenTest {
         compose.sees("Agenda 2")
         compose.sees("Against wins")
         compose.onNodeWithText("Card or name").assertDoesNotExist()
-        compose.onNodeWithText("Leave early").assertDoesNotExist()
+        compose.onNodeWithText("Skip ahead").assertDoesNotExist()
         assertBrass("Start round 2")
         compose.assertScreenRules()
         press("Start round 2")
@@ -704,6 +706,28 @@ class AgendaScreenTest {
         compose.tapButton("3")
         compose.pinned("Cast").performClick()
         compose.onNodeWithText("Rider or prediction").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a rider half entered is there again after a restart, and is gone once it is added`() {
+        val app = Device().start(motion())
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { Shell(app) }
+        compose.tapButton("Rider or prediction")
+        sheet("Cleo").performClick()
+        sheet("Against").performClick()
+        sheet("Imperial Rider").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        sheetAct("Add").assertIsEnabled().performClick()
+        noSheet()
+        val rider = app.session.state.value!!.game.agenda.open!!.riders.single()
+        assertEquals(CLEO, rider.seat)
+        assertEquals(Choice.Against, rider.prediction)
+        assertNotNull(rider.source)
+        tapBar("Undo")
+        noSheet()
+        compose.tapButton("Rider or prediction")
+        sheetAct("Add").assertIsNotEnabled()
     }
 
     @Test

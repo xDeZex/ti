@@ -62,7 +62,8 @@ fun Fight.repairable(side: Side): List<Ship> = standing(side).filter { it.state 
 
 /** The cards of the units that can join [side]. */
 fun Catalog.arrivals(fight: Fight, side: Side): List<UnitProfile> = if (fight.canPlay) {
-    UnitType.entries.mapNotNull { card(fight.matchup.party(side), it, fight.field) }.filter(fight.field::fights)
+    UnitType.entries.mapNotNull { card(fight.matchup.party(side), it, fight.field) }
+        .filter { canFight(it, fight.field, side) }
 } else {
     emptyList()
 }

@@ -129,6 +129,17 @@ class CardTest {
     }
 
     @Test
+    fun `a ship that a card destroys between two rounds ends the battle in the round that was rolled`() {
+        show(sure(Cruiser to 1), hopeless(Dreadnought to 1))
+        rollBoth()
+        takeAsSuggested()
+        compose.tapAsShown("Play a card")
+        compose.tapAsShown("Defender: Dreadnought I")
+        told("Attacker wins")
+        told("Over in round 1")
+    }
+
+    @Test
     fun `Direct Hit in two taps, before the other side has answered`() {
         show(sure(Dreadnought to 2), sure(Dreadnought to 2))
         rollBoth()

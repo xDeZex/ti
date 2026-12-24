@@ -1,6 +1,8 @@
 package orrery.app.ui.design
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,9 +29,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
@@ -70,7 +74,8 @@ fun tilesPerRow(): Int = if (isTextLarge()) 1 else 2
 
 /**
  * One of several game things to take or play. A card that somebody took has that [seat] on it, with its glyph; when it
- * cannot be taken any more it is sunk into the ground, but still reads.
+ * cannot be taken any more it is sunk into the ground, but still reads. Holding it asks what it is ([onHold]), which
+ * never takes it and works also where it takes no tap.
  */
 @Composable
 fun ChoiceTile(
@@ -83,6 +88,7 @@ fun ChoiceTile(
     enabled: Boolean = true,
     selected: Boolean = false,
     description: String? = null,
+    onHold: Hold? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -106,13 +112,7 @@ fun ChoiceTile(
                 },
                 line = itemLine().takeIf { !taken && onClick != null },
             )
-            .then(
-                if (onClick == null) {
-                    Modifier.semantics(mergeDescendants = true) {}
-                } else {
-                    Modifier.clickable(enabled, role = Role.Button, onClick = onClick)
-                },
-            )
+            .taps(onClick, enabled, onHold)
             .semantics { if (selected) this.selected = true }
             .described(description)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -135,6 +135,38 @@ fun ChoiceTile(
         }
     }
 }
+
+/** What holding a thing does, and what TalkBack calls that. */
+class Hold(val label: String, val run: () -> Unit)
+
+/** A tap and a hold of one thing; a hold also where there is no tap to be had. */
+private fun Modifier.taps(onClick: (() -> Unit)?, enabled: Boolean, onHold: Hold?): Modifier = when {
+    onClick != null && enabled && onHold != null -> combinedClickable(
+        role = Role.Button,
+        onLongClickLabel = onHold.label,
+        onLongClick = onHold.run,
+        onClick = onClick,
+    )
+
+    else -> {
+        val tap = if (onClick == null) {
+            Modifier.semantics(mergeDescendants = true) {}
+        } else {
+            Modifier.clickable(enabled, role = Role.Button, onClick = onClick)
+        }
+        then(if (onHold == null) tap else tap.heldOnly(onHold))
+    }
+}
+
+/** A clickable that is off takes no touch, so this one sees the hold. */
+private fun Modifier.heldOnly(hold: Hold): Modifier = this
+    .semantics {
+        onLongClick(hold.label) {
+            hold.run()
+            true
+        }
+    }
+    .pointerInput(hold) { detectTapGestures(onLongPress = { hold.run() }) }
 
 /** The ground, the outline and the tick that every chip has. */
 @Composable
