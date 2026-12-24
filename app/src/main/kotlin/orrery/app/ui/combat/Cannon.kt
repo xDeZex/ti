@@ -29,12 +29,12 @@ import orrery.combat.holdsToCheck
 
 // Space cannon fire: a step of its own before the first round, for one side after the other.
 
-/** Space cannon are no part of a round, and nobody has to fire them. So in Fast as well each side is asked. */
-internal val Moment.Ready.isCannon: Boolean get() = roll == RollType.SpaceCannon
+/** Nobody has to fire space cannon or make an ambush. So in Fast as well each side is asked. */
+internal val Moment.Ready.isOptional: Boolean get() = roll == RollType.SpaceCannon || roll == RollType.Ambush
 
-/** The other answer of a side that can fire its space cannon; null when it rolls for something else. */
+/** The other answer of a side that need not roll; null when it has to. */
 internal fun holdFire(course: Course, onCourse: (Course) -> Unit, moment: Moment.Ready): (@Composable () -> Unit)? {
-    if (!moment.isCannon) return null
+    if (!moment.isOptional) return null
     return { SecondaryButton("Hold fire", { onCourse(course.act(course.now.holding(moment.due))) }) }
 }
 

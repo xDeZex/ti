@@ -7,8 +7,6 @@ import orrery.catalog.RollType
 import orrery.catalog.UnitProfile
 import orrery.catalog.UnitType
 
-private const val FACES = 10
-
 /** Ships that join a battle are numbered from here, clear of those that began it. */
 private const val ARRIVALS = 1000
 
@@ -115,6 +113,7 @@ data class Fight(
 
     /** The dice [side] would roll now for [roll], unit by unit. */
     fun toRoll(side: Side, roll: RollType = RollType.Combat): List<DueDie> {
+        if (roll == RollType.Ambush) return ambushers(side)
         if (roll == RollType.SpaceCannon && isScreened(side.enemy)) return emptyList()
         val extra = played<Play.ExtraDie>(side).filter { it.roll == roll }.groupingBy { it.ship }.eachCount()
         val each = shooters(side, roll).flatMap { squad ->
@@ -262,6 +261,7 @@ data class Fight(
             CombatWindow.AfterUnitAbilityRoll -> opened.cannonHandedOut() ?: passed.proceed()
 
             CombatWindow.StartOfSpaceCombat, CombatWindow.StartOfSpaceRound -> when {
+                isAmbushed -> copy(open = listOf(window)).handOut()
                 someoneIsGone -> concluded()
                 isHarmless -> over(Ending.Stalemate)
                 else -> opened.proceed()
@@ -291,9 +291,14 @@ data class Fight(
     ).proceed()
 
     /** Neither side can ever hit as things are. */
-    private val isHarmless: Boolean get() = Side.entries.all { side ->
-        toRoll(side).none { it.canHit } && (round > 1 || toRoll(side, RollType.AntiFighterBarrage).isEmpty())
-    }
+    private val isHarmless: Boolean get() = Side.entries.all { side -> toRoll(side).none { it.canHit } } &&
+        steps.none { due ->
+            when (due) {
+                is FightStep.Roll -> due.roll != RollType.Combat && toRoll(due.side, due.roll).isNotEmpty()
+                is FightStep.Settle -> due.effect == Aftermath.Assault && isAssaulted(due.on)
+                else -> false
+            }
+        }
 
     /** The answer that spares the most: the best ships sustain, then the loss order of the odds. Only ever offered. */
     fun suggestion(): Losses {
@@ -349,12 +354,17 @@ data class Fight(
 
     /** A [command] that fits: what it does, and then what follows from it for the battle. */
     private fun play(command: FightCommand.Play): Fight {
+        // Dice that no ship rolls change nothing by themselves.
+        if (command.play is Play.FreeRoll) return noted(command)
         val before = reopened()
         val done = before.done(command.play)
-        val told = done.copy(plays = plays + PlayedCard(round, command.side, command.play, command.card))
+        val told = done.noted(command)
         val after = if (done.canPlay) told.resettled(before, command.play) else told
         return if (after.ending == null) after.copy(settled = emptyList()) else after
     }
+
+    private fun noted(command: FightCommand.Play): Fight =
+        copy(plays = plays + PlayedCard(round, command.side, command.play, command.card))
 
     /** A battle that has ended stands where it did just before. */
     private fun reopened(): Fight = if (left == null) {
@@ -397,6 +407,8 @@ data class Fight(
 
         is Play.Retreat -> leaving(play.on.takeIf { play.leaves })
 
+        is Play.FreeRoll -> this
+
         is Play.HoldFire -> copy(steps = steps.drop(1), open = emptyList())
 
         is Play.Draw -> copy(open = emptyList()).over(Ending.Draw)
@@ -425,7 +437,8 @@ data class Fight(
      */
     private fun resettled(before: Fight, play: Play): Fight {
         if (passedOver.isNotEmpty() && !someoneIsGone) return resumed()
-        val (fair, reopens) = fitting()
+        val (fitted, reopens) = fitting()
+        val fair = fitted.askingAnew()
         val out = fair.exchange.handedOut
         return when {
             out != null && (reopens || fair.isDisturbed(before, play, out)) -> fair.back(out)
@@ -438,6 +451,10 @@ data class Fight(
             else -> fair.owing().fromBarrage().proceed()
         }
     }
+
+    /** A play may have changed which ships there are to choose from, and whether an effect works at all. */
+    private fun askingAnew(): Fight =
+        copy(steps = steps.map { if (it is FightStep.Choose) FightStep.Settle(it.on, it.effect) else it })
 
     /** Whether hits have changed that something has already followed from. */
     private fun isDisturbed(before: Fight, play: Play, out: HandedOut): Boolean {
@@ -460,10 +477,7 @@ data class Fight(
     /** What is owed now, before all that is still to come. */
     private fun owing(): Fight {
         val due = owed()
-        val rest = steps.filterNot { it is FightStep.TakeHits }.map {
-            // A play may have changed which ships there are to choose from.
-            if (it is FightStep.Choose) FightStep.Settle(it.on, it.effect) else it
-        }
+        val rest = steps.filterNot { it is FightStep.TakeHits }
         val interrupts = due.isNotEmpty() && step !is FightStep.TakeHits
         return copy(steps = due + (if (interrupts) roundOpened() else emptyList()) + rest)
     }
@@ -483,8 +497,9 @@ data class Fight(
         val window = when (exchanged.lastOrNull()?.roll) {
             RollType.AntiFighterBarrage -> CombatWindow.AntiFighterBarrage
             RollType.SpaceCannon -> CombatWindow.AfterUnitAbilityRoll
+            RollType.Ambush -> CombatWindow.StartOfSpaceCombat
             RollType.Combat -> CombatWindow.AfterSpaceRoll.takeIf { owed.isNotEmpty() }
-            else -> null
+            RollType.Bombardment, null -> null
         }
         return back.copy(steps = owed + out.rest, open = listOfNotNull(window)).proceed()
     }
@@ -501,7 +516,7 @@ data class Fight(
     }
 
     /** Until the first roll a ship may join that has a barrage. */
-    internal val barrageCanCome: Boolean get() = round == 1 && salvos.none { it.roll != RollType.SpaceCannon }
+    internal val barrageCanCome: Boolean get() = round == 1 && salvos.all { it.roll in optionalRolls }
 
     /** Such a ship's side rolls the barrage first after all. */
     private fun fromBarrage(): Fight {
@@ -601,7 +616,7 @@ data class Fight(
         val repairs = Side.entries.filter(::repairsItself).map { FightStep.Settle(it, Aftermath.SelfRepair) }
         return if (round == 1) {
             val start = FightStep.Window(CombatWindow.StartOfSpaceCombat)
-            cannonSteps() + repairs + start + barrageSteps() + combatSteps()
+            cannonSteps() + repairs + start + openingSteps() + barrageSteps() + combatSteps()
         } else {
             repairs + FightStep.Window(CombatWindow.StartOfSpaceRound) + combatSteps()
         }
@@ -643,6 +658,7 @@ private val roundStart = setOf(
 )
 
 private fun Play.Bonus.covers(roll: RollType, card: UnitProfile, ship: Int): Boolean = roll in rolls &&
+    roll != RollType.Ambush &&
     when (val to = ships) {
         Rollers.All -> true
         is Rollers.OfType -> card.type == to.unit

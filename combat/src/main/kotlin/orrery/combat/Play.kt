@@ -104,7 +104,15 @@ sealed interface Play {
     @SerialName("retreat")
     data class Retreat(override val on: Side, val leaves: Boolean) : Play
 
-    /** [on] does not fire its space cannon, which it was about to. */
+    /**
+     * [on] rolls [dice] that hit on [hitsOn], for a card that has dice of its own. [Fight.freeRoll] has the faces. What
+     * they do is for the players, by another play.
+     */
+    @Serializable
+    @SerialName("freeRoll")
+    data class FreeRoll(override val on: Side, val dice: Int, val hitsOn: Int) : Play
+
+    /** [on] does not fire its space cannon, or makes no ambush, which it was about to. */
     @Serializable
     @SerialName("holdFire")
     data class HoldFire(override val on: Side) : Play

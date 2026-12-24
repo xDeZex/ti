@@ -237,20 +237,6 @@ class BarrageTest {
         assertEquals(1, leaving.roll().roll().salvo(Defender)?.dice?.size)
     }
 
-    // Of a step that a battle does not have yet: the rules it will read, as the odds have them.
-
-    @Test
-    fun `check 3, the dice of the odds, Assault Cannon on both sides leaves the defender's silent`() {
-        val fleet = party(Cruiser to 3).using("asc")
-        val matchup = Matchup(attacker = fleet, defender = fleet)
-        val (a, d) = Side.entries.map { catalog.force(matchup, it) }
-        val battle = battle(Battlefield.Space, a, d)
-        val none = Hits(0)
-        val after = battle.opening.fold(battle.start) { now, step -> step.settle(now, none, none) }
-        assertEquals(3, battle.attacker.bigShips(after.attacker))
-        assertEquals(2, battle.defender.bigShips(after.defender))
-    }
-
     @Test
     fun `check 15, barrages agree with the odds`() {
         val destroyers = party(Destroyer to 2, Fighter to 1)
@@ -269,7 +255,6 @@ class BarrageTest {
             val matchup = Matchup(attacker = sides.first, defender = sides.second)
             assertAgrees(name, matchup)
             assertAgrees("$name, defending", matchup.swapped())
-            assertEquals(emptyList(), catalog.notPlayed(matchup), name)
         }
     }
 }

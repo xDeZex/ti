@@ -316,7 +316,7 @@ internal fun Battlefield.fights(card: UnitProfile) = if (this == Battlefield.Spa
 
 /** The roll of a unit ability; combat rolls are not one. */
 internal fun UnitProfile.ability(kind: RollType): AbilityRoll? = when (kind) {
-    RollType.Combat -> null
+    RollType.Combat, RollType.Ambush -> null
     RollType.AntiFighterBarrage -> abilities.antiFighterBarrage
     RollType.SpaceCannon -> abilities.spaceCannon
     RollType.Bombardment -> abilities.bombardment

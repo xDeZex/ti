@@ -289,18 +289,6 @@ class FightTest {
     }
 
     @Test
-    fun `what is left out is named once`() {
-        val attacker = party(Destroyer to 2, Flagship to 1).of("mentak").using("ambush", "asc")
-        val defender = party(Pds to 1, Destroyer to 1).of("jolnar").using("amd", "asc")
-        assertEquals(
-            listOf("Assault Cannon", "Ambush"),
-            catalog.notPlayed(Matchup(attacker = attacker, defender = defender)),
-        )
-        val plain = Matchup(attacker = party(Cruiser to 1, WarSun to 1), defender = party(Dreadnought to 1))
-        assertEquals(emptyList(), catalog.notPlayed(plain))
-    }
-
-    @Test
     fun `played out many times it agrees with the odds`() {
         val matchups = mapOf(
             "cruisers and fighters" to (party(Cruiser to 2, Fighter to 3) to party(Carrier to 2, Fighter to 4)),

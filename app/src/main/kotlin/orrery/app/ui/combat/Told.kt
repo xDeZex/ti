@@ -93,6 +93,8 @@ private fun Fight.following(): List<String> {
             when (reply.effect) {
                 Aftermath.Repair -> "${reply.side.label} repairs $ships"
 
+                Aftermath.Assault -> "${reply.side.label} loses $ships to Assault Cannon"
+
                 Aftermath.SelfRepair -> "$ships of ${reply.side.the} repairs itself"
 
                 // The last stands with how it ended.
@@ -210,6 +212,8 @@ internal fun Fight.told(play: Play): String {
         is Play.Remove -> "${named(on, play.ships)} of ${on.the} removed"
 
         is Play.Retreat -> if (play.leaves) "${on.label} has to retreat" else "${on.the} cannot retreat".capital()
+
+        is Play.FreeRoll -> "${on.label} rolls ${dice(play.dice)} for a card"
 
         is Play.HoldFire -> "${on.label} holds its fire"
 

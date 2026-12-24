@@ -112,6 +112,10 @@ enum class RollType {
 
     @SerialName("bombardment")
     Bombardment,
+
+    /** One die for each ship of an ambush. It is neither a combat roll nor a unit ability, so nothing modifies it. */
+    @SerialName("ambush")
+    Ambush,
 }
 
 /** Whose units or rolls an effect acts on, from the holder's side. */

@@ -51,7 +51,7 @@ class LateHitsTest {
 
     @Test
     fun `a Mentak flagship bars sustaining in the round it is lost in, and no longer`() {
-        val fleet = party(Flagship to 1, Cruiser to 1).of("mentak")
+        val fleet = party(Flagship to 1, Carrier to 1).of("mentak")
         val rolled = fight(fleet.hopeless(), party(Dreadnought to 2).sure()).roll().roll()
         val flagship = rolled.ids(Attacker, Flagship).toSet()
         val lost = rolled.take(Losses(flagship, flagship))

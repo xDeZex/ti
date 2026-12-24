@@ -102,16 +102,22 @@ fun Fight.fits(play: Play): Boolean {
 
         is Play.Retreat -> if (play.leaves) canForceRetreat(on) else canBlockRetreat(on)
 
-        is Play.HoldFire -> step == FightStep.Roll(on, RollType.SpaceCannon)
+        is Play.HoldFire -> (step as? FightStep.Roll)?.let { it.side == on && it.roll in optionalRolls } == true
+
+        is Play.FreeRoll -> play.dice in 1..MOST_AT_ONCE && play.hitsOn in 1..FACES
 
         is Play.Draw -> ending == null
     }
 }
 
-/** Whether dice of this kind lie, or can still come. Combat rolls always can. */
-private fun Fight.matters(side: Side, roll: RollType): Boolean = roll == RollType.Combat ||
-    lying(side)?.roll == roll || FightStep.Roll(side, roll) in steps ||
-    (roll == RollType.AntiFighterBarrage && barrageCanCome)
+/** Whether dice of this kind lie, or can still come. Combat rolls always can. Nothing modifies an ambush. */
+private fun Fight.matters(side: Side, roll: RollType): Boolean = if (roll == RollType.Ambush) {
+    false
+} else {
+    roll == RollType.Combat ||
+        lying(side)?.roll == roll || FightStep.Roll(side, roll) in steps ||
+        (roll == RollType.AntiFighterBarrage && barrageCanCome)
+}
 
 private fun Fight.fits(side: Side, roll: RollType, ships: Rollers): Boolean = when (ships) {
     Rollers.All -> true

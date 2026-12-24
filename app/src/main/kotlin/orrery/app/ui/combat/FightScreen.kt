@@ -65,7 +65,6 @@ import orrery.combat.acceptsChoice
 import orrery.combat.advice
 import orrery.combat.canPlay
 import orrery.combat.combatFactions
-import orrery.combat.notPlayed
 import orrery.combat.room
 import orrery.combat.suggestedChoice
 import orrery.game.log.GameState
@@ -176,7 +175,7 @@ private fun Battle(
                 SecondaryButton("Show all", { tumbles.values.forEach { it.finish() } })
             }
 
-            is Moment.Ready -> if (course.fast && !moment.isCannon) {
+            is Moment.Ready -> if (course.fast && !moment.isOptional) {
                 Acts(null) {
                     PrimaryButton("Fight round ${fight.round}", { onCourse(course.rollRound()) })
                 }
@@ -370,12 +369,10 @@ private fun BothFleets(
     if (moment is Moment.Ready && fight.canAnnounce) {
         Retreat(fight) { onCourse(course.actInTurn(announcing(it))) }
     }
-    val leftOut = remember(catalog, fight.matchup) {
-        catalog.notPlayed(fight.matchup) + listOfNotNull(fight.matchup.rounds?.let { "Stop after round $it" })
-    }
-    if (leftOut.isNotEmpty()) {
+    val rounds = fight.matchup.rounds
+    if (rounds != null) {
         Text(
-            "Not played: ${leftOut.joinToString()}",
+            "Not played: Stop after round $rounds",
             color = MaterialTheme.colorScheme.dim,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -395,6 +392,7 @@ internal fun dice(count: Int, roll: RollType = RollType.Combat): String {
     val kind = when (roll) {
         RollType.AntiFighterBarrage -> "barrage "
         RollType.SpaceCannon -> "cannon "
+        RollType.Ambush -> "ambush "
         else -> ""
     }
     return when (count) {

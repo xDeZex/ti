@@ -56,8 +56,6 @@ internal fun DoubleArray.cancelled(count: Int): DoubleArray = DoubleArray(maxOf(
 @Serializable
 data class Critical(val natural: Int, val hits: Int)
 
-private const val FACES = 10
-
 /** One die that hits when its face plus [bonus] is at least [hitsOn]. [reroll]: a miss is rolled once more. */
 internal fun die(hitsOn: Int, bonus: Int, reroll: Boolean, critical: Critical? = null): DoubleArray {
     val once = DoubleArray(2 + (critical?.hits ?: 0))

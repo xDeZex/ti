@@ -30,6 +30,7 @@ import orrery.app.tapAsShown
 import orrery.app.tapDescribed
 import orrery.app.tapDescribedAsShown
 import orrery.catalog.CombatModifierId
+import orrery.catalog.FactionId
 import orrery.catalog.RollType
 import orrery.catalog.UnitType
 import orrery.catalog.UnitType.Carrier
@@ -134,6 +135,15 @@ class CannonTest {
         compose.onNodeWithContentDescription("Defender: $hits ${if (hits == 1) "hit" else "hits"} of the cannon")
             .assertIsDisplayed()
         gone("Hold fire")
+    }
+
+    @Test
+    fun `an ambush can be left out, in Fast too`() {
+        show(party(Cruiser to 1).copy(faction = FactionId("mentak")), party(Cruiser to 1), fast = true)
+        compose.onNodeWithText("Attacker rolls 1 ambush die").assertExists()
+        compose.tapAsShown("Hold fire")
+        shown("Fight round 1")
+        assertEquals(emptyList(), now.salvos)
     }
 
     @Test

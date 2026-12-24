@@ -30,6 +30,10 @@ enum class Aftermath {
     @SerialName("repair")
     Repair,
 
+    /** Assault Cannon destroys a ship at the start of combat, as its owner chooses. No fighter, and nothing sustains it. */
+    @SerialName("assault")
+    Assault,
+
     /** A ship was destroyed that takes all others with it. */
     @SerialName("explosion")
     Explosion,
@@ -47,7 +51,7 @@ internal val CombatEffect.forbidsSustain get() =
 /** The ships that can be chosen at the [FightStep.Choose] that is due. */
 fun Fight.choosable(): List<Ship> = (step as? FightStep.Choose)?.let { eligible(it.on, it.effect) }.orEmpty()
 
-/** What the odds would choose: the best ships. Only ever offered. */
+/** What the odds would choose: the best ships, or to give up the ones that are missed least. Only ever offered. */
 fun Fight.suggestedChoice(): Set<Int> =
     (step as? FightStep.Choose)?.let { due -> choosable().take(due.ships).map { it.id }.toSet() }.orEmpty()
 
@@ -60,7 +64,7 @@ fun Fight.acceptsChoice(ships: Set<Int>): Boolean {
     return ships.size == due.ships && fits && choosable().map { it.id }.containsAll(ships)
 }
 
-/** The ships of side [on] that [effect] can work on, the best first. */
+/** The ships of side [on] that [effect] can work on, those first that the odds would choose. */
 private fun Fight.eligible(on: Side, effect: Aftermath): List<Ship> {
     val spent = sustainedInRound(on)
     val late = joinedSinceTheHits()
@@ -81,6 +85,8 @@ private fun Fight.eligible(on: Side, effect: Aftermath): List<Ship> {
             .filter { it.state == ShipState.Whole && it.id !in late }
 
         Aftermath.Capacity -> tooMany(on)
+
+        Aftermath.Assault -> assaultable(on)
     }
 }
 
@@ -96,6 +102,8 @@ private fun Fight.reach(on: Side, effect: Aftermath): Int = when (effect) {
     Aftermath.SelfRepair, Aftermath.Explosion -> Int.MAX_VALUE
 
     Aftermath.Barrage -> barrageOn(on)
+
+    Aftermath.Assault -> if (isAssaulted(on)) 1 else 0
 
     Aftermath.Raid -> if (powers(on.enemy).effect<CombatEffect.DamageShips>() == null) {
         0
@@ -123,7 +131,7 @@ private fun Fight.settle(due: FightStep.Settle, then: List<FightStep>): Fight {
     val ships = eligible(due.on, due.effect)
     val count = minOf(ships.size, reach(due.on, due.effect))
     val oneWay = count == 0 || count == ships.size || due.effect == Aftermath.Barrage ||
-        (due.effect == Aftermath.Capacity && areAlike(due.on, ships))
+        (due.effect in givenUp && areAlike(due.on, ships))
     return if (oneWay) {
         val after = passed.followed(due.on, due.effect, ships.take(count))
         // With the ground forces that have to go in any case, fighters may.
@@ -136,6 +144,9 @@ private fun Fight.settle(due: FightStep.Settle, then: List<FightStep>): Fight {
         if (due.effect == Aftermath.Capacity && before != null) asked.choose(before.ships) else asked
     }
 }
+
+/** The effects whose choice is only what to lose: of ships that are all alike it makes no difference. */
+private val givenUp = setOf(Aftermath.Capacity, Aftermath.Assault)
 
 private fun Fight.areAlike(side: Side, ships: List<Ship>): Boolean {
     val ids = ships.map { it.id }.toSet()
@@ -179,7 +190,7 @@ internal fun Fight.exploded(): Fight = Side.entries.fold(this) { fight, side ->
 /** The squads after [effect] on [ships]. */
 internal fun List<Squad>.after(effect: Aftermath, ships: Set<Int>): List<Squad> = when (effect) {
     Aftermath.SelfRepair, Aftermath.Repair -> repaired(ships)
-    Aftermath.Explosion, Aftermath.Barrage -> map { it.after(Losses(destroyed = ships)) }
+    Aftermath.Explosion, Aftermath.Barrage, Aftermath.Assault -> map { it.after(Losses(destroyed = ships)) }
     Aftermath.Raid -> map { it.after(Losses(sustained = ships)) }
     Aftermath.Capacity -> map { it.without(ships) }
 }

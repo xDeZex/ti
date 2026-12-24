@@ -64,7 +64,6 @@ class FightShots {
             faction = FactionId("l1z1x"),
             counts = mapOf(UnitType.Flagship to 1, UnitType.Dreadnought to 2, UnitType.Fighter to 4),
             upgraded = setOf(UnitType.Dreadnought),
-            modifiers = setOf(CombatModifierId("asc")),
         ),
         defender = Party(
             faction = FactionId("sol"),

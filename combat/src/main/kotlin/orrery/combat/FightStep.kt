@@ -9,8 +9,8 @@ import orrery.catalog.RollType
 @Serializable
 sealed interface FightStep {
     /**
-     * [side] rolls for its units: before the first round for space cannon, then in it for a barrage, where it has
-     * them, and in each for combat. Nobody has to fire space cannon: [Play.HoldFire].
+     * [side] rolls for its units: before the first round for space cannon, then in it for an ambush and a
+     * barrage, where it has them, and in each for combat. Space cannon and an ambush are optional: [Play.HoldFire].
      */
     @Serializable
     @SerialName("roll")

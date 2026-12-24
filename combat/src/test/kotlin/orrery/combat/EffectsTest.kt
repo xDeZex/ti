@@ -293,7 +293,7 @@ class EffectsTest {
     @Test
     fun `an answer against the Mentak flagship leaves the hits it did not take`() {
         val rolled = fight(
-            party(Flagship to 1, Cruiser to 1).of("mentak").sure(),
+            party(Flagship to 1, Carrier to 1).of("mentak").sure(),
             party(Dreadnought to 1, Fighter to 1).hopeless(),
         ).roll().roll()
         val ship = rolled.ids(Defender, Dreadnought).single()
@@ -370,7 +370,6 @@ class EffectsTest {
             val matchup = Matchup(attacker = sides.first, defender = sides.second)
             assertAgrees(name, matchup)
             assertAgrees("$name, defending", matchup.swapped().takeIf { name != "nebula" } ?: matchup)
-            assertEquals(emptyList(), catalog.notPlayed(matchup) - "Ambush", name)
         }
     }
 }

@@ -14,7 +14,7 @@ import orrery.combat.hold
 internal fun Aftermath.verb(): String = when (this) {
     Aftermath.Repair, Aftermath.SelfRepair -> "repair"
     Aftermath.Raid -> "damage"
-    Aftermath.Explosion, Aftermath.Barrage -> "destroy"
+    Aftermath.Explosion, Aftermath.Barrage, Aftermath.Assault -> "destroy"
     Aftermath.Capacity -> "remove"
 }
 
@@ -22,14 +22,14 @@ internal fun Aftermath.verb(): String = when (this) {
 private fun Aftermath.done(): String = when (this) {
     Aftermath.Repair, Aftermath.SelfRepair -> "repaired"
     Aftermath.Raid -> "damaged"
-    Aftermath.Explosion, Aftermath.Barrage -> "lost"
+    Aftermath.Explosion, Aftermath.Barrage, Aftermath.Assault -> "lost"
     Aftermath.Capacity -> "removed"
 }
 
 private fun Aftermath.state(): ShipState = when (this) {
     Aftermath.Repair, Aftermath.SelfRepair -> ShipState.Whole
     Aftermath.Raid -> ShipState.Damaged
-    Aftermath.Explosion, Aftermath.Barrage -> ShipState.Lost
+    Aftermath.Explosion, Aftermath.Barrage, Aftermath.Assault -> ShipState.Lost
     Aftermath.Capacity -> ShipState.Removed
 }
 

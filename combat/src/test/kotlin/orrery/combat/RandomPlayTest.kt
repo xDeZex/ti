@@ -39,6 +39,8 @@ class RandomPlayTest {
                 .using("mjets", "nes", "da").copy(cargo = Cargo(infantry = 1, spaceDock = true)),
         party(Dreadnought to 1, Pds to 4).using("ps", "gls") to
             party(Flagship to 1, Cruiser to 1, Pds to 4).of("yin").using("mjets"),
+        party(Cruiser to 2, Destroyer to 1, Carrier to 1, Fighter to 2).of("mentak").using("asc") to
+            party(Flagship to 1, Cruiser to 1, Destroyer to 1, Dreadnought to 1).of("yin").using("asc", "da"),
     )
 
     @Test
@@ -157,9 +159,9 @@ class RandomPlayTest {
     private fun Fight.randomPlay(random: Random): Play {
         val side = Side.entries.random(random)
         fun some(ships: List<Ship>) = ships.filter { random.nextInt(4) == 0 }.map { it.id }.toSet()
-        val rolls = listOf(AntiFighterBarrage, RollType.SpaceCannon, RollType.Combat, RollType.Combat)
+        val rolls = listOf(AntiFighterBarrage, RollType.SpaceCannon, RollType.Ambush, RollType.Combat, RollType.Combat)
         val roll = rolls.random(random)
-        return when (random.nextInt(15)) {
+        return when (random.nextInt(16)) {
             0 -> Play.Bonus(side, random.nextInt(-3, 4), setOf(roll), wholeBattle = random.nextBoolean())
             1 -> Play.Reroll(side, setOf(random.nextInt(6)))
             2 -> Play.ChangeDie(side, random.nextInt(6), if (random.nextBoolean()) 20 else -20)
@@ -172,6 +174,7 @@ class RandomPlayTest {
             11 -> Play.Repair(side, some(repairable(side)))
             12 -> Play.Retreat(side, random.nextBoolean())
             13 -> Play.HoldFire(side)
+            14 -> Play.FreeRoll(side, random.nextInt(1, 4), random.nextInt(1, 11))
             else -> Play.Remove(side, some(standing(side)))
         }
     }

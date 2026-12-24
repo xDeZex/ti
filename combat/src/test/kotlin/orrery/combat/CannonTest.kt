@@ -290,8 +290,6 @@ class CannonTest {
             val matchup = Matchup(attacker = sides.first, defender = sides.second)
             assertAgrees(name, matchup)
             assertAgrees("$name, defending", matchup.swapped())
-            // Mentak would have it with a cruiser or destroyer too.
-            assertEquals(emptyList(), catalog.notPlayed(matchup) - "Ambush", name)
         }
     }
 }

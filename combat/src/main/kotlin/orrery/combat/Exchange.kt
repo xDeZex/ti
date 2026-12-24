@@ -11,8 +11,8 @@ sealed interface Reply {
     val side: Side
 
     /**
-     * The owner of [side] took hits in this [round], 0 for those of space cannon before the first. [directHit]: only the sustained hit is left of the answer, and it
-     * stands whatever becomes of the dice.
+     * The owner of [side] took hits in this [round], 0 for those of space cannon before the first. [directHit]: only
+     * the sustained hit is left of the answer, and it stands whatever becomes of the dice.
      */
     @Serializable
     @SerialName("took")
