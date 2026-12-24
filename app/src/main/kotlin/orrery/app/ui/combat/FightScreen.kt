@@ -189,7 +189,8 @@ private fun Battle(
     val canPlay = live && fight.canPlay
     LaunchedEffect(canPlay) { if (!canPlay) playing = false }
     // The next button stands where this one was, also when the dice come to lie: a double tap must not press both.
-    val busy = rememberHandover(course to (moment is Moment.Rolling)).moving
+    // The dice move with the system's animations off as well, and so this is needed then too.
+    val busy = rememberHandover(course to (moment is Moment.Rolling), DiceMotion).moving
     val onFast = { fast: Boolean -> onCourse(course.copy(fast = fast)) }
     val awaited = hint(course, moment, losing, chosen, game)
     val hint = if (live || moment is Moment.Rolling) {

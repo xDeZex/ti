@@ -66,6 +66,14 @@ class CourseTest {
     }
 
     @Test
+    fun `dice that tumble go on when the same roll comes back from another device`() {
+        val rolled = Course(start).next()
+        assertTrue(rolled.seenAfter(rolled).forward)
+        val restored = rolled.written().read()
+        assertFalse(rolled.seenAfter(restored).forward)
+    }
+
+    @Test
     fun `an act that changes nothing is no step`() {
         val rolled = Course(start).next()
         assertEquals(rolled, rolled.act(FightCommand.Roll(moment = 9, side = Side.Attacker)))

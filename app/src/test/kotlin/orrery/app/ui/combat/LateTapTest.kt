@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
@@ -212,5 +213,40 @@ class LateTapTest {
         compose.onNodeWithText("Play a card").performClick()
         compose.runOnIdle { size = upright }
         compose.onNodeWithText("Played by").assertExists()
+    }
+}
+
+/** The same with the system's animations off, when the dice tumble as ever. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = PHONE)
+class LateTapWithoutMotionTest {
+    @get:Rule
+    val compose = createComposeRule(
+        object : MotionDurationScale {
+            override val scaleFactor = 0f
+        },
+    )
+
+    @Test
+    fun `a tap on Show all that comes as the last die lands does not roll for the other side`() {
+        val fleet = Party(counts = mapOf(Cruiser to 1))
+        var course by mutableStateOf(
+            Course(checkNotNull(Matchup(attacker = fleet, defender = fleet).fight(CATALOG, seed = 1))),
+        )
+        compose.setContent {
+            StillTheme { FightScreen(CATALOG, course, { course = it }, seed = { 99 }, onDone = {}, onBack = {}) }
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.tapAsShown("Attacker rolls 1 die")
+        compose.mainClock.advanceTimeBy(300)
+        val place = compose.onNodeWithText("Show all").fetchSemanticsNode().boundsInRoot.center
+        while (compose.onAllNodesWithText("Show all").fetchSemanticsNodes().isNotEmpty()) {
+            compose.mainClock.advanceTimeByFrame()
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onRoot().performTouchInput { click(place) }
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals(listOf(Side.Attacker), compose.runOnIdle { course.now.salvos.map { it.side } }, "who has rolled")
     }
 }

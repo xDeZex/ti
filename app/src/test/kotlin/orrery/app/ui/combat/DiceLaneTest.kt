@@ -1,6 +1,7 @@
 package orrery.app.ui.combat
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -236,16 +237,35 @@ class DiceLaneWithoutMotionTest {
         },
     )
 
+    /** That the system had animations off once left the dice still, which was taken for a fault. */
     @Test
-    fun `a new salvo lies within a few frames`() {
+    fun `the dice tumble all the same, for as long as ever`() {
         val lane = LaneOnTable(null)
         lane.showIn(compose)
         compose.mainClock.autoAdvance = false
-        compose.showing { lane.shaken = true }
         compose.showing { lane.roll(Rolled) }
-        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        val whole = DieRoll(Rolled.dice.size).duration.toLong()
+        val times = List(3) {
+            compose.mainClock.advanceTimeBy(whole / 4)
+            assertEquals("Rolling", compose.said())
+            lane.tumble.time(Rolled)
+        }
+        times.forEachIndexed { at, time -> assertEquals(whole / 4f * (at + 1), time, 50f) }
+        compose.mainClock.advanceTimeBy(whole / 4 + 100)
         assertEquals(SAID, compose.said())
-        assertEquals(1, lane.ticks)
+        assertEquals(3, lane.ticks)
+    }
+
+    @Test
+    fun `the dice that are shaken tremble`() {
+        lateinit var phase: State<Float>
+        compose.mainClock.autoAdvance = false
+        compose.setContent { phase = rememberTremble() }
+        val phases = List(5) {
+            compose.mainClock.advanceTimeBy(130)
+            phase.value
+        }
+        assertEquals(phases.distinct(), phases)
     }
 }
 

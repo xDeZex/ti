@@ -11,12 +11,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.withContext
 
 /** How long everything takes that moves when the turn, the picker, the voter or the phase does. */
 internal const val HANDOVER_MILLIS = 200
@@ -64,16 +67,16 @@ class Handover<T> internal constructor(
 /**
  * Follows [key] from one value to the next. It is [Handover.moving] from the very composition that brings a new key, so
  * no tap slips in before an effect has run. The first key does not move, and with the system's animations off a change
- * is over in the next frame.
+ * is over in the next frame, unless [motion] says otherwise.
  */
 @Composable
-fun <T> rememberHandover(key: T): Handover<T> {
+fun <T> rememberHandover(key: T, motion: MotionDurationScale? = null): Handover<T> {
     var settled by remember { mutableStateOf(key) }
     val progress = remember { Animatable(0f) }
     LaunchedEffect(key) {
         if (key != settled) {
             progress.snapTo(0f)
-            progress.animateTo(1f, tween(HANDOVER_MILLIS))
+            withContext(motion ?: EmptyCoroutineContext) { progress.animateTo(1f, tween(HANDOVER_MILLIS)) }
             settled = key
         }
         // For the next one: it must not begin where this one ended.

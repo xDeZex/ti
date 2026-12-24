@@ -2,9 +2,7 @@ package orrery.app.ui.combat
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -39,12 +38,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.withContext
 import orrery.app.ui.design.dim
 import orrery.app.ui.design.rememberTick
 import orrery.catalog.UnitProfile
 import orrery.catalog.label
 import orrery.combat.RolledDie
 import orrery.combat.Salvo
+
+/**
+ * Dice take their own time, whatever the system makes of animations, also when it has them off: the roll is what is
+ * looked at here, not the way to it. Fast and "Show all" are there for who wants no motion.
+ */
+internal object DiceMotion : MotionDurationScale {
+    override val scaleFactor = 1f
+}
 
 /** How far the dice of a salvo have come. Only those [tossed], by their place in it, move; the others lie. */
 internal class Tumble(
@@ -73,10 +81,12 @@ internal class Tumble(
     /** Rolls to the end, with [onLanding] as dice come down: once for those of the same frame. */
     suspend fun run(onLanding: () -> Unit) {
         var landed = 0
-        progress.animateTo(1f, tween(roll.duration, easing = LinearEasing)) {
-            val now = roll.landed(value * roll.duration)
-            if (now > landed) onLanding()
-            landed = now
+        withContext(DiceMotion) {
+            progress.animateTo(1f, tween(roll.duration, easing = LinearEasing)) {
+                val now = roll.landed(value * roll.duration)
+                if (now > landed) onLanding()
+                landed = now
+            }
         }
         finish()
     }
@@ -298,8 +308,13 @@ private fun rememberLook(
 private val Blank = DiePose(face = null, landed = false)
 
 @Composable
-private fun rememberTremble(): State<Float> =
-    rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(1000, easing = LinearEasing)))
+internal fun rememberTremble(): State<Float> {
+    val phase = remember { Animatable(0f) }
+    LaunchedEffect(phase) {
+        withContext(DiceMotion) { phase.animateTo(1f, infiniteRepeatable(tween(1000, easing = LinearEasing))) }
+    }
+    return phase.asState()
+}
 
 /** How many of the dice of [salvo] that have landed hit. */
 @Composable

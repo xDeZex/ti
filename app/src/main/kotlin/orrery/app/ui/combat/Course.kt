@@ -154,6 +154,8 @@ data class Course internal constructor(
         // The fights before the last one may have been left behind on the way.
         val same = sequenceOf(before, before?.lastFight()).firstOrNull { it?.start == start }
         val fast = before?.takeIf { it.start.matchup == start.matchup }?.fast == true
+        // What two did at once comes back as what is shown already: its dice may be tumbling, and go on.
+        if (before != null && isAs(before)) return copy(fast = fast, forward = before.forward)
         return copy(fast = fast, forward = same != null && acts.dropLast(1) == same.acts && canStepBack)
     }
 
