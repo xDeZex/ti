@@ -58,11 +58,7 @@ class CardOddsTest {
                 val odds = m.odds(catalog) ?: continue
                 if (m.fight(catalog, 1) == null) {
                     // Disable can leave nothing to roll: no battle, and the odds must then be certain.
-                    if (m.fight(catalog, 1) == null) {
-                        if (maxOf(odds.win, odds.lose) < 1 - 1e-9) bad += "seed=$seed odds but no battle $m"
-                        continue
-                    }
-                    done++
+                    if (maxOf(odds.win, odds.lose) < 1 - 1e-9) bad += "seed=$seed odds but no battle $m"
                     continue
                 }
                 done++

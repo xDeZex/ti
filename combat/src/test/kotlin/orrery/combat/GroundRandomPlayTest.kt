@@ -118,7 +118,6 @@ class GroundRandomPlayTest {
             var f = matchup.fight(catalog, seed) ?: return null
             var n = 0
             var played = 0
-            var dealtCheck: String? = null
             broken(f)?.let { return describe(it) }
             while (f.step != null || (played < 6 && r.nextInt(3) == 0 && f.canPlay)) {
                 if (n++ > 600) return describe("never ends, round ${f.round} step ${f.step}")
@@ -173,7 +172,7 @@ class GroundRandomPlayTest {
                     return describe("save differs")
                 }
             }
-            dealtCheck
+            null
         } catch (e: Throwable) {
             describe("threw $e at ${e.stackTrace.filter { it.className.startsWith("orrery") }.take(6).joinToString()}")
         }
