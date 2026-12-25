@@ -3,6 +3,7 @@ package orrery.combat
 import orrery.catalog.CombatEffect
 import orrery.catalog.CombatWindow
 import orrery.catalog.RollType
+import orrery.catalog.UnitProfile
 import orrery.catalog.UnitType
 
 // The start of combat, before the barrage. Abilities take turns from the attacker on, each finished before the next.
@@ -44,15 +45,17 @@ internal fun Fight.assaultable(side: Side): List<Ship> = shipsOfTheLine(side)
     .sortedWith(compareBy(lossOrder) { it.card })
     .flatMap { squad -> squad.ships.filter { it.stands }.sortedBy { it.state == ShipState.Whole } }
 
-/** The dice of an ambush by [side]: of the ships that can take part, those that hit best. */
+/** The dice of an ambush by [side]. */
 internal fun Fight.ambushers(side: Side): List<DueDie> {
     val ambush = powers(side).effect<CombatEffect.RollForHits>() ?: return emptyList()
-    val able = squads(side).filter { it.card.type.selector in ambush.units }.flatMap { squad ->
-        val needs = checkNotNull(squad.card.combat).hitsOn
-        squad.ships.filter { it.stands }.map { DueDie(squad.card, it.id, needs) }
-    }
-    return able.sortedBy { it.needs }.take(ambush.maxUnits ?: able.size)
+    val ships = squads(side).flatMap { squad -> squad.ships.filter { it.stands }.map { squad.card to it.id } }
+    return ambush.shooters(ships) { it.first }.map { (ship, needs) -> DueDie(ship.first, ship.second, needs) }
 }
+
+/** Who rolls in an ambush, with what each hits on: of the [ships] that can take part, those that hit best. */
+internal fun <T> CombatEffect.RollForHits.shooters(ships: List<T>, card: (T) -> UnitProfile): List<Pair<T, Int>> =
+    ships.filter { card(it).type.selector in units }.map { it to checkNotNull(card(it).combat).hitsOn }
+        .sortedBy { (_, hitsOn) -> hitsOn }.take(maxUnits ?: ships.size)
 
 /** Whether the dice of an ambush lie there and their hits are not handed out yet. */
 internal val Fight.isAmbushed: Boolean

@@ -131,10 +131,9 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
     private val ambushCache = HashMap<Int, Volley>()
 
     private fun rollAmbush(state: Int, ambush: CombatEffect.RollForHits): Volley {
-        val values = groups.indices.filter { groups[it].card.type.selector in ambush.units }
-            .flatMap { group -> List(count(state, group)) { checkNotNull(groups[group].card.combat).hitsOn } }
-        val hits = values.sorted().take(ambush.maxUnits ?: values.size)
-            .fold(certain) { sum, hitsOn -> sum * die(hitsOn, bonus = 0, reroll = false) }
+        val ships = groups.indices.flatMap { group -> List(count(state, group)) { groups[group].card } }
+        val hits = ambush.shooters(ships) { it }
+            .fold(certain) { sum, (_, hitsOn) -> sum * die(hitsOn, bonus = 0, reroll = false) }
         return Volley.of(hits, certain)
     }
 
