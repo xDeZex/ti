@@ -17,14 +17,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okio.ByteString
 import okio.IOException
@@ -143,16 +140,6 @@ class Sharing(
     /** It came to nothing by itself, and [opening] waits for the next attempt. */
     private var resting = false
     private var hosting: HostSide? = null
-
-    /** While this device hosts, looks whether another one hosts the same game. */
-    private var rivals: Job? = null
-
-    /** The connection to such a one, on which it turns out which of the two goes on. */
-    private var rival: GuestSide? = null
-    private val meeting = Mutex()
-
-    /** Where one was that took over from this host, as a device that knows of it says. */
-    private val later = MutableStateFlow(emptyList<String>())
 
     /** While this device hosts, since when the game had no host before it took over; null when it always had one. */
     private var hostlessSince: Long? = null
@@ -292,6 +279,14 @@ class Sharing(
         connect = ::connect,
     )
 
+    private val rivals = RivalHosts(
+        seen = seen,
+        own = { (_state.value as? SharingState.Hosting)?.addresses.orEmpty() },
+        guestSide = { addresses, code, means, onOver -> guestSide(addresses, code, means, asked = false, onOver) },
+        known = ::known,
+        onOver = ::over,
+    )
+
     private suspend fun seen() {
         seenOrKept.first { it }
     }
@@ -402,7 +397,7 @@ class Sharing(
                 onClaimed = ::claimedElsewhere,
                 onBattle = { from, said -> combat.shared?.told(from, said) },
                 onBroken = { stop(it) },
-                onLater = { later.value = it },
+                onLater = rivals::heardOf,
                 onDeserted = { session.keepTelling(CUT_OFF) },
                 onTaken = ::caughtUp,
             )
@@ -418,10 +413,7 @@ class Sharing(
                 SharingState.Hosting(code.toString(), addresses, guests = 0, deserted = others, lostAt = lostAt)
             session.withdraw(NOT_HOSTED)
             showClaims()
-            rivals = means.scope.launch {
-                launch { meetRivals(id, code, tag, means) }
-                launch { meetLater(code, means) }
-            }
+            rivals.look(id, code, tag, means)
             return true
         } catch (e: IOException) {
             // It may have failed just before it was cancelled, and would still come here.
@@ -460,64 +452,9 @@ class Sharing(
             )
     }
 
-    /**
-     * Two devices may host one game: an old host that is back does not know that another took over, and two may have
-     * taken over at once. Neither hears of it from its own guests, so each looks for the other and connects to it as a
-     * guest would. The channel then tells both reigns, and the one with the lower gives way, whoever connected.
-     */
-    private suspend fun meetRivals(id: GameId, code: JoinCode, tag: String, means: SharingMeans) =
-        means.nearby.hostsOf(id, seen) { hosts ->
-            keepMeeting(hosts.filter { it.tag != tag }.flatMap { it.addresses }, code, means)
-        }
-
-    /**
-     * A guest that knows a later host may be the only one that tells. That host may be gone for good, too, so this one
-     * goes on until the other has answered, and asks for it now and then.
-     */
-    private suspend fun meetLater(code: JoinCode, means: SharingMeans) =
-        combine(later, seen) { addresses, seen -> if (seen) addresses else emptyList() }
-            .distinctUntilChanged()
-            .collectLatest { keepMeeting(it, code, means) }
-
-    private suspend fun keepMeeting(addresses: List<String>, code: JoinCode, means: SharingMeans) {
-        var wait = means.soon
-        while (true) {
-            // An announcement of this device's last process may still be about.
-            val own = (_state.value as? SharingState.Hosting)?.addresses.orEmpty().toSet()
-            val others = addresses - own
-            if (others.isEmpty()) break
-            meeting.withLock { meet(others.take(MOST_ADDRESSES), code, means) }
-            delay(wait)
-            wait = minOf(wait * 2, means.late)
-        }
-    }
-
-    /** Returns when that has come to nothing. If the other one goes on as the host, this ends with [endHosting]. */
-    private suspend fun meet(addresses: List<String>, code: JoinCode, means: SharingMeans) {
-        val nothing = Job()
-        val side = guestSide(addresses, code, means, asked = false) {
-            if (rival == null) over(it) else nothing.complete()
-        }
-        rival = side
-        try {
-            side.connect(addresses, code) { known(code) }
-            nothing.join()
-        } finally {
-            if (rival === side) endRival()
-        }
-    }
-
-    private fun endRival() {
-        rival?.end()
-        rival = null
-    }
-
     /** With [successor] the others are told that the game goes on there. */
     private fun endHosting(successor: List<String>? = null, newCode: Boolean = false) {
-        rivals?.cancel()
-        rivals = null
-        endRival()
-        later.value = emptyList()
+        rivals.end()
         hostlessSince = null
         hosting?.end(successor, newCode)
         hosting = null
@@ -833,10 +770,7 @@ class Sharing(
         val wasOpen = session.state.value?.id == step.game
         // The game followed until now is let go of.
         if (!wasOpen) noteLoss()
-        rival?.let {
-            following = it
-            rival = null
-        }
+        rivals.handOver()?.let { following = it }
         endHosting(successor = member.addresses)
         // The session is opened anew on what the file holds now, and must not take that for leaving.
         val left = session.shared
