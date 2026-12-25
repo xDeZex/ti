@@ -45,14 +45,16 @@ fun GameState.setPassed(seat: SeatId, passed: Boolean): List<GameEvent> {
  * there.
  */
 fun GameState.returnToRound(seat: SeatId): List<GameEvent> {
-    val scored = score.grants.any { it.round == round.number && it.phase == Phase.Status }
-    val untouched = round.phase == Phase.Status && round.stepsDone.isEmpty() && !scored
-    if (isOver() || !untouched || !isPlaying(seat)) return emptyList()
+    if (isOver() || round.phase != Phase.Status || statusTouched() || !isPlaying(seat)) return emptyList()
     val others = seatsPlaying().filter { it.id != seat }.map { PassedSet(it.id, true) }
     // Where everyone passed by correction, the turn the card was played in was never ended.
     val freshTurn = listOfNotNull(ActiveSeatSet(seat).takeIf { round.playedThisTurn })
     return listOf(PhaseEntered(Phase.Action)) + others + freshTurn
 }
+
+/** Whether a step was ticked off or something scored in this round's status phase. */
+fun GameState.statusTouched(): Boolean =
+    round.stepsDone.isNotEmpty() || score.grants.any { it.round == round.number && it.phase == Phase.Status }
 
 /** [events], which are not about turns, without the turn moving: it stays where it is even if the order changes. */
 internal fun GameState.keepingTurn(events: List<GameEvent>): List<GameEvent> {

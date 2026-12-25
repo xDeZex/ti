@@ -255,6 +255,33 @@ class AgendaTest {
     }
 
     @Test
+    fun `who has yet to vote follows the voting order`() {
+        val play = game(seats = 3)
+        assertEquals(emptyList(), play.state.votersToCome())
+        play.openAgenda()
+        assertEquals(listOf(BEN, CLEO, ANNA), play.state.votersToCome())
+        play.vote(Choice.For, 1)
+        assertEquals(listOf(CLEO, ANNA), play.state.votersToCome())
+        play.abstain()
+        play.abstain()
+        assertEquals(emptyList(), play.state.votersToCome())
+    }
+
+    @Test
+    fun `the most votes come first and decide, unless there is a tie or nobody voted`() {
+        val play = game(seats = 3) { openAgenda() }
+        assertTrue(play.state.nobodyVoted())
+        assertNull(play.state.decidedChoice())
+        play.vote(Choice.Against, 3)
+        assertFalse(play.state.nobodyVoted())
+        assertEquals(Choice.Against, play.state.decidedChoice())
+        assertEquals(listOf(Choice.Against to 3, Choice.For to 0), play.state.talliedChoices())
+        play.vote(Choice.For, 3)
+        assertNull(play.state.decidedChoice())
+        assertEquals(listOf(Choice.For to 3, Choice.Against to 3), play.state.talliedChoices())
+    }
+
+    @Test
     fun `typed names are elected, and a blank one is not a choice`() {
         val play = game(seats = 3) { openAgenda("Mining", outcome = AgendaOutcome.ElectPlanet) }
         assertEquals(emptyList(), play.state.choices())

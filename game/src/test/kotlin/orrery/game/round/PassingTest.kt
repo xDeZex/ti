@@ -2,6 +2,7 @@ package orrery.game.round
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import orrery.catalog.ObjectiveId
@@ -11,6 +12,7 @@ import orrery.game.event.ActiveSeatSet
 import orrery.game.event.PassedSet
 import orrery.game.log.returnToRound
 import orrery.game.log.setEliminated
+import orrery.game.log.statusTouched
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
@@ -260,11 +262,14 @@ class PassingTest {
             everyonePasses()
             act { finishStep(StatusStep.DrawActionCards) }
         }
+        assertTrue(stepped.state.statusTouched())
         assertEquals(emptyList(), stepped.state.returnToRound(ANNA))
 
         val scored = game(seats = 3) { everyonePasses() }
         val objective: ObjectiveId = scored.state.setup.ruleset.objectives().first().id
+        assertFalse(scored.state.statusTouched())
         scored.score(BEN, objective)
+        assertTrue(scored.state.statusTouched())
         assertEquals(emptyList(), scored.state.returnToRound(ANNA))
         scored.score(BEN, objective)
         assertTrue(scored.state.returnToRound(ANNA).isNotEmpty())

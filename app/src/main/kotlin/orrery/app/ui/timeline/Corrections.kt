@@ -43,6 +43,7 @@ import orrery.game.log.GameState
 import orrery.game.log.returnToRound
 import orrery.game.log.setActiveSeat
 import orrery.game.log.setPassed
+import orrery.game.log.statusTouched
 import orrery.game.round.Phase
 import orrery.game.round.activeSeat
 import orrery.game.round.giveCard
@@ -227,10 +228,8 @@ private fun Turns(state: GameState, onAct: (Command) -> Unit) {
 private fun BackIn(state: GameState, onAct: (Command) -> Unit) {
     val seats = state.setup.seats.filter { state.returnToRound(it.id).isNotEmpty() }
     if (seats.isEmpty()) {
-        val done = state.round.stepsDone.isNotEmpty() ||
-            state.score.grants.any { it.round == state.round.number && it.phase == Phase.Status }
         Note(
-            if (state.round.phase == Phase.Status && done) {
+            if (state.round.phase == Phase.Status && state.statusTouched()) {
                 "To put a seat back in, first undo what was ticked off or scored in this status phase."
             } else {
                 "Turns and passing can be corrected in the action phase only."

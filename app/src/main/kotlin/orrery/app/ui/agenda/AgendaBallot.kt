@@ -69,7 +69,7 @@ import orrery.game.agenda.nonVoters
 import orrery.game.agenda.onTable
 import orrery.game.agenda.tally
 import orrery.game.agenda.voteBar
-import orrery.game.agenda.votingOrder
+import orrery.game.agenda.votersToCome
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.speaker
@@ -355,7 +355,7 @@ private fun SoFar(state: GameState, open: OpenAgenda, voter: SeatId, onOpenBallo
     if (open.votes.isNotEmpty()) {
         Section("Votes so far") { CastVotes(state, open) { onOpenBallot(it.seat) } }
     }
-    Waiting(state, open, voter)
+    Waiting(state, voter)
 }
 
 /** On what, and who votes. An election needs the height for its choices, so there the two stand side by side. */
@@ -413,9 +413,8 @@ private fun voterLeaves(voter: Seat, width: Dp): Dp {
 
 /** Who votes after [voter]. */
 @Composable
-private fun Waiting(state: GameState, open: OpenAgenda, voter: SeatId) {
-    val voted = open.votes.map { it.seat }.toSet()
-    val waiting = state.votingOrder().filter { it != voter && it !in voted }
+private fun Waiting(state: GameState, voter: SeatId) {
+    val waiting = state.votersToCome().filter { it != voter }
     if (waiting.isEmpty()) return
     val style = MaterialTheme.typography.bodyLarge
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -65,11 +65,14 @@ fun GameState.votingOrder(): List<SeatId> {
     return first + rest
 }
 
-/** Whose vote is next. Null when no agenda is open or everyone has voted. */
-fun GameState.voter(): SeatId? {
-    val open = agenda.open ?: return null
-    return votingOrder().firstOrNull { seat -> open.votes.none { it.seat == seat } }
+/** Who has yet to vote on the open agenda, in [votingOrder]. Empty when none is open. */
+fun GameState.votersToCome(): List<SeatId> {
+    val open = agenda.open ?: return emptyList()
+    return votingOrder().filter { seat -> open.votes.none { it.seat == seat } }
 }
+
+/** Whose vote is next. Null when no agenda is open or everyone has voted. */
+fun GameState.voter(): SeatId? = votersToCome().firstOrNull()
 
 /** The seats with a [voteBar] that have not voted anyway on the open agenda, in table order. */
 fun GameState.nonVoters(): List<SeatId> {
@@ -277,6 +280,9 @@ fun GameState.tally(): Map<Choice, Int> {
     return tally
 }
 
+/** The [tally], the most votes first; those with as many stay in its order. */
+fun GameState.talliedChoices(): List<Pair<Choice, Int>> = tally().toList().sortedByDescending { (_, votes) -> votes }
+
 /**
  * The outcomes with the most votes. Several mean a tie, which the speaker decides. Empty when nothing is on the
  * tally yet.
@@ -286,6 +292,12 @@ fun GameState.leading(): List<Choice> {
     val most = tally.values.maxOrNull()
     return tally.filterValues { it == most }.keys.toList()
 }
+
+/** Whether no votes are on the tally, also when everyone abstained. */
+fun GameState.nobodyVoted(): Boolean = tally().values.all { it == 0 }
+
+/** The outcome the votes decide. Null on a tie and when [nobodyVoted], though For and Against then both lead. */
+fun GameState.decidedChoice(): Choice? = leading().singleOrNull().takeUnless { nobodyVoted() }
 
 /** What this round's agenda phase has decided so far, oldest first. */
 fun GameState.agendasThisRound(): List<Resolution> = agenda.resolved.filter { it.round == round.number }

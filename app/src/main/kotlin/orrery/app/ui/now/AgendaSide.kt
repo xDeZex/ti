@@ -9,6 +9,7 @@ import orrery.app.ui.design.Section
 import orrery.game.SeatId
 import orrery.game.agenda.backing
 import orrery.game.agenda.voter
+import orrery.game.agenda.votersToCome
 import orrery.game.agenda.votingOrder
 import orrery.game.log.GameState
 import orrery.game.round.speaker
@@ -25,7 +26,7 @@ internal fun AgendaSide(state: GameState, onChangeVote: (SeatId) -> Unit) {
     val votes = state.agenda.open?.votes.orEmpty()
     val voter = state.voter()
     val voted = votes.map { it.seat }
-    val next = if (voter == null) null else order.firstOrNull { it != voter && it !in voted }
+    val next = state.votersToCome().getOrNull(1)
     Section("Voting order") {
         // Who is not asked comes last.
         (order + state.seatsPlaying().map { it.id }.filter { it !in order }).mapNotNull(state::seat).forEach { seat ->

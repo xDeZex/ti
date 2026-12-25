@@ -33,13 +33,15 @@ import orrery.game.agenda.Choice
 import orrery.game.agenda.OpenAgenda
 import orrery.game.agenda.agendasDone
 import orrery.game.agenda.choices
+import orrery.game.agenda.decidedChoice
 import orrery.game.agenda.leading
 import orrery.game.agenda.needsPointFor
 import orrery.game.agenda.needsVotes
+import orrery.game.agenda.nobodyVoted
 import orrery.game.agenda.nonVoters
 import orrery.game.agenda.onTable
 import orrery.game.agenda.resolveAgenda
-import orrery.game.agenda.tally
+import orrery.game.agenda.talliedChoices
 import orrery.game.agenda.word
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -89,12 +91,10 @@ private fun Outcome(
     // An outcome waiting for who controls the planet, before it is recorded.
     var pending by rememberForAgenda<Choice?>(state, null)
     BackHandler(pending != null) { pending = null }
-    val record = { outcome: Choice -> if (state.needsPointFor()) pending = outcome else onRecord(outcome, null) }
+    val record = state.recording(onRecord) { pending = it }
     val elected = pending
-    val leading = state.leading()
-    // Also when everyone abstained, though For and Against then both lead with nothing.
-    val nobody = state.tally().values.all { it == 0 }
-    val winner = leading.singleOrNull().takeUnless { nobody }
+    val nobody = state.nobodyVoted()
+    val winner = state.decidedChoice()
     val speaker = state.nameOf(state.speaker())
     // Rows of a group: the votes and their menus, a rider, and those who are not asked.
     val rows = @Composable {
@@ -132,7 +132,7 @@ private fun Outcome(
             }
 
             else -> {
-                if (!readOnly) SpeakerDecides(state, open, leading, record)
+                if (!readOnly) SpeakerDecides(state, open, state.leading(), record)
                 val titled = !beside && open.votes.isNotEmpty()
                 if (titled || onRide != null || state.nonVoters().isNotEmpty()) {
                     Section("Votes".takeIf { titled }) { rows() }
@@ -140,6 +140,11 @@ private fun Outcome(
             }
         }
     }
+}
+
+/** Records an outcome, or has [onAsk] ask first who controls the planet, where its point goes to them. */
+private fun GameState.recording(onRecord: (Choice, SeatId?) -> Unit, onAsk: (Choice) -> Unit) = { outcome: Choice ->
+    if (needsPointFor()) onAsk(outcome) else onRecord(outcome, null)
 }
 
 /** A row of a group, for a table that counts aloud. */
@@ -191,7 +196,7 @@ private fun CountedOutcome(
         WhoControls(state, elected, { seat -> onRecord(elected, seat) }) { pending = null }
         return
     }
-    val record = { outcome: Choice -> if (state.needsPointFor()) pending = outcome else onRecord(outcome, null) }
+    val record = state.recording(onRecord) { pending = it }
     val offered = state.choices()
     Section(null) {
         offered.forEach { OutcomeRow(state, it, record) }
@@ -206,7 +211,7 @@ private fun Verdict(state: GameState, open: OpenAgenda, winner: Choice?, nobody:
         val type = MaterialTheme.typography
         Text(title(open.name, state.agendasDone() + 1), style = type.headlineLarge)
         Summary(state, open)
-        val counts = state.tally().values.sortedDescending()
+        val counts = state.talliedChoices().map { (_, votes) -> votes }
         val says = when {
             winner != null && counts.size > 1 -> "${state.word(winner)} wins, ${counts[0]} to ${counts[1]}"
             winner != null -> "${state.word(winner)} wins with ${counts[0]}"

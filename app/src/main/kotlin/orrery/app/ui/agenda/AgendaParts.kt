@@ -50,6 +50,7 @@ import orrery.game.agenda.agendasDone
 import orrery.game.agenda.choices
 import orrery.game.agenda.openCard
 import orrery.game.agenda.suggestions
+import orrery.game.agenda.talliedChoices
 import orrery.game.agenda.tally
 import orrery.game.agenda.voter
 import orrery.game.agenda.word
@@ -95,18 +96,18 @@ internal fun Standing(
     align: Alignment.Horizontal = Alignment.Start,
     tallied: Boolean = true,
 ) {
-    val tally = state.tally()
     val shown = if (open.kind == AgendaOutcome.ForAgainst) {
-        listOf(Choice.For, Choice.Against)
+        val tally = state.tally()
+        listOf(Choice.For, Choice.Against).map { it to (tally[it] ?: 0) }
     } else {
-        tally.keys.sortedByDescending { tally[it] }
+        state.talliedChoices()
     }
     val type = MaterialTheme.typography
     val style = type.titleMedium
     val name = @Composable { Text(title(open.name, state.agendasDone() + 1), style = type.titleLarge) }
     val votes = @Composable {
-        shown.forEach {
-            Marked(state, (it as? Choice.Player)?.seat, "${state.word(it)} ${tally[it] ?: 0}", style)
+        shown.forEach { (choice, votes) ->
+            Marked(state, (choice as? Choice.Player)?.seat, "${state.word(choice)} $votes", style)
         }
     }
     val apart = Arrangement.spacedBy(16.dp, align)
@@ -147,11 +148,10 @@ private fun Tally(apart: Arrangement.Horizontal, height: Dp, votes: @Composable 
 /** All of an election's tally, the most votes first, for where it has room of its own. */
 @Composable
 internal fun Elected(state: GameState, open: OpenAgenda) {
-    val tally = state.tally()
     val style = MaterialTheme.typography.titleMedium
     FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        tally.keys.sortedByDescending { tally[it] }.forEach {
-            Marked(state, (it as? Choice.Player)?.seat, "${state.word(it)} ${tally[it]}", style)
+        state.talliedChoices().forEach { (choice, votes) ->
+            Marked(state, (choice as? Choice.Player)?.seat, "${state.word(choice)} $votes", style)
         }
     }
 }
