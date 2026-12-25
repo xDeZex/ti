@@ -32,6 +32,7 @@ import orrery.app.ui.design.ActionPane
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.Problem
+import orrery.app.ui.design.ReadingWidth
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
@@ -114,7 +115,7 @@ fun JoinScreen(
                 },
             ) {
                 if (crowded) why?.let { Problem(it) }
-                Section(null, Modifier.widthIn(max = ColumnWidth)) {
+                Section(null, Modifier.widthIn(max = ReadingWidth)) {
                     Padded {
                         Paragraph("Quickest: point this ${deviceWord()}'s camera at the QR code on the other device.")
                         Paragraph("Or type both from there: Tools, Several devices.")
@@ -145,7 +146,7 @@ fun JoinScreen(
                         fill(it)
                         codeFocus.requestFocus()
                     },
-                    Modifier.widthIn(max = ColumnWidth),
+                    Modifier.widthIn(max = ReadingWidth),
                 )
             }
         }

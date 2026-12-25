@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import orrery.app.Claims
 import orrery.app.SharingState
 import orrery.app.ui.design.ActionPane
@@ -20,6 +19,7 @@ import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.Problem
+import orrery.app.ui.design.ReadingWidth
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.TwoPanes
 import orrery.app.update.LATEST_RELEASE_PAGE
@@ -27,9 +27,6 @@ import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.sync.Invitation
 import orrery.sync.JoinCode
-
-/** A text column is no wider than this (R18 of docs/UX.md). */
-internal val ColumnWidth = 640.dp
 
 /**
  * How the open game stands to other devices, the one thing to do about it, and whose [seats] play on this one.
@@ -62,7 +59,7 @@ fun DevicesScreen(
         ActionPane(
             dock = if (alone) ({ Acts(null) { PrimaryButton("Share this game", onShare) } }) else null,
         ) {
-            val column = Modifier.widthIn(max = ColumnWidth)
+            val column = Modifier.widthIn(max = ReadingWidth)
             val here = @Composable { SeatsHere(seats, claims, onClaim, column, onAllowCalls) }
             when (state) {
                 is SharingState.Hosting -> Hosting(
@@ -158,7 +155,7 @@ private fun Hosting(
 private fun Download(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     ActionPane(dock = null) {
-        Section("Download Orrery", Modifier.widthIn(max = ColumnWidth)) {
+        Section("Download Orrery", Modifier.widthIn(max = ReadingWidth)) {
             Padded {
                 Paragraph("This code downloads the app. It does not join the game.")
                 QrPicture(LATEST_RELEASE_PAGE, "QR code to download Orrery")
