@@ -26,7 +26,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
 import okio.IOException
 import orrery.game.GameId
@@ -53,7 +52,7 @@ private const val SALT_BYTES = 16
 private const val ID_BYTES = 8
 
 /** More than a device has, and few enough to try one after the other. */
-private const val MOST_ADDRESSES = 8
+internal const val MOST_ADDRESSES = 8
 
 /** In milliseconds. Less than this is not worth writing down again, and nobody sees it on a clock. */
 private const val SHIFTED = 100
@@ -176,19 +175,6 @@ class Sharing(
     /** While there is no connection, waits until the host has been gone for long. */
     private var missing: Job? = null
 
-    /** While there is no connection, waits for the next attempt. */
-    private var waiting: Job? = null
-
-    /** While there is no connection, looks on the network for whoever hosts the game now. */
-    private var looking: Job? = null
-
-    /** What [looking] sees now, and what of it has been tried. Only the sealed channel tells whether it is the host. */
-    private var found = emptyList<String>()
-    private var tried = emptyList<String>()
-
-    /** Attempts since there last was a connection that held. */
-    private var tries = 0
-
     /** What the game says of taps that may not have counted, until it is connected again. */
     private var uncertain = ""
 
@@ -201,9 +187,6 @@ class Sharing(
 
     /** Whether the app is visible. */
     val seen: Flow<Boolean> = screens.map { it > 0 }.distinctUntilChanged()
-
-    /** What this device is to the game [id], and how far that game's time is ahead of this device's. */
-    private class Standing(val id: GameId, var member: Membership, var offset: Long = member.offset)
 
     private var last: Standing? = null
 
@@ -257,7 +240,7 @@ class Sharing(
 
             Role.Follows -> {
                 miss()
-                tryAgain(atOnce = true)
+                search.tryAgain(atOnce = true)
             }
 
             Role.None, Role.Unknown -> Unit
@@ -298,6 +281,16 @@ class Sharing(
     }
 
     private val seenOrKept = combine(screens, kept) { screens, kept -> screens > 0 || kept }
+
+    private val search = HostSearch(
+        means = means,
+        screens = screens,
+        kept = kept,
+        seenOrKept = seenOrKept,
+        standing = { standing },
+        isFollowing = { following != null },
+        connect = ::connect,
+    )
 
     private suspend fun seen() {
         seenOrKept.first { it }
@@ -864,7 +857,7 @@ class Sharing(
             endWanted()
         }
         missing?.cancel()
-        stopLooking()
+        search.stopLooking()
         val goesOn =
             standing?.id == step.game && before.role == Role.Follows && before.code == member.code && !step.apart
         if (goesOn && member.battles) combat.share(step.game)
@@ -874,11 +867,7 @@ class Sharing(
         if (before.code != member.code || step.apart) combat.shared?.forget()
         uncertain = ""
         _state.value = SharingState.Following(connected = true, joining = wanted != null)
-        // One that breaks off at once each time is not to be tried ever faster.
-        waiting = means?.scope?.launch {
-            delay(means.late)
-            tries = 0
-        }
+        search.connected()
         return wasOpen
     }
 
@@ -955,13 +944,13 @@ class Sharing(
             end.next == GuestSide.Next.AskForCode -> {
                 // A host that said so itself has been heard: a refusal adds nothing to it.
                 if (now?.newCode != true) session.freeze(SHUT_OUT + uncertain)
-                tryAgain()
+                search.tryAgain()
             }
 
             end.next == GuestSide.Next.TryAgain -> {
                 // Whoever refused is not there any more. Else nothing is new, and the game says already how it stands.
                 if (session.state.value?.problem == SHUT_OUT + uncertain) sayCutOff(NOT_CONNECTED, trying = true)
-                tryAgain()
+                search.tryAgain()
             }
 
             else -> cutOff(end)
@@ -985,7 +974,7 @@ class Sharing(
         }
         _state.value = unconnected(trying, joining = wanted != null, long = before?.long == true)
         if (before == null) miss()
-        if (trying) tryAgain() else stopLooking()
+        if (trying) search.tryAgain() else search.stopLooking()
     }
 
     /** Following the open game without a connection to its host. */
@@ -1031,63 +1020,11 @@ class Sharing(
         if (standing?.member?.role == Role.Hosts) hostAgain()
     }
 
-    /** Looks for the host of the open game, which this device follows, when its time has come. */
-    private fun tryAgain(atOnce: Boolean = false) {
-        val means = means ?: return
-        val id = standing?.id ?: return
-        waiting?.cancel()
-        if (atOnce) tries = 0
-        if (looking == null) looking = means.scope.launch { means.nearby.hostsOf(id, seenOrKept, ::sighted) }
-        waiting = means.scope.launch {
-            if (!atOnce && tried.containsAll(found)) pause(means)
-            seen()
-            val member = standing?.member ?: return@launch
-            val code = JoinCode.parse(member.code) ?: return@launch
-            tried = found
-            val addresses = inTurn(member.addresses, found)
-            if (addresses.isEmpty()) tryAgain() else connect(addresses, code, means)
-        }
-    }
-
-    /** What led to the host before comes first, and then one of each, so that false announcements hold up nobody for long. */
-    private fun inTurn(known: List<String>, found: List<String>) = (0 until maxOf(known.size, found.size))
-        .flatMap { listOfNotNull(known.getOrNull(it), found.getOrNull(it)) }
-        .distinct()
-
-    /** These say that they host the open game, which has no connection: whoever took over, or its host at a new address. */
-    private fun sighted(hosts: List<NearbyHost>) {
-        found = hosts.flatMap { it.addresses }.distinct().take(MOST_ADDRESSES)
-        // One that went away and came back is news.
-        tried = tried.filter { it in found }
-        if (following == null && !tried.containsAll(found)) tryAgain(atOnce = true)
-    }
-
-    private fun stopLooking() {
-        looking?.cancel()
-        looking = null
-        found = emptyList()
-        tried = emptyList()
-    }
-
-    /** Ends early when the app comes to the front, and for nothing else: a kept app is out of sight all along. */
-    private suspend fun pause(means: SharingMeans) {
-        val longest = if (screens.value == 0 && kept.value) means.calm else means.late
-        val wait = minOf(means.soon * (1 shl tries), longest)
-        if (wait < longest) tries++
-        val cameBack = withTimeoutOrNull(wait) {
-            screens.first { it == 0 }
-            screens.first { it > 0 }
-        }
-        if (cameBack != null || (screens.value == 0 && !kept.value)) tries = 0
-    }
-
     /** Ends what is under way to a host. */
     private fun rest() {
         endWanted()
         missing?.cancel()
-        waiting?.cancel()
-        waiting = null
-        stopLooking()
+        search.end()
         following?.end()
         following = null
     }
@@ -1098,8 +1035,7 @@ class Sharing(
      */
     fun disconnect() {
         val now = _state.value as? SharingState.Following ?: return
-        val means = means ?: return
-        if (!now.trying) return
+        if (means == null || !now.trying) return
         if (now.connected) uncertain = undecidedWith(following?.undecided ?: 0)
         noteLoss()
         rest()
@@ -1107,13 +1043,11 @@ class Sharing(
         // The way back is the new code, not opening the app again.
         session.freeze((if (off.newCode) HAS_NEW_CODE else DISCONNECTED) + uncertain)
         _state.value = off.copy(canTakeOver = false)
-        waiting = means.scope.launch {
-            // Out of sight and back again, also when the button was pressed over the app.
-            screens.first { it == 0 }
-            screens.first { it > 0 }
+        // Also when the button was pressed over the app.
+        search.onceBack {
             _state.value = unconnected(joining = wanted != null)
             miss()
-            tryAgain(atOnce = true)
+            search.tryAgain(atOnce = true)
         }
     }
 
