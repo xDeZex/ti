@@ -167,6 +167,8 @@ class SyncTest {
         guest.untilSharing<SharingState.Following> { !it.connected }
         assertTrue(guest.shown.readOnly)
         assertTrue("stopped sharing" in assertNotNull(guest.shown.problem))
+        delay(500) // What the guest's leaving would be said in has come by then.
+        assertNull(host.shown.problem, "stopping is not being cut off")
         guest.play { endTurn(ANNA) }
         guest.app.openGame(guest.shown.id)
         guest.play { endTurn(ANNA) }
@@ -340,6 +342,8 @@ class SyncTest {
         assertEquals(SharingState.Alone(), host.sharing)
         guest.untilSharing<SharingState.Following> { !it.connected }
         assertEquals(first, guest.shown.id)
+        delay(500)
+        assertNull(host.shown.problem, "the new game is not told of the other's guests")
     }
 
     @Test
@@ -1771,6 +1775,7 @@ class SyncTest {
         assertTrue("new code" in said && "stopped" !in said, said)
         assertFalse(assertIs<SharingState.Following>(guest.sharing).canTakeOver)
         guest.assertTakesNoActs()
+        assertNull(host.shown.problem, "whoever it shut out is not missed")
         host.play { endTurn(ANNA) }
         host.die()
         host.start()

@@ -98,6 +98,13 @@ class InvitationTest {
     }
 
     @Test
+    fun `the bar's back arrow closes the download code, not the screen`() {
+        scan(download = true, farther = 2)
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription(QR).assertExists()
+    }
+
+    @Test
     @Config(qualifiers = TABLET)
     fun `on a tablet the download code is alone too`() {
         assertEquals("https://github.com/xDeZex/ti/releases/latest", scan(download = true, farther = 2))

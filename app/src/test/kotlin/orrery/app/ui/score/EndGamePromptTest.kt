@@ -26,6 +26,7 @@ import orrery.app.tapAsShown
 import orrery.catalog.GalacticEventId
 import orrery.game.round.finishStep
 import orrery.game.round.stepsToDo
+import orrery.game.score.adjustPoints
 import orrery.game.sheet.Counter
 import orrery.game.sheet.adjustCounter
 import orrery.testkit.ANNA
@@ -141,6 +142,21 @@ class EndGamePromptTest {
             },
         )
         compose.tap("Reopen game")
+        compose.onNodeWithText("Anna has 10. End the game?").assertIsDisplayed()
+    }
+
+    @Test
+    fun `after keep playing, a seat earlier in the order that reaches the target is asked about`() {
+        // Ben's point is tapped first, though Anna scores first by initiative.
+        val app = show(
+            Screen.Now,
+            game(seats = 3) {
+                everyonePasses()
+                points(BEN, 10)
+            },
+        )
+        compose.tapAsShown("Keep playing")
+        compose.runOnIdle { app.session.perform { adjustPoints(ANNA, 10) } }
         compose.onNodeWithText("Anna has 10. End the game?").assertIsDisplayed()
     }
 

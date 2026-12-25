@@ -17,6 +17,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineDispatcher
+import okio.Path.Companion.toPath
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -202,6 +203,40 @@ class CombatFacesTest {
         compose.tapDescribedAsShown("Back")
         compose.onNodeWithText("Continue the battle").assertIsDisplayed()
         noOdds()
+    }
+
+    @Test
+    fun `odds looked at from home do not show when a game's combat is opened`() {
+        fromHome()
+        showOdds()
+        compose.runOnIdle {
+            app.navigator.home()
+            app.startGame(game(seats = 3).log.liveActs.first().events)
+            app.navigator.open(Screen.Combat)
+        }
+        noOdds()
+        compose.onNodeWithText("Odds").assertIsDisplayed()
+    }
+
+    @Test
+    fun `sides that name a faction that is gone crash neither face`() {
+        device.fileSystem.createDirectories("/files".toPath())
+        device.fileSystem.write("/files/sides.json".toPath()) {
+            writeUtf8(
+                """[{"matchup":{"field":"Ground","attacker":{"faction":"gone","counts":{"infantry":2,"mech":1},""" +
+                    """"upgraded":["infantry"],"modifiers":["nosuch"]},"defender":{"counts":{"infantry":1}}}}]""",
+            )
+        }
+        app = device.start()
+        show()
+        compose.onNodeWithText("Combat").performClick()
+        compose.runOnIdle {
+            assertEquals("gone", app.combat.matchup(null).attacker.faction?.value, "the sides are read")
+        }
+        showOdds()
+        compose.onNodeWithText("Battle").performClick()
+        compose.tapAsShown("Start the battle")
+        compose.runOnIdle { assertEquals(Battlefield.Ground, app.combat.battle(null)?.now?.field) }
     }
 
     @Test

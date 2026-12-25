@@ -105,6 +105,21 @@ class BattleSyncTest {
     }
 
     @Test
+    fun `a restart on the battle screen of a shared game finds the battle at once`() = evening {
+        val players = pair()
+        val (host, guest) = players
+        host.fightItOut()
+        guest.untilBattle { it != null }
+        players.forEach { player ->
+            player.app.navigator.open(Screen.Fight)
+            player.die()
+            player.start()
+            assertEquals(Screen.Fight, player.app.navigator.current)
+            assertNotNull(player.battle)
+        }
+    }
+
+    @Test
     fun `a battle begun on either device shows on the other, and so does a roll on either`() = evening {
         val (host, guest) = pair()
         for ((one, other) in listOf(host to guest, guest to host)) {

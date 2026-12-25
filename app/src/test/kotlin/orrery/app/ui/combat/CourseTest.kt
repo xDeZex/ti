@@ -1,5 +1,6 @@
 package orrery.app.ui.combat
 
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -12,14 +13,20 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import orrery.catalog.Catalog
+import orrery.catalog.FactionId
+import orrery.catalog.RollType
 import orrery.catalog.UnitType
+import orrery.combat.Battlefield
 import orrery.combat.Fight
 import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Side
+import orrery.combat.choices
+import orrery.combat.combatFactions
 import orrery.combat.fight
+import orrery.combat.suggestedChoice
 import orrery.testkit.CATALOG
 
 class CourseTest {
@@ -136,5 +143,90 @@ class CourseTest {
         val shared = checkNotNull(course.shared())
         assertEquals(course.now, shared.course(CATALOG, null).now)
         assertFailsWith<IllegalArgumentException> { shared.course(other, null) }
+    }
+
+    /** One tap on what is due, where [hold] declines a roll that may be declined. */
+    private fun Course.onward(hold: Boolean = false): Course = when (val due = checkNotNull(now.step)) {
+        is FightStep.Roll -> act(if (hold) now.holding(due) else now.rolling(due))
+        is FightStep.TakeHits -> act(now.taking(due, now.suggestion()))
+        is FightStep.Choose -> act(now.choosing(due, now.suggestedChoice()))
+        else -> error("$due")
+    }
+
+    private fun randomGround(random: Random): Matchup {
+        val factions = listOf(null, "l1z1x", "l1z1x") + CATALOG.combatFactions().keys.filterNotNull().map { it.value }
+        fun party(side: Side): Party {
+            val faction = factions.random(random)?.let(::FactionId)
+            val units = buildMap {
+                put(UnitType.Infantry, random.nextInt(7))
+                if (faction != null) put(UnitType.Mech, random.nextInt(3))
+                if (side == Side.Attacker) {
+                    put(UnitType.Dreadnought, random.nextInt(4))
+                    if (random.nextInt(5) == 0) put(UnitType.WarSun, 1)
+                } else {
+                    put(UnitType.Pds, listOf(0, 0, 1, 2).random(random))
+                }
+            }
+            val cards = CATALOG.choices(Battlefield.Ground, side, faction).shuffled(random)
+                .take(random.nextInt(4)).map { it.id }.toSet()
+            return Party(faction, units, modifiers = cards)
+        }
+        return Matchup(Battlefield.Ground, party(Side.Attacker), party(Side.Defender))
+    }
+
+    private fun Course.isRollingCombat(side: Side? = null) =
+        (now.step as? FightStep.Roll).let { it?.roll == RollType.Combat && (side == null || it.side == side) }
+
+    @Test
+    fun `ground battles come to the same in Fast`() {
+        val random = Random(5)
+        var battles = 0
+        var bombardedAgain = 0
+        var declined = 0
+        while (battles < 200) {
+            val seed = random.nextLong()
+            val begun = randomGround(random).fight(CATALOG, seed) ?: continue
+            battles++
+            var slow = Course(begun)
+            var fast = Course(begun).copy(fast = true)
+            var taps = 0
+            while (slow.now.step != null) {
+                val due = slow.now.step as? FightStep.Roll
+                val hold = due != null && due.roll != RollType.Combat && Random(seed + taps).nextInt(4) == 0
+                if (due?.roll == RollType.Bombardment && slow.now.hasBegun) bombardedAgain++
+                if (hold) declined++
+                if (slow.isRollingCombat()) {
+                    // One tap in Fast rolls for both sides.
+                    do {
+                        slow = slow.onward()
+                    } while (slow.isRollingCombat(Side.Defender))
+                    fast = fast.rollRound()
+                } else {
+                    slow = slow.onward(hold)
+                    fast = fast.onward(hold)
+                }
+                assertEquals(slow.now, fast.now, "seed $seed ${begun.matchup}")
+                assertTrue(++taps < 2000, "seed $seed goes on for ever: ${begun.matchup}")
+            }
+        }
+        assertTrue(bombardedAgain > 0 && declined > 0, "$bombardedAgain second bombardments, $declined declined")
+    }
+
+    @Test
+    fun `undo over the second bombardment brings back the choice and the same dice`() {
+        val matchup = Matchup(
+            Battlefield.Ground,
+            Party(FactionId("l1z1x"), mapOf(UnitType.Dreadnought to 2, UnitType.Infantry to 4)),
+            Party(counts = mapOf(UnitType.Infantry to 12)),
+        )
+        var course = Course(checkNotNull(matchup.fight(CATALOG, seed = 1)))
+        while (!(course.now.hasBegun && (course.now.step as? FightStep.Roll)?.roll == RollType.Bombardment)) {
+            course = course.onward()
+        }
+        val declined = course.onward(hold = true)
+        assertEquals(course.now, declined.stepBack().now)
+        val rolled = declined.stepBack().onward()
+        assertEquals(course.now, rolled.stepBack().now)
+        assertEquals(rolled.now, rolled.stepBack().onward().now)
     }
 }
