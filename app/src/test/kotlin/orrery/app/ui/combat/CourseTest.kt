@@ -55,7 +55,7 @@ class CourseTest {
 
     @Test
     fun `a course is read as it was written at every step, with all its past`() {
-        var course = Course(start).copy(fast = true)
+        var course = Course(start).inFast(true)
         while (course.now.ending == null) {
             course = course.next()
             val read = course.written().read()
@@ -197,7 +197,7 @@ class CourseTest {
             val begun = randomGround(random).fight(CATALOG, seed) ?: continue
             battles++
             var slow = Course(begun)
-            var fast = Course(begun).copy(fast = true)
+            var fast = Course(begun).inFast(true)
             var taps = 0
             while (slow.now.step != null) {
                 val due = slow.now.step as? FightStep.Roll

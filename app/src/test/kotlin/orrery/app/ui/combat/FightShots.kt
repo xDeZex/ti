@@ -181,7 +181,7 @@ class FightShots {
             counts = mapOf(UnitType.Dreadnought to 3, UnitType.Destroyer to 1, UnitType.Fighter to 2),
         )
         val matchup = Matchup(attacker = if (raid) argent else other, defender = foe)
-        course = Course(matchup.fightWhere { it.roll().salvos.single().hits == 4 }).copy(fast = fast)
+        course = Course(matchup.fightWhere { it.roll().salvos.single().hits == 4 }).inFast(fast)
         show()
         when {
             fast -> compose.tapAsShown("Roll the barrage")
@@ -260,7 +260,7 @@ class FightShots {
         )
         val alone = Party(faction = FactionId("sol"), counts = mapOf(UnitType.Cruiser to 1))
         val matchup = Matchup(attacker = attacker, defender = if (at == Cannon.Over) alone else carrying)
-        course = Course(matchup.fightWhere { it.roll().salvos.single().hits == 2 }).copy(fast = at == Cannon.Fast)
+        course = Course(matchup.fightWhere { it.roll().salvos.single().hits == 2 }).inFast(at == Cannon.Fast)
         show()
         if (at != Cannon.Ready) {
             compose.onNode(hasText("Attacker rolls", substring = true) and hasClickAction()).performClick()
@@ -344,7 +344,7 @@ class FightShots {
             counts = mapOf(UnitType.Dreadnought to 1, UnitType.Carrier to 1, UnitType.Fighter to 3),
         )
         val matchup = Matchup(attacker = attacker, defender = defender)
-        course = Course(matchup.fightWhere { it.roll().salvos.single().hits == 1 }).copy(fast = fast)
+        course = Course(matchup.fightWhere { it.roll().salvos.single().hits == 1 }).inFast(fast)
         show()
         if (rolled) compose.tapAsShown("Attacker rolls 2 ambush dice")
         compose.shoot(name)

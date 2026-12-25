@@ -295,7 +295,7 @@ private fun Table(
     // The next button stands where this one was, also when the dice come to lie: a double tap must not press both.
     // Shorter than elsewhere: "Show all" answers a second tap, and a step back takes nothing from anybody.
     val busy = rememberGuard(course to (moment is Moment.Rolling), HANDOVER_MILLIS)
-    val onFast = { fast: Boolean -> onCourse(course.copy(fast = fast)) }
+    val onFast = { fast: Boolean -> onCourse(course.inFast(fast)) }
     // By what lies on the table alone, so it tells nothing of any hand. As in the sheet, an immune ship is no target.
     val directHit = moment is Moment.Ready && fight.isBeforeRolls &&
         Side.entries.any { side -> fight.directHitOn(side).any { !it.immune } }

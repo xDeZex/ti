@@ -118,7 +118,7 @@ private fun Course.tap(random: Random): Course {
 
         roll == 1 -> again(random.nextLong())
 
-        roll == 2 -> copy(fast = !fast)
+        roll == 2 -> inFast(!fast)
 
         roll < 8 -> {
             val on = Side.entries.random(random)

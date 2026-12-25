@@ -61,7 +61,7 @@ abstract class FightScreenHost(private val field: Battlefield = Battlefield.Spac
         defender: Party,
         fast: Boolean = false,
         wanted: (Fight) -> Boolean = { true },
-    ) = show(Course(Matchup(field, attacker, defender).fightWhere(wanted)).copy(fast = fast))
+    ) = show(Course(Matchup(field, attacker, defender).fightWhere(wanted)).inFast(fast))
 
     protected fun show(first: Course) {
         course = first

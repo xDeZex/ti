@@ -99,7 +99,7 @@ class DiceOfPlayersTest {
 
     @Test
     fun `in fast nothing tumbles`() {
-        course = course.copy(fast = true)
+        course = course.inFast(true)
         show()
         compose.showing { course = course.act(course.now.playing(Side.Defender, Play.FreeRoll(Side.Defender, 2, 6))) }
         assertEquals(false, described("Dice of the card: Rolling"))

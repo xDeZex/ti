@@ -36,8 +36,6 @@ private fun Aftermath.state(): ShipState = when (this) {
 
 internal const val ASSAULT_CANNON = "Assault Cannon"
 
-internal val Moment.isAssault: Boolean get() = this is Moment.Choose && due.effect == Aftermath.Assault
-
 /** What fights here, in a word. */
 internal fun Battlefield.pieces(count: Int): String = when (this) {
     Battlefield.Space -> if (count == 1) "ship" else "ships"

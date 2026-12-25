@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import orrery.catalog.RollType
+import orrery.combat.Aftermath
 import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.FightCommand
@@ -39,6 +40,9 @@ internal sealed interface Moment {
 
     data class Over(val ending: Ending) : Moment
 }
+
+/** Whether an owner says which ship Assault Cannon takes. */
+internal val Moment.isAssault: Boolean get() = this is Moment.Choose && due.effect == Aftermath.Assault
 
 /** What one step back undoes. */
 @Serializable
@@ -105,6 +109,9 @@ data class Course internal constructor(
         val barrage = due.filter { it.roll == RollType.AntiFighterBarrage }
         return actInTurn(barrage.ifEmpty { due }.map { roll -> { it.rolling(roll) } })
     }
+
+    /** The same battle, whose rounds are only their results from now on, or have dice again. */
+    fun inFast(fast: Boolean): Course = copy(fast = fast)
 
     fun stepBack(): Course = if (canStepBack) copy(acts = acts.dropLast(1), forward = false) else this
 
@@ -213,15 +220,6 @@ data class Course internal constructor(
 
     /** How it ended, once the dice that ended it lie. There may still be something to choose. */
     internal fun ending(moment: Moment): Ending? = now.ending.takeIf { moment !is Moment.Rolling }
-
-    /** How far it has come, for whoever comes back to it. */
-    internal fun place(): String {
-        val ending = now.ending
-        return when {
-            ending != null -> ending.said()
-            else -> now.opening(roll(moment(rolling = null)))?.let { "$it, before round 1" } ?: "Round ${now.round}"
-        }
-    }
 
     /** What was done to the hits of [side]'s dice that lie there, also once those are settled. */
     internal fun hitChanges(side: Side): HitChanges? {

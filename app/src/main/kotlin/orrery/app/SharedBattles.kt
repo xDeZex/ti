@@ -186,7 +186,7 @@ internal class SharedBattles(
         val read = read(state, before = null)
         show(
             state.stamp.id,
-            read.course?.copy(fast = saved?.fast == true),
+            read.course?.inFast(saved?.fast == true),
             read !is Read.Good,
             here = false,
             kept = true,

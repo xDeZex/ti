@@ -74,6 +74,15 @@ internal class Played(private val before: Fight, private val now: Fight, private
         exchange.replies.count { it is Reply.Took && it.side == side && !it.directHit }
 }
 
+/** How far it has come, for whoever comes back to it. */
+internal fun Course.place(): String {
+    val ending = now.ending
+    return when {
+        ending != null -> ending.said()
+        else -> now.opening(roll(moment(rolling = null)))?.let { "$it, before round 1" } ?: "Round ${now.round}"
+    }
+}
+
 /** The last act in the few words of the undo bar; null where there is none. */
 internal fun Course.lastStep(): String? = when (val last = lastAct) {
     null -> null

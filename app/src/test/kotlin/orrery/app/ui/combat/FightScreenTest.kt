@@ -374,7 +374,7 @@ class FightScreenTest : FightScreenHost() {
     fun `a round at once stops after its barrage, where a retreat can still be announced`() {
         val fleet = Party(counts = mapOf(UnitType.Destroyer to 2, UnitType.Fighter to 1))
         show(Matchup(attacker = fleet, defender = fleet))
-        course = checkNotNull(course).copy(fast = true)
+        course = checkNotNull(course).inFast(true)
         gone("Retreat")
         compose.tapAsShown("Roll the barrage")
         assertEquals(2, now.salvos.size)
