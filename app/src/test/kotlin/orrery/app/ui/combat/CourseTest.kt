@@ -145,6 +145,15 @@ class CourseTest {
         assertFailsWith<IllegalArgumentException> { shared.course(other, null) }
     }
 
+    /** The text is what devices of `BATTLE_VERSION` 5 say to each other, to the letter, its mark included. */
+    @Test
+    fun `a battle that another device of this version sent is followed, and sent on the same`() {
+        val sent = checkNotNull(javaClass.getResource("/battle/5-shared.json")).readText()
+        val course = courseJson.decodeFromString<SharedCourse>(sent).course(CATALOG, before = null)
+        assertEquals(12, course.past().size)
+        assertEquals(sent, courseJson.encodeToString(course.shared()))
+    }
+
     /** One tap on what is due, where [hold] declines a roll that may be declined. */
     private fun Course.onward(hold: Boolean = false): Course = when (val due = checkNotNull(now.step)) {
         is FightStep.Roll -> act(if (hold) now.holding(due) else now.rolling(due))

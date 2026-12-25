@@ -444,6 +444,24 @@ class CombatantsTest {
         }
     }
 
+    /**
+     * The files are as [BATTLE_VERSION] 5 writes them, to the letter: with every kind of act, and going on without the
+     * acts that no version knows. A new version has files of its own here.
+     */
+    @Test
+    fun `a battle saved by this version is read with all its past, and written the same again`() {
+        for ((name, steps) in mapOf("5" to 11, "5-without-past" to 1)) {
+            val saved = checkNotNull(javaClass.getResource("/battle/$name.json")).readText()
+            device.fileSystem.createDirectories(checkNotNull(BATTLE.parent))
+            device.fileSystem.write(BATTLE) { writeUtf8(saved) }
+            val combat = start()
+            val course = assertNotNull(combat.battle(null), name)
+            assertEquals(steps, generateSequence(course) { it.stepBack() }.takeWhile { it.canStepBack }.count(), name)
+            combat.choose(null, combat.matchup(null))
+            assertEquals(saved, device.fileSystem.read(BATTLE) { readUtf8() }, name)
+        }
+    }
+
     @Test
     fun `a battle that cannot be saved is played on, and the next act saves it`() {
         val combat = start()
