@@ -15,9 +15,16 @@ import orrery.catalog.UnitType.Destroyer
 import orrery.catalog.UnitType.Dreadnought
 import orrery.catalog.UnitType.Fighter
 import orrery.catalog.UnitType.Flagship
+import orrery.catalog.UnitType.Infantry
+import orrery.catalog.UnitType.Mech
 import orrery.catalog.UnitType.Pds
+import orrery.catalog.UnitType.WarSun
 
-private const val BATTLES = 900
+/** `-Psoak` fights many more battles. */
+private val SOAK = System.getProperty("soak") != null
+private val BATTLES = if (SOAK) 8_000 else 900
+private val MIXED_BATTLES = if (SOAK) 8_000 else 150
+private val MIXED_ODDS = if (SOAK) 3_000 else 30
 private const val ACTS_WITH_PLAYS = 60
 
 /** Whatever is played and however it is answered: no hit is lost, nothing acts twice, and every battle ends. */
@@ -58,12 +65,65 @@ class RandomPlayTest {
     @Test
     fun `battles answered against the advice stay sound`() = (1..BATTLES).forEach { battle(it, advised = false) }
 
+    @Test
+    fun `battles of any faction, units and cards stay sound`() = (1..MIXED_BATTLES).forEach { seed ->
+        val random = Random(seed)
+        val start = Matchup(Battlefield.Space, anyParty(random, Battlefield.Space), anyParty(random, Battlefield.Space))
+            .fight(catalog, seed.toLong()) ?: return@forEach
+        // Who starts with more than there is room for loses some at once, and may have room to spare once others fall.
+        val overfull = Side.entries.any { start.hold(it).over > 0 }
+        play(start, random, advised = seed % 2 == 0, seed, overfull)
+    }
+
+    @Test
+    fun `the odds of any matchup add up to one`() = (1..MIXED_ODDS).forEach { seed ->
+        val random = Random(seed)
+        val field = if (seed % 3 == 0) Battlefield.Ground else Battlefield.Space
+        val matchup = Matchup(field, anyParty(random, field), anyParty(random, field))
+        val odds = matchup.odds(catalog) ?: return@forEach
+        assertEquals(1.0, odds.win + odds.draw + odds.lose + odds.undecided, 1e-6, "seed $seed, $matchup")
+    }
+
+    private fun anyParty(random: Random, field: Battlefield): Party {
+        val faction = (listOf(null) + catalog.units.mapNotNull { it.factionId }.distinct()).random(random)
+        val most = if (field == Battlefield.Space) {
+            mapOf(
+                Flagship to 1,
+                WarSun to 2,
+                Dreadnought to 5,
+                Cruiser to 8,
+                Destroyer to 8,
+                Carrier to 4,
+                Fighter to 14,
+                Pds to 6,
+            )
+        } else {
+            mapOf(Infantry to 12, Mech to 4, Pds to 4, Dreadnought to 3)
+        }
+        val counts = most.filter { random.nextBoolean() }.mapValues { random.nextInt(1, it.value + 1) }
+        val side = if (random.nextBoolean()) Side.Attacker else Side.Defender
+        val carries = field == Battlefield.Space && random.nextBoolean()
+        return Party(
+            faction = faction,
+            counts = counts,
+            upgraded = counts.keys.filter { random.nextInt(3) == 0 }.toSet(),
+            bonus = if (random.nextInt(8) == 0) random.nextInt(-2, 3) else 0,
+            reroll = random.nextInt(8) == 0,
+            modifiers = catalog.choices(field, side, faction).filter { random.nextInt(8) == 0 }.map { it.id }.toSet(),
+            cargo = if (carries) Cargo(random.nextInt(9), random.nextInt(4), random.nextInt(4) == 0) else null,
+        )
+    }
+
     private fun battle(seed: Int, advised: Boolean) {
         val random = Random(seed)
         // Often nobody has said what a side carries.
         val (one, two) = setups[seed % setups.size].toList()
             .map { fleet -> fleet.takeIf { random.nextInt(3) > 0 } ?: fleet.copy(cargo = null) }
         val start = if (random.nextBoolean()) fight(one, two, seed.toLong()) else fight(two, one, seed.toLong())
+        play(start, random, advised, seed)
+    }
+
+    private fun play(start: Fight, random: Random, advised: Boolean, seed: Int, overfull: Boolean = false) {
         val log = mutableListOf<FightCommand>()
         var now = start
         for (act in 1..500) {
@@ -82,7 +142,11 @@ class RandomPlayTest {
             assertEquals(next, Json.decodeFromString(Json.encodeToString(next)), where)
             next.assertAccounted(where)
             assertEquals(next.open.distinct(), next.open, "windows, $where")
-            if (next.ending != null && next.ending != Ending.Stalemate && next.step == null) next.assertRoom(where)
+            if (next.ending != null && next.ending != Ending.Stalemate &&
+                next.step == null
+            ) {
+                next.assertRoom(where, overfull)
+            }
             if (isPlayed && play is Play.CancelHits && now.due().any { it.side == play.on }) {
                 val left = maxOf(now.openHits(play.on) - play.hits, 0)
                 assertEquals(left, next.openHits(play.on), "cancels what is due, $where")
@@ -126,7 +190,7 @@ class RandomPlayTest {
     }
 
     /** Nobody has more at the end than there is room for, or has lost what there was room for. */
-    private fun Fight.assertRoom(where: String) {
+    private fun Fight.assertRoom(where: String, overfull: Boolean) {
         for (side in holdsToCheck()) {
             assertTrue(!hold(side).isKnown && standing(side).isNotEmpty(), "$side has something to look at, $where")
         }
@@ -135,7 +199,7 @@ class RandomPlayTest {
             val removed = (squads(side) + cargo(side)).sumOf { it.removed }
             val inShips = hold.groundForces + maxOf(hold.fighters - hold.besideDock, 0)
             // What space cannon made homeless is gone before others may bring room.
-            assertTrue(guns.isNotEmpty() || removed == 0 || inShips >= hold.room, "$side had room, $where")
+            assertTrue(overfull || guns.isNotEmpty() || removed == 0 || inShips >= hold.room, "$side had room, $where")
         }
     }
 
