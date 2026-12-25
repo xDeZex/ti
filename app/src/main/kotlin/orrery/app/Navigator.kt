@@ -42,6 +42,11 @@ sealed interface Screen {
     @SerialName("battle")
     data object Battle : Screen
 
+    /** What is likely for the sides opened from home. A start never returns here, so it is not saved. */
+    @Serializable
+    @SerialName("home-odds")
+    data object HomeOdds : Screen
+
     /** Joining a game that another device shares. */
     @Serializable
     @SerialName("join")
@@ -87,6 +92,11 @@ sealed interface Screen {
     @Serializable
     @SerialName("combat")
     data object Combat : InGame
+
+    /** What is likely for the sides of a game. A start never returns here either. */
+    @Serializable
+    @SerialName("odds")
+    data object Odds : InGame
 
     /** A battle played out, over the sides of a game. */
     @Serializable

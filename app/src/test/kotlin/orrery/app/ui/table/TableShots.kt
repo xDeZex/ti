@@ -46,6 +46,23 @@ class TableShots {
     @Config(qualifiers = PHONE)
     fun standPhone8() = shoot("table-stand-8-phone", seats = 8)
 
+    /** The first two have used a card, and one of them has the other left. */
+    private fun used() = midRound(3).apply {
+        play(3)
+        everyonesDone()
+        endTurn()
+        play(1)
+        everyonesDone()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun standUsed() = shoot("table-stand-used-phone", play = used())
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun flatUsed() = shoot("table-flat-used-tablet", look = Flat, play = used())
+
     @Test
     @Config(qualifiers = TABLET)
     fun standTablet3() = shoot("table-stand-3-tablet", seats = 3)

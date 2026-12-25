@@ -17,8 +17,11 @@ import orrery.game.event.VoteCast
 import orrery.game.event.VoteChanged
 import orrery.game.log.Advice
 import orrery.game.log.GameState
+import orrery.game.round.speaker
+import orrery.game.score.points
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
+import orrery.game.setup.seatsPlaying
 
 data class Vote(val seat: SeatId, val choice: Choice?, val votes: Int)
 
@@ -101,9 +104,17 @@ internal fun reduce(state: GameState, event: AgendaEvent, at: Long): AgendaState
         }
 
         is AgendaResolved -> if (open != null && state.isPossible(event.outcome)) {
-            val voted = state.votedOn() ?: open
-            val resolution =
-                Resolution(state.round.number, open, event.outcome, VoteEffect(voted.card, voted.type))
+            val shown = event.card?.let(state::revealedAs) ?: state
+            val decided = shown.agenda.open ?: open
+            val voted = shown.votedOn() ?: open
+            val effect = VoteEffect(
+                card = voted.card,
+                type = voted.type,
+                speaker = state.speaker(),
+                scores = state.setup.seats.associate { it.id to state.points(it.id) },
+                playing = state.seatsPlaying().map { it.id },
+            )
+            val resolution = Resolution(state.round.number, decided, event.outcome, effect)
             agenda.copy(open = null, resolved = agenda.resolved + resolution)
         } else {
             agenda
@@ -186,7 +197,10 @@ internal fun summarize(state: GameState, event: AgendaEvent): String = when (eve
 
     is RiderPlayed -> "${state.nameOf(event.seat)} predicted ${state.word(event.prediction)}"
 
-    is AgendaResolved -> named(state.agenda.open?.name.orEmpty(), state.result(event.outcome))
+    is AgendaResolved -> {
+        val hidden = event.card?.let(state::revealedAs)?.agenda?.open?.let { " (${it.name})" }.orEmpty()
+        named(state.agenda.open?.name.orEmpty() + hidden, state.result(event.outcome))
+    }
 
     is LawEnacted -> "Law passed: ${event.name}"
 

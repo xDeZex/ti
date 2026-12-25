@@ -1,5 +1,7 @@
 package orrery.app.ui.agenda
 
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -28,6 +30,8 @@ import orrery.catalog.VpSourceId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.LawId
 import orrery.game.agenda.laws
+import orrery.game.round.nextRound
+import orrery.game.round.speaker
 import orrery.game.score.addPoints
 import orrery.game.score.points
 import orrery.testkit.ANNA
@@ -196,6 +200,101 @@ class LawsScreenTest {
         compose.onNodeWithText("Points that may not be from this vote stay (Ben): check them on Score").performClick()
         compose.sees("Passed in round 1")
         assertEquals(1, app.session.state.value!!.game.points(BEN))
+    }
+
+    @Test
+    fun `a directive is put right with its points and the speaker`() {
+        val app = show(
+            game(seats = 3) {
+                agendaPhase()
+                openCard("execution")
+                rider(CLEO, Choice.Player(ANNA), imperial = true)
+                resolve(Choice.Player(BEN))
+            },
+        )
+        compose.sees("Directives")
+        compose.assertScreenRules()
+        compose.onNodeWithText("Public Execution").performScrollTo().performClick()
+        compose.onNodeWithText("As recorded").assertHasNoClickAction()
+        compose.onNodeWithText("Nothing changes").assertHasNoClickAction()
+        compose.onNodeWithText("Cleo gains 1 VP. Ben becomes speaker").performClick()
+        val game = app.session.state.value!!.game
+        assertEquals(1 to BEN, game.points(CLEO) to game.speaker())
+
+        compose.onNodeWithText("Public Execution").performScrollTo().performClick()
+        compose.onNodeWithText("As recorded. Cleo loses 1 VP. Anna becomes speaker").assertHasClickAction()
+    }
+
+    private fun line(text: String) = compose.onNodeWithText(text, substring = true)
+
+    private val speakerLine = "The speaker stays: change it by hand if need be."
+    private val lawsLine = "The laws stay as they are: put them right one by one."
+
+    @Test
+    fun `a speaker that does not follow the vote stays, and the sheet says so`() {
+        val app = show(
+            game(seats = 3) {
+                agendaPhase()
+                openCard("execution")
+                resolve(Choice.Player(BEN))
+            },
+        )
+        compose.onNodeWithText("Public Execution").performScrollTo().performClick()
+        line(speakerLine).assertDoesNotExist()
+        line(lawsLine).assertDoesNotExist()
+        compose.onNodeWithText("Ben becomes speaker").performClick()
+        compose.onNodeWithText("Public Execution").performScrollTo().performClick()
+        line(speakerLine).assertExists()
+        compose.onNodeWithText("As recorded").assertHasNoClickAction()
+        assertEquals(BEN, app.session.state.value!!.game.speaker())
+    }
+
+    @Test
+    fun `while the agenda phase lasts, the sheet says whom the record keeps from voting`() {
+        fun play(next: Boolean) = game(seats = 3) {
+            agendaPhase()
+            openCard("execution")
+            resolve(Choice.Player(BEN))
+            if (next) nextRound()
+        }
+        val app = show(play(next = false))
+        compose.onNodeWithText("Public Execution").performScrollTo().performClick()
+        val text = "Voting in this phase goes by the record: Ben is not asked, but can vote."
+        line(text).assertExists()
+        compose.runOnIdle { app.session.perform { nextRound() } }
+        line(text).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a directive on the laws that moves only a rider's point says that they stay`() {
+        val app = show(
+            game(seats = 3) {
+                agendaPhase()
+                openCard("regulations")
+                resolve(Choice.For)
+                openCard("constitution")
+                rider(BEN, Choice.For, imperial = true)
+                resolve(Choice.For)
+            },
+        )
+        compose.onNodeWithText("New Constitution").performScrollTo().performClick()
+        line(lawsLine).assertExists()
+        line(speakerLine).assertDoesNotExist()
+        compose.onNodeWithText("Ben loses 1 VP").performClick()
+        assertEquals(emptyList(), app.session.state.value!!.game.laws())
+    }
+
+    @Test
+    fun `a directive that left nothing in the app is not listed`() {
+        show(
+            game(seats = 3) {
+                agendaPhase()
+                openAgenda("House rule", AgendaType.Directive, AgendaOutcome.ForAgainst)
+                resolve(Choice.For)
+            },
+        )
+        compose.sees("No laws are in play.")
+        compose.onNodeWithText("Directives").assertDoesNotExist()
     }
 
     @Test

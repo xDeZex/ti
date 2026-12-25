@@ -34,7 +34,7 @@ private val AFTER_FAILURE = 200.milliseconds
  * Hosts the open game for whoever comes through [door]. Lives on the main thread, from when it is made until [end].
  *
  * @param clock the time of the game
- * @param onGuests hears that a device has come or gone, or that [notice] has changed
+ * @param onGuests hears that a device has come or gone, or that [notice] or [parted] has changed
  * @param onClaimed hears which seats the joined devices have claimed
  * @param onBattle hears what the joined device of this number says about the battle
  * @param onBroken hears why others can no longer be let in, after which it is to be ended
@@ -69,6 +69,14 @@ internal class HostSide(
     var notice: String? = null
         private set
     private var fading: Job? = null
+
+    /** The one that is not let in, because its game would be replaced, as long as it is about. */
+    var parted: HostStep.Parted? = null
+        private set
+    private var waiting: Job? = null
+
+    /** See [Host.common]. */
+    val common: Int get() = host.common
 
     init {
         scope.launch { letIn() }
@@ -178,7 +186,7 @@ internal class HostSide(
 
                 is HostStep.Take -> when (session.take(step.lines)) {
                     Taken.Saved -> {
-                        carryOut(host.saved(step.lines))
+                        carryOut(host.taken(step.from, step.lines))
                         onTaken()
                     }
 
@@ -188,8 +196,30 @@ internal class HostSide(
                 }
 
                 is HostStep.Later -> onLater(step.at)
+
+                is HostStep.Parted -> meet(step)
             }
         }
+    }
+
+    private fun meet(other: HostStep.Parted) {
+        parted = other
+        onGuests()
+        waiting?.cancel()
+        waiting = scope.launch {
+            // It asks again more often than that, unless it has gone.
+            delay(means.notice)
+            parted = null
+            onGuests()
+        }
+    }
+
+    /** The game here goes on: who waits is let in when it asks next. */
+    fun replaceParted() {
+        parted?.let { host.replace(it.reign) }
+        parted = null
+        waiting?.cancel()
+        onGuests()
     }
 
     private fun show(words: String) {

@@ -231,13 +231,13 @@ class TimerStripTest {
                 play(1)
             },
         )
-        sees("2:00", "The others")
+        sees("2:00", "This card")
         pass(MINUTE)
         play.now = clock.time
         play.follow(BEN)
         state = play.state
         compose.waitForIdle()
-        sees("1:00", "The others")
+        sees("1:00", "This card")
         pass(MINUTE + 5 * SECOND)
         sees("+0:05", "Over time")
     }

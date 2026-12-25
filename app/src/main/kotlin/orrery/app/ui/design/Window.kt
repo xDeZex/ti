@@ -1,5 +1,6 @@
 package orrery.app.ui.design
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -11,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 
 private val ExpandedWidth = 840.dp
@@ -31,6 +33,19 @@ val LocalLow = compositionLocalOf { false }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun isCrowded(): Boolean = WindowInsets.isImeVisible && LocalLow.current
+
+/**
+ * Whether the keyboard on the screen is up, which takes the room of a dock and goes away again. With a keyboard of keys
+ * the system may show a strip in its place that stays, so nothing may wait for that to go.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun isTyping(): Boolean {
+    val keys = LocalConfiguration.current
+    val hasKeys = keys.keyboard == Configuration.KEYBOARD_QWERTY &&
+        keys.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
+    return WindowInsets.isImeVisible && !hasKeys
+}
 
 /** See [touchTarget]. */
 internal val LocalTouchTarget = compositionLocalOf { 48.dp }

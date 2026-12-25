@@ -345,6 +345,8 @@ class Pair:
         if not self.answered:
             raise Missing("device B did not ask who plays on it")
         a = self.a
+        # Nobody touched A while B joined, so it may have dimmed. The first touch then only wakes it.
+        a.tap("Now")
         a.tool("Several devices")
         a.find("Player 2, on another device")
         self.capture("claimed")
@@ -379,7 +381,7 @@ class Pair:
             raise Missing(f"device B does not show the way to the battle; on screen: {' | '.join(b.texts())}")
         self.capture("battle-begun")
         b.tap("Battle")
-        self.change("a roll on B", b, "Attacker rolls 1 die", a, ["Defender rolls 1 die"])
+        self.change("a roll on B", b, "Player 2 rolls 1 die", a, ["Defender rolls 1 die"])
         a.tap("Defender rolls 1 die", 15)
         # What it leads to is for the dice to say, but B can no longer roll for the defender in this round.
         deadline = time.monotonic() + SEEN_SECONDS
@@ -467,7 +469,8 @@ class Pair:
         a.kill()
         if not b.wait(CUT_OFF, 30):
             raise Missing(f"device B does not say that it is cut off; on screen: {' | '.join(b.texts())}")
-        b.tap("Host from here", 15)
+        # Offered once A has been gone for half a minute.
+        b.tap("Host from here", 60)
         # The same words on the button of the question, over the game.
         b.find("Host the game from here?", 15)
         self.capture("take-over")

@@ -33,13 +33,18 @@ import kotlinx.coroutines.withContext
 import orrery.app.platform.rememberImageShare
 import orrery.app.ui.about.AboutScreen
 import orrery.app.ui.agenda.AgendaPanel
+import orrery.app.ui.agenda.HalfVote
 import orrery.app.ui.agenda.LawsScreen
+import orrery.app.ui.agenda.LocalHalfVote
 import orrery.app.ui.archive.ArchiveScreen
 import orrery.app.ui.combat.BattleWay
 import orrery.app.ui.combat.CombatFace
 import orrery.app.ui.combat.CombatScreen
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.FightScreen
+import orrery.app.ui.combat.keptAfterKill
+import orrery.app.ui.combat.rememberAtTable
+import orrery.app.ui.combat.sidesOf
 import orrery.app.ui.combat.untouchedSides
 import orrery.app.ui.design.LocalMine
 import orrery.app.ui.design.LocalTheirs
@@ -52,6 +57,7 @@ import orrery.app.ui.design.rememberTimer
 import orrery.app.ui.frontier.FrontierScreen
 import orrery.app.ui.galaxy.GalaxyScreen
 import orrery.app.ui.home.HomeScreen
+import orrery.app.ui.home.SharedGame
 import orrery.app.ui.now.NowScreen
 import orrery.app.ui.players.PlayersScreen
 import orrery.app.ui.reference.ReferenceScreen
@@ -67,6 +73,7 @@ import orrery.app.ui.share.DevicesScreen
 import orrery.app.ui.share.InvitationPrompt
 import orrery.app.ui.share.JoinPrompt
 import orrery.app.ui.share.JoinScreen
+import orrery.app.ui.share.PartedPrompt
 import orrery.app.ui.share.SeatsElsewhere
 import orrery.app.ui.share.SeatsPrompt
 import orrery.app.ui.share.StopHostingPrompt
@@ -95,6 +102,7 @@ import orrery.game.event.TimerSet
 import orrery.game.frontier.expedition
 import orrery.game.log.Command
 import orrery.game.log.GameState
+import orrery.game.round.activeSeat
 import orrery.game.round.seatsInOrder
 import orrery.game.score.isOver
 import orrery.game.setup.seat
@@ -118,10 +126,13 @@ fun OrreryApp(
     nearby: Nearby = app.nearby,
 ) {
     val navigator = app.navigator
+    // Before the battle screen, which starts from them.
+    keptAfterKill(app.combat.placement)
     val session by app.session.state.collectAsState()
     // What a finished draft fills into setup; the galaxy is kept meanwhile, so back returns to the draft.
     var drafted by remember { mutableStateOf<DraftedTable?>(null) }
     val galaxy = rememberSaveableStateHolder()
+    val halfVote = HalfVote.remember(session?.id)
     // Which of its two views the galaxy opens on.
     var draftFirst by rememberSaveable { mutableStateOf(false) }
     // What the draft asked for from setup takes over from its form.
@@ -138,7 +149,7 @@ fun OrreryApp(
     // What would end the sharing of the open game, until somebody has said so.
     var instead by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    fun unlessHosting(open: () -> Unit) = if (shared is SharingState.Hosting) instead = open else open()
+    fun unlessHosting(open: () -> Unit) = if (shared.shares) instead = open else open()
     var deleting by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     fun openGame(id: GameId) = if (id == session?.id) app.openGame(id) else unlessHosting { app.openGame(id) }
@@ -173,6 +184,9 @@ fun OrreryApp(
                 onReference = { navigator.open(Screen.Library) },
                 onAbout = { navigator.open(Screen.About) },
                 afterCrash = app.afterCrash,
+                shared = session?.let { open -> shared.inWords()?.let { SharedGame(open.id, it) } },
+                // Of the open game, so back leads here again.
+                onDevices = { navigator.open(Screen.Devices) },
             )
         }
 
@@ -210,7 +224,7 @@ fun OrreryApp(
             app,
             io,
             beforeDelete = { id, delete ->
-                if (shared is SharingState.Hosting && id == session?.id) deleting = delete else delete()
+                if (shared.shares && id == session?.id) deleting = delete else delete()
             },
         ) { archive ->
             ArchiveScreen(archive, app.catalog, onOpen = ::openGame, onBack = navigator::back)
@@ -233,6 +247,8 @@ fun OrreryApp(
 
         Screen.Battle -> Odds(app, Screen.Skirmish, onBack = navigator::back)
 
+        Screen.HomeOdds -> Odds(app, Screen.Skirmish, onBack = navigator::back, face = CombatFace.Odds)
+
         Screen.Skirmish -> Battle(app, onBack = navigator::back)
 
         Screen.Library -> ReferenceScreen(app.catalog, onBack = navigator::back)
@@ -248,7 +264,7 @@ fun OrreryApp(
             JoinScreen(
                 shared,
                 onJoin = { addresses, code ->
-                    val ends = shared is SharingState.Hosting || (shared as? SharingState.Following)?.connected == true
+                    val ends = shared.shares || (shared as? SharingState.Following)?.connected == true
                     if (ends) typed = addresses to code else sharing.join(addresses, code)
                 },
                 onBack = ::cancel,
@@ -273,7 +289,10 @@ fun OrreryApp(
         // A game screen without a game cannot be reached: AppState drops them when the game is gone.
         is Screen.InGame -> session?.let {
             val setUpAgain: (String) -> Unit = { scope.launch { app.setUpAgain(it, io) } }
-            StayAwake { InGame(screen, it, app, sharing, signaller, setUpAgain) }
+            val dimmed = if (screen == Screen.Table) DIMMED_TABLE else DIMMED
+            CompositionLocalProvider(LocalHalfVote provides halfVote) {
+                StayAwake(dimmed) { InGame(screen, it, app, sharing, signaller, setUpAgain) }
+            }
         }
     }
 
@@ -323,7 +342,7 @@ private fun formOf(app: AppState): String {
 
 /** Joins, and stops sharing the open game before that. One that is followed is let go of by the joining itself. */
 private fun SharingActs.joinInstead(addresses: List<String>, code: String) {
-    if (state.value is SharingState.Hosting) stop()
+    if (state.value.shares) stop()
     join(addresses, code)
 }
 
@@ -342,39 +361,81 @@ private fun RefreshWhileShown(sharing: SharingActs) {
 }
 
 /**
- * The sides of a fight, with the way to the battle on [fight] or to the odds. In a game its [session] is given, and its frame has the way back;
- * outside one, [onBack] is.
+ * The sides of a fight, with the way to the battle on [fight] or, on the [face] of the odds, with what is likely. In a
+ * game its [session] is given, and its frame has the way back; outside one, [onBack] is.
  */
 @Composable
-private fun Odds(app: AppState, fight: Screen, onBack: (() -> Unit)? = null, session: SessionState? = null) {
+private fun Odds(
+    app: AppState,
+    fight: Screen,
+    onBack: (() -> Unit)? = null,
+    session: SessionState? = null,
+    face: CombatFace = CombatFace.Battle,
+) {
+    val navigator = app.navigator
+    // The odds are left for what is gone to from them, so that back never brings them up unasked.
+    val leaveOdds = { if (face == CombatFace.Odds) navigator.back() }
+    val toFight = {
+        leaveOdds()
+        if (navigator.current != fight) navigator.openOrReturn(fight)
+    }
     val combat = app.combat
-    val matchup = combat.matchup(session?.id, session?.game?.untouchedSides(LocalMine.current) ?: Matchup())
+    val untouched = session?.game?.untouchedSides(LocalMine.current) ?: Matchup()
+    val matchup = combat.matchup(session?.id, untouched, session?.game)
     val battle = combat.battle(session?.id)
     // Others play on while these sides lie over the battle.
     SideEffect { combat.placement.follow(battle) }
-    CombatScreen(
-        catalog = app.catalog,
-        matchup = matchup,
-        onChange = { combat.choose(session?.id, it) },
-        onBack = onBack,
-        game = session?.game,
-        battle = battle,
-        elsewhere = combat.isElsewhere(session?.id),
-        unreadable = combat.isUnreadable(session?.id),
-        live = combat.takesActs(session?.id),
-        note = combat.note(session?.id),
-        lastBattle = combat.setAside(session?.id),
-        lost = combat.isLost(session?.id),
-        onLostSeen = combat::seenLost,
-        face = combat.face,
-        onFace = { combat.face = it },
-        onBringBack = { if (combat.bringBack(session?.id)) app.navigator.openOrReturn(fight) },
-        onBattle = { app.navigator.openOrReturn(fight) },
-        onFight = {
-            val begun = matchup.fight(app.catalog, app.random.nextLong())?.let(::Course)
-            if (begun != null && combat.begin(session?.id, begun, battle)) app.navigator.openOrReturn(fight)
-        },
-    )
+    // With the galactic events and laws of the game in the cards.
+    val catalog = app.catalog.rememberAtTable(session?.game)
+    // Another planet is entered from the top, wherever the sides before it were left.
+    key(combat.invasion(session?.id)) {
+        CombatScreen(
+            catalog = catalog,
+            matchup = matchup,
+            onChange = { combat.choose(session?.id, it, session?.game) },
+            onBack = onBack,
+            game = session?.game,
+            battle = battle,
+            elsewhere = combat.isElsewhere(session?.id),
+            unreadable = combat.isUnreadable(session?.id),
+            live = combat.takesActs(session?.id),
+            note = combat.note(session?.id),
+            lastBattle = combat.setAside(session?.id),
+            lost = combat.isLost(session?.id),
+            onLostSeen = combat::seenLost,
+            face = face,
+            onFace = {
+                if (it == CombatFace.Odds) {
+                    navigator.open(oddsOf(session))
+                } else {
+                    leaveOdds()
+                    val sides = combatOf(session)
+                    if (navigator.current != fight && navigator.current != sides) navigator.open(sides)
+                }
+            },
+            onBringBack = { if (combat.bringBack(session?.id)) toFight() },
+            onBattle = toFight,
+            onFight = {
+                val begun = matchup.fight(catalog, app.random.nextLong())?.let(::Course)
+                // They may have followed the game since they were entered: Done knows them by what was fought with.
+                if (begun != null) combat.choose(session?.id, matchup, session?.game)
+                if (begun != null && combat.begin(session?.id, begun, battle)) toFight()
+            },
+        )
+    }
+}
+
+private fun combatOf(session: SessionState?) = if (session == null) Screen.Battle else Screen.Combat
+
+private fun oddsOf(session: SessionState?) = if (session == null) Screen.HomeOdds else Screen.Odds
+
+/** Combat in a game with both sides set: the seat whose turn it is against [defender]. */
+private fun AppState.attack(session: SessionState, mine: Set<SeatId>, defender: SeatId) {
+    val game = session.game
+    val attacker = game.activeSeat() ?: return
+    val kept = combat.matchup(session.id, game.untouchedSides(mine), game)
+    combat.choose(session.id, game.sidesOf(kept, attacker, defender), game)
+    navigator.open(Screen.Combat)
 }
 
 private const val GONE = "The shared game has no battle any more."
@@ -385,8 +446,6 @@ private const val ANOTHER = "Another device has begun a new battle."
 private fun Battle(app: AppState, onBack: (() -> Unit)? = null, session: SessionState? = null) {
     val current = app.combat.battle(session?.id)
     val isOwnAct = app.combat.isOwnAct(session?.id)
-    // Whoever is back at the battle has seen what they wanted to: the sides show no odds unasked after it.
-    LaunchedEffect(Unit) { app.combat.face = CombatFace.Battle }
     // Where others have put it away or begun another, whoever still looks at how it ended leaves when they want to.
     var ended by remember { mutableStateOf<Course?>(null) }
     val read = ended?.takeIf { current == null || !(isOwnAct || current.isSameFight(it)) }
@@ -409,26 +468,24 @@ private fun Battle(app: AppState, onBack: (() -> Unit)? = null, session: Session
         app.navigator.back()
     }
     FightScreen(
-        catalog = app.catalog,
+        catalog = app.catalog.rememberAtTable(session?.game),
         course = battle,
         onCourse = { app.combat.play(session?.id, it, seen = battle) },
         onCard = { app.combat.play(session?.id, it, seen = battle) },
         seed = app.random::nextLong,
         onDone = finish,
-        onLand = { ground ->
+        invasion = app.combat.invasion(session?.id),
+        onInvade = { planet ->
             finish()
             // After Done, which leaves clean sides behind.
-            app.combat.choose(session?.id, ground)
-            val sides = if (session == null) Screen.Battle else Screen.Combat
+            app.combat.invade(session?.id, planet, session?.game)
+            val sides = combatOf(session)
             if (app.navigator.current != sides) app.navigator.open(sides)
         },
         onBack = onBack,
         placement = app.combat.placement,
-        onOdds = {
-            // Over the battle, so that back returns to it.
-            app.combat.face = CombatFace.Odds
-            app.navigator.open(if (session == null) Screen.Battle else Screen.Combat)
-        },
+        // Over the battle, so that back returns to it.
+        onOdds = { app.navigator.open(oddsOf(session)) },
         game = session?.game,
         live = read == null && app.combat.takesActs(session?.id),
         note = when {
@@ -480,7 +537,7 @@ private fun Played(
 ) {
     val navigator = app.navigator
     val shared by sharing.state.collectAsState()
-    val orphaned = (shared as? SharingState.Following)?.canTakeOver == true
+    val orphaned = (shared as? SharingState.Following)?.offersTakeOver == true
     var takingOver by remember { mutableStateOf(false) }
     // The host may come back while the question stands.
     LaunchedEffect(orphaned) { if (!orphaned) takingOver = false }
@@ -493,6 +550,7 @@ private fun Played(
             onNo = { takingOver = false },
         )
     }
+    if ((shared as? SharingState.Hosting)?.parted == true) PartedPrompt(sharing::settle)
     val askToTakeOver = { takingOver = true }
     val remedy = if (orphaned) Remedy(TAKE_OVER, askToTakeOver) else null
     val kept = rememberKept(session.id, navigator)
@@ -532,6 +590,8 @@ private fun Played(
                 look = app.table,
                 onLook = app::chooseTable,
                 onBack = navigator::back,
+                onScore = { navigator.open(Screen.Score) },
+                onCombat = { navigator.open(Screen.Combat) },
                 remedy = remedy,
                 panel = {
                     Now(
@@ -622,6 +682,7 @@ private fun Now(
     onAnyway: (Command) -> Unit,
     onScore: () -> Unit,
     onPlayer: ((SeatId) -> Unit)? = null,
+    onAttack: ((SeatId) -> Unit)? = null,
     onSummary: (() -> Unit)? = null,
     onHome: (() -> Unit)? = null,
     side: Boolean = true,
@@ -634,6 +695,7 @@ private fun Now(
     reveal = { onPick, onClose -> RevealPicker(game, onPick, onClose) },
     onScore = onScore,
     onPlayer = onPlayer,
+    onAttack = onAttack,
     onSummary = onSummary,
     onHome = onHome,
     side = side,
@@ -723,6 +785,7 @@ private fun Framed(
                         asked = it
                         navigator.switchTo(Screen.Players)
                     },
+                    onAttack = { app.attack(session, claims.mine, it) },
                     // A game that is over opens the timeline on its summary.
                     onSummary = { navigator.open(Screen.Timeline) },
                     onHome = navigator::home,
@@ -768,6 +831,8 @@ private fun Framed(
                 }
 
                 Screen.Combat -> Odds(app, Screen.Fight, session = session)
+
+                Screen.Odds -> Odds(app, Screen.Fight, session = session, face = CombatFace.Odds)
 
                 Screen.Fight -> Battle(app, session = session)
 
@@ -831,13 +896,14 @@ private fun tools(session: SessionState, shared: SharingState, navigator: Naviga
             null,
             listOf(
                 tool(OrreryIcons.Table, "Table view", "Put the turn in the middle of the table", Screen.Table),
-                tool(OrreryIcons.Devices, "Several devices", standing(shared), Screen.Devices),
+                tool(OrreryIcons.Devices, "Several devices", shared.inWords() ?: "Only on this device", Screen.Devices),
             ),
         ),
         ToolGroup(
             "Look up",
             listOf(
-                tool(OrreryIcons.Combat, "Combat", "Fight a battle out, or see the odds", Screen.Combat),
+                tool(OrreryIcons.Combat, "Combat", "Fight a battle out", Screen.Combat),
+                tool(OrreryIcons.Odds, "Odds", "What is likely, if you want to know", Screen.Odds),
                 tool(OrreryIcons.Rules, "Reference", "Rules, cards and factions", Screen.Reference),
                 tool(OrreryIcons.Laws, "Laws", if (laws == 0) "None in play" else "$laws in play", Screen.Laws),
             ),
@@ -857,10 +923,4 @@ private fun tools(session: SessionState, shared: SharingState, navigator: Naviga
             listOf(Tool(OrreryIcons.Games, "All games", "Back to Home; this game is kept", navigator::home)),
         ),
     )
-}
-
-private fun standing(shared: SharingState) = when (shared) {
-    is SharingState.Alone, SharingState.Joining -> "Only on this device"
-    is SharingState.Hosting -> if (shared.guests == 1) "1 device joined" else "${shared.guests} devices joined"
-    is SharingState.Following -> "Joined to another device"
 }

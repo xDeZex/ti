@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import orrery.game.PlayerColor
 import orrery.game.Seat
 
 /** The side margin of every bar, pane and dock. */
@@ -367,20 +368,25 @@ private fun StageName(seat: Seat) = BoxWithConstraints {
 
 /** What the screen is about when that is not a player, such as a step or a law. */
 @Composable
-fun StageTitle(title: String, support: String? = null, modifier: Modifier = Modifier) = Column(modifier) {
-    val type = MaterialTheme.typography
-    val style = if (LocalExpanded.current) {
-        type.displayMedium.copy(fontSize = 48.sp, lineHeight = 54.sp)
-    } else {
-        type.displaySmall.copy(fontSize = 34.sp, lineHeight = 40.sp)
+fun StageTitle(title: String, support: String? = null, modifier: Modifier = Modifier, mark: PlayerColor? = null) =
+    Column(modifier) {
+        val type = MaterialTheme.typography
+        val style = if (LocalExpanded.current) {
+            type.displayMedium.copy(fontSize = 48.sp, lineHeight = 54.sp)
+        } else {
+            type.displaySmall.copy(fontSize = 34.sp, lineHeight = 40.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val size = with(LocalDensity.current) { style.fontSize.toDp() * 0.8f }
+            if (mark != null) SeatGlyph(mark, Modifier.size(size))
+            Text(
+                title,
+                Modifier.semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                },
+                style = style,
+            )
+        }
+        if (support != null) Text(support, style = type.bodyLarge)
     }
-    Text(
-        title,
-        Modifier.semantics {
-            heading()
-            liveRegion = LiveRegionMode.Polite
-        },
-        style = style,
-    )
-    if (support != null) Text(support, style = type.bodyLarge)
-}

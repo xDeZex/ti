@@ -39,6 +39,8 @@ private class World(private val seed: Int) {
         var lines = mutableListOf<String>()
         val versions = mutableListOf<List<String>>()
         var reign: Reign? = null
+        var common = 0
+        var commonWith = ""
         var host: Host? = null
         var guest: Guest? = null
         var number = 0
@@ -55,6 +57,9 @@ private class World(private val seed: Int) {
     private var term = 1
     private var next = 0
 
+    /** Whether somebody is there to say which of two games goes on. */
+    private var answered = false
+
     private fun note(what: String) {
         trace += "${trace.size}: $what"
     }
@@ -67,7 +72,15 @@ private class World(private val seed: Int) {
     private fun serve(device: Device) {
         server = device
         device.reign = Reign(term, device.name)
-        device.host = Host(ID, device.reign!!, device.lines.toList(), ::hashOf)
+        device.host =
+            Host(
+                ID,
+                device.reign!!,
+                device.lines.toList(),
+                ::hashOf,
+                common = device.common,
+                commonWith = device.commonWith,
+            )
     }
 
     private fun drop(device: Device) {
@@ -104,11 +117,17 @@ private class World(private val seed: Int) {
 
                 is HostStep.Take -> {
                     server.lines += step.lines
-                    host(host.saved(step.lines))
+                    host(host.taken(step.from, step.lines))
+                }
+
+                is HostStep.Parted -> {
+                    note("${server.name} asks which game goes on")
+                    if (answered || random.nextBoolean()) host.replace(step.reign)
                 }
 
                 else -> Unit
             }
+            server.common = host.common
         }
     }
 
@@ -234,6 +253,8 @@ private class World(private val seed: Int) {
                     devices.forEach(::drop)
                     server.host = null
                     term++
+                    d.common = d.lines.size
+                    d.commonWith = d.reign!!.host
                     serve(d)
                 }
 
@@ -242,10 +263,12 @@ private class World(private val seed: Int) {
             check(had)
         }
         note("--- heal")
-        devices.forEach(::connect)
+        answered = true
         var moved = true
         while (moved) {
             moved = false
+            // Again for whoever was turned away until somebody has answered.
+            devices.forEach(::connect)
             for (d in devices) {
                 while (deliver(d, false)) moved = true
                 while (deliver(d, true)) moved = true

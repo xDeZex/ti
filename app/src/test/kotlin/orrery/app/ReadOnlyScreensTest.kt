@@ -68,7 +68,7 @@ private data class Look(
 /** What a tap may still do: lead somewhere else, or change the view. Anything else that takes one would only act. */
 private val LEADS = setOf(
     "Now", "Score", "Players", "Tools", "Back", "Close", "All games", "More",
-    "Table view", "Combat", "Rules", "Reference", "Laws", "Expedition", "Timeline", "Timer", "Seats",
+    "Table view", "Combat", "Odds", "Rules", "Reference", "Laws", "Expedition", "Timeline", "Timer", "Seats",
     "More times",
     "Leave table view", "Stand", "Flat", "Turn the middle", "Shift the seats", "Day", "Night",
     "Acts", "Summary", "Share as image", "Game summary", "Score objectives", "Checklist", "Several devices",
@@ -170,7 +170,7 @@ private fun looks(screen: Screen.InGame): List<Look> = when (screen) {
     )
 
     // None is given a way to act on the game: what is set there is the question, and a battle is its own.
-    Screen.Combat, Screen.Fight, Screen.Reference, is Screen.FactionEntry -> emptyList()
+    Screen.Combat, Screen.Odds, Screen.Fight, Screen.Reference, is Screen.FactionEntry -> emptyList()
 }
 
 private fun ComposeContentTestRule.press(text: String) = onNode(hasText(text) and hasClickAction()).tapped()

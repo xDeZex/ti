@@ -14,6 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
+/** A column of rows grows no wider than this: past it a row's control or chevron is too far from its name. */
+val ReadingWidth = 640.dp
+
 /** A whole scrolling screen outside a game; it scrolls between the system bars. [top] stays above it: a [TopBar]. */
 @Composable
 fun Page(top: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(expanded: Boolean) -> Unit) = Window {

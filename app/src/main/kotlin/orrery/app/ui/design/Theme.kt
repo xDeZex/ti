@@ -99,6 +99,12 @@ private val Type = Typography().run {
     )
 }
 
+/** That of the active player's name. Large letters in the brass of the day read worse on paper than the text does. */
+@Composable
+internal fun activeNameColor(): Color = MaterialTheme.colorScheme.run {
+    if (primary == PaperBrass) onSurface else primary
+}
+
 /** Night unless asked otherwise: the table decides, not the system setting. */
 @Composable
 fun OrreryTheme(day: Boolean = false, content: @Composable () -> Unit) {

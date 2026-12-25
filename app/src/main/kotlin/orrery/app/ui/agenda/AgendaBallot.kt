@@ -149,7 +149,7 @@ internal fun Ballot(
         ReadBallot(state, open, seat, onOpenBallot, beside)
         return@BoxWithConstraints
     }
-    val draft = rememberBallotDraft(state, open, voter, cast = null)
+    val draft = rememberBallotDraft(state, open, voter, cast = null, LocalHalfVote.current)
     val typing = WindowInsets.isImeVisible
     // Names to vote for grow in number and have a field, so they scroll.
     val named = open.isNamed()

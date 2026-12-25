@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.LocalTable
+import orrery.app.ui.design.ReadingWidth
 import orrery.app.ui.design.RunningTimer
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.SeatGlyph
@@ -45,9 +46,6 @@ import orrery.store.TimerSignals
 
 private const val MINUTE = 60_000L
 
-/** Wider than this, a row's control is too far from its name. */
-private val ColumnWidth = 640.dp
-
 /**
  * The turn timer of a running game: what it allows, what each player has left, and how it calls on this device. Its
  * clocks run in [timer], and [lastRules] is what it allowed when it last ran in this game, null where it never did.
@@ -67,7 +65,7 @@ fun TimerScreen(
     val table = LocalTable.current
 
     val options: @Composable () -> Unit = {
-        Section(null, Modifier.widthIn(max = ColumnWidth)) {
+        Section(null, Modifier.widthIn(max = ReadingWidth)) {
             TimerOptions(
                 settings.rules,
                 lastRules ?: TimerRules.Default,
@@ -92,7 +90,7 @@ fun TimerScreen(
             timer?.let { Restart(it, onAct) }
             Banks(state, timer, onAct)
             if (!fixed) {
-                Section("Signals", Modifier.widthIn(max = ColumnWidth), note = "On this device") {
+                Section("Signals", Modifier.widthIn(max = ReadingWidth), note = "On this device") {
                     SwitchRow("Sound", signals.sound, { onSignals(signals.copy(sound = it)) })
                     SwitchRow("Vibration", signals.vibration, { onSignals(signals.copy(vibration = it)) })
                 }
@@ -113,7 +111,7 @@ private fun Restart(timer: RunningTimer, onAct: (Command) -> Unit) {
     val decision by remember(timer) { derivedStateOf { timer.countdown?.decision } }
     val restarts = timer.game.clock.timer.restarts
     decision?.let { running ->
-        Section("Running now", Modifier.widthIn(max = ColumnWidth)) {
+        Section("Running now", Modifier.widthIn(max = ReadingWidth)) {
             val seat = running.seat?.let(timer.game::seat)
             ListRow(
                 "Start ${seat?.let { "${it.name}'s" } ?: "the table's"} clock again",
@@ -130,7 +128,7 @@ private fun Banks(state: GameState, timer: RunningTimer?, onAct: (Command) -> Un
     val given = state.clock.timer.given
     val everyone: (@Composable () -> Unit)? =
         if (timer == null) null else ({ TextAction("Everyone +1:00", { onAct { topUpBanks(MINUTE, given) } }) })
-    Section("Banks", Modifier.widthIn(max = ColumnWidth), action = everyone) {
+    Section("Banks", Modifier.widthIn(max = ReadingWidth), action = everyone) {
         state.seatsPlaying().forEach { seat ->
             if (timer == null) {
                 val left = state.bank(seat.id, state.clock.lastAt ?: 0) ?: 0

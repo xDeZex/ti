@@ -13,6 +13,7 @@ private val INCENTIVE = AgendaId("incentive")
 private val CENSURE = AgendaId("censure")
 private val NEW_CONSTITUTION = AgendaId("constitution")
 private val PUBLIC_EXECUTION = AgendaId("execution")
+private const val POLITICS_RIDER = "Politics Rider"
 private val IMPERIAL_RIDER = VpSourceId("imp_rider")
 
 /** Who an agenda card moves points for when it is resolved. */
@@ -92,3 +93,6 @@ fun Ruleset.executesElected(card: AgendaId?): Boolean = card == PUBLIC_EXECUTION
 
 /** Where the point for a correct Imperial Rider comes from. */
 fun Ruleset.imperialRiderSource(): VpSourceId = IMPERIAL_RIDER
+
+/** The rider that moves the speaker token when it comes true, by the name it is recorded with. */
+fun Ruleset.speakerRider(): String = POLITICS_RIDER

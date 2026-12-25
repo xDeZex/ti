@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.isRoot
@@ -80,6 +81,28 @@ class AuditTest {
         }
         assertEquals(listOf("faint"), compose.onRoot().faintTexts().map { it.split('"')[1] })
         assertEquals(emptyList(), compose.onRoot().faintTexts(covered = "faint"))
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun `no text that was measured and not shown`() {
+        var large by mutableStateOf(true)
+        show {
+            Layout(
+                content = {
+                    Text("large", Modifier.size(200.dp), color = Color.DarkGray)
+                    Text("small", color = Color.DarkGray)
+                },
+            ) { texts, constraints ->
+                val (first, second) = texts.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+                val shown = if (large) first else second
+                layout(constraints.maxWidth, constraints.maxHeight) { shown.place(0, 0) }
+            }
+        }
+        assertEquals(listOf("large"), compose.onRoot().faintTexts().map { it.split('"')[1] })
+        compose.runOnIdle { large = false }
+        compose.waitForIdle()
+        assertEquals(listOf("small"), compose.onRoot().faintTexts().map { it.split('"')[1] })
     }
 
     @Test

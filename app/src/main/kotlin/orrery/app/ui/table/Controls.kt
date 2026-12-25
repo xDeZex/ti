@@ -18,6 +18,8 @@ import orrery.app.ui.design.BarAction
 import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalReadOnly
+import orrery.app.ui.design.Menu
+import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.OrreryIcons
 import orrery.app.ui.design.StageBar
 import orrery.app.ui.design.grouped
@@ -76,7 +78,8 @@ internal fun TableBar(
 
 /**
  * What changes the view and not the game. Quiet, because it is used once an evening. [way] is the way out and how the
- * view lies, [rest] everything else; without [room] to lie flat there is no choice of it. Where it is [tight] the way out is one word.
+ * view lies, [rest] everything else; without [room] to lie flat there is no choice of it. Where it is [tight] what leads
+ * elsewhere and the light are in a menu.
  */
 @Composable
 internal fun Controls(
@@ -87,25 +90,30 @@ internal fun Controls(
     look: TableLook,
     onLook: (TableLook) -> Unit,
     onBack: () -> Unit,
+    onScore: () -> Unit,
+    onCombat: () -> Unit,
     room: Boolean,
     way: Boolean,
     rest: Boolean,
     tight: Boolean = LocalLow.current,
 ) = FlowRow(Modifier.grouped().padding(horizontal = 4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-    if (way) Control(if (tight) "Leave" else LEAVE, OrreryIcons.Back, LEAVE, onBack)
+    if (way) Control("Leave", OrreryIcons.Back, "Leave table view", onBack)
     if (rest && !state.clock.paused && !state.isOver() && !LocalReadOnly.current) {
         Control("Pause", OrreryIcons.Pause) { onAct { pauseClock() } }
     }
     if (way && room) {
         Control(if (look.flat) "Stand" else "Flat", OrreryIcons.Table) { onLook(look.copy(flat = !look.flat)) }
     }
-    if (rest) {
+    val rare = listOf(
+        MenuAct("Score", OrreryIcons.Score, run = onScore),
+        MenuAct("Combat", OrreryIcons.Combat, run = onCombat),
         if (theme == Theme.Day) {
-            Control("Night", OrreryIcons.Moon) { onTheme(Theme.Night) }
+            MenuAct("Night", OrreryIcons.Moon) { onTheme(Theme.Night) }
         } else {
-            Control("Day", OrreryIcons.Sun) { onTheme(Theme.Day) }
-        }
-    }
+            MenuAct("Day", OrreryIcons.Sun) { onTheme(Theme.Day) }
+        },
+    )
+    if (rest && !tight) rare.forEach { act -> act.icon?.let { Control(act.text, it, onClick = act.run) } }
     if (way && room && look.flat) {
         Control("Rotate", OrreryIcons.Turn, "Turn the middle") { onLook(look.copy(turn = (look.turn + 1) % 4)) }
         // Never reset: the count of seats is another one in the next game.
@@ -113,9 +121,8 @@ internal fun Controls(
             onLook(look.copy(shift = (look.shift + 1) % SHIFTS))
         }
     }
+    if (rest && tight) Menu("More", rare)
 }
-
-private const val LEAVE = "Leave table view"
 
 /** Divisible by every count of seats, so that going round is the same as standing still. */
 private const val SHIFTS = 840

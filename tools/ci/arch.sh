@@ -34,8 +34,10 @@ forbid() {
     failed=1
 }
 
+declare -A sources
 for m in "${jvm_modules[@]}"; do
     src=$(code "$m/src")
+    sources[$m]=$src
     main=$(code "$m/src/main")
     # An empty module would pass every rule unseen.
     [ -n "$main" ] || { echo "arch: no Kotlin found in $m/src/main" >&2; exit 2; }
@@ -57,21 +59,48 @@ done
 # independent MODULE OTHER: MODULE neither declares nor imports OTHER.
 independent() {
     forbid "rule 2: :$1 depends on :$2" "project\(\s*(?:path\s*=\s*)?\":$2\"|\bprojects\.$2\b" < <(code "$1/build.gradle.kts")
-    forbid "rule 2: :$1 uses orrery.$2" "\borrery\.$2\b" < <(code "$1/src")
+    forbid "rule 2: :$1 uses orrery.$2" "\borrery\.$2\b" <<<"${sources[$1]}"
 }
 independent combat game
 independent combat store
 independent galaxy game
 independent galaxy store
+independent combat sync
+independent galaxy sync
 independent game store
 independent game sync
 independent store sync
+# :sync's tests may play through a store; what ships may not.
+forbid "rule 2: :sync depends on :store" 'project\(\s*(?:path\s*=\s*)?":store"|\bprojects\.store\b' \
+    < <(code sync/build.gradle.kts | grep -v testImplementation)
+forbid "rule 2: :sync uses orrery.store" '\borrery\.store\b' < <(code sync/src/main)
+forbid "rule 2: :catalog depends on another module" 'project\(|\bprojects\.|\borrery\.(?!catalog\b)[a-z]' \
+    < <(code catalog/src catalog/build.gradle.kts)
+
+forbid "rule 5: no DI framework and no ViewModel" \
+    '(?<=\d:)import (?:\S*[Vv]iewModel|(?:dagger|javax\.inject|jakarta\.inject|org\.koin|com\.google\.inject)\.)' \
+    < <(code app/src && printf '%s\n' "${sources[@]}")
 
 shopt -s nullglob
 for dir in app/src/*/kotlin/orrery/app/ui/*/; do
     feature=$(basename "$dir")
     forbid "rule 3: feature '$feature' uses another feature (only Nav.kt joins them)" \
         "\borrery\.app\.ui\.(?!(?:$feature|design)\b)[a-z]\w*" < <(code "$dir")
+done
+
+# Root files of :app that use the combat feature: Nav.kt joins the features, the others have yet to move off.
+# The list only shrinks.
+combat_users=(Calls Combatants Nav SharedBattles)
+root=app/src/main/kotlin/orrery/app
+combat='\borrery\.app\.ui\.combat\b'
+shell=$(code "$root"/*.kt)
+listed="^$root/($(IFS='|' && echo "${combat_users[*]}"))\.kt:"
+forbid "rule 3: a root file not listed in arch.sh uses the combat feature" "$combat" \
+    < <(grep -vP "$listed" <<<"$shell")
+for name in "${combat_users[@]}"; do
+    grep -qP "^$root/$name\.kt:\d+:.*$combat" <<<"$shell" && continue
+    echo "arch: $name.kt no longer uses orrery.app.ui.combat: take it off combat_users in arch.sh" >&2
+    failed=1
 done
 
 forbid "R10 of docs/UX.md: an outlined button (Key is the one place for it)" '\b(OutlinedButton|QuietButton)\s*\(' \

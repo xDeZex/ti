@@ -18,7 +18,9 @@ import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
 import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.OrreryIcons
+import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
+import orrery.app.ui.design.SeatChips
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.StageTitle
 import orrery.app.ui.design.unlessReadOnly
@@ -33,12 +35,15 @@ import orrery.game.round.initiativeOrder
 import orrery.game.round.phaseAfterStatus
 import orrery.game.round.statusReminders
 import orrery.game.round.stepsToDo
+import orrery.game.round.takeCustodians
 import orrery.game.round.turnUp
+import orrery.game.score.custodiansTaken
 import orrery.game.score.deckSpent
 import orrery.game.score.endGame
 import orrery.game.score.revealedObjectives
 import orrery.game.score.winnerChoices
 import orrery.game.setup.nameOf
+import orrery.game.setup.seatsPlaying
 
 /** The steps that need no record of their own: the table does them side by side. */
 private val AT_THE_TABLE = StatusStep.entries - setOf(StatusStep.ScoreObjectives, StatusStep.RevealObjective)
@@ -196,6 +201,7 @@ private fun TableSteps(state: GameState, onAct: (Command) -> Unit, busy: Boolean
         }
         if (!readOnly) {
             Section("Or go on to") {
+                CustodiansTaken(state, onAct)
                 val without = if (other == Phase.Strategy) " without agendas" else ""
                 ListRow(state.destination(other) + without, { onAct { finishStatus(other) } }, trailing = { Chevron() })
             }
@@ -274,6 +280,23 @@ private fun LeaveEarly(state: GameState, onAct: (Command) -> Unit, more: @Compos
         ListRow(state.destination(next), { onAct { finishStatus(next) } }, trailing = { Chevron() })
         ListRow(state.destination(other), { onAct { finishStatus(other) } }, trailing = { Chevron() })
     }
+}
+
+/**
+ * While nobody has the custodians token: a row that asks in place who took it. The answer records the point and leads
+ * on to the agenda phase. Only from the steps at the table on, since before them it would skip scoring or the reveal.
+ */
+@Composable
+private fun CustodiansTaken(state: GameState, onAct: (Command) -> Unit) {
+    if (state.custodiansTaken()) return
+    var asking by rememberSaveable { mutableStateOf(false) }
+    ListRow(
+        "Custodians token taken",
+        { asking = !asking },
+        support = if (asking) "Who took it?" else "Its point, then the agenda phase",
+        selected = asking,
+    )
+    if (asking) Padded { SeatChips(state.seatsPlaying(), { seat -> onAct { takeCustodians(seat.id) } }) }
 }
 
 /** For a table that sees it differently. */

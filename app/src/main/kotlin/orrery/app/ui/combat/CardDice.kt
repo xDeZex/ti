@@ -1,9 +1,6 @@
 package orrery.app.ui.combat
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,8 +29,8 @@ import orrery.combat.freeRoll
 /** What a die shows at most. */
 private const val HIGHEST = 10
 
-/** The dice that [by] rolled for a card, and from which number on they hit. */
-internal class CardDice(private val by: Side, val faces: List<Int>, private val hitsOn: Int) {
+/** The dice that [by] rolled for the card at this [place] among the plays, and from which number on they hit. */
+internal data class CardDice(val by: Side, val faces: List<Int>, private val hitsOn: Int, private val place: Int) {
     val hits = faces.count(::hits)
 
     fun hits(face: Int) = face >= hitsOn
@@ -44,7 +41,11 @@ internal class CardDice(private val by: Side, val faces: List<Int>, private val 
     /** In words, [faces] and all. */
     val listed: String get() = "$rolled: ${faces.joinToString()}. ${result.capital()}"
 
-    private val rolled get() = "${by.label} rolls ${dice(faces.size)} for a card"
+    fun inGroups(): List<DieGroup> =
+        grouped(faces.mapIndexed { at, face -> Die(at, "Card", hitsOn, face, worth = if (hits(face)) 1 else 0) })
+
+    /** That they were rolled, and not what came of it. */
+    val rolled: String get() = "${by.label} rolls ${dice(faces.size)} for a card"
 
     private val result get() = "${if (hits == 0) "no hit" else hitsText(hits)} with " +
         if (hitsOn == HIGHEST) "a $HIGHEST" else "$hitsOn or more"
@@ -53,30 +54,31 @@ internal class CardDice(private val by: Side, val faces: List<Int>, private val 
 /** What was rolled for the card at this [place] among the plays, or null when that was another play. */
 internal fun Fight.cardDice(place: Int): CardDice? {
     val play = plays.getOrNull(place)?.play as? Play.FreeRoll ?: return null
-    return CardDice(play.on, freeRoll(place).orEmpty(), play.hitsOn)
+    return CardDice(play.on, freeRoll(place).orEmpty(), play.hitsOn, place)
 }
 
-/** The faces of [dice], as they lie, and below them what is left to do about their hits. */
+/** The [dice] as far as [tumble] has come, and once they lie what is left to do about their hits. */
 @Composable
-internal fun CardDiceRow(dice: CardDice) {
-    val size = if (LocalLow.current) 28.dp else 40.dp
-    val colors = MaterialTheme.colorScheme
-    val numerals = rememberDieNumerals(size)
-    FlowRow(
-        Modifier.clearAndSetSemantics { contentDescription = "Dice of the card: ${dice.faces.joinToString()}" },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+internal fun CardDiceRow(dice: CardDice, tumble: Tumble) {
+    val lie = tumble.lies(dice)
+    Box(
+        Modifier.clearAndSetSemantics {
+            contentDescription = "Dice of the card: ${if (lie) dice.faces.joinToString() else "Rolling"}"
+        },
     ) {
-        dice.faces.forEach { face ->
-            Spacer(
-                Modifier.size(size).die(numerals, colors, hit = dice.hits(face)) { DiePose(face, landed = true) },
-            )
-        }
+        Dice(
+            remember(dice) { dice.inGroups() },
+            if (LocalLow.current) 28.dp else dieSize(dice.faces.size),
+            dice,
+            tumble,
+            shaken = false,
+            tintOf(dice.by),
+        )
     }
-    if (dice.hits > 0) {
+    if (lie && dice.hits > 0) {
         Text(
             "The hits count for nothing until played: Play a card.",
-            color = colors.dim,
+            color = MaterialTheme.colorScheme.dim,
             style = MaterialTheme.typography.bodyMedium,
         )
     }

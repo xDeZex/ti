@@ -38,15 +38,17 @@ import orrery.app.ui.design.NameSize
 import orrery.app.ui.design.RunningTimer
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatTile
+import orrery.app.ui.design.activeNameColor
+import orrery.app.ui.design.concerns
 import orrery.app.ui.design.forName
 import orrery.app.ui.design.grouped
 import orrery.app.ui.design.isTextLarge
 import orrery.app.ui.design.rememberHandover
 import orrery.game.Seat
-import orrery.game.clock.seatTime
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
+import orrery.game.round.cardsOf
 import orrery.game.round.nextSeat
 import orrery.game.round.playableCards
 import orrery.game.round.seatsInOrder
@@ -58,21 +60,21 @@ import orrery.game.setup.seat
 
 /** One reading direction, for a screen that stands: the active seat as large as it fits, and everyone's points. */
 @Composable
-internal fun StandView(state: GameState, now: Long, timer: RunningTimer?, onAct: (Command) -> Unit) {
+internal fun StandView(state: GameState, timer: RunningTimer?, onAct: (Command) -> Unit) {
     val active = state.activeSeat()?.let(state::seat) ?: return
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp)) {
         if (maxWidth > maxHeight) {
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(24.dp)) {
                 Column(Modifier.weight(3f).fillMaxHeight()) {
-                    Turn(state, active, now, timer, Modifier.weight(1f))
+                    Turn(state, active, timer, Modifier.weight(1f))
                     TurnButtons(state, active, onAct)
                 }
-                Seats(state, now, timer, this@BoxWithConstraints.maxWidth * 0.4f, Modifier.weight(2f).fillMaxHeight())
+                Seats(state, timer, this@BoxWithConstraints.maxWidth * 0.4f, Modifier.weight(2f).fillMaxHeight())
             }
         } else {
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
-                Turn(state, active, now, timer, upright = true)
-                Seats(state, now, timer, this@BoxWithConstraints.maxWidth, Modifier.weight(1f))
+                Turn(state, active, timer, upright = true)
+                Seats(state, timer, this@BoxWithConstraints.maxWidth, Modifier.weight(1f))
                 TurnButtons(state, active, onAct)
             }
         }
@@ -88,7 +90,6 @@ internal fun StandView(state: GameState, now: Long, timer: RunningTimer?, onAct:
 private fun Turn(
     state: GameState,
     active: Seat,
-    now: Long,
     timer: RunningTimer?,
     modifier: Modifier = Modifier,
     upright: Boolean = false,
@@ -128,7 +129,6 @@ private fun Turn(
             // A phone has no width for how far there is to go.
             val of = if (expanded) " of ${state.setup.ruleset.config.vpTarget}" else ""
             Text("${state.points(active.id)}$of VP", style = glance)
-            if (timer == null) Text(spell(state.seatTime(active.id, now)), style = glance)
             if (tight) Next(state, Modifier.weight(1f)) else Text("Round ${state.round.number}", style = glance)
         }
     }
@@ -161,7 +161,7 @@ private fun Name(seat: Seat, most: TextUnit) {
             Text(
                 seat.name,
                 Modifier.turnOf(seat),
-                color = MaterialTheme.colorScheme.primary,
+                color = activeNameColor(),
                 autoSize = NameSize(size.sp, single = least, stacked = maxOf(least, 0.8f), least = least, tall = true),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -172,11 +172,12 @@ private fun Name(seat: Seat, most: TextUnit) {
 }
 
 @Composable
-private fun Seats(state: GameState, now: Long, timer: RunningTimer?, width: Dp, modifier: Modifier) {
+private fun Seats(state: GameState, timer: RunningTimer?, width: Dp, modifier: Modifier) {
     val expanded = LocalExpanded.current
     val type = MaterialTheme.typography
     // With large text or in a narrow list the bank leaves the name no width beside it, and goes under it.
-    val under = isTextLarge() || (timer != null && width < 300.dp)
+    val two = state.setup.seats.any { state.cardsOf(it.id).size > 1 }
+    val under = isTextLarge() || width < if (two) 560.dp else 300.dp
     val scroll = rememberScrollState()
     val activeRow = remember { BringIntoViewRequester() }
     // Also when the list gets another height, as when the phone is turned.
@@ -188,7 +189,7 @@ private fun Seats(state: GameState, now: Long, timer: RunningTimer?, width: Dp, 
             state.seatsInOrder().forEach { seat ->
                 val out = state.isEliminated(seat.id)
                 val active = seat.id == state.activeSeat()
-                val time = timeOf(state, seat.id, now, timer)
+                val time = timeOf(seat.id, timer)
                 SeatTile(
                     seat,
                     active,
@@ -198,7 +199,10 @@ private fun Seats(state: GameState, now: Long, timer: RunningTimer?, width: Dp, 
                     out = out,
                     spoken = spoken(state, seat, time),
                 ) {
-                    if (!out && !under) Text(time, style = if (expanded) type.headlineSmall else type.titleMedium)
+                    if (!out) CardNumbers(state, seat.id)
+                    if (time != null && !out && !under) {
+                        Text(time, style = if (expanded) type.headlineSmall else type.titleMedium)
+                    }
                     Text("${state.points(seat.id)}", style = if (expanded) type.displayMedium else type.headlineMedium)
                 }
             }
@@ -220,7 +224,8 @@ private fun TurnButtons(state: GameState, active: Seat, onAct: (Command) -> Unit
     val turn = state.turnId()
     if (LocalLow.current) {
         Row(dock.fillMaxWidth().padding(8.dp), gap, Alignment.CenterVertically) {
-            Plays(cards, active.id, onAct, share = 1.6f)
+            // With a name on both of the others, the cards keep the width they have beside a wider End turn.
+            Plays(cards, active.id, onAct, share = if (concerns(active.id)) 1.6f else 1.2f)
             TurnEnd(active, turn, onAct, Modifier, type.titleLarge)
         }
     } else {

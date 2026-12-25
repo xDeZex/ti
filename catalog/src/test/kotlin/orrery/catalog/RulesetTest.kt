@@ -100,6 +100,17 @@ class RulesetTest {
     }
 
     @Test
+    fun `Custodia Vigilia has the values of the printing the game uses`() {
+        val card = PlanetId("custodiavigilia")
+        val printed = listOf(pok to 3, edge to 2, both to 2)
+        printed.forEach { (ruleset, influence) ->
+            val offered = ruleset.planets().single { it.id == card }
+            assertEquals(2 to influence, offered.resources to offered.influence)
+            assertEquals(offered, ruleset.planet(card))
+        }
+    }
+
+    @Test
     fun `a second face and a scenario planet are not on offer and still found by id`() {
         val offered = both.planets().map { it.id.value }.toSet()
         assertTrue("mallice" in offered)

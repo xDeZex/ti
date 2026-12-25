@@ -38,7 +38,10 @@ import kotlinx.coroutines.flow.collectLatest
 private val DIM_AFTER = 2.minutes
 
 /** The window brightness of a dimmed game, from 0, the screen's lowest, to 1. */
-private const val DIMMED = 0.05f
+internal const val DIMMED = 0.05f
+
+/** That of a screen that lies on the table to be read from every seat. */
+internal const val DIMMED_TABLE = 0.3f
 
 /** What [StayAwake] is told from within the game. */
 internal class Awake {
@@ -110,9 +113,10 @@ private fun Modifier.onTouch(awake: Awake): Modifier = pointerInput(awake) {
  * Keeps the screen on while [content] is shown, and dims the window when it has not been touched for [DIM_AFTER].
  * A touch, or the window gaining or losing focus (a dialog, another app and back), restores the brightness; a touch on
  * the dimmed window does nothing else. While a countdown runs it does not dim, and the wait starts when that is over.
+ * [dimmed] is how bright it then is, from 0 to 1.
  */
 @Composable
-fun StayAwake(content: @Composable () -> Unit) {
+fun StayAwake(dimmed: Float = DIMMED, content: @Composable () -> Unit) {
     val view = LocalView.current
     val context = LocalContext.current
     // None in a preview.
@@ -127,7 +131,7 @@ fun StayAwake(content: @Composable () -> Unit) {
             window?.brightness = BRIGHTNESS_OVERRIDE_NONE
         }
     }
-    LaunchedEffect(window, windowInfo) {
+    LaunchedEffect(window, windowInfo, dimmed) {
         snapshotFlow { Triple(awake.touches, windowInfo.isWindowFocused, awake.counting) }.collectLatest {
             window?.brightness = BRIGHTNESS_OVERRIDE_NONE
             awake.dimmed = false
@@ -135,7 +139,7 @@ fun StayAwake(content: @Composable () -> Unit) {
             delay(DIM_AFTER)
             // Never brighter than the user has the screen. The setting runs from 1 to 255; unread, it counts as lowest.
             val users = Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 1)
-            window?.brightness = min(DIMMED, ((users - 1) / 254f).coerceAtLeast(0f))
+            window?.brightness = min(dimmed, ((users - 1) / 254f).coerceAtLeast(0f))
             awake.dimmed = window != null
         }
     }

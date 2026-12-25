@@ -7,7 +7,7 @@ import orrery.game.log.GameState
 import orrery.game.round.Phase
 import orrery.game.round.StatusStep
 import orrery.game.round.activeSeat
-import orrery.game.round.cardsOf
+import orrery.game.round.pickNumber
 import orrery.game.round.pickingSeat
 import orrery.game.round.secondariesOwed
 import orrery.game.round.speaker
@@ -47,7 +47,7 @@ internal fun GameState.deciding(): Decision? {
 
     fun by(kind: DecisionKind, seat: SeatId?, number: Int) = Decision(kind, seat, round.number, number)
     return when (round.phase) {
-        Phase.Strategy -> pickingSeat()?.let { by(DecisionKind.Pick, it, cardsOf(it).size) }
+        Phase.Strategy -> pickingSeat()?.let { by(DecisionKind.Pick, it, pickNumber()) }
 
         Phase.Action -> if (round.strategicAction != null && !speakerOwed()) {
             // Counts every play of the round, also one taken back, so that no later card gets that one's time.

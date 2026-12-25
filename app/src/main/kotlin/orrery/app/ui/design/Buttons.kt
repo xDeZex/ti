@@ -57,7 +57,7 @@ fun PrimaryButton(
     }
 }
 
-/** A real alternative to the brass one at the same moment, such as Pass. */
+/** A real alternative to the brass one at the same moment, such as Pass. [label] writes [text] where it needs fitting. */
 @Composable
 fun SecondaryButton(
     text: String,
@@ -67,6 +67,9 @@ fun SecondaryButton(
     interactionSource: MutableInteractionSource? = null,
     // Narrow beside the brass one: the word needs the width more than the edges do.
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    label: @Composable (TextStyle) -> Unit = { style ->
+        Text(text, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = style)
+    },
 ) {
     Button(
         onClick,
@@ -79,13 +82,7 @@ fun SecondaryButton(
         contentPadding = contentPadding,
         interactionSource = interactionSource,
     ) {
-        Text(
-            text,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        )
+        label(MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 

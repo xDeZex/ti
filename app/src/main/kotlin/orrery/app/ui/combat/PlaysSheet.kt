@@ -8,7 +8,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -37,8 +36,12 @@ private const val OFFERED = 6
 @Composable
 internal fun PlaysSheet(catalog: Catalog, course: Course, onName: (FightCommand.Name) -> Unit, onClose: () -> Unit) {
     val plays = remember(course) { course.logged() }
-    var naming by remember { mutableStateOf<Logged?>(null) }
-    var typed by remember { mutableStateOf("") }
+    var naming by rememberKept(
+        course.now,
+        write = { it?.place ?: -1 },
+        read = { place -> plays.firstOrNull { it.place == place } },
+    ) { null }
+    var typed by rememberKept(course.now, write = { it }, read = { it as String }) { "" }
     val asked = naming?.let { meant -> plays.firstOrNull { it.isPlayOf(meant) } }
     // A step back, here or on another device, can put another play in its place.
     SideEffect { if (asked == null) naming = null }

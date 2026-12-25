@@ -24,9 +24,9 @@ import orrery.app.ui.design.countdown
 import orrery.app.ui.design.standing
 import orrery.game.Seat
 import orrery.game.SeatId
-import orrery.game.clock.seatTime
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
+import orrery.game.round.cardsOf
 import orrery.game.round.nextSeat
 import orrery.game.score.points
 import orrery.game.setup.isEliminated
@@ -69,15 +69,14 @@ internal fun TurnLine(timer: RunningTimer) {
     }
 }
 
-/** What a seat's tile says of its time: its bank where there is a [timer], else how long it has had the move. */
+/** What a seat's tile says of its time: its bank, and nothing without a [timer]. */
 @Composable
-internal fun timeOf(state: GameState, seat: SeatId, now: Long, timer: RunningTimer?): String =
-    if (timer == null) spell(state.seatTime(seat, now)) else BANK + countdown(timer.bank(seat))
+internal fun timeOf(seat: SeatId, timer: RunningTimer?): String? = timer?.let { BANK + countdown(it.bank(seat)) }
 
 internal const val BANK = "Bank "
 
 /** What TalkBack says of a seat's tile, as one thing; the acts under it are said for themselves. */
-internal fun spoken(state: GameState, seat: Seat, time: String): String {
+internal fun spoken(state: GameState, seat: Seat, time: String?): String {
     val standing = when {
         state.isEliminated(seat.id) -> "eliminated"
         seat.id == state.activeSeat() -> "their turn"
@@ -86,8 +85,12 @@ internal fun spoken(state: GameState, seat: Seat, time: String): String {
         else -> null
     }
     val points = state.points(seat.id).let { if (it == 1) "1 point" else "$it points" }
-    val clock = time.replaceFirstChar(Char::lowercase).takeUnless { state.isEliminated(seat.id) }
-    return listOfNotNull(seat.name, standing, points, clock).joinToString()
+    if (state.isEliminated(seat.id)) return listOfNotNull(seat.name, standing, points).joinToString()
+    val cards = state.cardsOf(seat.id).map {
+        "${it.initiative} ${it.name}" + if (it.id in state.round.played) " (used)" else ""
+    }
+    val clock = time?.replaceFirstChar(Char::lowercase)
+    return (listOfNotNull(seat.name, standing, points) + cards + listOfNotNull(clock)).joinToString()
 }
 
 /** On the name of whoever has the turn: a turn that moves is said, and not only a name. */

@@ -92,6 +92,15 @@ class ShareShots {
         compose.shoot(name, compose.onNode(isDialog()))
     }
 
+    /** The words are the longest of the sharing's questions. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun partedPhone() {
+        val app = Device().start(game(seats = 3))
+        compose.setContent { Shell(app, sharing = FakeSharing(HOSTING.copy(parted = true))) }
+        compose.shoot("share-which-game-phone", compose.onNode(isDialog()))
+    }
+
     private fun hosting(name: String) {
         val app = Device().start(game(seats = 3), Screen.Devices)
         compose.setContent { Shell(app, sharing = FakeSharing(HOSTING)) }

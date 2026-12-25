@@ -14,6 +14,7 @@ import orrery.game.event.DecisionRestarted
 import orrery.game.event.GameEvent
 import orrery.game.event.PassedSet
 import orrery.game.event.RiderPlayed
+import orrery.game.event.StrategyCardPicked
 import orrery.game.event.StrategyCardUnplayed
 import orrery.game.event.StrategyCardsRenamed
 import orrery.game.event.StrategyCardsReturned
@@ -22,6 +23,10 @@ import orrery.game.event.TimerSet
 import orrery.game.event.TurnKept
 import orrery.game.event.VoteChanged
 import orrery.game.log.Act
+import orrery.game.log.Record
+import orrery.game.log.Redo
+import orrery.game.log.Undo
+import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.game
 
@@ -61,6 +66,34 @@ class EventFormatTest {
         StrategyCardUnplayed(StrategyCardId("leadership")),
         """{"t":"strategyCardUnplayed","card":"leadership"}""",
     )
+
+    @Test
+    fun `a picked strategy card names the picker only where that is another seat`() {
+        val card = StrategyCardId("leadership")
+        assertSaved(StrategyCardPicked(BEN, card), """{"t":"strategyCardPicked","seat":1,"card":"leadership"}""")
+        fileSystem.delete("/games/one.jsonl".toPath())
+        assertSaved(
+            StrategyCardPicked(BEN, card, by = ANNA),
+            """{"t":"strategyCardPicked","seat":1,"card":"leadership","by":0}""",
+        )
+    }
+
+    @Test
+    fun `an undo and a redo say only what differs from a plain one`() {
+        val lines = listOf(Undo(1), Undo(1, 3, counted = true), Redo(1), Redo(1, 3)).map(::line)
+        val saved = listOf(
+            """{"t":"undo","at":1}""",
+            """{"t":"undo","at":1,"acts":3,"counted":true}""",
+            """{"t":"redo","at":1}""",
+            """{"t":"redo","at":1,"acts":3}""",
+        )
+        assertEquals(saved, lines)
+    }
+
+    private fun line(record: Record): String {
+        files.create(id, game(seats = 3).log.records.first() as Act)
+        return files.append(id, record).also { fileSystem.delete("/games/one.jsonl".toPath()) }
+    }
 
     @Test
     fun `corrected strategy cards name the new holders`() = assertSaved(

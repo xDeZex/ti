@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -34,6 +35,7 @@ import orrery.app.ui.design.LocalLow
 import orrery.app.ui.design.LocalRail
 import orrery.app.ui.design.MenuAct
 import orrery.app.ui.design.Segments
+import orrery.app.ui.design.TextAction
 import orrery.app.ui.design.TopBar
 import orrery.app.ui.design.Window
 import orrery.app.ui.design.deaf
@@ -55,7 +57,7 @@ private val oneAtATime = Dispatchers.Default.limitedParallelism(1)
 /** R18 of docs/UX.md: a wider column parts a label from its control. */
 private val PaneWidth = 640.dp
 
-/** The two faces of the screen, over the same sides: rolling a battle must not begin with what is likely. */
+/** Two screens over the same sides, the battle's and that of the odds: rolling must not begin with what is likely. */
 enum class CombatFace { Battle, Odds }
 
 private val Battlefield.nothingToFight: String get() = when (this) {
@@ -65,15 +67,15 @@ private val Battlefield.nothingToFight: String get() = when (this) {
 
 /**
  * The switches and the card stay in view; the sides, their units and what modifies them scroll. On the [face] of the
- * battle the card holds the ways to one and the odds are not worked out; on that of the odds no battle is begun. Outside a game [onBack] leads away
- * from a bar of its own. In a game the frame has that bar.
+ * battle the card holds the ways to one and the odds are not worked out; on that of the odds no battle is begun.
+ * Outside a game [onBack] leads away from a bar of its own. In a game the frame has that bar.
  * With a [game], a side can be given to one of its seats. Where the two can fight it out, [onFight] begins that.
  * [onBattle] leads back to the [battle] that was left here; [elsewhere] says that there is one somewhere else, and
  * [unreadable] that there is one here that cannot be shown. One can be begun where battles are [live]. [note] is one line
  * on how they are shared, for where there is a battle or could be one. [lastBattle] is the one that another took the
  * place of or that Done put away, which [onBringBack] has again. [lost] says that the one saved here cannot be read,
- * and [onLostSeen] that this has been shown. The odds are worked out on [worker]. [onFace] turns the
- * screen over.
+ * and [onLostSeen] that this has been shown. The odds are worked out on [worker]. [onFace] leads to the other of the
+ * two screens.
  */
 @Composable
 fun CombatScreen(
@@ -176,7 +178,7 @@ fun CombatScreen(
     } else {
         Window {
             Column(Modifier.safeDrawingPadding()) {
-                TopBar("Combat", onBack, actions = acts)
+                TopBar(if (asked) "Odds" else "Combat", onBack, actions = acts)
                 screen()
             }
         }
@@ -236,10 +238,11 @@ private fun Sides(
                     Entries(catalog, matchup, face, onChange, game)
                 }
             }
-            Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(8.dp)) {
-                Faces(face, onFace)
+            Column(Modifier.weight(1f).fillMaxHeight().padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
                 // With large text or several ways it can be higher than the window.
-                Column(Modifier.verticalScroll(rememberScrollState())) { result() }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { result() }
+                // At the foot, away from the steppers and from what begins a battle.
+                Box(Modifier.align(Alignment.End)) { Other(face, onFace) }
             }
         }
     } else {
@@ -279,17 +282,20 @@ private fun OddsOnly(catalog: Catalog, matchup: Matchup, face: CombatFace, onCha
     NotCounted(catalog, matchup)
 }
 
-/** Which face, and where the fight is: one line, or two where that is too narrow. */
+/** The way to the other screen, and where the fight is: one line, or two where that is too narrow. */
 @Composable
 private fun Switches(face: CombatFace, onFace: (CombatFace) -> Unit, matchup: Matchup, onChange: (Matchup) -> Unit) =
     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp)) {
-        Faces(face, onFace)
+        // At the start of the line: the steppers below are at the end of theirs.
+        Other(face, onFace)
         Field(matchup, onChange)
     }
 
+/** One quiet act, not a control that shows the two as equals. */
 @Composable
-private fun Faces(face: CombatFace, onFace: (CombatFace) -> Unit) = Box(Modifier.grouped()) {
-    Segments(CombatFace.entries, face, { it.name }, onFace)
+private fun Other(face: CombatFace, onFace: (CombatFace) -> Unit) = Box(Modifier.grouped()) {
+    val other = if (face == CombatFace.Battle) CombatFace.Odds else CombatFace.Battle
+    TextAction(other.name, { onFace(other) })
 }
 
 /** Where the fight is. */

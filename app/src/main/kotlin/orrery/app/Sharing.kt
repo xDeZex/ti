@@ -42,6 +42,7 @@ import orrery.sync.Copy
 import orrery.sync.GuestStep
 import orrery.sync.Host
 import orrery.sync.HostKey
+import orrery.sync.HostStep
 import orrery.sync.JoinCode
 import orrery.sync.LINK_VERSION
 import orrery.sync.Reign
@@ -93,6 +94,7 @@ private const val UNKNOWN = "Orrery can no longer read which games are shared, a
  * @property nearby where a host announces itself and is looked for
  * @property slow how long a tap may be without an answer before the screen says that it waits
  * @property calm the longest wait for the host while the app is kept running out of sight
+ * @property gone how long the host has to be gone before another device is offered to take its place
  */
 class SharingMeans(
     val scope: CoroutineScope,
@@ -110,6 +112,7 @@ class SharingMeans(
     val calm: Duration = 1.minutes,
     val slow: Duration = 1.seconds,
     val battles: Boolean = true,
+    val gone: Duration = 30.seconds,
 )
 
 /**
@@ -169,6 +172,9 @@ class Sharing(
 
     /** Goes on beside [following], which is let go of only once the other host has let this device in. */
     private var wanted: Wanted? = null
+
+    /** While there is no connection, waits until the host has been gone for long. */
+    private var missing: Job? = null
 
     /** While there is no connection, waits for the next attempt. */
     private var waiting: Job? = null
@@ -248,7 +254,12 @@ class Sharing(
         }
         when (member.role) {
             Role.Hosts -> hostAgain()
-            Role.Follows -> tryAgain(atOnce = true)
+
+            Role.Follows -> {
+                miss()
+                tryAgain(atOnce = true)
+            }
+
             Role.None, Role.Unknown -> Unit
         }
         return true
@@ -282,7 +293,7 @@ class Sharing(
         val since = hostlessSince
         endHosting()
         hostlessSince = since
-        _state.value = now.copy(addresses = emptyList(), guests = 0, notice = null)
+        _state.value = now.copy(addresses = emptyList(), guests = 0, notice = null, parted = false)
         hostAgain()
     }
 
@@ -370,6 +381,8 @@ class Sharing(
                 addresses,
                 listening.port,
                 before.claims,
+                common = before.common,
+                commonWith = before.commonWith,
             )
             members.put(id, member)
             combat.shared?.open(id)
@@ -378,7 +391,16 @@ class Sharing(
             val tag = NearbyTag.of(id, means.secret(ID_BYTES))
             val side = HostSide(
                 session = session,
-                host = Host(id, reign, lines, ::hashOf, addresses, means.battles),
+                host = Host(
+                    id,
+                    reign,
+                    lines,
+                    ::hashOf,
+                    addresses,
+                    means.battles,
+                    before.common,
+                    before.commonWith,
+                ),
                 door = listening.announced(means.nearby, tag),
                 key = key,
                 clock = clock,
@@ -437,7 +459,12 @@ class Sharing(
             session.withdraw(CUT_OFF)
         }
         _state.value =
-            shown.copy(guests = side.guests, notice = side.notice, deserted = others && side.guests == 0)
+            shown.copy(
+                guests = side.guests,
+                notice = side.notice,
+                deserted = others && side.guests == 0,
+                parted = side.parted != null,
+            )
     }
 
     /**
@@ -509,6 +536,8 @@ class Sharing(
      * before that act counts for nothing.
      */
     private fun caughtUp() {
+        val common = hosting?.common
+        standing?.member?.let { if (common != null && common != it.common) keep(it.copy(common = common)) }
         val now = _state.value as? SharingState.Hosting ?: return
         val last = session.state.value?.log?.records?.lastOrNull()?.at ?: return
         hostlessSince = hostlessSince?.takeIf { it >= last }
@@ -539,6 +568,8 @@ class Sharing(
                     addresses = emptyList(),
                     port = 0,
                     lostAt = 0,
+                    common = files.lines(open.id).size,
+                    commonWith = open.member.commonWith.ifEmpty { open.member.host },
                 ),
             )
         } catch (e: IOException) {
@@ -559,6 +590,38 @@ class Sharing(
         // keep the app running.
         _state.value = SharingState.Hosting(open.member.code, addresses = emptyList(), guests = 0, lostAt = lost)
         hostAgain()
+    }
+
+    override fun settle(here: Boolean) {
+        val side = hosting ?: return
+        val other = side.parted ?: return
+        if (here) side.replaceParted() else giveWay(other)
+    }
+
+    /** Follows whoever has the game under an earlier reign. What was played here since is kept when that one lets it in. */
+    private fun giveWay(other: HostStep.Parted) {
+        val open = standing ?: return
+        val member = Membership(
+            Role.Follows,
+            open.member.code,
+            other.reign.term,
+            other.reign.host,
+            open.offset,
+            other.at,
+            claims = open.member.claimsAsFollower(),
+            // Until the other one is reached, what is here is still the game that this device hosted.
+            commonWith = open.member.host,
+        )
+        try {
+            members.put(open.id, member)
+        } catch (e: IOException) {
+            logger.log(Level.WARNING, "Giving way is not saved", e)
+            session.tell("This device could not save that it follows the other one, so it still shares its game.")
+            return
+        }
+        endHosting()
+        session.shared = null
+        if (!open(open.id)) session.close()
     }
 
     override fun newCode() {
@@ -800,6 +863,7 @@ class Sharing(
         } else if (wanted?.code == code) {
             endWanted()
         }
+        missing?.cancel()
         stopLooking()
         val goesOn =
             standing?.id == step.game && before.role == Role.Follows && before.code == member.code && !step.apart
@@ -912,18 +976,24 @@ class Sharing(
 
     private fun cutOff(end: GuestSide.End) {
         val trying = end.next != GuestSide.Next.GiveUp
+        val before = (_state.value as? SharingState.Following)?.takeIf { !it.connected }
         if (end.next == GuestSide.Next.NewCode) {
             standing?.let { keep(it.member.copy(newCode = true)) }
             session.freeze(end.words + uncertain)
         } else {
             sayCutOff(end.words, trying)
         }
-        _state.value = unconnected(trying, joining = wanted != null)
+        _state.value = unconnected(trying, joining = wanted != null, long = before?.long == true)
+        if (before == null) miss()
         if (trying) tryAgain() else stopLooking()
     }
 
     /** Following the open game without a connection to its host. */
-    private fun unconnected(trying: Boolean = true, joining: Boolean = false): SharingState.Following {
+    private fun unconnected(
+        trying: Boolean = true,
+        joining: Boolean = false,
+        long: Boolean = false,
+    ): SharingState.Following {
         // Its host shares on under a new code, so taking its place would leave two games.
         val newCode = standing?.member?.newCode == true
         return SharingState.Following(
@@ -931,8 +1001,20 @@ class Sharing(
             trying = trying,
             joining = joining,
             canTakeOver = !newCode,
+            long = long,
             newCode = newCode,
         )
+    }
+
+    /** From now on the host is gone, and once it has been for long the state says so. */
+    private fun miss() {
+        val means = means ?: return
+        missing?.cancel()
+        missing = means.scope.launch {
+            delay(means.gone)
+            val now = _state.value as? SharingState.Following ?: return@launch
+            if (!now.connected) _state.value = now.copy(long = true)
+        }
     }
 
     /** What somebody asked to join came to nothing. A game that was followed before that still is, as it was. */
@@ -1002,6 +1084,7 @@ class Sharing(
     /** Ends what is under way to a host. */
     private fun rest() {
         endWanted()
+        missing?.cancel()
         waiting?.cancel()
         waiting = null
         stopLooking()
@@ -1029,6 +1112,7 @@ class Sharing(
             screens.first { it == 0 }
             screens.first { it > 0 }
             _state.value = unconnected(joining = wanted != null)
+            miss()
             tryAgain(atOnce = true)
         }
     }

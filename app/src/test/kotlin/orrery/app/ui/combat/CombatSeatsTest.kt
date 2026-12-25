@@ -18,23 +18,30 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import orrery.app.AppState
 import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.fromMore
+import orrery.app.roll
+import orrery.app.tapAsShown
 import orrery.app.tapDescribed
 import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
+import orrery.catalog.TechId
 import orrery.catalog.UnitType
+import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Side
+import orrery.game.SeatId
 import orrery.game.event.ActiveSeatSet
 import orrery.game.event.PhaseEntered
 import orrery.game.round.Phase
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
+import orrery.game.sheet.gainTech
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
@@ -163,12 +170,85 @@ class CombatSeatsTest {
     }
 
     @Test
-    fun `a seat without a faction is not preset`() {
+    fun `the seat on turn attacks without a faction too`() {
         val play = table()
         play.act { listOf(PhaseEntered(Phase.Action), ActiveSeatSet(CLEO)) }
         play.tech(CLEO, "dn2")
 
-        assertEquals(Matchup(), play.state.untouchedSides())
+        val sides = play.state.untouchedSides()
+
+        assertEquals(Matchup(attacker = Party().playedBy(play.state, CLEO)), sides)
+        assertEquals("Cleo", play.state.playerOf(sides.attacker)?.name)
+        assertEquals(setOf(UnitType.Dreadnought), sides.attacker.upgraded)
+    }
+
+    @Test
+    fun `a battle of two keeps what was entered for them, and others start without units`() {
+        val state = table().state
+        fun sides(attacker: Party, defender: Party) = Matchup(attacker = attacker, defender = defender)
+        fun bare(seat: SeatId) = Party().playedBy(state, seat)
+        val entered = sides(Party(counts = chosen.counts).playedBy(state, ANNA), chosen.playedBy(state, CLEO))
+
+        assertEquals(entered, state.sidesOf(entered, ANNA, CLEO))
+        assertEquals(sides(bare(ANNA), bare(BEN)), state.sidesOf(entered, ANNA, BEN))
+        assertEquals(sides(bare(CLEO), bare(ANNA)), state.sidesOf(entered, CLEO, ANNA))
+    }
+
+    @Test
+    fun `the upgrades of a chosen seat follow its technologies, also when the sides are read anew`() {
+        val play = table()
+        val device = Device()
+        val app = device.start(play, Screen.Combat)
+        compose.setContent { Shell(app) }
+        compose.choose(Side.Defender, "Ben")
+        val game = checkNotNull(app.session.state.value).id
+
+        app.session.perform { gainTech(BEN, TechId("dn2")) }
+        compose.waitForIdle()
+
+        fun upgrades(of: AppState) = of.combat.matchup(game, state = of.session.state.value?.game).defender.upgraded
+        assertEquals(setOf(UnitType.Dreadnought), upgrades(app))
+        assertEquals(setOf(UnitType.Dreadnought), upgrades(device.start()))
+    }
+
+    @Test
+    fun `Done leaves clean sides, though they have followed the game since they were entered`() {
+        val app = Device().start(table(), Screen.Combat)
+        compose.setContent { Shell(app) }
+        compose.choose(Side.Attacker, "Anna")
+        compose.choose(Side.Defender, "Ben")
+        compose.tapDescribed("More: Attacker Cruiser")
+        compose.tapDescribed("More: Defender Cruiser")
+        val game = checkNotNull(app.session.state.value).id
+        app.session.perform { gainTech(BEN, TechId("dn2")) }
+        compose.waitForIdle()
+        compose.tapAsShown("Start the battle")
+        compose.waitForIdle()
+
+        app.session.perform { gainTech(BEN, TechId("cr2")) }
+        val over = generateSequence(checkNotNull(app.combat.battle(game))) {
+            if (it.now.step is FightStep.Roll) it.roll() else it.act(it.now.taking(it.now.suggestion()))
+        }.first { it.now.step == null }
+        compose.runOnIdle { app.combat.play(game, over) }
+        compose.tapAsShown("Done")
+        compose.waitForIdle()
+
+        assertEquals(Matchup(), app.combat.matchup(game))
+    }
+
+    @Test
+    fun `upgrades that the table set by hand stay`() {
+        val before = table()
+        val after = table()
+        after.tech(BEN, "dn2")
+        val entered = Matchup(defender = Party().playedBy(before.state, BEN))
+        val given = before.state.givenTo(entered)
+        assertEquals(setOf(UnitType.Dreadnought), after.state.following(entered, given).defender.upgraded)
+
+        val byHand = entered.copy(defender = entered.defender.copy(upgraded = setOf(UnitType.Fighter)))
+
+        assertEquals(null, before.state.givenTo(byHand)[BEN.index]?.upgraded)
+        assertEquals(byHand, after.state.following(byHand, before.state.givenTo(byHand)))
     }
 
     @Test

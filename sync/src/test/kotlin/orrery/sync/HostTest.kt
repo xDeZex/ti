@@ -66,6 +66,47 @@ class HostTest {
     }
 
     @Test
+    fun `whose game went another way under an earlier host waits until it may be replaced`() {
+        val mine = Reign(2, "m")
+        val earlier = Reign(1, "z")
+        val other = Hello(PROTOCOL, copy(4).copy(hash = "x"), earlier, at = listOf("10.0.0.2:47800"))
+        val longer = other.copy(copy = Copy(id, 6, "x"))
+        val parted = parted(1, Parting.Closed) + HostStep.Parted(earlier, other.at)
+        val host = Host(id, mine, lines, ::hashOf, common = 3)
+        assertEquals(parted, host.receive(1, other, now = 0))
+        assertEquals(parted, host.receive(1, longer, now = 0))
+        assertEquals(0, host.count)
+        host.replace(earlier)
+        val whole = listOf(Send(1, Welcome(id, 4, mine, apart = true)), Send(1, Lines(0, lines)))
+        assertEquals(whole, host.receive(1, other, now = 0))
+    }
+
+    @Test
+    fun `who has more than a new host that did nothing yet is let in and brings it`() {
+        val host = Host(id, Reign(2, "m"), lines, ::hashOf, common = 4, commonWith = "z")
+        val further = Hello(PROTOCOL, Copy(id, 6, hashOf(lines + "d" + "e")), Reign(1, "z"))
+        assertEquals(Send(1, Welcome(id, 4, Reign(2, "m"), apart = true)), host.receive(1, further, now = 0).first())
+        host.taken(1, listOf("d", "e"))
+        assertEquals(6, host.common)
+        host.saved(listOf("f"))
+        assertEquals(6, host.common)
+    }
+
+    @Test
+    fun `who has more than a new host, but of another's game than that followed, waits until somebody says so`() {
+        val host = Host(id, Reign(3, "m"), lines, ::hashOf, common = 4, commonWith = "p")
+        val more = lines + "d" + "e"
+        val further = Hello(PROTOCOL, Copy(id, 6, hashOf(more)), Reign(1, "z"))
+        val steps = parted(1, Parting.Closed) + HostStep.Parted(Reign(1, "z"), emptyList())
+        assertEquals(steps, host.receive(1, further, now = 0))
+        host.replace(Reign(1, "z"))
+        host.receive(1, further, now = 0)
+        assertTrue(host.knows(1))
+        host.taken(1, listOf("d", "e"))
+        assertEquals(4, host.common, "the one followed before may not have these")
+    }
+
+    @Test
     fun `who knows of a later host is not let in, and this one hears where that was`() {
         val host = Host(id, Reign(2, "m"), lines, ::hashOf)
         for (later in listOf(Reign(2, "n"), Reign(3, "a"))) {

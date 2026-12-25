@@ -28,6 +28,7 @@ import orrery.game.agenda.passedIn
 import orrery.game.agenda.pointsLeaving
 import orrery.game.agenda.removeLaw
 import orrery.game.agenda.voteOn
+import orrery.game.agenda.votesOnDirectives
 import orrery.game.agenda.votesOnLawsGone
 import orrery.game.agenda.word
 import orrery.game.log.Command
@@ -61,21 +62,28 @@ fun LawsScreen(state: GameState, onAct: (Command) -> Unit) = ScrollingPane {
         }
     }
     val gone = state.votesOnLawsGone()
-    if (gone.isNotEmpty()) {
-        val readOnly = LocalReadOnly.current
-        Section("Not in play", Modifier.widthIn(max = 640.dp)) {
-            gone.forEach { vote ->
-                ListRow(
-                    vote.name,
-                    { correcting = state.numberOf(vote) }.takeUnless { readOnly },
-                    support = "Voted on in round ${vote.round}",
-                    trailing = if (readOnly) null else ({ Chevron() }),
-                )
-            }
+    val directives = state.votesOnDirectives()
+    Votes("Not in play", gone) { correcting = state.numberOf(it) }
+    Votes("Directives", directives) { correcting = state.numberOf(it) }
+    val vote = (laws.mapNotNull(state::voteOn) + gone + directives).find { state.numberOf(it) == correcting }
+    vote?.let { CorrectVote(state, it, onAct) { correcting = null } }
+}
+
+/** Rows that lead to the correction of these [votes]; nothing without any. */
+@Composable
+private fun Votes(title: String, votes: List<Resolution>, onOpen: (Resolution) -> Unit) {
+    if (votes.isEmpty()) return
+    val readOnly = LocalReadOnly.current
+    Section(title, Modifier.widthIn(max = 640.dp)) {
+        votes.forEach { vote ->
+            ListRow(
+                vote.name,
+                { onOpen(vote) }.takeUnless { readOnly },
+                support = "Voted on in round ${vote.round}",
+                trailing = if (readOnly) null else ({ Chevron() }),
+            )
         }
     }
-    val vote = (laws.mapNotNull(state::voteOn) + gone).find { state.numberOf(it) == correcting }
-    vote?.let { CorrectVote(state, it, onAct) { correcting = null } }
 }
 
 /** Which of the game's votes [vote] is. */

@@ -1,15 +1,21 @@
 package orrery.app.ui.home
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,8 +28,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import orrery.app.Device
+import orrery.app.FakeSharing
+import orrery.app.HOSTING
 import orrery.app.PHONE
+import orrery.app.SMALL_PHONE
+import orrery.app.SharingState
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.assertInReach
@@ -32,6 +43,7 @@ import orrery.app.ui.design.Brass
 import orrery.app.update.UpdateState
 import orrery.app.update.release
 import orrery.game.score.adjustPoints
+import orrery.game.setup.renameSeat
 import orrery.testkit.BEN
 import orrery.testkit.game
 
@@ -208,6 +220,83 @@ class HomeScreenTest {
         assertEquals(tops.sorted(), tops)
         compose.onNodeWithText("Ben won, round 1").assertDoesNotExist()
         compose.onNodeWithText("All in the archive").assertExists()
+    }
+
+    @Test
+    fun `the game to continue says how it is shared, and says nothing once it is not`() {
+        val app = Device().start(game(seats = 3)).apply { navigator.home() }
+        val sharing = FakeSharing()
+        compose.setContent { Shell(app, sharing = sharing) }
+        compose.onNodeWithText("Continue").assertIsDisplayed()
+        compose.onNodeWithText("Shared from here", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Joined to another device", substring = true).assertDoesNotExist()
+        val states = listOf(
+            HOSTING.copy(guests = 0) to "Shared from here, nobody connected",
+            HOSTING.copy(guests = 1) to "Shared from here, 1 device connected",
+            HOSTING to "Shared from here, 2 devices connected",
+            HOSTING.copy(addresses = emptyList(), guests = 0) to "Shared from here, but nobody can join now",
+            SharingState.Alone(hosts = true) to "Shared from here, but nobody can join now",
+            SharingState.Following(connected = true) to "Joined to another device",
+            SharingState.Following(connected = false) to "Joined to another device, not connected",
+        )
+        for ((state, words) in states) {
+            sharing.state.value = state
+            compose.onNodeWithText(words).assertIsDisplayed()
+            compose.onNodeWithText("Continue").assertInReach().assert(hasStateDescription(words))
+        }
+        sharing.state.value = SharingState.Alone("The other device has stopped sharing.")
+        compose.onNodeWithText("Shared from here", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Joined to another device", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Continue").assert(!SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
+    }
+
+    @Test
+    fun `from Home sharing is stopped in two taps`() {
+        val app = Device().start(game(seats = 3)).apply { navigator.home() }
+        val sharing = FakeSharing(HOSTING)
+        compose.setContent { Shell(app, sharing = sharing) }
+        compose.onNodeWithText("Shared from here", substring = true).performClick()
+        compose.onNodeWithText("Stop sharing").performScrollTo().performClick()
+        assertEquals(listOf("stop"), sharing.asked)
+        compose.runOnIdle { app.navigator.back() }
+        compose.onNodeWithText("Continue").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a shared game says so in the list too, also when others were played later`() {
+        val device = Device()
+        val shared = device.start(game(seats = 3) { endGame(BEN) }).session.state.value!!.id
+        repeat(4) {
+            device.clock.time += 60_000
+            device.start(game(seats = 3) { points(BEN, it) }).navigator.home()
+        }
+        device.clock.time += 60_000
+        val app = device.start().apply {
+            openGame(shared)
+            navigator.home()
+        }
+        compose.setContent { Shell(app, sharing = FakeSharing(HOSTING)) }
+        val words = "Shared from here, 2 devices connected"
+        compose.onNodeWithText("Ben won, round 1").performScrollTo().assert(hasStateDescription(words))
+        compose.onNodeWithText("Continue").assert(!hasStateDescription(words))
+        compose.onNodeWithText(words).performScrollTo().performClick()
+        compose.onNodeWithText("Stop sharing").assertExists()
+        assertEquals(shared, app.session.state.value?.id)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Measures the text for real.
+    @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
+    fun `how the game is shared is not cut off with large text and long names`() {
+        val long = game(seats = 6) { act { renameSeat(BEN, "Maximiliana Alexandrina von") } }
+        val app = Device().start(long).apply { navigator.home() }
+        compose.setContent { Shell(app, sharing = FakeSharing(HOSTING)) }
+        val line = compose.onNodeWithText("Shared from here", substring = true, useUnmergedTree = true)
+        line.performScrollTo().assertIsDisplayed()
+        val laid = mutableListOf<TextLayoutResult>()
+        line.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(laid) }
+        assertEquals(false, laid.single().hasVisualOverflow)
+        compose.assertScreenRules()
     }
 
     @Test

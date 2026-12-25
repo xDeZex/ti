@@ -5,11 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -263,21 +265,26 @@ internal fun Menu(description: String, acts: List<MenuAct>) {
     Box {
         IconAction(OrreryIcons.More, description) { open = true }
         DropdownMenu(open, { open = false }, Modifier.wakesOnTouch().grouped(), border = itemLine()) {
-            acts.forEach { act ->
-                val icon = act.icon
-                DropdownMenuItem(
-                    text = { Text(act.text, style = MaterialTheme.typography.bodyLarge) },
-                    onClick = {
-                        open = false
-                        act.run()
-                    },
-                    Modifier.heightIn(min = touchTarget()),
-                    leadingIcon = when {
-                        act.seat != null -> ({ SeatGlyph(act.seat.color) })
-                        icon != null -> ({ Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface) })
-                        else -> null
-                    },
-                )
+            // Over a flat table it opens towards whoever opened it.
+            TurnedAsOpener {
+                Column(Modifier.width(IntrinsicSize.Max)) {
+                    acts.forEach { act ->
+                        val icon = act.icon
+                        DropdownMenuItem(
+                            text = { Text(act.text, style = MaterialTheme.typography.bodyLarge) },
+                            onClick = {
+                                open = false
+                                act.run()
+                            },
+                            Modifier.heightIn(min = touchTarget()),
+                            leadingIcon = when {
+                                act.seat != null -> ({ SeatGlyph(act.seat.color) })
+                                icon != null -> ({ Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface) })
+                                else -> null
+                            },
+                        )
+                    }
+                }
             }
         }
     }

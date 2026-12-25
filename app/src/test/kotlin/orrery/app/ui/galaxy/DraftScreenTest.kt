@@ -33,14 +33,15 @@ import androidx.compose.ui.text.input.ImeAction
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import okio.Path.Companion.toPath
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.Device
+import orrery.app.FILES
 import orrery.app.PHONE
+import orrery.app.SETTINGS
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.TABLET
@@ -175,8 +176,8 @@ class DraftScreenTest {
 
     private fun saved(draft: String) = Device().also {
         val escaped = draft.replace("\"", "\\\"")
-        it.fileSystem.createDirectories("/files".toPath())
-        it.fileSystem.write("/files/settings.json".toPath()) { writeUtf8("{\"galaxyDraft\":\"$escaped\"}") }
+        it.fileSystem.createDirectories(FILES)
+        it.fileSystem.write(SETTINGS) { writeUtf8("{\"galaxyDraft\":\"$escaped\"}") }
     }
 
     @Test

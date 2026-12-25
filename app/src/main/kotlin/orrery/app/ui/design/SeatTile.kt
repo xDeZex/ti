@@ -46,7 +46,7 @@ internal fun seatTileHeight(active: Boolean): Dp {
  * ground. Under the name stand [detail] and, before it and large enough to be read from the far side of the table,
  * that the seat has passed, is eliminated or is [next]; [below] stands under the whole row. An eliminated seat is
  * [out]: it looks like a passed one. A [narrow] one gives the name what width there is. TalkBack reads all but [below] as one
- * thing, [spoken].
+ * thing, [spoken]. [underGlyph] is there because beside the name there is no width for it.
  */
 @Composable
 fun SeatTile(
@@ -60,6 +60,7 @@ fun SeatTile(
     narrow: Boolean = false,
     spoken: String = seat.name,
     brief: String? = detail,
+    underGlyph: @Composable () -> Unit = {},
     below: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
@@ -106,18 +107,21 @@ fun SeatTile(
                 ),
                 Alignment.CenterVertically,
             ) {
-                SeatGlyph(
-                    seat.color,
-                    Modifier.size(
-                        if (expanded) {
-                            40.dp
-                        } else if (narrow) {
-                            20.dp
-                        } else {
-                            28.dp
-                        },
-                    ),
-                )
+                Column(Modifier, Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
+                    SeatGlyph(
+                        seat.color,
+                        Modifier.size(
+                            if (expanded) {
+                                40.dp
+                            } else if (narrow) {
+                                20.dp
+                            } else {
+                                28.dp
+                            },
+                        ),
+                    )
+                    underGlyph()
+                }
                 Column(Modifier.weight(1f)) {
                     val style = if (expanded) type.displaySmall else type.titleLarge
                     Text(

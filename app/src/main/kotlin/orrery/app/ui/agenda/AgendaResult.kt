@@ -9,9 +9,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -27,6 +26,8 @@ import orrery.app.ui.design.SeatChips
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Sheet
+import orrery.app.ui.design.rememberForAgenda
+import orrery.app.ui.design.rememberGuard
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.OpenAgenda
@@ -34,6 +35,7 @@ import orrery.game.agenda.agendasDone
 import orrery.game.agenda.choices
 import orrery.game.agenda.leading
 import orrery.game.agenda.needsPointFor
+import orrery.game.agenda.needsVotes
 import orrery.game.agenda.nonVoters
 import orrery.game.agenda.onTable
 import orrery.game.agenda.resolveAgenda
@@ -46,10 +48,7 @@ import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 import orrery.game.setup.seatsPlaying
 
-/**
- * Everyone has voted: the votes, unless they stand [beside] this, the outcome to record, and what can still change the
- * votes.
- */
+/** Everyone has voted. On a hidden card the table first says which it was, as that is what the outcome is of. */
 @Composable
 internal fun Voted(
     state: GameState,
@@ -60,14 +59,37 @@ internal fun Voted(
     onOpenBallot: (SeatId) -> Unit,
     beside: Boolean,
 ) {
-    // An outcome waiting for who controls the planet, before it is recorded.
-    var pending by remember(open) { mutableStateOf<Choice?>(null) }
-    BackHandler(pending != null) { pending = null }
-    val on = state.onTable()
-    val votes = open.votes
-    val record = { outcome: Choice ->
-        if (state.needsPointFor()) pending = outcome else onAct { resolveAgenda(outcome, on = on, votes = votes) }
+    val turned = rememberTurnedCard(state)
+    // The outcome to record comes where the card was asked for.
+    val turning = rememberGuard(listOf(turned.answer))
+    val shown = turned.shown(state)
+    if (shown == null) {
+        TurnCard(state, open, busy) { turned.answer = it }
+        return
     }
+    BackHandler(turned.answer != null) { turned.answer = null }
+    val on = state.onTable()
+    val record = { outcome: Choice, pointTo: SeatId? ->
+        if (!turning) onAct { resolveAgenda(outcome, pointTo, on, open.votes, turned.card) }
+    }
+    Outcome(shown, shown.agenda.open ?: open, record, busy || turning, onRide, onOpenBallot, beside)
+}
+
+/** The votes, unless they stand [beside] this, the outcome to record, and what can still change the votes. */
+@Composable
+private fun Outcome(
+    state: GameState,
+    open: OpenAgenda,
+    onRecord: (Choice, SeatId?) -> Unit,
+    busy: Boolean,
+    onRide: (() -> Unit)?,
+    onOpenBallot: (SeatId) -> Unit,
+    beside: Boolean,
+) {
+    // An outcome waiting for who controls the planet, before it is recorded.
+    var pending by rememberForAgenda<Choice?>(state, null)
+    BackHandler(pending != null) { pending = null }
+    val record = { outcome: Choice -> if (state.needsPointFor()) pending = outcome else onRecord(outcome, null) }
     val elected = pending
     val leading = state.leading()
     // Also when everyone abstained, though For and Against then both lead with nothing.
@@ -102,9 +124,7 @@ internal fun Voted(
         Verdict(state, open, winner, nobody)
         when {
             elected != null ->
-                WhoControls(state, elected, { seat -> onAct { resolveAgenda(elected, seat, on, votes) } }) {
-                    pending = null
-                }
+                WhoControls(state, elected, { seat -> onRecord(elected, seat) }) { pending = null }
 
             winner != null && !readOnly -> Section(null) {
                 rows()
@@ -130,27 +150,52 @@ internal fun CountedButton(onCounted: () -> Unit, modifier: Modifier = Modifier)
 /** The outcome alone, of a vote nobody entered: any that can be, as the app knows of no votes. */
 @Composable
 internal fun CountedSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> Unit, onClose: () -> Unit) {
-    // An outcome waiting for who controls the planet, before it is recorded.
-    var pending by remember { mutableStateOf<Choice?>(null) }
+    val turned = rememberTurnedCard(state)
+    // The second tap on a card is not one on the outcome that takes its place.
+    val turning = rememberGuard(listOf(turned.answer))
+    val shown = turned.shown(state)
     val on = state.onTable()
-    val votes = open.votes
-    val elected = pending
+    // An outcome waiting for who controls the planet, before it is recorded.
+    val pending = rememberForAgenda<Choice?>(shown ?: state, null)
+    // Out here, as a sheet is a window with a saved state of its own.
+    val typed = rememberForAgenda(shown ?: state, "")
     Sheet("Counted at the table", onClose) {
-        Summary(state, open)
-        if (elected != null) {
-            WhoControls(state, elected, { seat -> onAct { resolveAgenda(elected, seat, on, votes) } }) {
-                pending = null
+        if (shown == null) {
+            Summary(state, open)
+            Section(WHICH_CARD) { CardSearch(state) { turned.answer = it } }
+        } else {
+            CountedOutcome(shown, shown.agenda.open ?: open, pending, typed) { outcome, pointTo ->
+                if (!turning) onAct { resolveAgenda(outcome, pointTo, on, open.votes, turned.card) }
             }
-            return@Sheet
         }
-        val record = { outcome: Choice ->
-            if (state.needsPointFor()) pending = outcome else onAct { resolveAgenda(outcome, on = on, votes = votes) }
-        }
-        val offered = state.choices()
-        Section(null) {
-            offered.forEach { OutcomeRow(state, it, record) }
-            if (open.isNamed()) NamedOutcome(state, open, offered, record)
-        }
+    }
+}
+
+@Composable
+private fun CountedOutcome(
+    state: GameState,
+    open: OpenAgenda,
+    waiting: MutableState<Choice?>,
+    typed: MutableState<String>,
+    onRecord: (Choice, SeatId?) -> Unit,
+) {
+    var pending by waiting
+    val elected = pending
+    Summary(state, open)
+    if (state.needsVotes()) {
+        // Only a hidden card gets here: the way in is closed for one that is known to need them.
+        Text("Who voted For matters here, so enter the votes.", style = MaterialTheme.typography.bodyLarge)
+        return
+    }
+    if (elected != null) {
+        WhoControls(state, elected, { seat -> onRecord(elected, seat) }) { pending = null }
+        return
+    }
+    val record = { outcome: Choice -> if (state.needsPointFor()) pending = outcome else onRecord(outcome, null) }
+    val offered = state.choices()
+    Section(null) {
+        offered.forEach { OutcomeRow(state, it, record) }
+        if (open.isNamed()) NamedOutcome(state, offered, record, typed)
     }
 }
 
@@ -181,7 +226,7 @@ private fun SpeakerDecides(state: GameState, open: OpenAgenda, leading: List<Cho
         if (leading.isNotEmpty()) {
             OtherOutcomes(state, open, offered, onRecord)
         } else if (open.isNamed()) {
-            NamedOutcome(state, open, offered, onRecord)
+            NamedOutcome(state, offered, onRecord)
         }
     }
 }
@@ -191,7 +236,7 @@ private fun SpeakerDecides(state: GameState, open: OpenAgenda, leading: List<Cho
 private fun OtherOutcomes(state: GameState, open: OpenAgenda, offered: List<Choice>, onRecord: (Choice) -> Unit) {
     val others = state.choices().filter { it !in offered }
     if (others.isEmpty() && !open.isNamed()) return
-    var shown by remember(open) { mutableStateOf(false) }
+    var shown by rememberForAgenda(state, false)
     BackHandler(shown) { shown = false }
     ListRow(
         "Another outcome",
@@ -202,13 +247,18 @@ private fun OtherOutcomes(state: GameState, open: OpenAgenda, offered: List<Choi
     )
     if (!shown) return
     others.forEach { OutcomeRow(state, it, onRecord) }
-    if (open.isNamed()) NamedOutcome(state, open, offered + others, onRecord)
+    if (open.isNamed()) NamedOutcome(state, offered + others, onRecord)
 }
 
 /** A name nobody voted for, typed in. */
 @Composable
-private fun NamedOutcome(state: GameState, open: OpenAgenda, known: List<Choice>, onRecord: (Choice) -> Unit) {
-    var typed by remember(open) { mutableStateOf("") }
+private fun NamedOutcome(
+    state: GameState,
+    known: List<Choice>,
+    onRecord: (Choice) -> Unit,
+    entry: MutableState<String> = rememberForAgenda(state, ""),
+) {
+    var typed by entry
     Padded { NameEntry(state, typed, known) { typed = it } }
     if (typed.isNotBlank()) OutcomeRow(state, Choice.Named(typed.trim()), onRecord)
 }

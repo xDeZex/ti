@@ -67,12 +67,12 @@ private fun CombatModifier.appliesTo(field: Battlefield, side: Side) = scope.cov
 fun Catalog.choices(field: Battlefield, side: Side, faction: FactionId?): List<CombatModifier> =
     modifiers(choices).filter { it.appliesTo(field, side) && it.isFor(faction) }
 
-/** Faction abilities that always work. */
+/** Faction abilities that always work, and what the table has on everybody. */
 internal fun Catalog.passives(field: Battlefield, side: Side, faction: FactionId?): List<CombatModifier> =
     modifiers(factionPassives).filter {
         it.appliesTo(field, side) && it.owner is ModifierOwner.OfFaction &&
             it.isFor(faction)
-    }
+    } + combatModifiers.filter { it.id in tableWide && it.appliesTo(field, side) }
 
 private fun CombatModifier.isFor(faction: FactionId?) = when {
     kind == ModifierKind.PromissoryNote -> !isOf(faction)

@@ -11,6 +11,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import orrery.app.GameEntry
@@ -37,9 +39,12 @@ import orrery.game.setup.seat
 /** How many games other than the one to continue are listed here; the archive has them all. */
 private const val OTHERS = 3
 
+/** The open game while it is on other devices too, and [how] in words. */
+class SharedGame(val id: GameId, val how: String)
+
 /**
  * [games] is null until the files have been read. [newVersion] is the version on offer, if any. [afterCrash] says that
- * this start left a game closed after a crash.
+ * this start left a game closed after a crash. The game that is [shared] says so, and that line leads to its devices.
  */
 @Composable
 fun HomeScreen(
@@ -56,10 +61,15 @@ fun HomeScreen(
     onReference: () -> Unit,
     onAbout: () -> Unit,
     afterCrash: Boolean = false,
+    shared: SharedGame? = null,
+    onDevices: () -> Unit = {},
 ) {
     val recent = games.orEmpty().sortedByDescending { it.lastPlayed }
     val current = recent.firstOrNull { it.isRunning }
-    val others = recent.filter { it !== current }.sortedBy { it.rank }.take(OTHERS)
+    val others = recent.filter { it !== current }.sortedBy { if (it.id == shared?.id) -1 else it.rank }.take(OTHERS)
+    val sharing = @Composable { entry: GameEntry ->
+        if (entry.id == shared?.id) Link(shared.how, onDevices)
+    }
 
     val header = @Composable {
         Row(Modifier.fillMaxWidth().grouped(), verticalAlignment = Alignment.CenterVertically) {
@@ -69,7 +79,12 @@ fun HomeScreen(
     }
     val start = @Composable {
         if (afterCrash) Problem("Orrery stopped unexpectedly, so it started here. Saved games are not lost.")
-        if (current != null) Continue(current, onOpen)
+        if (current != null) {
+            Section(null) {
+                Continue(current, onOpen, Modifier.says(shared?.takeIf { it.id == current.id }))
+                sharing(current)
+            }
+        }
         Section(null) {
             Padded {
                 if (current == null) {
@@ -84,7 +99,10 @@ fun HomeScreen(
     val otherGames = @Composable {
         // Without a game to continue, there is none that these are other than.
         Section(if (current == null || others.isEmpty()) "Saved games" else "Other games") {
-            others.forEach { GameRow(it, onOpen) }
+            others.forEach { entry ->
+                GameRow(entry, onOpen, Modifier.says(shared?.takeIf { it.id == entry.id }))
+                sharing(entry)
+            }
             Link("All in the archive", onArchive)
         }
     }
@@ -129,21 +147,23 @@ fun HomeScreen(
 @Composable
 private fun Link(title: String, onClick: () -> Unit) = ListRow(title, onClick, trailing = { Chevron() })
 
+/** Whoever hears of the game hears how it is shared, which stands in a line of its own below. */
+private fun Modifier.says(shared: SharedGame?) =
+    if (shared == null) this else semantics { stateDescription = shared.how }
+
 /** The game played last, as it stands, one tap from going on. */
 @Composable
-private fun Continue(entry: GameEntry, onOpen: (GameId) -> Unit) {
+private fun Continue(entry: GameEntry, onOpen: (GameId) -> Unit, button: Modifier) {
     val game = entry.game ?: return
-    Section(null) {
-        Padded {
-            val type = MaterialTheme.typography
-            Text("Round ${game.round.number} · ${game.round.phase.name}", style = type.titleLarge)
-            game.turn()?.let { (seat, what) -> Marked(seat, what) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                game.standings().forEach { Marked(it.seat, "${it.seat.name} ${it.points}") }
-            }
-            entry.played?.let { Text(it, style = type.bodyMedium) }
-            PrimaryButton("Continue", { onOpen(entry.id) }, Modifier.fillMaxWidth())
+    Padded {
+        val type = MaterialTheme.typography
+        Text("Round ${game.round.number} · ${game.round.phase.name}", style = type.titleLarge)
+        game.turn()?.let { (seat, what) -> Marked(seat, what) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            game.standings().forEach { Marked(it.seat, "${it.seat.name} ${it.points}") }
         }
+        entry.played?.let { Text(it, style = type.bodyMedium) }
+        PrimaryButton("Continue", { onOpen(entry.id) }, button.fillMaxWidth())
     }
 }
 
@@ -175,11 +195,12 @@ private fun GameState.turn(): Pair<Seat, String>? = when (round.phase) {
 }
 
 @Composable
-private fun GameRow(entry: GameEntry, onOpen: (GameId) -> Unit) {
+private fun GameRow(entry: GameEntry, onOpen: (GameId) -> Unit, modifier: Modifier) {
     val game = entry.game
     ListRow(
         entry.title { name, round -> "$name won, round $round" },
         onClick = if (game == null) null else ({ onOpen(entry.id) }),
+        modifier = modifier,
         support = listOfNotNull(entry.standings, entry.played).joinToString("\n").ifEmpty { null },
         leading = entry.winner?.let { { SeatGlyph(it.color) } },
         trailing = if (game == null) null else ({ Chevron() }),

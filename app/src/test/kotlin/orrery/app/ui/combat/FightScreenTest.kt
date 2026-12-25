@@ -480,4 +480,18 @@ class FightScreenTest {
         ).assertIsDisplayed()
         compose.onNodeWithContentDescription("To roll: 3 Cruiser 7+", substring = true).assertIsDisplayed()
     }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `on a tablet on its side the ships are in sight while hits are placed`() {
+        val many = mapOf(UnitType.Cruiser to 3, UnitType.Fighter to 3)
+        show(Matchup(attacker = Party(counts = many), defender = Party(counts = many))) {
+            (it.rolled().step as? FightStep.TakeHits)?.side == Side.Attacker
+        }
+        compose.tapAsShown("Attacker rolls 6 dice")
+        compose.tapAsShown("Defender rolls 6 dice")
+
+        ship("Attacker Cruiser I #1").assertIsDisplayed()
+        ship("Attacker Fighter I #1").assertIsDisplayed()
+    }
 }

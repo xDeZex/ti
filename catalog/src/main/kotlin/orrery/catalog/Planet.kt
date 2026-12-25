@@ -58,7 +58,7 @@ data class LegendaryAbility(val name: String, val summary: String)
  * factions that borrow another's home system are not listed here.
  * A repeated entry in [techSpecialty] is a double specialty. [vpSourceId] is set for a planet worth a point while held.
  * [faceOf] is set for the other side of a planet card and names that card. A [scenarioOnly] planet is in no ordinary
- * game. Neither is a planet to take or to elect.
+ * game. Neither is a planet to take or to elect. [reprint] has the values of a later printing of the same card.
  */
 @Serializable
 data class Planet(
@@ -79,4 +79,9 @@ data class Planet(
     val vpSourceId: VpSourceId? = null,
     val faceOf: PlanetId? = null,
     val scenarioOnly: Boolean = false,
+    val reprint: PlanetReprint? = null,
 )
+
+/** What a planet gives as [box] prints it again. */
+@Serializable
+data class PlanetReprint(@SerialName("expansion") val box: Box, val resources: Int, val influence: Int)

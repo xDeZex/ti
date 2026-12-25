@@ -7,8 +7,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,15 +33,13 @@ import orrery.game.SeatId
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.score.ObjectiveProgress
-import orrery.game.score.VpSource
 import orrery.game.score.hasScored
 import orrery.game.score.isCountedFromSheets
-import orrery.game.score.ledger
 import orrery.game.score.objectiveProgress
-import orrery.game.score.ownSecrets
 import orrery.game.score.publicsToTurnUp
 import orrery.game.score.reveal
 import orrery.game.score.revealedObjectives
+import orrery.game.score.scoredSecretThisRound
 import orrery.game.score.scoredSecrets
 import orrery.game.score.toggleScore
 import orrery.game.score.unreveal
@@ -52,44 +53,108 @@ import orrery.game.setup.seat
  */
 @Composable
 fun ObjectiveBoard(state: GameState, onAct: (Command) -> Unit, order: List<Seat>, scoringOnly: Boolean = false) {
-    var secretFor by rememberSaveable { mutableStateOf<Int?>(null) }
-    val secrets = @Composable { SecretSection(state, order) { secretFor = it.id.index } }
+    val open = rememberBoardOpen()
+    BoardSections(state, onAct, order, open, scoringOnly)
+    BoardSheets(state, onAct, open)
+}
+
+/**
+ * What lies open on the board. Whoever shows [BoardSections] holds it and calls [BoardSheets], both from a place that
+ * stays when the layout changes, so that a tablet that is turned keeps what was open and typed.
+ */
+@Stable
+internal class BoardOpen(
+    secretFor: MutableState<Int?>,
+    revealing: MutableState<Int?>,
+    editing: MutableState<Boolean>,
+) {
+    /** The seat whose secrets are open, which the seat's ledger asks for too. */
+    var secretFor by secretFor
+
+    /** The number of cards face up when the reveal was asked for, which says which reveal it is. */
+    var revealing by revealing
+
+    var editing by editing
+}
+
+@Composable
+internal fun rememberBoardOpen(): BoardOpen {
+    val secretFor = rememberSaveable { mutableStateOf<Int?>(null) }
+    val revealing = rememberSaveable { mutableStateOf<Int?>(null) }
+    val editing = rememberSaveable { mutableStateOf(false) }
+    return remember { BoardOpen(secretFor, revealing, editing) }
+}
+
+@Composable
+internal fun BoardSections(
+    state: GameState,
+    onAct: (Command) -> Unit,
+    order: List<Seat>,
+    open: BoardOpen,
+    scoringOnly: Boolean = false,
+) {
+    val secrets = @Composable { SecretSection(state, order) { open.secretFor = it.id.index } }
     if (scoringOnly) secrets()
-    PublicSection(state, onAct, order, scoringOnly)
+    PublicSection(state, onAct, order, open, scoringOnly)
     if (!scoringOnly) secrets()
-    secretFor?.let { state.seat(SeatId(it)) }?.let { seat ->
-        SecretSheet(state, seat, onAct) { secretFor = null }
+}
+
+@Composable
+internal fun BoardSheets(state: GameState, onAct: (Command) -> Unit, open: BoardOpen) {
+    open.secretFor?.let { state.seat(SeatId(it)) }?.let { seat ->
+        SecretSheet(state, seat, onAct) { open.secretFor = null }
+    }
+    open.revealing?.let { faceUp ->
+        RevealPicker(
+            state,
+            onPick = { card ->
+                onAct { reveal(card.id, faceUp) }
+                open.revealing = null
+            },
+            onClose = { open.revealing = null },
+        )
     }
 }
 
 @Composable
-private fun PublicSection(state: GameState, onAct: (Command) -> Unit, order: List<Seat>, scoringOnly: Boolean) {
-    var editing by rememberSaveable { mutableStateOf(false) }
-    // The number of cards face up when the reveal was asked for, which says which reveal it is.
-    var revealing by rememberSaveable { mutableStateOf<Int?>(null) }
+private fun PublicSection(
+    state: GameState,
+    onAct: (Command) -> Unit,
+    order: List<Seat>,
+    open: BoardOpen,
+    scoringOnly: Boolean,
+) {
     val cards = state.revealedObjectives()
     // Removing is rare and takes points with it, so its buttons stay off the cards until asked for.
     val readOnly = LocalReadOnly.current
     val editable = !readOnly && !scoringOnly && state.score.revealed.isNotEmpty()
-    if (editable && editing) BackHandler { editing = false }
+    if (editable && open.editing) BackHandler { open.editing = false }
     Section(
         "Public objectives",
-        action = if (editable) ({ TextAction(if (editing) "Done" else "Edit", { editing = !editing }) }) else null,
+        action = if (editable) {
+            (
+                {
+                    TextAction(if (open.editing) "Done" else "Edit", { open.editing = !open.editing })
+                }
+                )
+        } else {
+            null
+        },
     ) {
         cards.forEach { card ->
             // A secret a law made public was never turned up, so only the law can take it away.
             val remove = {
                 onAct { unreveal(card.id) }
-                editing = false
+                open.editing = false
             }
-            ObjectiveCard(state, card, order, onAct, remove.takeIf { editable && editing })
+            ObjectiveCard(state, card, order, onAct, remove.takeIf { editable && open.editing })
         }
         // The scoring step only makes up for cards that lie on the table already; the next one is its own step.
         val missing = if (scoringOnly) state.publicsToTurnUp() else 0
         if (!readOnly && (!scoringOnly || missing > 0)) {
             ListRow(
                 "Reveal an objective",
-                { revealing = state.score.revealed.size },
+                { open.revealing = state.score.revealed.size },
                 support = "$missing face up, not entered yet".takeIf { missing > 0 },
                 leading = { Icon(OrreryIcons.Add, contentDescription = null) },
                 trailing = { Chevron() },
@@ -97,16 +162,6 @@ private fun PublicSection(state: GameState, onAct: (Command) -> Unit, order: Lis
         } else if (cards.isEmpty()) {
             Padded { Text("None entered yet", style = MaterialTheme.typography.bodyMedium) }
         }
-    }
-    revealing?.let { faceUp ->
-        RevealPicker(
-            state,
-            onPick = { card ->
-                onAct { reveal(card.id, faceUp) }
-                revealing = null
-            },
-            onClose = { revealing = null },
-        )
     }
 }
 
@@ -174,11 +229,6 @@ private fun SecretSection(state: GameState, order: List<Seat>, onChoose: (Seat) 
             }
         }
     }
-}
-
-private fun GameState.scoredSecretThisRound(seat: SeatId): Boolean {
-    val secrets = ownSecrets(seat).map { VpSource.Objective(it.id) }
-    return ledger(seat).any { it.round == round.number && it.source in secrets }
 }
 
 /** "3/4", "2+/4" where there may be more than the sheet shows, or "confirm". */

@@ -16,9 +16,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -40,6 +44,7 @@ import orrery.app.ui.design.grouped
 import orrery.app.ui.design.line
 import orrery.app.ui.design.sideMargin
 import orrery.app.ui.design.touchTarget
+import orrery.game.GameId
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
@@ -106,11 +111,61 @@ internal class BallotDraft(cast: Vote?, private val facts: State<BallotFacts>) {
 }
 
 /**
+ * The vote half entered in one game, held above its screens: the ballots of Now and of table view are one, and it
+ * outlasts a look at Home. There is one at a time: the ballot of another vote takes its place.
+ */
+@Stable
+class HalfVote private constructor(private var left: Any?) {
+    private var held: Pair<BallotDraft, Saver<BallotDraft, Any>>? = null
+
+    /** What is held, if it is of the vote that [saver] is for. */
+    internal fun take(saver: Saver<BallotDraft, Any>, new: () -> BallotDraft): BallotDraft {
+        val draft = saved()?.let(saver::restore) ?: new()
+        held = draft to saver
+        return draft
+    }
+
+    internal fun forget() {
+        left = null
+        held = null
+    }
+
+    private fun saved(): Any? {
+        val (draft, saver) = held ?: return left
+        return with(saver) { SaverScope { true }.save(draft) }
+    }
+
+    companion object {
+        /** As any saved state is brought back whatever its inputs were, it says of which [game] it is. */
+        private fun saver(game: String) = listSaver<HalfVote, Any>(
+            save = { half -> half.saved()?.let { listOf(game, it) }.orEmpty() },
+            restore = { (of, vote) -> if (of == game) HalfVote(vote) else null },
+        )
+
+        /** That of [game]; another one starts without any. */
+        @Composable
+        fun remember(game: GameId?): HalfVote {
+            val name = game?.value.orEmpty()
+            return rememberSaveable(name, saver = saver(name)) { HalfVote(null) }
+        }
+    }
+}
+
+/** Null where nobody holds one, and the ballot keeps its own. */
+val LocalHalfVote = compositionLocalOf<HalfVote?> { null }
+
+/**
  * Starts over with each voter, after each vote and after an undo that changes the vote, and is still there after a
- * look at a tool and after planets are exhausted or readied.
+ * look at a tool and after planets are exhausted or readied. It is the one in [half], where that is given.
  */
 @Composable
-internal fun rememberBallotDraft(state: GameState, open: OpenAgenda, voter: SeatId, cast: Vote?): BallotDraft {
+internal fun rememberBallotDraft(
+    state: GameState,
+    open: OpenAgenda,
+    voter: SeatId,
+    cast: Vote?,
+    half: HalfVote? = null,
+): BallotDraft {
     val fromPlanets = state.votesFromPlanets(voter)
     val basis = if (state.oneVoteEach()) {
         "One vote each under Representative Government"
@@ -120,7 +175,10 @@ internal fun rememberBallotDraft(state: GameState, open: OpenAgenda, voter: Seat
     val facts = rememberUpdatedState(BallotFacts(fromPlanets, basis, state.setup.eliminated))
     // Under one vote each a typed number would mean something else, so that law starts the draft over.
     val vote = listOf(state.onTable(), open, voter, cast, state.oneVoteEach()).toString()
-    return rememberSaveable(vote, saver = BallotDraft.saver(vote, cast, facts)) { BallotDraft(cast, facts) }
+    val saver = BallotDraft.saver(vote, cast, facts)
+    val new = { BallotDraft(cast, facts) }
+    if (half != null) return remember(half, vote) { half.take(saver, new) }
+    return rememberSaveable(vote, saver = saver, init = new)
 }
 
 private fun basisOf(votes: Int, added: Int) = if (added == 0 || votes == 0) {

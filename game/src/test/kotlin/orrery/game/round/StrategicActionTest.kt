@@ -6,10 +6,20 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import orrery.catalog.StrategyCardId
+import orrery.catalog.VpSourceId
 import orrery.game.SeatId
+import orrery.game.clock.TimerRules
+import orrery.game.clock.setTimer
+import orrery.game.clock.timerAt
+import orrery.game.event.SecondaryAnswered
 import orrery.game.event.SpeakerSet
+import orrery.game.log.gameSummary
+import orrery.game.score.addPoints
+import orrery.game.score.hasImperialPoint
+import orrery.game.score.scoreImperial
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
+import orrery.testkit.CATALOG
 import orrery.testkit.CLEO
 import orrery.testkit.DAN
 import orrery.testkit.Script
@@ -82,13 +92,93 @@ class StrategicActionTest {
     }
 
     @Test
-    fun `a seat answers once and the active seat not at all`() {
+    fun `an answer can be changed until the last one is in`() {
+        val table = dealt {
+            play(1)
+            follow(BEN)
+            skip(BEN)
+        }
+        assertEquals(mapOf(BEN to false), table.state.round.strategicAction?.answers)
+        assertEquals(listOf(CLEO, DAN), table.state.secondariesOwed())
+        table.undo()
+        assertEquals(mapOf(BEN to true), table.state.round.strategicAction?.answers)
+    }
+
+    /** What lets a later answer replace an earlier one: an app that keeps the first shows the same game. */
+    @Test
+    fun `whichever answer stands, score, turn, timer and statistics are the same`() {
+        fun played(answers: Script.() -> Unit) = game(seats = 4, startIn = Phase.Strategy) {
+            act { setTimer(TimerRules(60_000, 60_000, 60_000, 600_000, 0)) }
+            pick(1, 2, 3, 4, 5, 6, 7, 8)
+            startActionPhase()
+            play(1)
+            now += 90_000
+            follow(BEN)
+            now += 40_000
+            answers()
+        }
+
+        fun Script.apartFromTheMark() = state.let {
+            it.copy(round = it.round.copy(strategicAction = it.round.strategicAction?.copy(answers = emptyMap())))
+        }
+
+        /** The table changes Ben's answer, which an app from before that reads as the same answer again. */
+        val changed: Script.() -> Unit = { act { listOf(SecondaryAnswered(BEN, used = false)) } }
+        val repeated: Script.() -> Unit = { act { listOf(SecondaryAnswered(BEN, used = true)) } }
+        val new = played(changed)
+        val old = played(repeated)
+        assertEquals(BEN to false, new.state.round.strategicAction?.answers?.entries?.single()?.toPair())
+        assertEquals(BEN to true, old.state.round.strategicAction?.answers?.entries?.single()?.toPair())
+        assertEquals(old.apartFromTheMark(), new.apartFromTheMark())
+        listOf(old, new).forEach { table ->
+            table.follow(CLEO)
+            table.skip(DAN)
+            table.now += 30_000
+            table.endTurn()
+        }
+        assertEquals(old.state, new.state)
+        assertEquals(old.state.timerAt(old.now), new.state.timerAt(new.now))
+        assertEquals(gameSummary(CATALOG, old.log, old.now), gameSummary(CATALOG, new.log, new.now))
+    }
+
+    @Test
+    fun `an answer is not changed over one the screen had not seen`() {
+        val table = dealt {
+            play(1)
+            follow(BEN)
+        }
+        assertEquals(emptyList(), table.state.answerSecondary(BEN, used = false, was = null))
+    }
+
+    @Test
+    fun `Imperial gives its point once, and it is the one the score gives`() {
+        val table = dealt { repeat(3) { endTurn() } }
+        assertEquals(emptyList(), table.state.scoreImperial(DAN))
+        table.play(8)
+        assertEquals(table.state.addPoints(DAN, VpSourceId("imperial")), table.state.scoreImperial(DAN))
+        assertEquals(emptyList(), table.state.scoreImperial(ANNA))
+        table.act { scoreImperial(DAN) }
+        assertTrue(table.state.hasImperialPoint(DAN))
+        assertEquals(emptyList(), table.state.scoreImperial(DAN))
+        table.undo()
+        assertEquals(1, table.state.scoreImperial(DAN).size)
+        table.addPoints(DAN, "imperial")
+        assertEquals(emptyList(), table.state.scoreImperial(DAN))
+    }
+
+    @Test
+    fun `another card gives no point`() {
+        assertEquals(emptyList(), dealt { play(1) }.state.scoreImperial(ANNA))
+    }
+
+    @Test
+    fun `the same answer twice is one, and the active seat has none`() {
         val table = dealt {
             play(1)
             follow(BEN)
         }
         val records = table.log.records.size
-        table.skip(BEN)
+        table.follow(BEN)
         table.follow(ANNA)
         assertEquals(records, table.log.records.size)
         assertEquals(mapOf(BEN to true), table.state.round.strategicAction?.answers)

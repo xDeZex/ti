@@ -262,4 +262,34 @@ class LawVotesTest {
             assertEquals(setOf<Choice>(Choice.Player(ANNA), Choice.Player(BEN)), play.elected().toSet())
         }
     }
+
+    @Test
+    fun `a law that a vote repealed comes back`() {
+        val play = voted("regulations", Choice.For)
+        play.agendaPhase()
+        play.openAgenda("Repeal", outcome = AgendaOutcome.ElectLaw)
+        play.resolve(Choice.Named("Fleet Regulations"))
+        assertEquals(emptyList(), play.elected())
+        play.act { correctVote(votesOnLawsGone().single(), Choice.For) }
+        assertEquals(listOf<Choice>(Choice.For), play.elected())
+        assertEquals(1, play.state.passedIn(play.state.laws().single()))
+    }
+
+    @Test
+    fun `every law that one vote discarded comes back by itself`() {
+        val play = game(seats = 3) {
+            agendaPhase()
+            openCard("regulations")
+            resolve(Choice.For)
+            openCard("censure")
+            resolve(Choice.Player(BEN))
+            openCard("constitution")
+            resolve(Choice.For)
+        }
+        assertEquals(listOf(0, 0, 0), play.scores())
+        play.act { correctVote(votesOnLawsGone().first(), Choice.For) }
+        play.act { correctVote(votesOnLawsGone().single(), Choice.Player(BEN)) }
+        assertEquals(listOf(Choice.For, Choice.Player(BEN)), play.elected())
+        assertEquals(listOf(0, 1, 0), play.scores())
+    }
 }

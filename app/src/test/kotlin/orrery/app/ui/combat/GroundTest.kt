@@ -147,6 +147,15 @@ class GroundTest {
     }
 
     @Test
+    fun `where neither side can hit the planet stays the defender's`() {
+        show(party(Infantry to 1), party(Infantry to 1))
+        assertEquals(
+            listOf("The defender keeps the planet", "Unless the table agrees otherwise"),
+            now.planet(Ending.Stalemate),
+        )
+    }
+
+    @Test
     fun `the L1Z1X put their own structures in the place of those they take`() {
         show(party(Infantry to 2, faction = "l1z1x"), party(Pds to 1))
         compose.tapAsShown("Hold fire")

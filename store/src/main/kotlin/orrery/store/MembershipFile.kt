@@ -42,6 +42,9 @@ enum class Role {
  * @property battles whether the host shares the battle too, as it said last; an app before that says nothing
  * @property newCode the host has said that it shares on under another code, and this device has not joined with it yet;
  *   an app before that says nothing and, when it writes the file, forgets it
+ * @property common how many lines of the game are from before this device took over; 0 where it did not
+ * @property commonWith the host whose game those lines are. On a device that follows, only while what it has is not the
+ *   game of [host]: it hosted itself, gave way and has not reached that one yet
  */
 @Serializable
 data class Membership(
@@ -56,6 +59,8 @@ data class Membership(
     val lostAt: Long = 0,
     val battles: Boolean = false,
     val newCode: Boolean = false,
+    val common: Int = 0,
+    val commonWith: String = "",
 )
 
 /**

@@ -19,10 +19,9 @@ import orrery.combat.Squad
 import orrery.combat.answeringHits
 import orrery.combat.cancelled
 import orrery.combat.changeable
+import orrery.combat.enemy
 
 // What was played and what came of it, in words.
-
-internal val Side.enemy get() = Side.entries.first { it != this }
 
 /** As it stands within a sentence. */
 internal val Side.the get() = "the ${label.lowercase()}"

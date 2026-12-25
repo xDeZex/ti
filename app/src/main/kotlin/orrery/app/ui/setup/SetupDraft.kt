@@ -51,11 +51,26 @@ internal data class SetupDraft(
     val afterGroup: Boolean = false,
     /** The finished draft this form has taken, so that the same one does not fill it in again over later changes. */
     val took: String? = null,
+    /** The form that "Start over" emptied, kept until a game starts. */
+    val startedOver: SetupDraft? = null,
 ) {
     /** Whether anything is entered; what is kept aside does not count. */
     val entered: Boolean get() = form() != SetupDraft()
 
-    private fun form(): SetupDraft = copy(replaced = null, afterGroup = false, took = null)
+    private fun form(): SetupDraft = copy(replaced = null, afterGroup = false, took = null, startedOver = null)
+
+    /** An empty form in its place, which holds on to this one, but to what was pushed aside only once. */
+    fun startOver(): SetupDraft = SetupDraft(
+        replaced = replaced,
+        afterGroup = afterGroup,
+        startedOver = copy(startedOver = null, replaced = null, afterGroup = false),
+    )
+
+    /** The form that [startOver] emptied; null where there is none. */
+    fun undoStartOver(): SetupDraft? = startedOver?.copy(replaced = replaced, afterGroup = afterGroup)
+
+    /** What of the form pushed aside is still wanted once a game has started: no table that was started over. */
+    fun forNextTime(): SetupDraft = copy(startedOver = null, replaced = replaced?.forNextTime())
 
     /** The seats of the players at the table. */
     val table: List<Seat> get() = seats.take(count)
@@ -218,7 +233,11 @@ internal data class SetupDraft(
             val whole = count in SEAT_COUNTS && seats.map { it.id.index } == (0 until SEAT_COUNTS.last).toList()
             if (!whole) return null
             // A faction this version does not have is given up. An older version wrote default names out as typed ones.
-            return copy(seats = seats.unnamed().playable(Ruleset(config, catalog)), replaced = replaced?.fit(catalog))
+            return copy(
+                seats = seats.unnamed().playable(Ruleset(config, catalog)),
+                replaced = replaced?.fit(catalog),
+                startedOver = startedOver?.fit(catalog),
+            )
         }
     }
 }

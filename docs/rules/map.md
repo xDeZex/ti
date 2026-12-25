@@ -92,6 +92,6 @@ Rules: a newly gained planet card is exhausted. Attachments stay with the planet
 
 ## Gaps
 
-- Custodia Vigilia: dataset 2/3; wiki says the TE reprint is 2/2.
+- Custodia Vigilia: 2/3 in the Codex III printing, 2/2 in the Thunder's Edge one, by three fan sources and no card anyone has seen.
 - Hyperlane lane geometry and Fracture ingress placement details are not in the data.
 - Later FFG errata or living-rules updates after these documents were not searched.

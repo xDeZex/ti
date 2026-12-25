@@ -17,8 +17,8 @@ import orrery.app.ui.design.DockScope
 import orrery.app.ui.design.EndTurnButton
 import orrery.app.ui.design.InitiativeRing
 import orrery.app.ui.design.LocalLow
+import orrery.app.ui.design.PassButton
 import orrery.app.ui.design.PrimaryButton
-import orrery.app.ui.design.SecondaryButton
 import orrery.app.ui.design.StageHead
 import orrery.app.ui.design.StageTitle
 import orrery.app.ui.design.rememberTick
@@ -50,6 +50,7 @@ internal fun ActionPanel(
     onAct: (Command) -> Unit,
     onScore: () -> Unit,
     onPlayer: ((SeatId) -> Unit)?,
+    onAttack: ((SeatId) -> Unit)?,
     beside: Boolean,
     busy: Boolean,
 ) {
@@ -57,7 +58,7 @@ internal fun ActionPanel(
     val active = state.activeSeat()?.let(state::seat)
     when {
         action != null -> SecondariesPanel(state, action, onAct, onScore, busy)
-        active != null -> TurnPanel(state, active, onAct, onPlayer, beside, busy)
+        active != null -> TurnPanel(state, active, onAct, onPlayer, onAttack, beside, busy)
         else -> PassedPanel(state, onAct, onPlayer, beside, busy)
     }
 }
@@ -68,6 +69,7 @@ private fun TurnPanel(
     active: Seat,
     onAct: (Command) -> Unit,
     onPlayer: ((SeatId) -> Unit)?,
+    onAttack: ((SeatId) -> Unit)?,
     beside: Boolean,
     busy: Boolean,
 ) {
@@ -89,8 +91,8 @@ private fun TurnPanel(
     ) {
         when {
             beside -> LargeRing(state)
-            low -> SeatOrder(state, onPlayer, title = null)
-            else -> SeatOrder(state, onPlayer)
+            low -> SeatOrder(state, onPlayer, onAttack, title = null)
+            else -> SeatOrder(state, onPlayer, onAttack)
         }
     }
 }
@@ -115,8 +117,8 @@ private fun DockScope.TurnDock(state: GameState, seat: Seat, onAct: (Command) ->
     }
     Acts(
         secondary = {
-            SecondaryButton(
-                "Pass",
+            PassButton(
+                seat,
                 {
                     tick()
                     onAct { pass(active, turn) }

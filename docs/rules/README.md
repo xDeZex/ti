@@ -50,7 +50,7 @@ Each JSON file is `{"_meta": …, "items": [...]}`. `_meta` holds sources, confi
 
 ## Open conflicts and gaps (check against physical components)
 
-- Custodia Vigilia: 2/3 in the data, a wiki says the TE reprint is 2/2.
+- Custodia Vigilia: 2/2 with Thunder's Edge, 2/3 without. This rests on three fan sources that list both printings side by side, not on a card anyone has seen.
 - The new TE Construction and Warfare effects come from community data, not a card scan.
 - Not itemised: agenda and action card decks as datasets (only those that affect combat or VP), exploration deck, Firmament/Obsidian plots, hyperlane connections, Twilight's Fall (a separate mode).
 - Stopping VP at a floor of 0 is our assumption; no rule was found.

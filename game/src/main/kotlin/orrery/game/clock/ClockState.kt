@@ -27,6 +27,7 @@ import orrery.game.setup.seatsPlaying
  * @property roundPhases the same for each round by itself
  * @property lastAt when the latest act was done; null before the first
  * @property latest what the latest act added, so that [TimeAway] can take it off again
+ * @property forBattle the pause there is was made for a battle; means nothing while not [paused]
  * @property breaks what does not count although no live act says so
  * @property timer the turn timer; [seats] and [phases] know nothing of it
  * @property since the time of the latest record, an undo or redo included; [timer] is kept up to it
@@ -37,6 +38,7 @@ data class ClockState(
     val roundPhases: Map<Pair<Int, Phase>, Long> = emptyMap(),
     val lastAt: Long? = null,
     val paused: Boolean = false,
+    val forBattle: Boolean = false,
     val latest: Interval? = null,
     val breaks: List<Break> = emptyList(),
     val timer: TimerState = TimerState(),
@@ -59,6 +61,7 @@ internal fun takeIn(state: GameState, act: Act): ClockState {
         lastAt = act.at,
         since = act.at,
         paused = state.clock.paused && !playsOn,
+        forBattle = act.pausesForBattle(state.clock.paused && !playsOn, state.clock.forBattle),
         latest = latest,
         timer = state.clock.timer.taking(decision, state.timerRuns(act.at)),
     )

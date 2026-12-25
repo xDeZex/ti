@@ -12,23 +12,28 @@ import orrery.app.ui.design.SearchField
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Sheet
+import orrery.catalog.AgendaType
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.Resolution
 import orrery.game.agenda.correctVote
 import orrery.game.agenda.inPlay
+import orrery.game.agenda.lawsStay
 import orrery.game.agenda.needsPointFor
 import orrery.game.agenda.outcomes
 import orrery.game.agenda.pointsChanged
 import orrery.game.agenda.pointsInDoubt
 import orrery.game.agenda.sameAs
+import orrery.game.agenda.speakerMoving
+import orrery.game.agenda.speakerStays
+import orrery.game.agenda.stillBarred
 import orrery.game.agenda.word
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 
-/** What the [vote] on a law really ended in: every outcome, with the points that change with it. */
+/** What the [vote] really ended in: every outcome, with the points and the speaker that change with it. */
 @Composable
 internal fun CorrectVote(state: GameState, vote: Resolution, onAct: (Command) -> Unit, onClose: () -> Unit) {
     // An outcome waiting for who controls the planet.
@@ -37,7 +42,9 @@ internal fun CorrectVote(state: GameState, vote: Resolution, onAct: (Command) ->
         onAct { correctVote(vote, outcome, pointTo) }
         onClose()
     }
-    val now = state.inPlay(vote)?.elected ?: vote.outcome.takeIf { it == Choice.Against }
+    val directive = vote.effect.type == AgendaType.Directive
+    // What a directive was put right to is not kept, so its rows say what each would change.
+    val now = state.inPlay(vote)?.elected ?: vote.outcome.takeIf { it == Choice.Against && !directive }
     Sheet("Correct the vote", onClose) {
         Text("${vote.name}, round ${vote.round}", style = MaterialTheme.typography.titleLarge)
         val planet = pending
@@ -45,7 +52,9 @@ internal fun CorrectVote(state: GameState, vote: Resolution, onAct: (Command) ->
             WhoControls(state, planet, { correct(planet, it) }) { pending = null }
             return@Sheet
         }
-        Text("Everything played since stays.", style = MaterialTheme.typography.bodyMedium)
+        val timeline = "So does the outcome on the timeline.".takeIf { directive }
+        val stays = listOfNotNull("Everything played since stays.", timeline) + state.staysToo(vote)
+        Text(stays.joinToString(" "), style = MaterialTheme.typography.bodyMedium)
         val outcomes = state.outcomes(vote)
         var typed by remember { mutableStateOf("") }
         val named = outcomes.none { it !is Choice.Named }
@@ -58,7 +67,8 @@ internal fun CorrectVote(state: GameState, vote: Resolution, onAct: (Command) ->
             (found + listOfNotNull(own)).forEach { outcome ->
                 val asks = state.needsPointFor(vote)
                 val isNow = now?.sameAs(outcome) == true
-                val change = if (asks || isNow) emptyMap() else state.pointsChanged(state.correctVote(vote, outcome))
+                val events = if (asks || isNow) emptyList() else state.correctVote(vote, outcome)
+                val nothing = directive && events.isEmpty()
                 val seat = (outcome as? Choice.Player)?.let { state.seat(it.seat) }
                 ListRow(
                     state.word(outcome),
@@ -68,12 +78,16 @@ internal fun CorrectVote(state: GameState, vote: Resolution, onAct: (Command) ->
                             asks -> pending = outcome
                             else -> correct(outcome, null)
                         }
-                    },
+                    }.takeUnless { nothing },
                     support = if (isNow) {
                         "As it is now"
                     } else {
-                        listOf(state.pointsText(change), state.doubtText(vote, outcome))
-                            .filter { it.isNotEmpty() }.joinToString(". ").ifEmpty { null }
+                        listOf(
+                            if (directive && outcome.sameAs(vote.outcome)) "As recorded" else "",
+                            state.pointsText(state.pointsChanged(events)),
+                            state.speakerText(vote, outcome),
+                            state.doubtText(vote, outcome),
+                        ).filter { it.isNotEmpty() }.joinToString(". ").ifEmpty { "Nothing changes".takeIf { nothing } }
                     },
                     leading = seat?.let { { SeatGlyph(it.color) } },
                     selected = isNow,
@@ -82,6 +96,16 @@ internal fun CorrectVote(state: GameState, vote: Resolution, onAct: (Command) ->
         }
     }
 }
+
+/** What this vote was about and the correction does not touch, a sentence each. */
+private fun GameState.staysToo(vote: Resolution): List<String> = listOfNotNull(
+    "The speaker stays: change it by hand if need be.".takeIf { speakerStays(vote) },
+    "The laws stay as they are: put them right one by one.".takeIf { lawsStay(vote) },
+    stillBarred(vote)?.let { "Voting in this phase goes by the record: ${nameOf(it)} is not asked, but can vote." },
+)
+
+private fun GameState.speakerText(vote: Resolution, outcome: Choice): String =
+    speakerMoving(vote, outcome)?.let { "${nameOf(it)} becomes speaker" }.orEmpty()
 
 /** What the correction leaves alone, as nothing tells whether the vote gave it. */
 private fun GameState.doubtText(vote: Resolution, outcome: Choice): String {

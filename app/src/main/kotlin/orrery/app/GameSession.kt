@@ -20,21 +20,16 @@ import orrery.game.log.Undo
 import orrery.game.log.fold
 import orrery.game.log.plus
 import orrery.game.log.summary
-import orrery.game.setup.keepsBounds
 import orrery.store.Clock
 import orrery.store.GameFiles
 import orrery.store.UncertainAppendException
 import orrery.store.readRecord
-import orrery.sync.BringBack
-import orrery.sync.Do
-import orrery.sync.TakeBack
-import orrery.sync.Unreadable
 import orrery.sync.Wish
+import orrery.sync.isPlausible
+import orrery.sync.ledTo
+import orrery.sync.recordOf
 
 private const val MOVED_ON = "The game had just moved on, so nothing was undone or redone. Look at the button again."
-
-/** Milliseconds by which another device's acts may be ahead of this one's time, in case its clock was set meanwhile. */
-private const val AHEAD = 60 * 60_000L
 
 /** Not Android's log, which plain unit tests do not have; on the device it ends up there. */
 internal val logger: Logger = Logger.getLogger("Orrery")
@@ -166,22 +161,24 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
     }
 
     /**
-     * Withdraws the latest [steps] acts, or as many as there are, in one record: a rewind is never saved in part. Does
-     * nothing but say so when the game no longer has the [seen] records it had when the button said what it would undo.
+     * Withdraws the latest [steps] acts, or as many as there are, in one record: a rewind is never saved in part.
+     * Without a number they are what one undo takes, which is what [SessionState.undo] says. Does nothing but say so
+     * when the game no longer has the [seen] records it had when the button said what it would undo.
      */
-    fun undo(steps: Int = 1, seen: Int? = null) {
+    fun undo(steps: Int? = null, seen: Int? = null) {
         val log = _state.value?.log ?: return
-        val acts = minOf(steps, log.liveActs.size - 1)
+        val acts = minOf(steps ?: log.undoSteps, log.liveActs.size - 1)
         if (acts <= 0 || movedOn(seen)) return
         following()?.let { return it.undo(acts) }
-        record(Undo(stamp(), acts), here = true)
+        record(log.undo(stamp(), acts), here = true)
     }
 
     /** [seen] as in [undo]. */
     fun redo(seen: Int? = null) {
-        if (_state.value?.log?.canRedo != true || movedOn(seen)) return
+        val log = _state.value?.log?.takeIf { it.canRedo } ?: return
+        if (movedOn(seen)) return
         following()?.let { return it.redo() }
-        record(Redo(stamp()), here = true)
+        record(log.redo(stamp()), here = true)
     }
 
     private fun movedOn(seen: Int?): Boolean {
@@ -203,12 +200,7 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
     /** Does what another device asks for. False when it is not saved. */
     internal fun take(wish: Wish): Boolean {
         val now = _state.value?.takeUnless { it.readOnly } ?: return false
-        val record = when (wish) {
-            is Do -> wish.events.takeIf { it.isNotEmpty() && it.all(GameEvent::keepsBounds) }?.let { Act(stamp(), it) }
-            is TakeBack -> if (wish.acts in 1 until now.log.liveActs.size) Undo(stamp(), wish.acts) else null
-            BringBack -> if (now.log.canRedo) Redo(stamp()) else null
-            Unreadable -> null
-        } ?: return false
+        val record = now.log.recordOf(wish, stamp()) ?: return false
         try {
             now.after(record)
         } catch (e: Exception) { // From a stranger's app: what cannot be shown must not get into the file.
@@ -244,17 +236,10 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
             return Taken.Unreadable
         }
         val added = after.log.records.drop(before.log.records.size - 1)
-        if (after.readOnly || !added.isPlausible()) return Taken.Unreadable
+        if (after.readOnly || !added.isPlausible(clock.now())) return Taken.Unreadable
         save(before, "What another device has of this game") { files.append(before.id, lines) } ?: return Taken.NotSaved
         _state.value = after
         return Taken.Saved
-    }
-
-    /** Whether what follows the first is what a device can have written that keeps to what [take] asks of a wish. */
-    private fun List<Record>.isPlausible() = zipWithNext().all { (before, record) ->
-        val sound = record !is Act || (record.events.isNotEmpty() && record.events.all(GameEvent::keepsBounds))
-        // A time ahead of this device's would hold up every act after it: none is older than the one before.
-        sound && record.at in before.at..maxOf(before.at, clock.now() + AHEAD)
     }
 
     /** As [after] one record for each line, but the log is built once however many there are. */
@@ -328,11 +313,14 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
         return copy(
             log = log,
             game = after,
-            undo = summary(game, record),
+            undo = if (log.undoSteps == 1) summary(game, record) else undoOf(log),
             redo = log.redoable?.let { summary(after, it) },
             problem = lasting,
         )
     }
+
+    private fun undoOf(log: GameLog) =
+        log.undoable?.let { summary(fold(catalog, log.liveActs.dropLast(log.undoSteps)), it) }
 
     private fun stateOf(id: GameId, log: GameLog): SessionState {
         val game = fold(catalog, log)
@@ -341,16 +329,8 @@ class GameSession(private val files: GameFiles, private val clock: Clock, privat
             log = log,
             game = game,
             catalog = catalog,
-            undo = log.undoable?.let { summary(fold(catalog, log.liveActs.dropLast(1)), it) },
+            undo = undoOf(log),
             redo = log.redoable?.let { summary(game, it) },
         )
     }
-}
-
-/** Whether [record] is what came of this. Somebody else's that is the same was meant the same. */
-private fun Wish.ledTo(record: Record) = when (this) {
-    is Do -> record is Act && record.events == events
-    is TakeBack -> record is Undo && record.acts == acts
-    BringBack -> record is Redo
-    Unreadable -> false
 }

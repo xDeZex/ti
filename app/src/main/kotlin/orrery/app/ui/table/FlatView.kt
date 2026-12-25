@@ -36,6 +36,7 @@ import orrery.app.ui.design.RunningTimer
 import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.SeatTile
 import orrery.app.ui.design.SecondaryButton
+import orrery.app.ui.design.activeNameColor
 import orrery.app.ui.design.forName
 import orrery.app.ui.design.grouped
 import orrery.app.ui.design.line
@@ -115,7 +116,7 @@ internal fun FlatView(
     val gap = Arrangement.spacedBy(space())
     val acting = state.actingSeat().takeIf { seated == null }
     val tile = @Composable { seat: Seat, turns: Int, modifier: Modifier ->
-        Rotated(turns, modifier) { EdgeTile(state, seat, now, timer, onAct.takeIf { seat.id == acting }) }
+        Rotated(turns, modifier) { EdgeTile(state, seat, timer, onAct.takeIf { seat.id == acting }) }
     }
     Column(Modifier.fillMaxSize(), gap) {
         if (edges.top.isNotEmpty()) {
@@ -238,26 +239,27 @@ private class Edges(val top: List<Seat>, val right: List<Seat>, val bottom: List
 
 /** The active seat does all of its turn on its own side of the table; the one after it reads there that it is next. */
 @Composable
-private fun EdgeTile(state: GameState, seat: Seat, now: Long, timer: RunningTimer?, onAct: ((Command) -> Unit)?) =
+private fun EdgeTile(state: GameState, seat: Seat, timer: RunningTimer?, onAct: ((Command) -> Unit)?) =
     BoxWithConstraints {
         val narrow = maxWidth < NarrowTile * LocalDensity.current.fontScale
         val active = seat.id == state.activeSeat()
         val out = state.isEliminated(seat.id)
         val passed = seat.id in state.round.passed
         val next = seat.id == state.nextSeat()
-        val time = timeOf(state, seat.id, now, timer)
+        val time = timeOf(seat.id, timer)
         SeatTile(
             seat,
             active,
             passed,
             Modifier.fillMaxSize(),
-            detail = time.takeUnless { out || (narrow && passed) },
+            detail = time?.takeUnless { out || (narrow && passed) },
             // Where there is no width for the word, the time alone.
-            brief = time.removePrefix(BANK),
+            brief = time?.removePrefix(BANK),
             out = out,
             next = next,
             narrow = narrow,
             spoken = spoken(state, seat, time),
+            underGlyph = { if (!out) CardNumbers(state, seat.id) },
             below = onAct?.let { { EdgeActs(state, seat, it) } },
         ) {
             Text("${state.points(seat.id)}", style = pointsStyle())
@@ -434,7 +436,7 @@ private fun ActiveName(state: GameState, style: TextStyle) {
                     } else {
                         NameSize(style.fontSize)
                     },
-                    color = MaterialTheme.colorScheme.primary,
+                    color = activeNameColor(),
                     maxLines = if (sliver) 4 else 2,
                     overflow = TextOverflow.Ellipsis,
                     style = style.forName(),

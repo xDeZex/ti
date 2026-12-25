@@ -2,6 +2,7 @@ package orrery.game.clock
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
@@ -295,6 +296,20 @@ class TimerTest {
         assertEquals(5 * MINUTE, play.allowance(6 * MINUTE))
         play.at(7 * MINUTE).undo()
         assertEquals(0L to 9 * MINUTE, play.shown(7 * MINUTE).let { it.allowance to it.bank })
+    }
+
+    @Test
+    fun `a pause that has ended stays uncounted when it goes along with the act before it`() {
+        val play = timed()
+        play.at(MINUTE).endTurn()
+        play.at(2 * MINUTE).act { pauseClock() }
+        play.at(20 * MINUTE).act { resumeClock() }
+        play.at(21 * MINUTE).undo(play.log.undoSteps)
+        assertEquals(ANNA to 4 * MINUTE, play.shown(21 * MINUTE).let { it.decision.seat to it.left })
+        play.at(22 * MINUTE).redo()
+        // Ben had had a minute before the pause and one after it.
+        assertEquals(BEN to 3 * MINUTE, play.shown(22 * MINUTE).let { it.decision.seat to it.left })
+        assertFalse(play.log.canRedo)
     }
 
     @Test
@@ -595,6 +610,20 @@ class TimerTest {
         // Nine minutes of Ben's: five his allowance, four from the bank.
         assertEquals(DecisionKind.Turn to BEN, play.whose(20 * MINUTE))
         assertEquals(6 * MINUTE, play.bankOf(BEN, 20 * MINUTE))
+    }
+
+    @Test
+    fun `undoing time left out charges it to the timer, though a pause since goes along`() {
+        val play = timed()
+        play.at(MINUTE).act { adjustPoints(BEN, 1) }
+        play.at(11 * MINUTE).act { leaveOutAway(10 * MINUTE, clock.lastAt) }
+        play.at(12 * MINUTE).act { pauseClock() }
+        play.at(20 * MINUTE).act { resumeClock() }
+        play.at(20 * MINUTE).tapUndo()
+        assertEquals(3 * MINUTE, play.bankOf(ANNA, 20 * MINUTE))
+        play.at(20 * MINUTE).tapRedo()
+        assertEquals(3 * MINUTE, play.allowance(20 * MINUTE))
+        assertEquals(10 * MINUTE, play.bankOf(ANNA, 20 * MINUTE))
     }
 
     @Test

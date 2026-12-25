@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -20,7 +23,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import okio.Path.Companion.toPath
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -112,9 +114,9 @@ class NavTest {
 
     @Test
     fun `a setup draft that cannot be read gives a new one`() {
-        device.fileSystem.createDirectories("/files".toPath())
+        device.fileSystem.createDirectories(FILES)
         listOf("{nonsense", """{"count":99}""", """{"seats":[]}""").forEach { damaged ->
-            device.fileSystem.write("/files/settings.json".toPath()) {
+            device.fileSystem.write(SETTINGS) {
                 val quoted = damaged.replace("\"", "\\\"")
                 writeUtf8("""{"setupDraft":"$quoted","theme":"day"}""")
             }
@@ -391,6 +393,48 @@ class NavTest {
         compose.onNodeWithText("Space cannon, before round 1").assertIsDisplayed()
     }
 
+    private fun attack(who: String) {
+        compose.tapDescribed("More: $who")
+        compose.onNodeWithText("Start a battle").performClick()
+    }
+
+    private fun assertSide(side: String, player: String) = compose.onNodeWithContentDescription("$side faction")
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "$player, Any faction"))
+
+    @Test
+    fun `a battle started from a player's row has both sides set, and keeps what is entered for the two`() {
+        app = device.start(game(seats = 3))
+        show()
+
+        attack("Cleo")
+        compose.runOnIdle { assertEquals(Screen.Combat, app.navigator.current) }
+        assertSide("Attacker", "Anna")
+        assertSide("Defender", "Cleo")
+        compose.tapDescribed("More: Attacker Cruiser")
+        compose.tapDescribed("More: Defender Cruiser")
+
+        compose.back()
+        compose.runOnIdle { assertEquals(Screen.Now, app.navigator.current) }
+        attack("Cleo")
+        compose.onNodeWithText("Start the battle").assertExists()
+    }
+
+    @Test
+    fun `a battle under way is still there after another is set up from a row`() {
+        app = device.start(game(seats = 3))
+        show()
+        attack("Cleo")
+        intoBattle()
+        compose.onNodeWithText("Anna rolls 1 die").performClick()
+        compose.back()
+        compose.back()
+
+        attack("Ben")
+        assertSide("Defender", "Ben")
+        compose.onNodeWithText("Continue the battle").performClick()
+        compose.onNodeWithText("Cleo rolls 1 die").assertIsDisplayed()
+    }
+
     @Test
     fun `a battle in a game stands over its sides, and says round and phase`() {
         app = device.start(game(seats = 3), Screen.Combat)
@@ -409,14 +453,14 @@ class NavTest {
         app = device.start(game(seats = 3), Screen.Combat)
         show()
         intoBattle()
-        compose.onNodeWithText("Attacker rolls 1 die").performClick()
+        compose.onNodeWithText("Anna rolls 1 die").performClick()
         restart()
         compose.runOnIdle { assertEquals(Screen.Fight, app.navigator.current) }
         compose.onNodeWithText("Defender rolls 1 die").assertIsDisplayed()
 
         compose.onNodeWithText("Undo: Attacker rolled").performClick()
         restart()
-        compose.onNodeWithText("Attacker rolls 1 die").assertIsDisplayed()
+        compose.onNodeWithText("Anna rolls 1 die").assertIsDisplayed()
 
         compose.back()
         restart()
@@ -451,7 +495,7 @@ class NavTest {
         app = device.start(game(seats = 3), Screen.Combat)
         show()
         intoBattle()
-        device.fileSystem.write("/files/battle.json".toPath()) { writeUtf8("{nonsense") }
+        device.fileSystem.write(BATTLE) { writeUtf8("{nonsense") }
         restart()
         compose.runOnIdle { assertEquals(Screen.Combat, app.navigator.current) }
     }
@@ -602,10 +646,10 @@ class NavTest {
         compose.onNodeWithText("Undo").assertIsNotEnabled()
         compose.onNodeWithText("Redo").assertIsNotEnabled()
 
-        compose.onNodeWithText("Attacker rolls 1 die").performClick()
+        compose.onNodeWithText("Ben rolls 1 die").performClick()
         compose.onNodeWithText("Undo: Attacker rolled").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Attacker rolls 1 die").assertIsDisplayed()
+        compose.onNodeWithText("Ben rolls 1 die").assertIsDisplayed()
         compose.onNodeWithText("Undo").assertIsNotEnabled()
         compose.runOnIdle { assertEquals(acts, app.session.state.value?.log?.records?.size) }
 

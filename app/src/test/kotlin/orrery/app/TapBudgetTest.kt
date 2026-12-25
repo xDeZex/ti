@@ -251,6 +251,16 @@ open class TapBudgetTest {
     @Test
     fun `the rules are one tap from Now on a tablet and two on a phone`() = fromNow("Rules", Screen.Reference)
 
+    @Test
+    fun `a battle against another player, both sides set, is two taps from Now`() {
+        show(sixTurns())
+        inTaps(2) {
+            tapDescribed("More: Ben")
+            tap("Start a battle")
+        }
+        assertEquals(Screen.Combat, app.navigator.current)
+    }
+
     /** On a phone the stage bar holds its acts in a menu. */
     private fun fromNow(act: String, screen: Screen.InGame) {
         show(sixTurns())

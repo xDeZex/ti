@@ -11,6 +11,7 @@ import orrery.combat.Party
 import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.card
+import orrery.combat.enemy
 
 // How large a battle may be that is shared. Every device plays all of it from the start whenever it hears of it, so what
 // one device sends must not keep the others busy. This is looked at before anything is played.

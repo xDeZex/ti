@@ -147,7 +147,7 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
         val boxed = catalog.planets.filter { has(it.box) && it.faceOf == null && !it.scenarioOnly }
         // Thunder's Edge brings a new tile for a planet the base game already has.
         val reprinted = boxed.filter { it.box == Box.ThundersEdge }.map { it.name }.toSet()
-        return boxed.filter { it.box == Box.ThundersEdge || it.name !in reprinted }
+        return boxed.filter { it.box == Box.ThundersEdge || it.name !in reprinted }.map(::asPrinted)
     }
 
     /** [planets] and the other sides of their cards, which lie on the table with them. */
@@ -257,7 +257,7 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
 
     fun objective(id: ObjectiveId): Objective? = catalog.objectives.find { it.id == id }
 
-    fun planet(id: PlanetId): Planet? = catalog.planets.find { it.id == id }
+    fun planet(id: PlanetId): Planet? = catalog.planets.find { it.id == id }?.let(::asPrinted)
 
     fun agenda(id: AgendaId): Agenda? = catalog.agendas.find { it.id == id }
 
@@ -283,6 +283,10 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
     override fun hashCode(): Int = config.hashCode()
 
     override fun toString(): String = "Ruleset($config)"
+
+    /** [planet] with the values of the printing these boxes have. */
+    private fun asPrinted(planet: Planet): Planet = planet.reprint?.takeIf { has(it.box) }
+        ?.let { planet.copy(resources = it.resources, influence = it.influence) } ?: planet
 
     /** Whether this printing is the one on the table. [successor] is the box of what replaced it. */
     private fun inPrint(current: Boolean, box: Box, successor: Box?): Boolean =

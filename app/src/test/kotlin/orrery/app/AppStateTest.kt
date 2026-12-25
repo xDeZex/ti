@@ -8,7 +8,6 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okio.Buffer
-import okio.Path.Companion.toPath
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import orrery.catalog.RulesetConfig
@@ -28,7 +27,7 @@ class AppStateTest {
 
     @Test
     fun `settings that cannot be saved do not stop a game from starting`() {
-        device.fileSystem.createDirectories("/files/settings.json".toPath())
+        device.fileSystem.createDirectories(SETTINGS)
         val app = device.start()
         app.startGame(events)
         assertEquals(Screen.Now, app.navigator.current)
@@ -39,8 +38,8 @@ class AppStateTest {
     fun `a game that cannot be saved is reported, and nothing moves`() {
         val app = device.start()
         app.navigator.open(Screen.Setup)
-        device.fileSystem.createDirectories("/files".toPath())
-        device.fileSystem.write("/files/games".toPath()) { writeUtf8("in the way") }
+        device.fileSystem.createDirectories(FILES)
+        device.fileSystem.write(GAMES) { writeUtf8("in the way") }
         assertNotNull(app.startGame(events))
         assertEquals(Screen.Setup, app.navigator.current)
         assertNull(app.session.state.value)
@@ -60,10 +59,10 @@ class AppStateTest {
     fun `a start that failed can be tried again, and a later game from home starts`() {
         val app = device.start()
         app.navigator.open(Screen.Setup)
-        device.fileSystem.createDirectories("/files".toPath())
-        device.fileSystem.write("/files/games".toPath()) { writeUtf8("in the way") }
+        device.fileSystem.createDirectories(FILES)
+        device.fileSystem.write(GAMES) { writeUtf8("in the way") }
         assertNotNull(app.startGame(events))
-        device.fileSystem.delete("/files/games".toPath())
+        device.fileSystem.delete(GAMES)
         assertNull(app.startGame(events))
         assertEquals(1, app.savedGames().size)
 
@@ -81,7 +80,7 @@ class AppStateTest {
         val good = Buffer().also { export(listOf(id), it) }
         navigator.home()
         val header = good.copy().readUtf8Line()
-        device.fileSystem.write("/files/games/${id.value}.jsonl".toPath()) { writeUtf8("$header\n") }
+        device.fileSystem.write(device.gameFile(id)) { writeUtf8("$header\n") }
         openGame(id)
         assertEquals(Screen.Home, navigator.current)
         assertNull(savedGames().single().game)
@@ -130,8 +129,8 @@ class AppStateTest {
     /** Saves a game, then adds one file that cannot be read and one without a single act. */
     private fun brokenGames() {
         device.start().startGame(events)
-        device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
-        device.fileSystem.write("/files/games/empty.jsonl".toPath()) {
+        device.addUnreadableGame()
+        device.fileSystem.write(device.gameFile(GameId("empty"))) {
             writeUtf8("{\"schema\":1,\"gameId\":\"empty\"}\n")
         }
     }
@@ -156,7 +155,7 @@ class AppStateTest {
     @Test
     fun `a start whose last game cannot be read lands at home`() {
         brokenGames()
-        val settings = SettingsFile(device.fileSystem, "/files/settings.json".toPath())
+        val settings = SettingsFile(device.fileSystem, SETTINGS)
         for (id in listOf("unreadable", "empty")) {
             settings.write(Settings(lastGame = GameId(id), lastScreens = Navigator.write(listOf(Screen.Now))))
             val app = device.start()

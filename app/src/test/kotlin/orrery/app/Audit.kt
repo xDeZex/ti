@@ -180,9 +180,14 @@ private fun faintTexts(pixels: PixelMap, root: SemanticsNode, covered: String?):
         ("text \"${node.label}\" has contrast " + "%.1f".format(ratio)).takeIf { ratio < CONTRAST }
     }
 
-/** Everything but what cannot be used now: that is faint on purpose. */
-private fun SemanticsNode.enabled(): List<SemanticsNode> =
-    if (SemanticsProperties.Disabled in config) emptyList() else listOf(this) + children.flatMap { it.enabled() }
+/**
+ * Everything but what cannot be used now, which is faint on purpose, and what is not placed, which is not drawn: a layout
+ * may measure more than it shows.
+ */
+private fun SemanticsNode.enabled(): List<SemanticsNode> {
+    val judged = SemanticsProperties.Disabled !in config && layoutInfo.isPlaced
+    return if (judged) listOf(this) + children.flatMap { it.enabled() } else emptyList()
+}
 
 /** Whether all of it is in sight; its area is the same when it is turned. */
 internal val SemanticsNode.isWhole: Boolean

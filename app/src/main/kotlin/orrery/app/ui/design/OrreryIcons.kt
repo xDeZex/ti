@@ -67,6 +67,9 @@ object OrreryIcons {
     /** A table from above, with a seat on each side. */
     val Table = icon("Table", "M7 7h10v10H7z", "M10 3h4", "M10 21h4", "M3 10v4", "M21 10v4")
 
+    /** A die. */
+    val Odds = icon("Odds", "M4 4h16v16H4z", dot(8.5f, 8.5f, 1.8f), dot(12f, 12f, 1.8f), dot(15.5f, 15.5f, 1.8f))
+
     /** Crossed swords. */
     val Combat = icon("Combat", "M4 4l16 16", "M18.5 13.5l-5 5", "M20 4L4 20", "M5.5 13.5l5 5")
 

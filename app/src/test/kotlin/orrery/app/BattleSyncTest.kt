@@ -17,7 +17,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import okio.Path.Companion.toPath
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import orrery.app.ui.combat.Course
@@ -29,14 +28,22 @@ import orrery.catalog.UnitType
 import orrery.combat.Battlefield
 import orrery.combat.Fight
 import orrery.combat.FightStep
+import orrery.combat.Invasion
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.fight
+import orrery.game.clock.TimerRules
+import orrery.game.clock.pausedForBattle
+import orrery.game.event.TimerSet
 import orrery.game.score.adjustPoints
 import orrery.game.score.points
+import orrery.sync.BattleWord
 import orrery.sync.Reign
+import orrery.sync.SharedBattle
+import orrery.sync.Stamp
+import orrery.sync.readSharedBattle
 import orrery.testkit.BEN
 import orrery.testkit.CATALOG
 import orrery.testkit.CLEO
@@ -46,8 +53,6 @@ private val FLEETS = Matchup(
     attacker = Party(counts = mapOf(UnitType.Dreadnought to 2)),
     defender = Party(counts = mapOf(UnitType.Cruiser to 3)),
 )
-
-private val BATTLES = "/files/battles".toPath()
 
 private val Player.battles get() = assertNotNull(app.combat.shared)
 private val Player.battle: Course? get() = app.combat.battle(shown.id)
@@ -80,6 +85,23 @@ class BattleSyncTest {
         guest.join(host, host.share())
         guest.untilActing()
         return listOf(host, guest)
+    }
+
+    @Test
+    fun `a battle on a joined device stops the clock of the game for all, and its end starts it`() = evening {
+        val host = player()
+        val guest = player()
+        host.app.startGame(game(seats = 3).log.liveActs.first().events + TimerSet(TimerRules.Default))
+        guest.join(host, host.shareOpenGame())
+        guest.untilActing()
+        guest.fightItOut()
+        host.until { it.pausedForBattle }
+        guest.until { it.pausedForBattle }
+        guest.app.combat.done(guest.shown.id)
+        host.until { !it.clock.paused }
+        guest.until { !it.clock.paused }
+        // Written once each, by the host.
+        assertEquals(3, host.shown.log.liveActs.size)
     }
 
     @Test
@@ -394,6 +416,19 @@ class BattleSyncTest {
         host.untilBattle { it == null }
         host.untilHeard(guest)
         assertEquals(FLEETS.swapped(), guest.app.combat.matchup(guest.shown.id))
+    }
+
+    @Test
+    fun `an invasion begun while a Done is on its way stays, with its sides`() = evening {
+        val (host, guest) = pair()
+        guest.fightToTheEndWith(host)
+        val planet = Invasion(FLEETS.swapped().copy(field = Battlefield.Ground), troopsKnown = true)
+        guest.app.combat.done(guest.shown.id)
+        guest.app.combat.invade(guest.shown.id, planet)
+        host.untilBattle { it == null }
+        host.untilHeard(guest)
+        assertEquals(planet.sides, guest.app.combat.matchup(guest.shown.id))
+        assertEquals(planet, guest.app.combat.invasion(guest.shown.id))
     }
 
     @Test

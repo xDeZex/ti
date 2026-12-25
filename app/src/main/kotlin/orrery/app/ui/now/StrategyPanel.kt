@@ -29,6 +29,7 @@ import orrery.app.ui.design.Padded
 import orrery.app.ui.design.PrimaryButton
 import orrery.app.ui.design.SeatChips
 import orrery.app.ui.design.Section
+import orrery.app.ui.design.Sheet
 import orrery.app.ui.design.StageHead
 import orrery.app.ui.design.StageTitle
 import orrery.app.ui.design.holdsName
@@ -43,6 +44,7 @@ import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.giveZeroToken
 import orrery.game.round.pick
+import orrery.game.round.pickTakers
 import orrery.game.round.pickingSeat
 import orrery.game.round.picksToCome
 import orrery.game.round.speaker
@@ -123,6 +125,9 @@ private fun Picking(
         val short = shortOfHeight()
         StageHead(picker.doing("picks"), support = order.takeUnless { short }, next = null)
         var reading by rememberSaveable { mutableStateOf<String?>(null) }
+        // The card whose taker is asked for: only where picks are given away.
+        var giving by remember(state) { mutableStateOf<StrategyCard?>(null) }
+        val takers = state.pickTakers()
         Section("Strategy cards".takeUnless { LocalLow.current }) {
             Padded {
                 BoxWithConstraints {
@@ -134,8 +139,13 @@ private fun Picking(
                             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                                 line.forEach { card ->
                                     val take = unlessReadOnly {
-                                        tick()
-                                        onAct { pick(card.id, picker.id) }
+                                        val taker = takers.singleOrNull()
+                                        if (taker == null) {
+                                            giving = card
+                                        } else {
+                                            tick()
+                                            onAct { pick(card.id, picker.id, taker) }
+                                        }
                                     }
                                     CardChoice(state, card, Modifier.weight(1f), take) { reading = card.id.value }
                                 }
@@ -147,6 +157,18 @@ private fun Picking(
         }
         state.setup.ruleset.strategyCards().find { it.id.value == reading }?.let {
             StrategyCardSheet(it) { reading = null }
+        }
+        giving?.let { card ->
+            Sheet("${card.name} for whom?", { giving = null }) {
+                SeatChips(
+                    takers.mapNotNull(state::seat),
+                    { taker ->
+                        tick()
+                        giving = null
+                        onAct { pick(card.id, picker.id, taker.id) }
+                    },
+                )
+            }
         }
         if (short) Text(order, style = MaterialTheme.typography.bodyLarge)
         setup()
@@ -173,7 +195,7 @@ private fun cardsFit(cards: List<StrategyCard>, across: Int, width: Int): Boolea
 }
 
 private fun GameState.pickHint(picker: Seat) = if (picksGivenAway()) {
-    "Checks and Balances: ${picker.name} picks for another; swap the cards after the last pick"
+    "Checks and Balances: ${picker.name} picks for another"
 } else {
     "${picker.name} picks a strategy card"
 }

@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        /** A tap on a notification of the shared game. */
+        /** A tap on the call to a turn. */
         const val OPEN_GAME = "orrery.app.OPEN_GAME"
     }
 }

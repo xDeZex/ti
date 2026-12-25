@@ -26,6 +26,8 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -66,9 +68,12 @@ import orrery.catalog.AgendaType
 import orrery.game.agenda.Choice
 import orrery.game.agenda.agendaCards
 import orrery.game.agenda.agendasThisRound
+import orrery.game.agenda.laws
 import orrery.game.agenda.openAgenda
 import orrery.game.agenda.openCard
 import orrery.game.agenda.playRider
+import orrery.game.agenda.resolveAgenda
+import orrery.game.round.speaker
 import orrery.game.score.points
 import orrery.game.setup.editRuleset
 import orrery.testkit.ANNA
@@ -757,6 +762,27 @@ class AgendaScreenTest {
     }
 
     @Test
+    fun `a Politics Rider is recorded by its name and moves the speaker`() {
+        val app = Device().start(
+            game(seats = 3) {
+                agendaPhase()
+                openAgenda("Test motion")
+            },
+        )
+        compose.setContent { Shell(app) }
+        compose.tapButton("Rider or prediction")
+        sheet("Ben").performClick()
+        sheet("For").performClick()
+        sheet("Politics Rider").performClick()
+        compose.assertScreenRules()
+        sheetAct("Add").performClick()
+        compose.sees("Cleo votes")
+        compose.sees("Ben predicts For (Politics Rider)")
+        compose.runOnIdle { app.session.perform { resolveAgenda(Choice.For) } }
+        compose.runOnIdle { assertEquals(BEN, app.session.state.value?.game?.speaker()) }
+    }
+
+    @Test
     fun `a prediction only leaves the seat its vote`() {
         val app = Device().start(
             game(seats = 3) {
@@ -771,6 +797,62 @@ class AgendaScreenTest {
         sheet("Prediction only").performClick()
         sheetAct("Add").performClick()
         compose.sees("Ben votes")
+    }
+
+    /** Ben has three votes and Anna one, by name, for the hidden card of Covert Legislation. */
+    private fun covert(play: Script.() -> Unit = {}) = Device().start(
+        game(seats = 3, ruleset = BASE_GAME.copy(pok = true)) {
+            agendaPhase()
+            openCard("covert")
+            play()
+        },
+    )
+
+    @Test
+    fun `after the vote on a hidden card one question makes its outcome count`() {
+        val app = covert {
+            vote(Choice.Named("Ben"), 3, BEN)
+            vote(Choice.Named("Anna"), 1, CLEO)
+            abstain(ANNA)
+        }
+        compose.setContent { Shell(app) }
+        compose.onAllNodesWithText("Which card was it?").onFirst().assertIsDisplayed()
+        compose.assertScreenRules()
+        compose.onNode(hasSetTextAction()).performTextInput("censure")
+        compose.tap("Political Censure")
+        compose.sees("Ben wins, 3 to 1")
+        compose.assertScreenRules()
+        compose.tapAsShown("Record Ben")
+        compose.runOnIdle {
+            val game = app.session.state.value!!.game
+            assertEquals(1, game.points(BEN))
+            assertEquals(Choice.Player(BEN), game.laws().single().elected)
+        }
+    }
+
+    @Test
+    fun `a hidden card that is not listed leaves the outcome alone`() {
+        val app = covert { listOf(BEN, CLEO, ANNA).forEach { vote(Choice.Named("Ben"), 1, it) } }
+        compose.setContent { Shell(app) }
+        compose.tap("Card not listed")
+        compose.tapAsShown("Record Ben")
+        compose.runOnIdle {
+            val game = app.session.state.value!!.game
+            assertEquals(Choice.Named("Ben"), game.agendasThisRound().single().outcome)
+            assertEquals(emptyList(), game.laws())
+        }
+    }
+
+    @Test
+    fun `a hidden vote counted at the table asks for the card as well`() {
+        val app = covert()
+        compose.setContent { Shell(app) }
+        compose.tapButton("Counted at the table")
+        sheet("Card not listed").assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("censure")
+        sheet("Political Censure").performClick()
+        sheet("Record Ben").performClick()
+        compose.runOnIdle { assertEquals(1, app.session.state.value!!.game.points(BEN)) }
     }
 
     @Test

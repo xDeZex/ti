@@ -27,36 +27,15 @@ import androidx.lifecycle.LifecycleRegistry
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlin.math.abs
-import kotlin.random.Random
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import okio.FileSystem
-import okio.ForwardingFileSystem
-import okio.Path
-import okio.Path.Companion.toPath
-import okio.Source
-import okio.buffer
-import okio.fakefilesystem.FakeFileSystem
-import orrery.app.platform.TimerAlarm
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.update.UpdateState
-import orrery.game.GameId
 import orrery.game.SeatId
-import orrery.game.clock.TimerRules
-import orrery.game.clock.TimerSignal
-import orrery.game.event.TimerSet
-import orrery.store.BattleFile
-import orrery.store.GameFiles
-import orrery.store.MembershipFile
-import orrery.store.SettingsFile
 import orrery.store.Theme
-import orrery.store.TimerSignals
-import orrery.testkit.CATALOG
-import orrery.testkit.FakeClock
-import orrery.testkit.Script
 
 const val PHONE = "w411dp-h914dp-port-420dpi"
 
@@ -66,16 +45,6 @@ const val PHONE_SIDEWAYS_INSET = "w865dp-h363dp-land-420dpi"
 const val PHONE_INSET = "w411dp-h838dp-port-420dpi"
 
 const val TABLET = "w1280dp-h800dp-land-hdpi"
-
-/** Keeps what the turn timer called, in order. */
-class FakeAlarm : TimerAlarm {
-    val calls = mutableListOf<Pair<TimerSignal, TimerSignals>>()
-    val signals get() = calls.map { it.first }
-
-    override fun call(signal: TimerSignal, how: TimerSignals) {
-        calls += signal to how
-    }
-}
 
 /** A lifecycle that a test moves in and out of sight, without the activity and its paused frames. */
 class Backgrounding : LifecycleOwner {
@@ -99,61 +68,6 @@ class Backgrounding : LifecycleOwner {
 fun screenNamed(name: String): Screen {
     val more = if (name == "faction-entry") ""","faction":"sol","seat":0""" else ""
     return checkNotNull(Navigator.read("""[{"type":"$name"$more}]""")) { name }.single()
-}
-
-/** A device's files. Each [start] is a new process that finds what the last one left. */
-class Device {
-    val fileSystem = FakeFileSystem()
-    val clock = FakeClock(1_800_000_000_000)
-    val alarm = FakeAlarm()
-
-    /**
-     * [crashedAt] is when the process before died of a crash, [games] what the game files are read through, and [means]
-     * what it shares games with.
-     */
-    fun start(crashedAt: Long = 0, games: FileSystem = fileSystem, means: SharingMeans? = null) = AppState(
-        catalog = CATALOG,
-        files = GameFiles(games, "/files/games".toPath()),
-        members = MembershipFile(fileSystem, "/files/sharing.json".toPath()),
-        settings = SettingsFile(fileSystem, "/files/settings.json".toPath()),
-        battle = BattleFile(fileSystem, "/files/battle.json".toPath()),
-        sides = BattleFile(fileSystem, "/files/sides.json".toPath()),
-        aside = BattleFile(fileSystem, "/files/aside.json".toPath()),
-        sharedBattle = { BattleFile(fileSystem, "/files/battles/${it.value}.json".toPath()) },
-        clock = clock,
-        random = Random(1),
-        alarm = alarm,
-        crashedAt = crashedAt,
-        means = means,
-    )
-
-    /** The files, with every read of the game [id] failing as a fault nobody has foreseen would. */
-    fun failing(id: GameId): FileSystem = object : ForwardingFileSystem(fileSystem) {
-        override fun source(file: Path): Source {
-            check(!file.name.startsWith(id.value)) { "a fault nobody has foreseen" }
-            return super.source(file)
-        }
-    }
-
-    /** A process that has [play] open on [screen], from the first act on the clock where there is a [timer]. */
-    fun start(
-        play: Script,
-        screen: Screen.InGame = Screen.Now,
-        timer: TimerRules? = null,
-        means: SharingMeans? = null,
-    ) = start(means = means).also { app ->
-        app.navigator.home()
-        app.startGame(play.log.liveActs.first().events + listOfNotNull(timer?.let(::TimerSet)))
-        play.log.liveActs.drop(1).forEach { app.session.perform { it.events } }
-        app.navigator.switchTo(Screen.Now)
-        if (screen != Screen.Now) app.navigator.open(screen)
-    }
-
-    /** A line no Orrery can read, so that the next [start] opens the game read-only. */
-    fun damageOpenGame() {
-        val file = fileSystem.list("/files/games".toPath()).single()
-        fileSystem.appendingSink(file).buffer().use { it.writeUtf8("not a record\n") }
-    }
 }
 
 /** The theme for pictures: Android's ripple sparkles at random, so a picture after a tap would never be the same twice. */
@@ -202,6 +116,8 @@ class FakeSharing(now: SharingState = SharingState.Alone(), claims: Claims = Cla
     }
 
     override fun takeOver() = note("take over")
+
+    override fun settle(here: Boolean) = note(if (here) "settle here" else "settle there")
 
     override fun newCode() = note("new code")
 

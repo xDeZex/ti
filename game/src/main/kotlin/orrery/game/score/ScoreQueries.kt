@@ -69,6 +69,9 @@ private fun GameState.reopened() = after(listOf(GameReopened))
 fun GameState.standings(): List<Standing> = setup.seats.map { Standing(it, points(it.id)) }
     .sortedWith(compareBy<Standing> { isEliminated(it.seat.id) }.thenByDescending { it.points })
 
+/** As the score lists them, but the winner first, also where another seat has as many points. */
+fun GameState.finalStandings(): List<Standing> = standings().sortedByDescending { it.seat.id == score.winner }
+
 /** Public objectives of this game's boxes that are still face down. */
 fun GameState.unrevealed(): List<Objective> = setup.ruleset.objectives()
     .filter { it.type == Objective.Type.Public && it.id !in score.revealed }
@@ -103,6 +106,11 @@ fun GameState.scoredSecrets(seat: SeatId): List<Objective> = secretsOf(ledger(se
 
 /** The scored secrets whose card the seat holds: not those it scored for a plot card. */
 fun GameState.ownSecrets(seat: SeatId): List<Objective> = secretsOf(ledger(seat).filterNot { it.isPlot() })
+
+fun GameState.scoredSecretThisRound(seat: SeatId): Boolean {
+    val secrets = ownSecrets(seat).map { VpSource.Objective(it.id) }
+    return ledger(seat).any { it.round == round.number && it.source in secrets }
+}
 
 /** Whether the seat got a plot card for this secret instead of a point. The card itself is another seat's. */
 fun Grant.isPlot(): Boolean = source is VpSource.Objective && points == 0

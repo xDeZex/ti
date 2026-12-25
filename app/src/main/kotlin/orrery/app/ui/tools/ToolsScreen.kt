@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.Chevron
 import orrery.app.ui.design.ListRow
+import orrery.app.ui.design.ReadingWidth
 import orrery.app.ui.design.ScrollingPane
 import orrery.app.ui.design.Section
 
@@ -18,14 +19,11 @@ data class Tool(val icon: ImageVector, val name: String, val support: String, va
 /** Tools that belong together; [title] is null where the rows speak for themselves. */
 data class ToolGroup(val title: String?, val tools: List<Tool>)
 
-/** Wider than this, a row's chevron is too far from its name. */
-private val ColumnWidth = 640.dp
-
 /** Everything that is looked up or rarely done. */
 @Composable
 fun ToolsScreen(groups: List<ToolGroup>) = ScrollingPane {
     groups.forEach { group ->
-        Section(group.title, Modifier.widthIn(max = ColumnWidth)) {
+        Section(group.title, Modifier.widthIn(max = ReadingWidth)) {
             group.tools.forEach { tool ->
                 ListRow(
                     tool.name,

@@ -28,6 +28,9 @@ interface SharingActs {
     /** "Host from here": goes on as the host of the game that has lost its own, for all who have the code. */
     fun takeOver() = Unit
 
+    /** Which game goes on while [SharingState.Hosting.parted]: the one [here], or that of the device that is back. */
+    fun settle(here: Boolean) = Unit
+
     /** Shuts out every device that does not get the new code. */
     fun newCode() = Unit
 

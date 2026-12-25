@@ -50,7 +50,7 @@ private class Replay(initial: GameState) {
     fun take(step: Step) {
         when (step) {
             is Step.Done -> done(step.act)
-            is Step.Undone -> repeat(step.acts) { undo(step.at) }
+            is Step.Undone -> repeat(step.acts) { undo(step.at, counted = step.counted && it == step.acts - 1) }
             is Step.Redone -> redo(step)
         }
     }
@@ -65,14 +65,14 @@ private class Replay(initial: GameState) {
         if (!act.isClockOnly) withdrawn.clear()
     }
 
-    private fun undo(at: Long) {
+    private fun undo(at: Long, counted: Boolean) {
         passed(at)
         val undone = live.removeAt(live.lastIndex)
         val before = live.last()
         val same = before.decision == undone.decision
         if (same) before.ran += undone.ran
         // Undoing just "Left out" means to count that time; a rewind past it does not.
-        val keptOut = withdrawn.isNotEmpty()
+        val keptOut = withdrawn.isNotEmpty() && !counted
         if (keptOut) before.ran -= undone.off
         withdrawn += Withdrawn(undone.ran, same, undone.off, keptOut)
         now = before.state.timed(before.ran, at)

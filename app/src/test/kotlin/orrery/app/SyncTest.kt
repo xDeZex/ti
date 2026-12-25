@@ -1063,6 +1063,7 @@ class SyncTest {
 
         old.start()
         val mine = old.lines()
+        next.settle(here = true)
         old.untilConnected()
         assertSame(next, old)
         old.assertKept(mine)
@@ -1070,6 +1071,101 @@ class SyncTest {
         next.until { it.activeSeat() == CLEO }
         assertEquals(1, next.files.ids().size)
     }
+
+    /** One was cut off for long and took over, while the table played on without it. */
+    private suspend fun Evening.partedTable(air: Air): List<Player> {
+        val (old, next, third) = table(3, air)
+        next.away()
+        next.takeOver()
+        next.play { adjustPoints(CLEO, 1) }
+        old.play { endTurn(ANNA) }
+        third.until { it.activeSeat() == BEN }
+        next.back()
+        next.untilSharing<SharingState.Hosting> { it.parted }
+        return listOf(old, next, third)
+    }
+
+    @Test
+    fun `the game of a table that played on is not replaced before somebody says so`() = seeingEachOther { air ->
+        val (old, next, third) = partedTable(air)
+        delay(300)
+        assertIs<SharingState.Hosting>(old.sharing)
+        old.play { endTurn(BEN) }
+        third.until { it.activeSeat() == CLEO }
+        assertNull(old.shown.problem)
+        val theirs = old.lines()
+
+        next.settle(here = true)
+        listOf(old, third).forEach { player ->
+            player.untilSharing<SharingState.Following> { it.connected && player.member().term == 2 }
+            assertSame(next, player)
+            player.assertKept(theirs)
+        }
+        assertFalse(assertIs<SharingState.Hosting>(next.sharing).parted)
+    }
+
+    @Test
+    fun `a table that comes back is asked about too where the new host only followed another that had taken over`() =
+        seeingEachOther { air ->
+            val (old, next, third) = table(3, air)
+            old.away()
+            next.takeOver()
+            next.play { adjustPoints(CLEO, 1) }
+            third.untilSharing<SharingState.Following> { it.connected && third.member().term == 2 }
+            third.until { it == next.shown.game }
+            next.die()
+            third.takeOver()
+            old.assertAskedAboutWhenBack(third)
+        }
+
+    @Test
+    fun `who chose the table's game but never got it asks again when hosting once more`() = seeingEachOther { air ->
+        val (old, next, third) = partedTable(air)
+        third.die()
+        old.away()
+        next.settle(here = false)
+        next.takeOver()
+        old.assertAskedAboutWhenBack(next)
+    }
+
+    /** This one plays on alone for longer than [host] did, and is back. */
+    private suspend fun Player.assertAskedAboutWhenBack(host: Player) {
+        repeat(4) { play { adjustPoints(BEN, 1) } }
+        val mine = lines()
+        assertTrue(mine.size > host.lines().size)
+        back()
+        host.untilSharing<SharingState.Hosting> { it.parted }
+        assertIs<SharingState.Hosting>(sharing)
+        assertEquals(mine, lines())
+        assertEquals(1, files.ids().size)
+    }
+
+    @Test
+    fun `a device that took over can go back to the table, and keeps its own version`() = seeingEachOther { air ->
+        val (old, next, third) = partedTable(air)
+        val mine = next.lines()
+        next.settle(here = false)
+        next.untilConnected()
+        assertSame(old, next)
+        next.assertKept(mine)
+        assertIs<SharingState.Hosting>(old.sharing)
+        next.play { endTurn(BEN) }
+        third.until { it.activeSeat() == CLEO }
+        assertSame(old, third)
+        assertEquals(1, old.files.ids().size)
+    }
+
+    @Test
+    fun `the question which game goes on is still there after a restart, and gone with the other device`() =
+        seeingEachOther { air ->
+            val (old, next, third) = partedTable(air)
+            next.die()
+            next.start()
+            next.untilSharing<SharingState.Hosting> { it.parted }
+            third.die()
+            old.die()
+            next.untilSharing<SharingState.Hosting> { !it.parted }
+        }
 
     @Test
     fun `of two that take over at once one goes on, and the other's version is kept`() = seeingEachOther { air ->
@@ -1083,6 +1179,7 @@ class SyncTest {
         other.play { adjustPoints(CLEO, 2) }
         val lines = both.associateWith { it.lines() }
         val (follower, host) = both.sortedBy { it.member().host }
+        host.settle(here = true)
         follower.untilConnected()
         host.untilSharing<SharingState.Hosting> { it.guests == 1 }
         assertSame(host, follower)
@@ -1123,6 +1220,7 @@ class SyncTest {
 
             old.start()
             old.stuck = true
+            next.settle(here = true)
             val id = old.shown.id
             val mine = old.lines()
             while (old.files.ids().size < 2) delay(5)
@@ -1174,6 +1272,8 @@ class SyncTest {
         assertEquals(next.member().host, host.member().host)
         listOf(third, fourth).forEach { player ->
             player.untilSharing<SharingState.Following> { it.connected && player.member().term == 2 }
+            // What the first host had beyond the second comes to the others by way of the second.
+            player.until { it.activeSeat() == CLEO }
             assertSame(next, player)
         }
         assertEquals(CLEO, next.shown.game.activeSeat())
@@ -1608,6 +1708,26 @@ class SyncTest {
         host.show()
         delay(300)
         assertIs<SharingState.Alone>(host.sharing)
+    }
+
+    @Test
+    fun `taking over is offered once the host has been gone for long, and not again before that`() = evening {
+        val host = player()
+        val guest = player(gone = 300.milliseconds)
+        guest.join(host, host.share())
+        host.die()
+        guest.untilCutOff()
+        assertFalse(assertIs<SharingState.Following>(guest.sharing).offersTakeOver)
+        guest.untilSharing<SharingState.Following> { it.offersTakeOver }
+        // Joining by hand comes to nothing, and the offer stands.
+        guest.app.sharing.join("127.0.0.1:1", "0000-0000")
+        assertTrue(guest.untilSharing<SharingState.Following> { it.problem != null }.offersTakeOver)
+        host.start()
+        guest.untilConnected()
+        host.die()
+        guest.untilCutOff()
+        assertFalse(assertIs<SharingState.Following>(guest.sharing).offersTakeOver)
+        guest.untilSharing<SharingState.Following> { it.offersTakeOver }
     }
 
     @Test

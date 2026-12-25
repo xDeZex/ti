@@ -99,13 +99,19 @@ class Script(first: List<GameEvent>) {
     /** The advice codes [command] would draw now; its events are not applied. */
     fun advice(command: Command): List<String> = state.let { advise(it, it.command()) }.map { it.code }
 
-    /** Like the session: one record for as many acts as can be withdrawn, none when that is nothing. */
+    /** One record for as many acts as can be withdrawn, none when that is nothing. */
     fun undo(acts: Int = 1) {
         val count = minOf(acts, log.liveActs.size - 1)
         if (count > 0) record(Undo(now, count))
     }
 
+    /** What the Undo button does. */
+    fun tapUndo() = record(log.undo(now))
+
     fun redo() = record(Redo(now))
+
+    /** What the Redo button does. */
+    fun tapRedo() = record(log.redo(now))
 
     /** The cards of these initiative numbers go to the seats whose pick it is, in turn. */
     fun pick(vararg initiatives: Int) = initiatives.forEach { initiative ->

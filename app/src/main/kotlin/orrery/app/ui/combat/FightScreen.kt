@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +28,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -66,11 +69,12 @@ import orrery.app.ui.design.sideMargin
 import orrery.catalog.Catalog
 import orrery.catalog.RollType
 import orrery.combat.Aftermath
+import orrery.combat.Battlefield
 import orrery.combat.Fight
 import orrery.combat.FightCommand
 import orrery.combat.FightStep
+import orrery.combat.Invasion
 import orrery.combat.Losses
-import orrery.combat.Matchup
 import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.acceptsChoice
@@ -79,19 +83,19 @@ import orrery.combat.canPlay
 import orrery.combat.choosable
 import orrery.combat.combatFactions
 import orrery.combat.directHitOn
-import orrery.combat.landing
+import orrery.combat.invasion
 import orrery.combat.room
 import orrery.combat.suggestedChoice
 import orrery.game.log.GameState
 
 /**
- * The hits half placed on the battle screen, for while something else lies over it. They are of one decision, and gone
- * with it.
+ * The hits half placed on the battle screen, for while something else lies over it, or Android has killed the app behind
+ * it. They are of one decision, and gone with it.
  */
 class Placement {
     private var held: Pair<Any?, Losing>? = null
 
-    internal fun of(asked: Any?): Losing? = held?.takeIf { it.first == asked }?.second
+    internal fun of(asked: Any?): Losing? = held?.takeIf { mark(it.first) == mark(asked) }?.second
 
     internal fun keep(asked: Any?, losing: Losing) {
         held = asked to losing
@@ -99,9 +103,32 @@ class Placement {
 
     /** The battle is at [course] now, also where its screen is not there to see that. */
     fun follow(course: Course?) {
-        if (held?.first != course?.now?.asked()) held = null
+        if (of(course?.now?.asked()) == null) held = null
     }
+
+    /** Of a process that was killed, only the [mark] of what was asked is left. */
+    private fun mark(asked: Any?): Int = asked as? Int ?: markOf(asked)
+
+    /** Writes down what is held, and reads it back into this one. */
+    internal val saver = Saver<Placement, Any>(
+        save = {
+            held?.takeIf { it.first != null }?.let { (asked, losing) ->
+                val (sustained, destroyed) = losing.losses
+                arrayListOf(mark(asked), losing.left, ArrayList(sustained), ArrayList(destroyed))
+            }
+        },
+        restore = { saved ->
+            val (asked, left, sustained, destroyed) = saved as List<*>
+            val losses = Losses(numbers(sustained), numbers(destroyed))
+            held = asked to Losing(losses, left as Int)
+            this
+        },
+    )
 }
+
+/** [placement], whose hits come back after the app was killed in the background. */
+@Composable
+fun keptAfterKill(placement: Placement): Placement = rememberSaveable(saver = placement.saver) { placement }
 
 /**
  * A battle in space or for a planet, played out by the two who fight it. Outside a game [onBack] leads away from a bar of its own; in a
@@ -129,11 +156,12 @@ fun FightScreen(
         true
     },
     onOdds: (() -> Unit)? = null,
-    onLand: ((Matchup) -> Unit)? = null,
-    placement: Placement = remember { Placement() },
+    onInvade: ((Invasion) -> Unit)? = null,
+    invasion: Invasion? = null,
+    placement: Placement = keptAfterKill(remember { Placement() }),
 ) {
     val again = { onCourse(course.again(seed())) }
-    var logOpen by remember { mutableStateOf(false) }
+    var logOpen by rememberKept(course.now, write = { it }, read = { it as Boolean }) { false }
     val stepBack = { onCourse(course.stepBack()) }
     // In a game the step back stands in the undo bar, below; outside one there is no bar.
     val acts = listOfNotNull(
@@ -150,20 +178,23 @@ fun FightScreen(
         ActsInBar(acts)
         StepInBar(BarStep(course.lastStep().takeIf { live }, stepBack))
         log()
-        Battle(catalog, course, onCourse, onCard, again, onDone, onLand, game, live, note, placement)
+        Battle(catalog, course, onCourse, onCard, again, onDone, onInvade, invasion, game, live, note, placement)
     } else {
         Window {
             Column(Modifier.safeDrawingPadding()) {
                 TopBar("Battle", onBack, actions = acts)
                 log()
-                Battle(catalog, course, onCourse, onCard, again, onDone, onLand, game, live, note, placement)
+                Battle(
+                    catalog, course, onCourse, onCard, again, onDone, onInvade, invasion, game, live, note, placement,
+                )
             }
         }
     }
 }
 
 /** The way on from a space battle to the invasion. */
-private const val LAND = "Land on a planet"
+private const val INVADE = "Invade a planet"
+private const val ONWARD = "Next planet"
 
 /** What the dice of a side must leave of the height, for what stands above them and for the dock. */
 private val Reserved = 340.dp
@@ -181,7 +212,29 @@ private fun Battle(
     onCard: (Course) -> Boolean,
     onAgain: () -> Unit,
     onDone: () -> Unit,
-    onLand: ((Matchup) -> Unit)?,
+    onInvade: ((Invasion) -> Unit)?,
+    underWay: Invasion?,
+    game: GameState?,
+    live: Boolean,
+    note: String?,
+    placement: Placement,
+) {
+    val matchup = course.now.matchup
+    CompositionLocalProvider(LocalDuelists provides remember(game, matchup) { game.duelists(matchup) }) {
+        Table(catalog, course, onCourse, onCard, onAgain, onDone, onInvade, underWay, game, live, note, placement)
+    }
+}
+
+@Composable
+private fun Table(
+    catalog: Catalog,
+    course: Course,
+    onCourse: (Course) -> Unit,
+    onCard: (Course) -> Boolean,
+    onAgain: () -> Unit,
+    onDone: () -> Unit,
+    onInvade: ((Invasion) -> Unit)?,
+    underWay: Invasion?,
     game: GameState?,
     live: Boolean,
     note: String?,
@@ -209,7 +262,10 @@ private fun Battle(
         val again = (played?.play as? Play.Reroll)?.takeIf { it.on == side }?.dice.orEmpty()
         rememberTumble(salvo, animated = !course.fast && course.forward, again, fight.plays.size)
     }
+    val cardDice = remember(played) { played?.cardDice }
+    val cardTumble = rememberCardTumble(cardDice, animated = !course.fast && course.forward)
     val moment = course.moment(rolling = Side.entries.firstOrNull { !tumbles.getValue(it).settled })
+    val duelists = LocalDuelists.current
     val shaken = (moment as? Moment.Ready)?.side.takeIf { held }
     val told = remember(course) { course.told() }.takeIf { moment !is Moment.Rolling }
     // Ships that are lost, come back or go would give away what the dice will show.
@@ -225,8 +281,13 @@ private fun Battle(
     // What was suggested is looked at before it is taken.
     var sought by remember(asked) { mutableStateOf<Int?>(null) }
     var chosen by remember(asked) { mutableStateOf(emptySet<Int>()) }
-    var playing by remember { mutableStateOf(false) }
-    var player by remember(fight.stage()) { mutableStateOf<Side?>(null) }
+    var playing by rememberKept(fight, write = { it }, read = { it as Boolean }) { false }
+    var player by rememberKept(
+        fight.stage(),
+        fight.stage(),
+        write = { it?.name.orEmpty() },
+        read = { name -> Side.entries.firstOrNull { it.name == name } },
+    ) { null }
     val canPlay = live && fight.canPlay
     LaunchedEffect(canPlay) { if (!canPlay) playing = false }
     // The next button stands where this one was, also when the dice come to lie: a double tap must not press both.
@@ -237,7 +298,7 @@ private fun Battle(
     val directHit = moment is Moment.Ready && fight.isBeforeRolls &&
         Side.entries.any { side -> fight.directHitOn(side).any { !it.immune } }
     // A low window has no height for the words on Direct Hit and those on shaking the dice, which every round says.
-    val awaited = hint(course, moment, losing, chosen, game).takeUnless { directHit && live && LocalLow.current }
+    val awaited = hint(course, moment, losing, chosen, duelists).takeUnless { directHit && live && LocalLow.current }
     val hint = if (live || moment is Moment.Rolling) {
         awaited
     } else {
@@ -248,14 +309,15 @@ private fun Battle(
     val scope = rememberCoroutineScope()
     // The way to it, for who thinks of it: below the ships it is out of sight. A low and narrow dock has no width.
     val leads = live && moment.canAnnounce(fight) && (!LocalLow.current || sideways)
-    val ground = remember(fight) { fight.landing(catalog) }
-    val land: (() -> Unit)? = if (live && onLand != null && ground != null && moment is Moment.Over) {
-        { onLand(ground) }
+    val ground = remember(fight, underWay) { fight.invasion(catalog, underWay) }
+    val invade: (() -> Unit)? = if (live && onInvade != null && ground != null && moment is Moment.Over) {
+        { onInvade(ground) }
     } else {
         null
     }
+    val invading = if (fight.field == Battlefield.Space) INVADE else ONWARD
     // A low window has no height for a second button, but room on the line above it.
-    val landsAside = LocalLow.current && canPlay
+    val invadesAside = LocalLow.current && canPlay
     val aside: (@Composable () -> Unit)? = if (!canPlay) {
         null
     } else {
@@ -271,13 +333,13 @@ private fun Battle(
                 }
                 // Large text in a narrow window leaves them no single line.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    if (landsAside && land != null) TextAction(LAND, land)
+                    if (invadesAside && invade != null) TextAction(invading, invade)
                     if (leads) {
                         TextAction("Retreat", { scope.launch { retreat.bringIntoView() } })
                     }
                     TextAction("Play a card", {
                         // Nobody plays on dice that have not been seen.
-                        tumbles.values.forEach { it.finish() }
+                        (tumbles.values + cardTumble).forEach { it.finish() }
                         playing = true
                     })
                 }
@@ -302,7 +364,7 @@ private fun Battle(
             } else {
                 Acts(leaveOut(course, onCourse, moment)) {
                     ActButton(
-                        "${moment.side.label} rolls ${dice(fight.dice(moment.side).size, moment.roll)}",
+                        "${duelists.name(moment.side)} rolls ${dice(fight.dice(moment.side).size, moment.roll)}",
                         { onCourse(course.act(fight.rolling(moment.due))) },
                         brass = concerns(moment.side, fight, game),
                         press = press,
@@ -352,7 +414,7 @@ private fun Battle(
                 // Other dice lead nowhere else when it was over before any.
                 val again = live && (fight.salvos.isNotEmpty() || course.canStepBack)
                 // A line of its own: beside Done its words have no room.
-                if (land != null && !landsAside) SecondaryButton(LAND, land, Modifier.fillMaxWidth())
+                if (invade != null && !invadesAside) SecondaryButton(invading, invade, Modifier.fillMaxWidth())
                 val other: (@Composable () -> Unit)? = if (again) {
                     { SecondaryButton("Fight again", onAgain) }
                 } else {
@@ -392,9 +454,9 @@ private fun Battle(
                 tumbles,
                 shaken,
                 onFast,
-                Modifier.weight(
-                    1f,
-                ).fillMaxHeight().padding(start = sideMargin(), top = 8.dp, end = 8.dp, bottom = 8.dp),
+                cardTumble,
+                Modifier.weight(1f).fillMaxHeight()
+                    .padding(start = sideMargin(), top = 8.dp, end = 8.dp, bottom = 8.dp),
             )
             Box(Modifier.weight(1f)) {
                 val line = @Composable { modifier: Modifier ->
@@ -421,7 +483,7 @@ private fun Battle(
         }
     } else {
         val arena = @Composable {
-            Arena(course, moment, told, onFast) {
+            Arena(course, moment, told, onFast, cardTumble) {
                 Lanes(
                     fight = shown,
                     salvos = salvos,
@@ -492,13 +554,13 @@ private fun ActButton(
 private fun Losing.isAgainstTheRules(fight: Fight) = fight.accepts(losses) && fight.advice(losses).isNotEmpty()
 
 /** What the dock waits for. */
-private fun hint(course: Course, moment: Moment, losing: Losing, chosen: Set<Int>, game: GameState?): String? =
+private fun hint(course: Course, moment: Moment, losing: Losing, chosen: Set<Int>, duelists: Duelists): String? =
     when (moment) {
         is Moment.Ready -> if (course.fast) null else "Hold the button to shake the dice"
 
-        is Moment.Rolling -> "${moment.side.label} rolls"
+        is Moment.Rolling -> "${duelists.name(moment.side)} rolls"
 
-        is Moment.Hit -> "${course.now.owner(moment.side, game)}: " + when {
+        is Moment.Hit -> "${duelists.inFull(moment.side)}: " + when {
             losing.isAgainstTheRules(course.now) -> course.now.advice(losing.losses).joinToString(" ") {
                 it.text(course.now.field)
             }
@@ -525,10 +587,6 @@ private fun hint(course: Course, moment: Moment, losing: Losing, chosen: Set<Int
 
         is Moment.Over -> null
     }
-
-/** Whose ships those of [side] are, with the player's name where it is known: with one phone "Attacker" says little. */
-private fun Fight.owner(side: Side, game: GameState?): String =
-    game?.playerOf(matchup.party(side))?.let { "${it.name} (${side.label.lowercase()})" } ?: side.label
 
 /** The hint where the dock has no width for it: right above the ships it is about, those of [side], as their title. */
 @Composable

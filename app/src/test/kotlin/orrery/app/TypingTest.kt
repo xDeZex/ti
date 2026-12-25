@@ -132,6 +132,28 @@ class TypingTest {
     }
 
     @Test
+    fun `Start makes room for the keyboard and comes back after it`() {
+        openOutsideAGame("New game")
+        compose.openSeat(1)
+        compose.onNodeWithContentDescription("Name of player 1").performScrollTo().performClick()
+        compose.runOnIdle { view.typeOnPhone() }
+        compose.onNodeWithText("Start").assertDoesNotExist()
+        compose.onNodeWithText("New game").assertIsDisplayed()
+        compose.runOnIdle { view.cover() }
+        compose.pinned("Start").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+keysexposed-qwerty")
+    fun `with a hardware keyboard Start stays, whatever the system shows below`() {
+        openOutsideAGame("New game")
+        compose.openSeat(1)
+        compose.onNodeWithContentDescription("Name of player 1").performScrollTo().performClick()
+        compose.runOnIdle { view.typeOnPhone() }
+        compose.pinned("Start").assertIsDisplayed()
+    }
+
+    @Test
     fun `the table view makes room for the keyboard as well`() {
         val app = Device().start(game(seats = 6) { agendaPhase() }, Screen.Table)
         compose.setContent {

@@ -40,6 +40,7 @@ internal val agendaMoves = Moves(
             playRider(anySeat(random), fittingChoice(random), random.nextBoolean(), bars = random.nextBoolean())
         },
         { random -> resolveAgenda(fittingChoice(random), anySeat(random).takeIf { random.nextBoolean() }) },
+        { random -> resolveAgenda(fittingChoice(random), was = CATALOG.agendas.random(random).id) },
         { random -> agenda.laws.randomOrNull(random)?.let { removeLaw(it.id) }.orEmpty() },
     ),
     senseless = listOf(
@@ -58,6 +59,7 @@ internal val agendaMoves = Moves(
             listOf(VoteChanged(strangeSeat(random), choice, random.nextInt(-3..9)))
         },
         { random -> listOf(AgendaResolved(anyChoice(random))) },
+        { random -> listOf(AgendaResolved(anyChoice(random), CATALOG.agendas.random(random).id)) },
         { random -> listOf(RiderPlayed(strangeSeat(random), anyChoice(random), barsVote = random.nextBoolean())) },
         { random -> listOf(LawEnacted(strangeLaw(random), "Law", anyChoice(random))) },
         { random -> listOf(LawRemoved(strangeLaw(random))) },

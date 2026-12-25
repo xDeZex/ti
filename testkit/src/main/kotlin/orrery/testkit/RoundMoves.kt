@@ -34,6 +34,7 @@ import orrery.game.round.giveZeroToken
 import orrery.game.round.nextRound
 import orrery.game.round.pass
 import orrery.game.round.pick
+import orrery.game.round.pickTakers
 import orrery.game.round.play
 import orrery.game.round.putCardBack
 import orrery.game.round.startActionPhase
@@ -47,7 +48,7 @@ fun Script.goods() = state.setup.ruleset.strategyCards()
 
 internal val roundMoves = Moves(
     sensible = listOf(
-        { random -> pick(anyCard(random)) },
+        { random -> pick(anyCard(random), to = pickTakers().randomOrNull(random)) },
         { startActionPhase() },
         { random -> giveCard(anyCard(random), anySeat(random)) },
         { random -> putCardBack(anyCard(random)) },

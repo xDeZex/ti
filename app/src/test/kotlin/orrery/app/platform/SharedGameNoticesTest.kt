@@ -3,6 +3,7 @@ package orrery.app.platform
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import kotlin.test.Test
@@ -57,6 +58,24 @@ class SharedGameNoticesTest {
         assertEquals(1, shadowOf(service.get()).stopSelfResultId)
         service.startCommand(0, 2)
         assertEquals(2, shadowOf(service.get()).stopSelfResultId)
+    }
+
+    /** As the launcher icon does: what was on the screen stays there, and nothing is started on top. */
+    @Test
+    @Config(application = App::class)
+    fun `a tap on the ongoing notification brings the app back as it was`() {
+        val service = Robolectric.buildService(SharedGameService::class.java).create().startCommand(0, 1).get()
+        notices.ring("Anna, your turn", alert = true)
+
+        val ongoing = assertNotNull(shadowOf(service).lastForegroundNotification).contentIntent
+        val tapped = assertNotNull(shadowOf(ongoing).savedIntent)
+        assertEquals(Intent.ACTION_MAIN, tapped.action)
+        assertEquals(setOf(Intent.CATEGORY_LAUNCHER), tapped.categories)
+        assertEquals(MainActivity::class.java.name, tapped.component?.className)
+        assertTrue(tapped.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        // Android takes two that differ only in their extras for one, and the call would lose where it leads.
+        val call = shadowOf(manager).getNotification(2).contentIntent
+        assertEquals(MainActivity.OPEN_GAME, shadowOf(call).savedIntent.action)
     }
 
     @Test

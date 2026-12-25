@@ -12,7 +12,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -23,12 +22,9 @@ import okio.FileHandle
 import okio.ForwardingFileSystem
 import okio.IOException
 import okio.Path
-import okio.Path.Companion.toPath
 import okio.buffer
-import okio.fakefilesystem.FakeFileSystem
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import orrery.app.platform.secureRandom
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.rolling
 import orrery.app.ui.combat.taking
@@ -43,17 +39,11 @@ import orrery.game.round.activeSeat
 import orrery.game.round.endTurn
 import orrery.game.sheet.setNote
 import orrery.game.sheet.sheet
-import orrery.store.BattleFile
 import orrery.store.GameFiles
 import orrery.store.MembershipFile
 import orrery.store.Role
-import orrery.store.SettingsFile
-import orrery.store.readRecord
 import orrery.testkit.CATALOG
-import orrery.testkit.FakeClock
 import orrery.testkit.game
-
-private val GAMES = "/files/games".toPath()
 
 private val FUZZ_FLEETS = Matchup(
     attacker = Party(counts = mapOf(UnitType.Dreadnought to 2, UnitType.Fighter to 2)),
@@ -161,8 +151,8 @@ private class Proxy {
 
 /** A device whose process can die at any write. */
 private class Fuzzed(val name: String, private val main: CoroutineScope, private val air: Air) {
-    val disk = FakeFileSystem()
-    val clock = FakeClock(1_800_000_000_000)
+    val device = Device()
+    private val disk = device.fileSystem
     lateinit var network: Loopback
     private lateinit var ear: Ear
     lateinit var app: AppState
@@ -236,35 +226,16 @@ private class Fuzzed(val name: String, private val main: CoroutineScope, private
         alive = true
         network = Loopback()
         ear = Ear(air)
-        val means = SharingMeans(
+        val means = testMeans(
             scope,
-            Dispatchers.IO,
             network,
-            ::secureRandom,
+            ear,
             beat = 60.milliseconds,
             silence = 900.milliseconds,
             handshake = 2.seconds,
             notice = 1.seconds,
-            soon = 20.milliseconds,
-            late = 200.milliseconds,
-            nearby = ear,
-            calm = 300.milliseconds,
         )
-        app = AppState(
-            catalog = CATALOG,
-            files = GameFiles(crashing, GAMES),
-            members = MembershipFile(crashing, SHARING),
-            settings = SettingsFile(crashing, "/files/settings.json".toPath()),
-            battle = BattleFile(crashing, "/files/battle.json".toPath()),
-            sides = BattleFile(crashing, "/files/sides.json".toPath()),
-            aside = BattleFile(crashing, "/files/aside.json".toPath()),
-            sharedBattle = { BattleFile(crashing, "/files/battles/${it.value}.json".toPath()) },
-            clock = clock,
-            random = Random(name.hashCode() + deaths),
-            alarm = FakeAlarm(),
-            crashedAt = 0,
-            means = means,
-        )
+        app = device.start(games = crashing, means = means, rest = crashing, random = Random(name.hashCode() + deaths))
         show()
     }
 
@@ -432,6 +403,11 @@ private class Run(private val seed: Int, private val steps: Int) {
         d.app.sharing.join("127.0.0.1:${host.network.port}", code)
     }
 
+    private fun settle(d: Fuzzed, here: Boolean) {
+        note("${d.name} says that ${if (here) "its own game" else "the other one"} goes on")
+        d.app.sharing.settle(here)
+    }
+
     private fun hosts() = devices.filter { it.alive && it.sharing is SharingState.Hosting }
 
     private suspend fun step() {
@@ -487,6 +463,8 @@ private class Run(private val seed: Int, private val steps: Int) {
                 note("${d.name} stops")
                 d.app.sharing.stop()
             }
+
+            96, 97 -> if (s is SharingState.Hosting && s.parted) settle(d, here = random.nextBoolean())
 
             in 83..85 -> if (s is SharingState.Alone && d.shown != null) {
                 note("${d.name} shares")
@@ -563,6 +541,7 @@ private class Run(private val seed: Int, private val steps: Int) {
         var nextHelp = System.currentTimeMillis() + 3_000
         while (true) {
             wait(50)
+            hosts().filter { (it.sharing as SharingState.Hosting).parted }.forEach { settle(it, here = true) }
             if (converged()) return
             if (System.currentTimeMillis() < nextHelp) continue
             nextHelp += 3_000
@@ -642,7 +621,7 @@ private class Run(private val seed: Int, private val steps: Int) {
             }
             repeat(steps) {
                 step()
-                devices.forEach { d -> d.clock.time += random.nextLong(0, 3000) }
+                devices.forEach { d -> d.device.clock.time += random.nextLong(0, 3000) }
                 // Mostly no time at all, so that the next thing happens while this one is on its way.
                 wait(if (random.nextInt(3) == 0) random.nextLong(0, 400) else random.nextLong(0, 15))
             }

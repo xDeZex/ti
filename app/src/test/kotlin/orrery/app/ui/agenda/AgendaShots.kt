@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelectable
@@ -242,6 +243,21 @@ class AgendaShots {
     }
 
     private fun inSheet(text: String) = compose.onNode(hasText(text) and isSelectable() and hasAnyAncestor(isDialog()))
+
+    /** The votes on a hidden card are in, and the card is looked for. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneHidden() {
+        val play = game(seats = 3, ruleset = BASE_GAME.copy(pok = true)) {
+            agendaPhase()
+            openCard("covert")
+            listOf(BEN, CLEO, ANNA).forEach { vote(Choice.Named("Ben"), 2, it) }
+        }
+        val app = Device().start(play)
+        compose.setContent { Shell(app) }
+        compose.onNode(hasSetTextAction()).performTextInput("pol")
+        compose.shoot("agenda-hidden-phone")
+    }
 
     @Test
     @Config(qualifiers = PHONE)

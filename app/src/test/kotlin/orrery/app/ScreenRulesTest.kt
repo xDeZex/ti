@@ -172,6 +172,8 @@ private fun sights(screen: Screen): List<Sight> = when (screen) {
 
     Screen.Battle -> combat(outside(screen)).map { it.copy(lookedUp = true) }
 
+    Screen.HomeOdds -> odds(outside(screen)).map { it.copy(lookedUp = true) }
+
     Screen.Skirmish -> fight(outside(Screen.Battle))
 
     Screen.Now -> strategy() + turns() + claimed() + secondaries() + status() + agenda() + ballots() + results() +
@@ -188,6 +190,8 @@ private fun sights(screen: Screen): List<Sight> = when (screen) {
     Screen.Table -> table() + timed(Screen.Table)
 
     Screen.Combat -> (combat(inGame(Screen.Combat)) + sharedOdds()).map { it.copy(lookedUp = true) }
+
+    Screen.Odds -> odds(inGame(Screen.Odds)).map { it.copy(lookedUp = true) }
 
     Screen.Fight -> fight(inGame(Screen.Combat)) + sharedFight()
 
@@ -474,7 +478,7 @@ private fun devices(): List<Sight> {
             claims = Claims(mine = setOf(BEN), elsewhere = setOf(ANNA)),
             lookedUp = true,
         ),
-        devices("following, cut off", SharingState.Following(connected = false), lookedUp = true),
+        devices("following, cut off", SharingState.Following(connected = false, long = true), lookedUp = true),
     )
 }
 
@@ -498,7 +502,7 @@ private fun combat(app: (Picker) -> AppState) = listOf(
     Sight("the odds", app) {
         pressDescribed("More: Attacker Fighter")
         pressDescribed("More: Defender Fighter")
-        pressDescribed("Odds")
+        press("Odds")
         awaitOdds()
     },
     Sight("a faction to choose", app) { pressDescribed("Attacker faction") },
@@ -536,6 +540,10 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
         press("Mentak Coalition")
     }
 
+    /** Whoever does, by name where the game knows them. */
+    fun ComposeContentTestRule.roll(dice: String) =
+        onNode(hasText("rolls $dice", substring = true) and hasClickAction()).pressed()
+
     fun ComposeContentTestRule.assaultCannon() =
         onNode(hasText("Assault Cannon") and hasAnyAncestor(hasTestTag("Attacker modifiers"))).pressed()
 
@@ -545,14 +553,14 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
     }
     return listOf(
         at("ready to roll"),
-        at("one side has rolled") { press("Attacker rolls 2 dice") },
+        at("one side has rolled") { roll("2 dice") },
         at("both have rolled") {
-            press("Attacker rolls 2 dice")
+            roll("2 dice")
             // The button comes once the dice lie still.
             waitUntil(timeoutMillis = 10_000) {
                 onAllNodesWithText("Defender rolls 2 dice").fetchSemanticsNodes().isNotEmpty()
             }
-            press("Defender rolls 2 dice")
+            roll("2 dice")
         },
         at("ships chosen to be lost") {
             press("Fast")
@@ -561,11 +569,11 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
         },
         at("a card to play before the roll") { press("Play a card") },
         at("a card to play on dice") {
-            press("Attacker rolls 2 dice")
+            roll("2 dice")
             press("Play a card")
         },
         at("dice to roll again") {
-            press("Attacker rolls 2 dice")
+            roll("2 dice")
             press("Play a card")
             listOf("Fighter", "Dreadnought").forEach {
                 onNodeWithContentDescription("Attacker $it die 1", substring = true).pressed()
@@ -576,7 +584,7 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
             pressDescribed("On the attacker's rolls: +1")
         },
         at("one die to change") {
-            press("Attacker rolls 2 dice")
+            roll("2 dice")
             press("Play a card")
             onNodeWithContentDescription("Attacker Fighter die 1", substring = true).pressed()
         },
@@ -605,7 +613,7 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
             press("+1 on the attacker's rolls in round 1")
         },
         at("a barrage to roll", "Attacker Destroyer"),
-        at("a barrage rolled", "Attacker Destroyer") { press("Attacker rolls 2 barrage dice") },
+        at("a barrage rolled", "Attacker Destroyer") { roll("2 barrage dice") },
         at("a barrage rolled, fast", "Attacker Destroyer") {
             press("Fast")
             press("Roll the barrage")
@@ -614,34 +622,34 @@ private fun fight(odds: (Picker) -> AppState): List<Sight> {
             onNode(hasText("Defender") and isSelectable()).pressed()
         },
         at("a battle that was left") {
-            press("Attacker rolls 2 dice")
+            roll("2 dice")
             pressDescribed("Back")
             pressDescribed("More: Defender Fighter")
         },
         at("a card to play on a barrage", "Attacker Destroyer") {
-            press("Attacker rolls 2 barrage dice")
+            roll("2 barrage dice")
             press("Play a card")
         },
         at("space cannon to fire", "Attacker PDS", "Defender PDS"),
-        at("space cannon fired", "Attacker PDS", "Defender PDS") { press("Attacker rolls 1 cannon die") },
+        at("space cannon fired", "Attacker PDS", "Defender PDS") { roll("1 cannon die") },
         at("space cannon that hold fire", "Attacker PDS", "Defender PDS") { press("Hold fire") },
         at("space cannon, fast", "Attacker PDS", "Defender PDS") {
             press("Fast")
-            press("Attacker rolls 1 cannon die")
+            roll("1 cannon die")
         },
         at("a card to play on space cannon", "Attacker PDS", "Defender PDS") {
-            press("Attacker rolls 1 cannon die")
+            roll("1 cannon die")
             press("Play a card")
         },
         at("an ambush to make", options = { mentak() }),
-        at("an ambush made", options = { mentak() }) { press("Defender rolls 2 ambush dice") },
+        at("an ambush made", options = { mentak() }) { roll("2 ambush dice") },
         at("an ambush left out", options = { mentak() }) { press("No ambush") },
         at("an ambush, fast", options = { mentak() }) {
             press("Fast")
-            press("Defender rolls 2 ambush dice")
+            roll("2 ambush dice")
         },
         at("a card to play on an ambush", options = { mentak() }) {
-            press("Defender rolls 2 ambush dice")
+            roll("2 ambush dice")
             press("Play a card")
         },
         at(
@@ -709,6 +717,15 @@ private fun besideABattle() = listOf(
     shared("a battle of others", annaBegins, Screen.Now, Claims(mine = setOf(CLEO)), lookedUp = true),
 )
 
+private fun odds(app: (Picker) -> AppState) = listOf(
+    Sight("no units", app),
+    Sight("units", app) {
+        pressDescribed("More: Attacker Fighter")
+        pressDescribed("More: Defender Fighter")
+        awaitOdds()
+    },
+)
+
 private fun sharedOdds() = listOf(
     shared("a battle of others to look at", annaBegins, Screen.Combat),
     shared("a battle out of reach", annaBegins, Screen.Combat) { cutOff() },
@@ -750,6 +767,7 @@ private fun turns() = listOf(
     now("the look-ups of a turn", then = {
         if (onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty()) pressDescribed("More")
     }) { midRound(6) },
+    now("a turn, the menu of a player", then = { openRowMenu() }) { midRound(6) },
     now("everyone passed") {
         game { state.setup.seats.forEach { seat -> act { setPassed(seat.id, true) } } }
     },

@@ -78,7 +78,7 @@ fun ReferenceScreen(
     ruleset: Ruleset? = null,
     about: EntryKey? = null,
 ) {
-    val entries = remember(catalog) { catalog?.referenceEntries() }
+    val entries = remember(catalog, ruleset) { catalog?.referenceEntries(ruleset) }
     val outside = remember(entries, ruleset) {
         val inGame = ruleset?.referenceKeys() ?: return@remember emptySet<EntryKey>()
         entries.orEmpty().map { it.key }.filterNot { it in inGame }.toSet()

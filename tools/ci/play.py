@@ -543,8 +543,6 @@ def combat(p):
     for unit, count in (("Attacker Infantry", 3), ("Defender Infantry", 3)):
         for _ in range(count):
             p.tap(f"More: {unit}")
-    # The face with the odds was the last one open.
-    p.tap("Battle")
     p.tap("Start the battle")
     p.wait("No bombardment")
     p.shot("battle-ground-bombardment")

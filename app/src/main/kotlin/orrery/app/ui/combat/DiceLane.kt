@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.withContext
+import orrery.app.ui.design.LocalExpanded
 import orrery.app.ui.design.dim
 import orrery.app.ui.design.rememberTick
 import orrery.catalog.UnitProfile
@@ -54,12 +56,11 @@ internal object DiceMotion : MotionDurationScale {
     override val scaleFactor = 1f
 }
 
-/** How far the dice of a salvo have come. Only those [tossed], by their place in it, move; the others lie. */
-internal class Tumble(
-    private val salvo: Salvo? = null,
-    still: Boolean = true,
-    val tossed: Set<Int> = salvo?.dice?.indices?.toSet().orEmpty(),
-) {
+/**
+ * How far the dice of one throw have come, which are a [Salvo] or [CardDice]. Only those [tossed], by their place in it,
+ * move; the others lie.
+ */
+internal class Tumble(private val thrown: Any? = null, still: Boolean = true, val tossed: Set<Int> = emptySet()) {
     /** False while dice still roll; true when nothing was rolled yet. */
     var settled: Boolean by mutableStateOf(still)
         private set
@@ -72,11 +73,11 @@ internal class Tumble(
         settled = true
     }
 
-    /** Whether every die of [salvo] lies. Any other than the one this follows has long been lying. */
-    fun lies(salvo: Salvo): Boolean = settled || salvo != this.salvo
+    /** Whether every die of [dice] lies. Any others than those this follows have long been lying. */
+    fun lies(dice: Any): Boolean = settled || dice != thrown
 
-    /** How long ago [salvo] was thrown, in milliseconds. It changes with every frame: read it where it is drawn. */
-    fun time(salvo: Salvo): Float = if (lies(salvo)) Float.POSITIVE_INFINITY else progress.value * roll.duration
+    /** How long ago [dice] were thrown, in milliseconds. It changes with every frame: read it where it is drawn. */
+    fun time(dice: Any): Float = if (lies(dice)) Float.POSITIVE_INFINITY else progress.value * roll.duration
 
     /** Rolls to the end, with [onLanding] as dice come down: once for those of the same frame. */
     suspend fun run(onLanding: () -> Unit) {
@@ -114,12 +115,30 @@ internal fun rememberTumble(salvo: Salvo?, animated: Boolean, again: Set<Int> = 
         opened.yet = true
         last.salvo = salvo
     }
+    Follow(tumble, animated)
+    return tumble
+}
+
+/** As [rememberTumble], for the dice of a card, which never change once they are thrown. */
+@Composable
+internal fun rememberCardTumble(dice: CardDice?, animated: Boolean): Tumble {
+    val opened = remember { Opened() }
+    val tumble = remember(dice) {
+        val all = dice?.faces?.indices?.toSet().orEmpty()
+        Tumble(dice, still = all.isEmpty() || !animated || !opened.yet, all)
+    }
+    SideEffect { opened.yet = true }
+    Follow(tumble, animated)
+    return tumble
+}
+
+@Composable
+private fun Follow(tumble: Tumble, animated: Boolean) {
     val tick = rememberTick()
     LaunchedEffect(tumble, tumble.settled, animated) {
         if (!animated) tumble.finish()
         if (!tumble.settled) tumble.run(tick)
     }
-    return tumble
 }
 
 private class Opened(var yet: Boolean = false)
@@ -134,9 +153,11 @@ private fun Salvo.isSameThrow(other: Salvo?) =
  * [shaken]. Then [salvo], as far as [tumble] has come.
  *
  * @param owner whose dice they are, as it is read out
+ * @param tint the colour of that player
  * @param changes what was done to the hits since they were rolled
  * @param fitted whether the dice are made small enough for the height there is, or are only counted where they are too many
  *   for it. How many they are in all and what they hit is then for others to say.
+ * @param highest what the dice and the line below them keep to where the smallest dice allow it
  */
 @Composable
 internal fun DiceLane(
@@ -146,12 +167,14 @@ internal fun DiceLane(
     shaken: Boolean,
     modifier: Modifier = Modifier,
     owner: String? = null,
+    tint: Color? = null,
     fitted: Boolean = false,
     changes: String? = null,
+    highest: Dp = Dp.Infinity,
 ) {
     val groups = remember(waiting, salvo) {
         if (salvo == null) {
-            grouped(waiting.mapIndexed { place, (card, needs) -> Die(place, card, needs, rolled = null) })
+            grouped(waiting.mapIndexed { place, (card, needs) -> Die(place, card.type.label, needs, face = null) })
         } else {
             grouped(salvo)
         }
@@ -172,10 +195,10 @@ internal fun DiceLane(
         Arrangement.spacedBy(8.dp),
     ) {
         if (fitted) {
-            FittedDice(groups, salvo, tumble, shaken)
+            FittedDice(groups, salvo, tumble, shaken, tint)
             return@Column
         }
-        Dice(groups, dieSize(count), salvo, tumble, shaken)
+        DiceWithin(highest - ResultLine, groups, dieSize(count), salvo, tumble, shaken, tint)
         if (salvo == null) {
             Text(
                 if (count == 1) "1 die" else "$count dice",
@@ -183,7 +206,7 @@ internal fun DiceLane(
                 style = MaterialTheme.typography.headlineLarge,
             )
         } else {
-            val hits = hitsSoFar(salvo, tumble)
+            val hits = hitsSoFar(groups, salvo, tumble)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
@@ -195,16 +218,40 @@ internal fun DiceLane(
     }
 }
 
+/** As [Dice] of the [largest] size, or of the next that is no higher than [highest]. */
 @Composable
-private fun Dice(groups: List<DieGroup>, size: Dp, salvo: Salvo?, tumble: Tumble, shaken: Boolean) {
-    val look = rememberLook(groups, size, salvo, tumble, shaken)
+private fun DiceWithin(
+    highest: Dp,
+    groups: List<DieGroup>,
+    largest: Dp,
+    thrown: Any?,
+    tumble: Tumble,
+    shaken: Boolean,
+    tint: Color?,
+) = SubcomposeLayout { constraints ->
+    val sizes = LaneSizes.filter { it <= largest }
+    val dice = sizes.firstNotNullOf { size ->
+        subcompose(size) { Dice(groups, size, thrown, tumble, shaken, tint) }.single()
+            .measure(constraints.copy(minHeight = 0))
+            .takeIf { it.height <= highest.toPx() || size == sizes.last() }
+    }
+    layout(dice.width, dice.height) { dice.place(0, 0) }
+}
+
+/** What the count of the hits takes below the dice. */
+private val ResultLine = 48.dp
+
+/** Each kind under its name. */
+@Composable
+internal fun Dice(groups: List<DieGroup>, size: Dp, thrown: Any?, tumble: Tumble, shaken: Boolean, tint: Color?) {
+    val look = rememberLook(groups, size, thrown, tumble, shaken, tint)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         groups.forEach { group ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                GroupLabel(group)
+                GroupLabel(group, large = size >= LargeDie)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -218,31 +265,37 @@ private fun Dice(groups: List<DieGroup>, size: Dp, salvo: Salvo?, tumble: Tumble
 
 /** As large as the height allows, or counted by kind where even the smallest that can be read are too many. */
 @Composable
-private fun FittedDice(groups: List<DieGroup>, salvo: Salvo?, tumble: Tumble, shaken: Boolean) =
+private fun FittedDice(groups: List<DieGroup>, thrown: Any?, tumble: Tumble, shaken: Boolean, tint: Color?) =
     SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
         val free = Constraints(maxWidth = constraints.maxWidth)
-        val largest = FittedSizes.firstNotNullOfOrNull { size ->
-            subcompose(size) { DenseDice(groups, size, salvo, tumble, shaken) }.single().measure(free)
+        val count = groups.sumOf { it.dice.size }
+        val area = constraints.maxWidth.toFloat() * constraints.maxHeight
+        // Only what can fit is laid out to see whether it does.
+        val possible = FittedSizes.filter {
+            it.roundToPx() <= constraints.maxWidth && it.toPx() * it.toPx() * count <= area
+        }
+        val largest = possible.firstNotNullOfOrNull { size ->
+            subcompose(size) { DenseDice(groups, size, thrown, tumble, shaken, tint) }.single().measure(free)
                 .takeIf { it.height <= constraints.maxHeight }
         }
         val shown = largest
-            ?: subcompose(Unit) { CountedDice(groups, salvo, tumble) }.single().measure(constraints)
+            ?: subcompose(Unit) { CountedDice(groups, thrown, tumble) }.single().measure(constraints)
         layout(constraints.maxWidth, constraints.maxHeight) { shown.place(0, 0) }
     }
 
 /** What waits of each kind, or how many of it have hit so far, in letters as large as the height allows. */
 @Composable
-private fun CountedDice(groups: List<DieGroup>, salvo: Salvo?, tumble: Tumble) {
+private fun CountedDice(groups: List<DieGroup>, thrown: Any?, tumble: Tumble) {
     val landing = remember(groups, tumble) { Landing(groups, tumble) }
-    val hit by remember(landing, salvo) {
-        derivedStateOf { if (salvo == null) emptyList() else landing.hits(tumble.time(salvo)) }
+    val hit by remember(landing, thrown) {
+        derivedStateOf { if (thrown == null) emptyList() else landing.hits(tumble.time(thrown)) }
     }
     val style = MaterialTheme.typography.bodyMedium
     Text(
         groups.joinToString(" · ") { group ->
             val hits = group.dice.count { it in hit }
             val count = group.dice.size
-            "${group.label}: " + if (salvo == null) dice(count) else "$hits of $count hit"
+            "${group.label}: " + if (thrown == null) dice(count) else "$hits of $count hit"
         },
         autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize),
         style = style.copy(lineHeight = 1.3.em),
@@ -251,8 +304,8 @@ private fun CountedDice(groups: List<DieGroup>, salvo: Salvo?, tumble: Tumble) {
 
 /** One kind of ship after the other, each named on the line of its dice. */
 @Composable
-private fun DenseDice(groups: List<DieGroup>, size: Dp, salvo: Salvo?, tumble: Tumble, shaken: Boolean) {
-    val look = rememberLook(groups, size, salvo, tumble, shaken)
+private fun DenseDice(groups: List<DieGroup>, size: Dp, thrown: Any?, tumble: Tumble, shaken: Boolean, tint: Color?) {
+    val look = rememberLook(groups, size, thrown, tumble, shaken, tint)
     val gap = size / 6
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(gap),
@@ -268,7 +321,7 @@ private fun DenseDice(groups: List<DieGroup>, size: Dp, salvo: Salvo?, tumble: T
                     Alignment.CenterVertically,
                 ) {
                     // Never alone at the end of a line.
-                    if (place == 0) GroupLabel(group)
+                    if (place == 0) GroupLabel(group, large = size >= LargeDie)
                     Spacer(look(die))
                 }
             }
@@ -276,32 +329,43 @@ private fun DenseDice(groups: List<DieGroup>, size: Dp, salvo: Salvo?, tumble: T
     }
 }
 
-private val FittedSizes = listOf(56.dp, 50.dp, 44.dp, 38.dp, 32.dp, 28.dp, 24.dp, 20.dp)
+private val LaneSizes = listOf(88.dp, 72.dp, 56.dp, 44.dp, 38.dp, 32.dp)
+
+private val FittedSizes = listOf(100.dp, 88.dp, 76.dp, 66.dp, 56.dp, 50.dp, 44.dp, 38.dp, 32.dp, 28.dp, 24.dp, 20.dp)
 
 @Composable
-internal fun GroupLabel(group: DieGroup) =
-    Text(group.label, color = MaterialTheme.colorScheme.dim, style = MaterialTheme.typography.labelMedium)
+internal fun GroupLabel(group: DieGroup, large: Boolean = false) = Text(
+    group.label,
+    color = MaterialTheme.colorScheme.dim,
+    style = MaterialTheme.typography.run { if (large) titleLarge else labelMedium },
+)
+
+/** From this size on the dice are looked at from further away, and so is what they hit from. */
+private val LargeDie = 56.dp
 
 /** How to draw a die of this [size]. */
 @Composable
 private fun rememberLook(
     groups: List<DieGroup>,
     size: Dp,
-    salvo: Salvo?,
+    thrown: Any?,
     tumble: Tumble,
     shaken: Boolean,
+    tint: Color?,
 ): (Die) -> Modifier {
     val colors = MaterialTheme.colorScheme
     val numerals = rememberDieNumerals(size)
-    val phase = if (shaken && salvo == null) rememberTremble() else null
+    val phase = if (shaken && thrown == null) rememberTremble() else null
     val landing = remember(groups, tumble) { Landing(groups, tumble) }
     return { die ->
-        val rolled = die.rolled
-        if (salvo == null || rolled == null) {
-            Modifier.size(size).die(numerals, colors) { phase?.let { tremble(landing.order(die), it.value) } ?: Blank }
+        val face = die.face
+        if (thrown == null || face == null) {
+            Modifier.size(size).die(numerals, colors, tint = tint) {
+                phase?.let { tremble(landing.order(die), it.value) } ?: Blank
+            }
         } else {
-            Modifier.size(size).die(numerals, colors, rolled) {
-                landing.pose(die, rolled.face, tumble.time(salvo))
+            Modifier.size(size).die(numerals, colors, die.rolled, hit = die.worth > 0, tint = tint) {
+                landing.pose(die, face, tumble.time(thrown))
             }
         }
     }
@@ -318,12 +382,12 @@ internal fun rememberTremble(): State<Float> {
     return phase.asState()
 }
 
-/** How many of the dice of [salvo] that have landed hit. */
+/** How many of the dice in [groups], which are those [thrown], have landed and hit. */
 @Composable
-internal fun hitsSoFar(salvo: Salvo, tumble: Tumble): Int {
-    val hits by remember(salvo, tumble) {
-        val landing = Landing(grouped(salvo), tumble)
-        derivedStateOf { landing.hits(tumble.time(salvo)).sumOf { it.rolled?.worth ?: 0 } }
+internal fun hitsSoFar(groups: List<DieGroup>, thrown: Any, tumble: Tumble): Int {
+    val hits by remember(thrown, tumble) {
+        val landing = Landing(groups, tumble)
+        derivedStateOf { landing.hits(tumble.time(thrown)).sumOf { it.worth } }
     }
     return hits
 }
@@ -337,7 +401,7 @@ private class Landing(groups: List<DieGroup>, tumble: Tumble) {
 
     fun order(die: Die): Int = turns[die.place] ?: places.getValue(die.place)
 
-    fun hits(time: Float): List<Die> = all.filter { (it.rolled?.worth ?: 0) > 0 && lies(it, time) }
+    fun hits(time: Float): List<Die> = all.filter { it.worth > 0 && lies(it, time) }
 
     fun pose(die: Die, face: Int, time: Float): DiePose =
         if (die.place in turns) roll.pose(order(die), face, time) else DiePose(face, landed = true)
@@ -345,8 +409,18 @@ private class Landing(groups: List<DieGroup>, tumble: Tumble) {
     private fun lies(die: Die, time: Float) = turns[die.place]?.let { roll.lands(it) <= time } ?: true
 }
 
-/** [place] is the one it has in its salvo. */
-internal class Die(val place: Int, val card: UnitProfile, val needs: Int, val rolled: RolledDie?)
+/**
+ * [place] is the one it has among those thrown with it, [kind] what rolls it, and [worth] how many hits it makes. More is
+ * known of one that a ship has [rolled].
+ */
+internal class Die(
+    val place: Int,
+    val kind: String,
+    val needs: Int,
+    val face: Int?,
+    val worth: Int = 0,
+    val rolled: RolledDie? = null,
+)
 
 /** The dice of one kind of ship that need the same. */
 internal class DieGroup(val name: String, val needs: Int, val dice: List<Die>) {
@@ -358,10 +432,10 @@ internal class DieGroup(val name: String, val needs: Int, val dice: List<Die>) {
 }
 
 internal fun grouped(salvo: Salvo): List<DieGroup> =
-    grouped(salvo.dice.mapIndexed { place, die -> Die(place, die.card, die.needs, die) })
+    grouped(salvo.dice.mapIndexed { at, die -> Die(at, die.card.type.label, die.needs, die.face, die.worth, die) })
 
-private fun grouped(dice: List<Die>): List<DieGroup> =
-    dice.groupBy { it.card.type.label to it.needs }.map { (kind, same) -> DieGroup(kind.first, kind.second, same) }
+internal fun grouped(dice: List<Die>): List<DieGroup> =
+    dice.groupBy { it.kind to it.needs }.map { (kind, same) -> DieGroup(kind.first, kind.second, same) }
 
 private fun List<DieGroup>.said(hits: Int): String = joinToString("") { group ->
     val faces = group.dice.mapNotNull { it.rolled }.joinToString { die ->
@@ -376,8 +450,13 @@ private fun hits(count: Int) = if (count == 0) "No hits" else counted(count)
 
 private fun counted(hits: Int) = if (hits == 1) "1 hit" else "$hits hits"
 
-private fun dieSize(count: Int): Dp = when {
-    count <= 6 -> 44.dp
-    count <= 12 -> 38.dp
-    else -> 32.dp
+/** For dice beside the ships. A tablet lies on the table, and is read from further away. */
+@Composable
+internal fun dieSize(count: Int): Dp {
+    val far = LocalExpanded.current
+    return when {
+        count <= 6 -> if (far) 88.dp else 44.dp
+        count <= 12 -> if (far) 72.dp else 38.dp
+        else -> if (far) 56.dp else 32.dp
+    }
 }

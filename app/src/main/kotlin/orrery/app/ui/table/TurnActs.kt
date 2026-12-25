@@ -1,15 +1,14 @@
 package orrery.app.ui.table
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.ChoiceTile
 import orrery.app.ui.design.EndTurnButton
 import orrery.app.ui.design.LocalLow
-import orrery.app.ui.design.SecondaryButton
+import orrery.app.ui.design.PassButton
+import orrery.app.ui.design.concerns
 import orrery.app.ui.design.rememberTick
 import orrery.catalog.StrategyCard
 import orrery.game.Seat
@@ -44,7 +43,7 @@ internal fun RowScope.Plays(
     )
 }
 
-/** Pass to the left of a wider End turn, as on Now. */
+/** Pass to the left of a wider End turn, as on Now; for somebody else both say the name, and need as much room. */
 @Composable
 internal fun RowScope.TurnEnd(
     seat: Seat,
@@ -54,14 +53,14 @@ internal fun RowScope.TurnEnd(
     style: TextStyle,
 ) {
     val tick = rememberTick()
-    SecondaryButton(
-        "Pass",
+    PassButton(
+        seat,
         {
             tick()
             onAct { pass(seat.id, turn) }
         },
         modifier.weight(1f),
-        contentPadding = PaddingValues(8.dp),
+        narrow = true,
     )
     EndTurnButton(
         seat,
@@ -69,7 +68,7 @@ internal fun RowScope.TurnEnd(
             tick()
             onAct { endTurn(seat.id, turn) }
         },
-        modifier.weight(2f),
+        modifier.weight(if (concerns(seat.id)) 2f else 1f),
         style = style,
     )
 }

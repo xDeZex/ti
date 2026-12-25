@@ -67,6 +67,7 @@ import orrery.combat.canAddHits
 import orrery.combat.cancellable
 import orrery.combat.changeable
 import orrery.combat.directHitOn
+import orrery.combat.enemy
 import orrery.combat.fits
 import orrery.game.Seat
 import orrery.game.log.GameState
@@ -92,8 +93,18 @@ internal fun CardSheet(
     val mine = LocalMine.current
     var by by remember { mutableStateOf(set ?: game?.sideOf(fight.matchup, mine) ?: fight.likelyPlayer()) }
     SideEffect { onSet(by) }
-    var chosen by remember(fight) { mutableStateOf(Play.Reroll(by, emptySet())) }
-    var picked by remember(fight) { mutableStateOf(Picked(by)) }
+    var chosen by rememberKept(
+        fight,
+        fight,
+        write = { savedSide(it.on, it.dice) },
+        read = { ofSide(it, Play::Reroll) },
+    ) { Play.Reroll(by, emptySet()) }
+    var picked by rememberKept(
+        fight,
+        fight,
+        write = { savedSide(it.on, it.ships) },
+        read = { ofSide(it, ::Picked) },
+    ) { Picked(by) }
     var advised by remember(fight) { mutableStateOf<FightCommand.Play?>(null) }
     val play = { play: Play ->
         val command = fight.playing(by, play)

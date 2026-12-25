@@ -81,7 +81,6 @@ fun SetupScreen(
     LaunchedEffect(draft) { onDraft(draft.takeIf { it != SetupDraft() }?.write()) }
     // Once taken into the form it is done with, or coming back here would fill it in over what was changed since.
     LaunchedEffect(drafted) { if (drafted != null) onDrafted() }
-    var startedOver by remember { mutableStateOf<SetupDraft?>(null) }
     var switchedOff by remember { mutableStateOf<TimerRules?>(null) } // what the timer's switch gives back
     var dealt by remember { mutableStateOf<Pair<SetupDraft, SetupDraft>?>(null) } // before and after random factions
     var wentBack by remember { mutableStateOf<SetupDraft?>(null) } // the form left for the one that was kept aside
@@ -113,12 +112,11 @@ fun SetupScreen(
 
     val earlier = draft.replaced
     val acts = buildList {
-        val before = startedOver
+        val before = draft.undoStartOver()
         if (draft.entered) {
             add(
                 MenuAct("Start over") {
-                    startedOver = draft
-                    draft = SetupDraft(replaced = draft.replaced, afterGroup = draft.afterGroup)
+                    draft = draft.startOver()
                     open = null
                 },
             )
@@ -280,7 +278,8 @@ fun SetupScreen(
                     beforeStart {
                         failure = onStart(draft.create())
                         // Starting clears what setup kept; what was pushed aside is for the next time.
-                        if (failure == null) draft.replaced?.takeIf { it != SetupDraft() }?.let { onDraft(it.write()) }
+                        val next = draft.replaced?.forNextTime()?.takeIf { it != SetupDraft() }
+                        if (failure == null) next?.let { onDraft(it.write()) }
                     }
                 },
                 players = players,

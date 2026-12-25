@@ -30,10 +30,15 @@ import orrery.game.sheet.readyPlanets
 
 // Every command gives nothing where it makes no sense: on a repeated tap, and once the game is over.
 
-/** [seat], the one the screen showed, takes [card]. Nothing unless it is its pick and nobody has the card. */
-fun GameState.pick(card: StrategyCardId, seat: SeatId? = pickingSeat()): List<GameEvent> = listOfNotNull(
-    seat?.takeIf { it == pickingSeat() && card !in round.picks }?.let { StrategyCardPicked(it, card) },
-)
+/**
+ * [seat], the one the screen showed, picks [card], which goes [to] one of the [pickTakers]. Nothing unless it is its
+ * pick and nobody has the card.
+ */
+fun GameState.pick(card: StrategyCardId, seat: SeatId? = pickingSeat(), to: SeatId? = seat): List<GameEvent> {
+    if (seat == null || seat != pickingSeat() || card in round.picks) return emptyList()
+    val taker = to?.takeIf { it in pickTakers() } ?: return emptyList()
+    return listOf(StrategyCardPicked(taker, card, by = seat.takeIf { it != taker }))
+}
 
 // [from] and [with] below are who the screen showed holding a card or token: nothing where that is no longer so.
 
@@ -134,12 +139,11 @@ fun GameState.answerSecondary(
     seat: SeatId,
     used: Boolean,
     card: StrategyCardId? = round.strategicAction?.card,
-): List<GameEvent> = if (card == round.strategicAction?.card &&
-    seat in secondariesOwed()
-) {
-    listOf(SecondaryAnswered(seat, used))
-} else {
-    emptyList()
+    was: Boolean? = round.strategicAction?.answers?.get(seat),
+): List<GameEvent> {
+    val action = round.strategicAction
+    val stale = card != action?.card || was != action?.answers?.get(seat)
+    return if (stale || was == used || !mayAnswer(seat)) emptyList() else listOf(SecondaryAnswered(seat, used))
 }
 
 /** "Everyone's done": nobody has to answer [card] any more. */

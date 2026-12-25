@@ -54,6 +54,19 @@ class PlanetVotesTest {
     }
 
     @Test
+    fun `Custodia Vigilia gives two votes with Thunder's Edge and three without`() {
+        val card = PlanetId("custodiavigilia")
+        val votes = listOf(false, true).map { edge ->
+            val boxes = BASE_GAME.copy(pok = true, thundersEdge = edge)
+            val play = Script(createGame(defaultSeats(3), boxes))
+            play.act { gainPlanet(BEN, card) }
+            play.act { setPlanetExhausted(BEN, card, false) }
+            play.state.votesFromPlanets(BEN)
+        }
+        assertEquals(listOf<Int?>(3, 2), votes)
+    }
+
+    @Test
     fun `home planets alone are not tracking until one of them is touched`() {
         val seats = defaultSeats(3).map { it.copy(faction = FactionId("sol").takeIf { _ -> it.id == ANNA }) }
         val play = Script(createGame(seats, BASE_GAME))

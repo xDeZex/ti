@@ -1,6 +1,7 @@
 package orrery.app.ui.now
 
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,15 +11,16 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -50,10 +52,12 @@ import orrery.app.assertInReach
 import orrery.app.assertScreenRules
 import orrery.app.assertWhole
 import orrery.app.ui.design.Brass
+import orrery.app.ui.design.LocalReadOnly
 import orrery.app.ui.design.OrreryTheme
 import orrery.app.ui.design.THEIR_TURN
 import orrery.app.ui.design.Window
 import orrery.catalog.StrategyCardId
+import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.event.GameEvent
 import orrery.game.event.NaaluTokenSet
@@ -61,12 +65,16 @@ import orrery.game.event.PhaseEntered
 import orrery.game.event.SecondariesClosed
 import orrery.game.event.SecondaryAnswered
 import orrery.game.event.SpeakerSet
+import orrery.game.event.StrategyCardPicked
 import orrery.game.event.StrategyCardPlayed
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.log.setPassed
 import orrery.game.round.Phase
 import orrery.game.round.followers
+import orrery.game.score.VpSource
+import orrery.game.score.ledger
+import orrery.game.score.points
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.game.setup.nameOf
@@ -105,6 +113,50 @@ class NowScreenTest {
                 NowScreen(state(), onAct, agenda = { Text("agenda slot") }, onScore = onScore, side = side)
             }
         }
+    }
+
+    private fun menus(vararg names: String) = names.forEach {
+        compose.onNodeWithContentDescription("More: $it").assertExists()
+    }
+
+    private fun noMenus() = compose.onAllNodes(hasContentDescription("More: ", substring = true)).assertCountEquals(0)
+
+    @Test
+    fun `the others' rows offer a battle in the action phase, not the row of the player on turn`() {
+        val play = game(seats = 3)
+        val attacked = mutableListOf<SeatId>()
+        compose.setContent {
+            OrreryTheme { Window { NowScreen(play.state, {}, agenda = {}, onAttack = { attacked += it }) } }
+        }
+        menus("Ben", "Cleo")
+        compose.onNodeWithContentDescription("More: Anna").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("More: Cleo").performScrollTo().performClick()
+        compose.onNodeWithText("Start a battle").performClick()
+
+        assertEquals(listOf(CLEO), attacked)
+    }
+
+    @Test
+    fun `no row offers a battle outside the action phase`() {
+        val play = game(seats = 3, startIn = Phase.Strategy)
+        compose.setContent { OrreryTheme { Window { NowScreen(play.state, {}, agenda = {}, onAttack = {}) } } }
+
+        noMenus()
+    }
+
+    @Test
+    fun `no row offers a battle in a game that is only looked at`() {
+        val play = game(seats = 3)
+        compose.setContent {
+            OrreryTheme {
+                CompositionLocalProvider(LocalReadOnly provides true) {
+                    Window { NowScreen(play.state, {}, agenda = {}, onAttack = {}) }
+                }
+            }
+        }
+
+        noMenus()
     }
 
     /** Anna has 1 and 8, Ben 2 and 3, Cleo 4 and 5. */
@@ -227,10 +279,13 @@ class NowScreenTest {
 
     @Test
     @Config(qualifiers = TABLET)
-    fun `and above what the others may on a tablet`() {
+    fun `and on a tablet, where the answers are the act too`() {
         show(politicsPlayed())
-        compose.onNode(hasText(ownPart, substring = true) and hasText("\nOthers may:", substring = true))
-            .assertIsDisplayed()
+        assertTrue(top(ownPart) > top("Who follows?"))
+        // The seats are beside it as well, so by the answer and not by the name.
+        val answer = compose.onNodeWithContentDescription("Anna: Done").getUnclippedBoundsInRoot()
+        assertTrue(top(ownPart) > answer.bottom)
+        assertTrue(top("Others may:") < top("Who follows?"))
         compose.onAllNodesWithText(ownPart, substring = true).assertCountEquals(1)
     }
 
@@ -426,14 +481,16 @@ class NowScreenTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `an answered row stays as it was, shows its answer and takes no tap`() {
+    fun `an answer is changed in its row, which stays as it was`() {
         val play = dealt { play(8) }
         live(play)
         val before = followerBounds("Ben", "Cleo")
         compose.onNodeWithContentDescription("Ben: Done").performClick()
-        compose.onNodeWithContentDescription("Ben: Done").assertIsSelected().assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Ben: Skip").assertIsNotSelected().assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Cleo: Done").assertIsEnabled()
+        compose.onNodeWithContentDescription("Ben: Done").assertIsSelected()
+        compose.onNodeWithContentDescription("Ben: Skip").assertIsNotSelected().performClick()
+        compose.onNodeWithContentDescription("Ben: Skip").assertIsSelected()
+        compose.onNodeWithContentDescription("Ben: Done").assertIsNotSelected()
+        compose.onNodeWithContentDescription("Cleo: Done").assertIsNotSelected()
         assertEquals(before, followerBounds("Ben", "Cleo"))
         compose.assertScreenRules()
     }
@@ -507,6 +564,25 @@ class NowScreenTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the point for Mecatol Rex is given while Imperial is followed, and once`() {
+        val play = dealt { play(8) }
+        live(play)
+        val before = followerBounds("Ben", "Cleo")
+        compose.onNodeWithText("+1 Imperial").performClick()
+        assertEquals(1, play.state.points(ANNA))
+        assertEquals(VpSource.Imperial, play.state.ledger(ANNA).single().source)
+        compose.onNodeWithText("+1 Imperial").assertHasNoClickAction()
+        assertEquals(before, followerBounds("Ben", "Cleo"))
+    }
+
+    @Test
+    fun `no other card offers a point`() {
+        show(dealt { play(1) })
+        compose.onNodeWithText("+1 Imperial").assertDoesNotExist()
+    }
+
+    @Test
     fun `Politics asks for the speaker`() {
         show(
             dealt {
@@ -558,14 +634,22 @@ class NowScreenTest {
     }
 
     @Test
-    fun `under Checks and Balances the picker is told to give the card away`() {
+    fun `under Checks and Balances a pick asks for whom it is`() {
         val play = game(seats = 3, startIn = Phase.Strategy) {
             openCard("checks")
             resolve(Choice.For)
         }
         show(play)
-        val hint = "Checks and Balances: Anna picks for another; swap the cards after the last pick"
-        compose.onNodeWithText(hint).assertIsDisplayed()
+        compose.onNodeWithText("Checks and Balances: Anna picks for another").assertIsDisplayed()
+        compose.onNodeWithContentDescription("1 Leadership").performClick()
+        assertEquals(emptyList(), acts)
+        compose.onNodeWithText("Leadership for whom?").assertIsDisplayed()
+        val inSheet = hasAnyAncestor(isDialog())
+        compose.onNode(hasContentDescription("Anna") and inSheet).assertDoesNotExist()
+        compose.onNode(hasContentDescription("Cleo") and inSheet).performClick()
+        val leadership = play.state.setup.ruleset.strategyCards().first().id
+        assertEquals(listOf<List<GameEvent>>(listOf(StrategyCardPicked(CLEO, leadership, by = ANNA))), acts)
+        compose.onNodeWithText("Leadership for whom?").assertDoesNotExist()
     }
 
     @Test

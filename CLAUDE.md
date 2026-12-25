@@ -4,7 +4,7 @@ Read first: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (product rules, how the
 
 ## Module rules
 
-`tools/ci/arch.sh` holds what grep can see of rules 1 to 3.
+`tools/ci/arch.sh` holds what grep can see of rules 1 to 3 and 5.
 
 1. JVM modules: no Android, wall clock, `Dispatchers`, own file or network access, or global mutable state. Time is passed in as epoch milliseconds, randomness as a `kotlin.random.Random`.
 2. `:combat` and `:galaxy` do not depend on `:game`; `:game` does not depend on `:store`.

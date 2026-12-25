@@ -33,7 +33,6 @@ import okio.ForwardingFileSystem
 import okio.ForwardingSink
 import okio.IOException
 import okio.Path
-import okio.Path.Companion.toPath
 import okio.buffer
 import orrery.app.platform.TcpNetwork
 import orrery.app.platform.secureRandom
@@ -51,8 +50,6 @@ import orrery.sync.LINK_VERSION
 import orrery.testkit.game
 
 // Whole apps joined over real sockets, for the tests of sharing.
-
-internal val SHARING = "/files/sharing.json".toPath()
 
 /**
  * Holds [port] itself, or null when it is not free within [patience]. A door that was closed keeps its port for a moment,
@@ -190,6 +187,36 @@ internal class Ear(private val air: Air) : Nearby {
     }
 }
 
+/** Sharing over [network] with waits short enough for a test. */
+internal fun testMeans(
+    scope: CoroutineScope,
+    network: Network,
+    nearby: Nearby,
+    beat: Duration,
+    silence: Duration,
+    handshake: Duration,
+    notice: Duration,
+    version: Int = LINK_VERSION,
+    battles: Boolean = true,
+    gone: Duration = 30.seconds,
+) = SharingMeans(
+    scope,
+    Dispatchers.IO,
+    network,
+    ::secureRandom,
+    beat = beat,
+    silence = silence,
+    handshake = handshake,
+    notice = notice,
+    version = version,
+    soon = 20.milliseconds,
+    late = 200.milliseconds,
+    nearby = nearby,
+    calm = 300.milliseconds,
+    battles = battles,
+    gone = gone,
+)
+
 /** A device, and the app on it, which can [die] and [start] again on the files it left. */
 internal class Player(
     private val main: CoroutineScope,
@@ -198,6 +225,7 @@ internal class Player(
     private val air: Air?,
     private val handshake: Duration,
     private var battles: Boolean,
+    private val gone: Duration,
 ) {
     val device = Device()
     private var ear: Ear? = null
@@ -235,21 +263,17 @@ internal class Player(
         process = CoroutineScope(main.coroutineContext + SupervisorJob(main.coroutineContext[Job]))
         network = Loopback()
         ear = air?.let(::Ear)
-        val means = SharingMeans(
+        val means = testMeans(
             process,
-            Dispatchers.IO,
             network,
-            ::secureRandom,
+            ear ?: Nearby.None,
             beat = 100.milliseconds,
             silence = silence,
             handshake = handshake,
             notice = 2.seconds,
             version = version,
-            soon = 20.milliseconds,
-            late = 200.milliseconds,
-            nearby = ear ?: Nearby.None,
-            calm = 300.milliseconds,
             battles = battles,
+            gone = gone,
         )
         app = device.start(crashedAt, games, means = means)
         show()
@@ -287,12 +311,11 @@ internal class Player(
 
     fun play(command: Command) = app.session.perform(command)
 
-    fun file(): ByteString =
-        device.fileSystem.read("/files/games/${shown.id.value}.jsonl".toPath()) { readByteString() }
+    fun file(): ByteString = device.fileSystem.read(device.gameFile(shown.id)) { readByteString() }
 
     fun member() = MembershipFile(device.fileSystem, SHARING).of(shown.id)
 
-    val files get() = GameFiles(device.fileSystem, "/files/games".toPath())
+    val files get() = GameFiles(device.fileSystem, GAMES)
 
     fun lines(id: GameId = shown.id) = files.lines(id)
 
@@ -311,6 +334,12 @@ internal class Player(
         untilCutOff()
         app.sharing.takeOver()
         untilSharing<SharingState.Hosting> { it.addresses.isNotEmpty() }
+    }
+
+    /** Another device has gone on with the game too, and somebody here says which goes on. */
+    suspend fun settle(here: Boolean) {
+        untilSharing<SharingState.Hosting> { it.parted }
+        app.sharing.settle(here)
     }
 
     suspend fun until(holds: (GameState) -> Boolean) {
@@ -369,7 +398,8 @@ internal class Evening {
         on: Air? = null,
         handshake: Duration = 10.seconds,
         battles: Boolean = true,
-    ) = Player(here, silence, version, on, handshake, battles).also { players += it }
+        gone: Duration = 30.seconds,
+    ) = Player(here, silence, version, on, handshake, battles, gone).also { players += it }
 
     fun launchIn(listen: suspend () -> Unit) = here.launch { listen() }
 

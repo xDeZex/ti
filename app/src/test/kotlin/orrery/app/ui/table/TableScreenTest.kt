@@ -1,10 +1,14 @@
 package orrery.app.ui.table
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -43,6 +47,7 @@ import orrery.app.PHONE_SIDEWAYS
 import orrery.app.PHONE_SIDEWAYS_INSET
 import orrery.app.Screen
 import orrery.app.Shell
+import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.assertGrouped
 import orrery.app.assertInReach
@@ -60,6 +65,7 @@ import orrery.game.round.pass
 import orrery.game.round.pick
 import orrery.game.round.startActionPhase
 import orrery.store.TableLook
+import orrery.store.Theme
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
@@ -98,6 +104,30 @@ class TableScreenTest {
         compose.onNodeWithText("End turn").performClick()
         compose.onNodeWithText("Next: Cleo").assertIsDisplayed()
         compose.onNodeWithText("Undo: Anna ended turn").assertIsDisplayed()
+    }
+
+    /** Of the largest: the lists have the name too. */
+    private fun nameColor(): Color {
+        val results = mutableListOf<TextLayoutResult>()
+        val names = compose.onAllNodesWithText("Anna", useUnmergedTree = true)
+        repeat(names.fetchSemanticsNodes().size) { index ->
+            names[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        }
+        return results.maxBy { it.size.height }.layoutInput.style.color
+    }
+
+    @Test
+    fun `by day the name of the active player has the colour of the text, at night it is brass`() {
+        val app = device.start(game(seats = 3), Screen.Table)
+        lateinit var colors: ColorScheme
+        compose.setContent {
+            Shell(app)
+            StillTheme(day = app.theme == Theme.Day) { colors = MaterialTheme.colorScheme }
+        }
+        assertEquals(colors.primary, nameColor())
+        compose.runOnIdle { app.chooseTheme(Theme.Day) }
+        compose.waitForIdle()
+        assertEquals(colors.onSurface, nameColor())
     }
 
     @Test
@@ -218,6 +248,97 @@ class TableScreenTest {
         compose.setContent { Shell(app) }
 
         compose.onNodeWithText("To 10: Ben 4 · Anna 0 · Cleo 0").assertIsDisplayed()
+    }
+
+    /** Ben's 1 comes before Anna's 2, so he stands first. */
+    private fun dealtOutOfOrder() = game(seats = 3, startIn = Phase.Strategy) {
+        pick(2, 1, 5, 4, 3, 8)
+        startActionPhase()
+        play(1)
+        everyonesDone()
+        endTurn()
+    }
+
+    @Test
+    fun `standing, the seats are in initiative order with their strategy cards, the used ones marked`() {
+        val app = device.start(dealtOutOfOrder(), Screen.Table)
+        compose.setContent { Shell(app) }
+        val tiles = compose.onAllNodes(hasContentDescription("points", substring = true)).fetchSemanticsNodes()
+            .sortedBy { it.boundsInRoot.top }
+            .map { it.config[SemanticsProperties.ContentDescription].first() }
+        assertEquals(
+            listOf(
+                "Ben, 0 points, 1 Leadership (used), 3 Politics",
+                "Anna, their turn, 0 points, 2 Diplomacy, 4 Construction",
+                "Cleo, next, 0 points, 5 Trade, 8 Imperial",
+            ),
+            tiles,
+        )
+        assertNumbers()
+    }
+
+    /** The card to play of whoever has the turn has its number too. */
+    private fun assertNumbers() = listOf("1", "2", "3", "4", "5", "8").forEach {
+        compose.onAllNodesWithText(it, useUnmergedTree = true).onFirst().assertExists()
+    }
+
+    @Test
+    fun `lying flat, every tile has its player's strategy cards`() {
+        val app = device.start(dealtOutOfOrder(), Screen.Table)
+        app.chooseTable(TableLook(flat = true))
+        compose.setContent { Shell(app) }
+        assertNumbers()
+        compose.onNodeWithContentDescription("1 Leadership (used)", substring = true).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `Score and Combat are one tap from the table view on a tablet, and back leads to it`() {
+        val app = device.start(eightToPlay(), Screen.Table)
+        compose.setContent { Shell(app) }
+        for (look in listOf(TableLook(), TableLook(flat = true))) {
+            compose.runOnIdle { app.chooseTable(look) }
+            for ((name, screen) in listOf("Score" to Screen.Score, "Combat" to Screen.Combat)) {
+                compose.onNodeWithText(name).assertInReach().performClick()
+                compose.runOnIdle {
+                    assertEquals(screen, app.navigator.current)
+                    app.navigator.back()
+                    assertEquals(Screen.Table, app.navigator.current)
+                }
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `they are there in words too when the panel of a flat tablet is turned sideways`() {
+        val app = device.start(game(seats = 6, startIn = Phase.Strategy) { pick(1, 2) }, Screen.Table)
+        app.chooseTable(TableLook(flat = true))
+        compose.setContent { Shell(app) }
+        listOf("Score", "Combat").forEach { compose.onNodeWithText(it).assertInReach() }
+    }
+
+    @Test
+    fun `on a phone that lies flat they are behind More`() = behindMore(TableLook(flat = true))
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS_INSET)
+    fun `and on one on its side`() = behindMore(TableLook())
+
+    private fun behindMore(look: TableLook) {
+        val app = device.start(eightToPlay(), Screen.Table)
+        app.chooseTable(look)
+        compose.setContent { Shell(app) }
+        for ((name, screen) in listOf("Score" to Screen.Score, "Combat" to Screen.Combat)) {
+            val turns = compose.onNodeWithContentDescription("More").assertInReach().quarterTurns()
+            compose.onNodeWithContentDescription("More").performClick()
+            assertEquals(turns, compose.onNodeWithText(name).quarterTurns(), "the menu faces another player")
+            compose.onNodeWithText(name).performClick()
+            compose.runOnIdle {
+                assertEquals(screen, app.navigator.current)
+                app.navigator.back()
+            }
+        }
     }
 
     private fun eightToPlay() = game(seats = 8, startIn = Phase.Strategy) {
@@ -421,7 +542,6 @@ class TableScreenTest {
         listOf(
             "Leave",
             "Pause",
-            "Day",
             "Politics",
             "Pass",
             "End turn",
@@ -484,9 +604,11 @@ class TableScreenTest {
         compose.onAllNodesWithText("Paused").assertCountEquals(2)
         compose.onNodeWithText("Resume").performClick()
         minutes(1)
-        compose.onAllNodesWithText("12 min").assertCountEquals(1)
-        compose.onAllNodesWithText("1 h 06").assertCountEquals(2)
         compose.onNodeWithText("Action 1 h 18").assertIsDisplayed()
+        // Without a timer nobody asked how long each player has taken.
+        compose.onAllNodesWithText("12 min").assertCountEquals(0)
+        compose.onAllNodesWithText("1 h 06").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Anna, 0 points", substring = true).assertExists()
     }
 
     @Test

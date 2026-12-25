@@ -31,13 +31,15 @@ import orrery.app.wakesOnTouch
 import orrery.game.Seat
 import orrery.game.SeatId
 
-/** Asked once after joining a game. Whatever closes it is an answer, and it can be changed under Several devices. */
+/**
+ * Asked once after joining a game. Only its buttons answer: a tap beside it would say that nobody plays here, and that
+ * is not asked again. It can be changed under Several devices.
+ */
 @Composable
 fun SeatsPrompt(seats: List<Seat>, elsewhere: Set<SeatId>, onAnswer: (Set<SeatId>) -> Unit) {
     var chosen by rememberSaveable { mutableStateOf(emptyList<Int>()) }
-    val answer = { onAnswer(chosen.map(::SeatId).toSet()) }
     AlertDialog(
-        onDismissRequest = answer,
+        onDismissRequest = {},
         modifier = Modifier.wakesOnTouch().padding(horizontal = 16.dp).grouped(),
         // The platform tries a narrower window first at every layout: names wrap otherwise there, and the scroll jumps.
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -53,7 +55,9 @@ fun SeatsPrompt(seats: List<Seat>, elsewhere: Set<SeatId>, onAnswer: (Set<SeatId
                 if (scroll.canScrollForward) MoreBelow()
             }
         },
-        confirmButton = { PrimaryButton("Done", answer, enabled = chosen.isNotEmpty()) },
+        confirmButton = {
+            PrimaryButton("Done", { onAnswer(chosen.map(::SeatId).toSet()) }, enabled = chosen.isNotEmpty())
+        },
         dismissButton = { SecondaryButton("Nobody", { onAnswer(emptySet()) }) },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     )

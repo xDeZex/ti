@@ -75,13 +75,15 @@ private fun firstFaceSize(die: Dp) = max(die * 0.42f, min(16.dp, die * 0.6f))
 /**
  * A ten-sided die as [pose] says at the moment of drawing. Landed, a hit is full of light and a miss only an outline.
  * What else there is to know of the [rolled] one stands small at its corners: the face it showed first at the upper one,
- * how many hits it makes, if more than one, at the lower, and what was put on it across from that.
+ * how many hits it makes, if more than one, at the lower, and what was put on it across from that. A [tint] is the colour
+ * of who rolls it: it says so while it moves and where it hits.
  */
 internal fun Modifier.die(
     numerals: DieNumerals,
     colors: ColorScheme,
     rolled: RolledDie? = null,
     hit: Boolean = (rolled?.worth ?: 0) > 0,
+    tint: Color? = null,
     pose: () -> DiePose,
 ): Modifier = drawWithCache {
     val shape = DieShape(size)
@@ -89,6 +91,9 @@ internal fun Modifier.die(
     val rerolled = rolled?.rerolled
     val plus = rolled?.plus ?: 0
     val first = firstFaceSize(size.width.toDp()).toPx()
+    val front = colors.surfaceContainerHigh.tinted(tint, 0.3f)
+    val sides = colors.surfaceContainer.tinted(tint, 0.15f)
+    val full = tint ?: colors.onSurface
     onDrawBehind {
         val now = pose()
         withTransform({
@@ -102,8 +107,8 @@ internal fun Modifier.die(
                 else -> colors.dim
             }
             when {
-                !now.landed -> shape.draw(this, colors.surfaceContainerHigh, colors.surfaceContainer, colors.outline)
-                hit -> shape.draw(this, colors.onSurface, lerp(colors.onSurface, colors.background, 0.22f), null)
+                !now.landed -> shape.draw(this, front, sides, tint ?: colors.outline)
+                hit -> shape.draw(this, full, lerp(full, colors.background, 0.22f), null)
                 else -> shape.draw(this, null, null, colors.outline)
             }
             // The numeral stands in the kite, whose middle is a little below that of the die.
@@ -126,6 +131,8 @@ internal fun Modifier.die(
         }
     }
 }
+
+private fun Color.tinted(tint: Color?, share: Float) = if (tint == null) this else lerp(this, tint, share)
 
 /** What a corner of the die says: [text] in a ring. */
 private fun DrawScope.corner(text: TextLayoutResult, at: Offset, radius: Float, colors: ColorScheme) {

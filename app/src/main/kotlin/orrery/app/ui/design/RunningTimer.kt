@@ -38,6 +38,7 @@ import orrery.game.clock.DecisionKind
 import orrery.game.clock.allowed
 import orrery.game.clock.bank
 import orrery.game.clock.countdown as countdownOf
+import orrery.game.clock.pausedForBattle
 import orrery.game.log.GameState
 import orrery.game.score.isOver
 import orrery.game.setup.nameOf
@@ -109,7 +110,7 @@ fun GameState.standing(countdown: Countdown): String? = when {
 internal fun GameState.owner(countdown: Countdown): String = countdown.decision.run {
     seat?.let(::nameOf) ?: when (kind) {
         DecisionKind.Talk -> "Before the vote"
-        DecisionKind.Secondary -> "The others"
+        DecisionKind.Secondary -> "This card"
         else -> "Everyone"
     }
 }
@@ -124,7 +125,12 @@ fun GameState.spoken(countdown: Countdown): String {
             else -> "${roughly(allowance)} left"
         }
     }
-    return "${owner(countdown)}: $time" + if (clock.paused) ", paused" else ""
+    val paused = when {
+        pausedForBattle -> ", paused for the battle"
+        clock.paused -> ", paused"
+        else -> ""
+    }
+    return "${owner(countdown)}: $time$paused"
 }
 
 private const val MINUTE = 60_000L

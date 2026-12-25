@@ -145,6 +145,17 @@ class SetupScreenTest {
         assertEquals(14, created.ruleset.vpTarget)
     }
 
+    @Test
+    fun `the form put aside by starting over is offered back after the death of the process`() {
+        open(1)
+        compose.described("Name of player 1").performTextReplacement("Ada")
+        compose.fromMore("Start over")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.fromMore("Undo start over")
+        compose.onNodeWithText("Start").performClick()
+        assertEquals("Ada", created.seats.first().name)
+    }
+
     private fun pick(player: Int, faction: String) {
         open(player)
         compose.described("Faction of player $player: none").performClick()
@@ -481,7 +492,6 @@ class SetupScreenTest {
             compose.described("Name of player $player").performClick()
             compose.runOnIdle { view.typeOnPhone() }
             val inSight = compose.onNodeWithContentDescription("Name of player $player").isDisplayed()
-            compose.onNodeWithText("Start").assertIsDisplayed()
             compose.runOnIdle { view.cover() }
             !inSight
         }

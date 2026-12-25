@@ -23,7 +23,7 @@ import orrery.game.log.Command
 
 /** Nobody can miss that the clocks stand still. */
 @Composable
-internal fun PausedView(onAct: (Command) -> Unit) = Column(
+internal fun PausedView(forBattle: Boolean, onAct: (Command) -> Unit) = Column(
     Modifier.fillMaxSize().grouped().padding(16.dp),
     Arrangement.spacedBy(32.dp, Alignment.CenterVertically),
     Alignment.CenterHorizontally,
@@ -37,6 +37,7 @@ internal fun PausedView(onAct: (Command) -> Unit) = Column(
         maxLines = 1,
         style = type.displayLarge.copy(lineHeight = 1.em, textAlign = TextAlign.Center),
     )
+    if (forBattle) Text("Battle pause", style = type.headlineMedium)
     PrimaryButton(
         "Resume",
         { onAct { resumeClock() } },

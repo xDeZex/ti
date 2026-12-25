@@ -186,6 +186,7 @@ internal const val GALACTIC_EVENTS = "Galactic events"
 /** Null for a destination, and for the table view, which has no frame. */
 private fun toolTitle(screen: Screen.InGame, game: GameState): String? = when (screen) {
     Screen.Combat -> "Combat"
+    Screen.Odds -> "Odds"
     Screen.Fight -> "Battle"
     Screen.Reference, is Screen.FactionEntry -> "Reference"
     Screen.Laws -> "Laws"

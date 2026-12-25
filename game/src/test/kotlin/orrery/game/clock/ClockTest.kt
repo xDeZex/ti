@@ -131,6 +131,27 @@ class ClockTest {
     }
 
     @Test
+    fun `undoing time left out counts it, though a pause since goes along`() {
+        fun play() = game(seats = 3).also { play ->
+            play.at(1_000) { adjustPoints(BEN, 1) }
+            play.at(601_000) { leaveOutAway(600_000, clock.lastAt) }
+            play.at(602_000) { pauseClock() }
+        }
+
+        val ended = play()
+        ended.at(611_000) { resumeClock() }
+        ended.tapUndo()
+        assertEquals(listOf(602_000L, 0L, 0L), ended.seatTimes(611_000))
+        ended.tapRedo()
+        assertEquals(listOf(2_000L, 0L, 0L), ended.seatTimes(611_000))
+
+        val open = play()
+        open.now = START + 611_000
+        repeat(2) { open.tapUndo() }
+        assertEquals(listOf(602_000L, 0L, 0L), open.seatTimes(611_000))
+    }
+
+    @Test
     fun `breaks taken back are kept in order of time, however they were withdrawn`() {
         val play = game(seats = 3)
         play.at(1_000) { pauseClock() }

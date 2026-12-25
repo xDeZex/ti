@@ -62,17 +62,20 @@ import orrery.game.setup.seat
 
 /**
  * The standings, and why they are so. A tap on a seat opens its ledger: in the place of the board, or on a tablet under
- * the seat, beside the objectives.
+ * the seat, beside the objectives. What is open is held, and its sheet shown, outside both layouts.
  */
 @Composable
 fun ScoreScreen(state: GameState, onAct: (Command) -> Unit) {
     var open by rememberSaveable { mutableStateOf<Int?>(null) }
     val seat = open?.let { state.seat(SeatId(it)) }
     val close = { open = null }
+    val board = rememberBoardOpen()
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val stop = { asked = true }
     if (LocalExpanded.current) {
-        SideBySide(state, seat, onAct, onOpen = { open = it?.index })
+        SideBySide(state, seat, onAct, board, stop) { open = it?.index }
     } else if (seat != null) {
-        LedgerPane(state, seat, onAct, close)
+        LedgerPane(state, seat, onAct, { board.secretFor = open }, close)
     } else {
         ScrollingPane {
             Section("Standings", note = state.target()) {
@@ -80,21 +83,31 @@ fun ScoreScreen(state: GameState, onAct: (Command) -> Unit) {
                     StandingRow(state, index, standing) { open = standing.seat.id.index }
                 }
             }
-            ObjectiveBoard(state, onAct, state.setup.seats)
-            GameSection(state, onAct)
+            BoardSections(state, onAct, state.setup.seats, board)
+            GameSection(state, onAct, stop)
         }
     }
+    BoardSheets(state, onAct, board)
+    // The question goes where the game can no longer be stopped, as when another device has named a winner.
+    if (!state.mayStop()) asked = false
+    if (asked) WinnerSheet(state, onAct) { asked = false }
 }
 
 @Composable
-private fun SideBySide(state: GameState, open: Seat?, onAct: (Command) -> Unit, onOpen: (SeatId?) -> Unit) =
-    Row(Modifier.fillMaxSize()) {
-        Pane(Modifier.weight(2f)) {
-            OpenStandings(state, open, onAct, onOpen)
-            GameSection(state, onAct)
-        }
-        Pane(Modifier.weight(3f)) { ObjectiveBoard(state, onAct, state.setup.seats) }
+private fun SideBySide(
+    state: GameState,
+    open: Seat?,
+    onAct: (Command) -> Unit,
+    board: BoardOpen,
+    onStop: () -> Unit,
+    onOpen: (SeatId?) -> Unit,
+) = Row(Modifier.fillMaxSize()) {
+    Pane(Modifier.weight(2f)) {
+        OpenStandings(state, open, onAct, { board.secretFor = open?.id?.index }, onOpen)
+        GameSection(state, onAct, onStop)
     }
+    Pane(Modifier.weight(3f)) { BoardSections(state, onAct, state.setup.seats, board) }
+}
 
 @Composable
 private fun Pane(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
@@ -110,7 +123,13 @@ private fun Pane(modifier: Modifier, content: @Composable ColumnScope.() -> Unit
 
 /** The standings with the ledger of the [open] seat between its row and the next. */
 @Composable
-private fun OpenStandings(state: GameState, open: Seat?, onAct: (Command) -> Unit, onOpen: (SeatId?) -> Unit) {
+private fun OpenStandings(
+    state: GameState,
+    open: Seat?,
+    onAct: (Command) -> Unit,
+    onScoreSecret: () -> Unit,
+    onOpen: (SeatId?) -> Unit,
+) {
     val standings = state.standings()
     val upTo = standings.indexOfFirst { it.seat.id == open?.id }.takeIf { it >= 0 } ?: standings.lastIndex
     val row = remember { BringIntoViewRequester() }
@@ -133,7 +152,7 @@ private fun OpenStandings(state: GameState, open: Seat?, onAct: (Command) -> Uni
             }
         }
     }
-    if (open != null) Ledger(state, open, onAct) { onOpen(null) }
+    if (open != null) Ledger(state, open, onAct, onScoreSecret) { onOpen(null) }
     val rest = standings.drop(upTo + 1)
     if (rest.isNotEmpty()) {
         Section(null) {
@@ -188,7 +207,7 @@ private fun OpenRow(state: GameState, index: Int, standing: Standing, modifier: 
  * reveal, or because the evening is over.
  */
 @Composable
-private fun GameSection(state: GameState, onAct: (Command) -> Unit) {
+private fun GameSection(state: GameState, onAct: (Command) -> Unit, onStop: () -> Unit) {
     // All of it acts; who has won stands in the standings.
     if (LocalReadOnly.current) return
     val winner = state.score.winner?.let(state::seat)
@@ -199,7 +218,7 @@ private fun GameSection(state: GameState, onAct: (Command) -> Unit) {
     val choices = state.winnerChoices()
     val (winners, spent) = choices
     if (winners.isEmpty()) {
-        StopHere(state, onAct)
+        StopHere(state, onStop)
         return
     }
     Section("Game") {
@@ -214,23 +233,27 @@ private fun GameSection(state: GameState, onAct: (Command) -> Unit) {
     }
 }
 
+@Composable
+private fun StopHere(state: GameState, onStop: () -> Unit) = Section("Game") {
+    val playing = state.standings().filter { state.isPlaying(it.seat.id) }
+    ListRow("End the game now", onStop, support = lead(playing), trailing = { Chevron() })
+}
+
+/** Whether the table can say who has won, as [GameSection] offers it. */
+@Composable
+private fun GameState.mayStop() = !LocalReadOnly.current && score.winner == null && winnerChoices().seats.isEmpty()
+
 /** A table that runs out of time says who has won; the sheet has the leader on top, but the tie break is the table's. */
 @Composable
-private fun StopHere(state: GameState, onAct: (Command) -> Unit) {
-    var asked by remember { mutableStateOf(false) }
+private fun WinnerSheet(state: GameState, onAct: (Command) -> Unit, onClose: () -> Unit) {
     val shown = state.standings()
-    val playing = shown.filter { state.isPlaying(it.seat.id) }
-    Section("Game") {
-        ListRow("End the game now", { asked = true }, support = lead(playing), trailing = { Chevron() })
-    }
-    if (!asked) return
-    Sheet("Who has won?", onClose = { asked = false }) {
+    Sheet("Who has won?", onClose) {
         Section(null) {
-            playing.forEach { (seat, points) ->
+            shown.filter { state.isPlaying(it.seat.id) }.forEach { (seat, points) ->
                 ListRow(
                     "${seat.name} wins",
                     {
-                        asked = false
+                        onClose()
                         onAct { stopGame(seat.id, shown) }
                     },
                     support = "$points of ${state.setup.ruleset.config.vpTarget} points",

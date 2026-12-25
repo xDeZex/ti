@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -23,6 +24,7 @@ import orrery.catalog.RollType
 import orrery.combat.Fight
 import orrery.combat.Salvo
 import orrery.combat.Side
+import orrery.combat.enemy
 
 /**
  * The [Arena] where it stands beside the ships and the dock, in a window too low to stand above them: the round or how
@@ -40,6 +42,7 @@ internal fun SidewaysArena(
     tumbles: Map<Side, Tumble>,
     shaken: Side?,
     onFast: (Boolean) -> Unit,
+    cardTumble: Tumble,
     modifier: Modifier = Modifier,
 ) = Column(modifier, Arrangement.spacedBy(8.dp)) {
     val ending = course.ending(moment)
@@ -49,7 +52,7 @@ internal fun SidewaysArena(
     } else {
         Head(course, moment, onFast)
     }
-    if (told != null) Told(told, course.cardDice())
+    if (told != null) Told(told, course.cardDice(), cardTumble)
     if (course.showsDice(moment)) {
         if (course.fast) {
             HitCounts(course)
@@ -97,7 +100,7 @@ private fun OpenDice(
                 result = if (salvo == null) {
                     fight.toCome(side)
                 } else {
-                    hitsText(hitsSoFar(salvo, tumbles.getValue(side)))
+                    hitsText(hitsSoFar(remember(salvo) { grouped(salvo) }, salvo, tumbles.getValue(side)))
                 },
                 note = listOfNotNull(
                     salvo?.origin(round, roll),
@@ -119,7 +122,8 @@ private fun OpenDice(
             tumbles.getValue(open),
             shaken == open,
             Modifier.fillMaxSize(),
-            owner = open.label,
+            owner = LocalDuelists.current.inFull(open),
+            tint = tintOf(open),
             fitted = true,
         )
     }
@@ -134,7 +138,13 @@ private fun Tab(side: Side, result: String, note: String, open: Boolean, modifie
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    Text(side.label, color = if (open) colors.onSurface else colors.dim, style = type.bodyMedium)
+    OfSide(
+        side,
+        LocalDuelists.current.name(side),
+        type.bodyMedium,
+        color = if (open) colors.onSurface else colors.dim,
+        lines = 1,
+    )
     Text(result, style = type.titleMedium)
     if (note.isNotEmpty()) Text(note, color = colors.dim, style = type.bodySmall)
 }

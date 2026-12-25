@@ -62,7 +62,8 @@ class AndroidNotices(private val context: Context) : Notices {
             vibrationPattern = BUZZ
         }
         notifications.createNotificationChannel(channel)
-        val notification = context.notification(CALL_CHANNEL, words)
+        val open = Intent(context, MainActivity::class.java).setAction(MainActivity.OPEN_GAME)
+        val notification = context.notification(CALL_CHANNEL, words, open)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setSilent(!alert)
@@ -75,15 +76,13 @@ class AndroidNotices(private val context: Context) : Notices {
     override fun hush() = notifications.cancel(CALL)
 }
 
-/** What both notifications share: a tap opens the game, and the lock screen shows what the table may know. */
-private fun Context.notification(channel: String, title: String): NotificationCompat.Builder {
-    val open = Intent(this, MainActivity::class.java).setAction(MainActivity.OPEN_GAME)
-    return NotificationCompat.Builder(this, channel)
+/** What both notifications share: a tap opens the app, and the lock screen shows what the table may know. */
+private fun Context.notification(channel: String, title: String, open: Intent): NotificationCompat.Builder =
+    NotificationCompat.Builder(this, channel)
         .setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(title)
         .setContentIntent(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-}
 
 /**
  * Keeps the process of a shared game running while the app is out of sight (docs/SYNC.md). What it shows, and when it
@@ -140,7 +139,12 @@ class SharedGameService : Service() {
         channel.setShowBadge(false)
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         val quit = Intent(this, SharedGameService::class.java).setAction(QUIT)
-        return notification(ONGOING_CHANNEL, keep.title)
+        // The launcher's own intent: the app comes back as it was left, table view and an open sheet included.
+        val back = Intent(this, MainActivity::class.java)
+            .setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return notification(ONGOING_CHANNEL, keep.title, back)
             .setContentText(keep.text)
             .addAction(0, keep.action, PendingIntent.getService(this, 0, quit, PendingIntent.FLAG_IMMUTABLE))
             .setOngoing(true)

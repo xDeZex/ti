@@ -67,7 +67,10 @@ internal fun Fight.planet(ending: Ending): List<String> {
     val isTaken = ending == Ending.Won(Side.Attacker) || ending == Ending.NoCombat(Side.Attacker)
     val structures = guns[Side.Defender].orEmpty().filter { it.card.isStructure && it.standing > 0 }
     return when {
-        ending == Ending.Stalemate || ending == Ending.Draw -> listOf("Whose the planet is, the table decides")
+        ending == Ending.Draw -> listOf("Whose the planet is, the table decides")
+
+        // It changes hands only when the defender's units are gone.
+        ending == Ending.Stalemate -> listOf("The defender keeps the planet", "Unless the table agrees otherwise")
 
         !isTaken -> listOf("The defender keeps the planet")
 

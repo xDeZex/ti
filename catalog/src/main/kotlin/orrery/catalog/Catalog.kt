@@ -23,6 +23,8 @@ class Catalog(
     val galacticEvents: List<GalacticEvent> = emptyList(),
     val mapLayouts: List<MapLayout> = emptyList(),
     val expeditionSlices: List<ExpeditionSlice> = emptyList(),
+    /** The combat modifiers that work for every side without being switched on, at the table this catalog is for. */
+    val tableWide: Set<CombatModifierId> = emptySet(),
 ) {
     companion object {
         fun load(): Catalog = Catalog(

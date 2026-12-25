@@ -119,6 +119,79 @@ class StatusPanelTest {
     private fun assertSent(vararg events: GameEvent) = assertEquals(listOf(events.toList()), acts)
 
     @Test
+    fun `whoever took the custodians token is recorded where the phase ends, and the agenda phase follows`() {
+        val app = Device().start(atTheTable(), Screen.Now)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Who took it?").assertDoesNotExist()
+        compose.onNodeWithText("Custodians token taken").performScrollTo().performClick()
+        compose.onNodeWithText("Who took it?").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Ben").performScrollTo().performClick()
+        compose.runOnIdle {
+            val game = checkNotNull(app.session.state.value).game
+            assertEquals(Phase.Agenda, game.round.phase)
+            assertEquals(1, game.round.number)
+            assertEquals(listOf(BEN), game.score.grants.map { it.seat })
+        }
+        compose.onNodeWithText("Undo", substring = true).performClick()
+        compose.onNodeWithText("All done: Round 2").assertIsDisplayed()
+        compose.onNodeWithText("Custodians token taken").assertExists()
+    }
+
+    @Test
+    fun `a custodians point that reaches the target asks about the end of the game`() {
+        compose.setContent { Shell(Device().start(atTheTable { points(BEN, 9) }, Screen.Now)) }
+        compose.onNodeWithText("Custodians token taken").performScrollTo().performClick()
+        compose.onNodeWithText("Ben").performScrollTo().performClick()
+        compose.onNodeWithText("Ben has 10. End the game?").assertIsDisplayed()
+    }
+
+    @Test
+    fun `it is not offered before the steps at the table, where it would skip scoring or the reveal`() {
+        val app = Device().start(status(), Screen.Now)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Scoring done").assertExists()
+        compose.onNodeWithText("Custodians token taken").assertDoesNotExist()
+        compose.onNodeWithText("Scoring done").performClick()
+        compose.onNodeWithText("Reveal objective").assertExists()
+        compose.onNodeWithText("Custodians token taken").assertDoesNotExist()
+        compose.onNodeWithText("Already revealed").performScrollTo().performClick()
+        compose.onNodeWithText("Custodians token taken").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `with the deck spent it is offered to a table that plays on`() {
+        val spent = game(seats = 3) {
+            state.unrevealed().take(10).forEach { reveal(it.id) }
+            everyonePasses()
+            done(StatusStep.ScoreObjectives)
+        }
+        compose.setContent { Shell(Device().start(spent, Screen.Now)) }
+        compose.onNodeWithText("End the game").assertExists()
+        compose.onNodeWithText("Already revealed").performScrollTo().performClick()
+        compose.onNodeWithText("Custodians token taken").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `it is offered still with every step done`() {
+        show(status { done(*StatusStep.entries.toTypedArray()) })
+        compose.onNodeWithText("Custodians token taken").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `once somebody has the token it is offered no more`() {
+        show(atTheTable { addPoints(BEN, "custodians") })
+        compose.onNodeWithText("Custodians token taken").assertDoesNotExist()
+    }
+
+    @Test
+    fun `leaving the offer alone costs no tap`() {
+        show(atTheTable())
+        compose.onNodeWithText("Custodians token taken").assertExists()
+        press("All done: Round 2")
+        assertEquals(PhaseEntered(Phase.Strategy), acts.single().first())
+    }
+
+    @Test
     fun `the first step is to score, in initiative order`() {
         show(status())
         compose.onNodeWithText("1 · Score objectives").assertIsDisplayed()

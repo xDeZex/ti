@@ -17,10 +17,31 @@ const val TAKE_OVER = "Host from here"
 @Composable
 fun TakeOverPrompt(onYes: () -> Unit, onNo: () -> Unit) = Confirmation(
     title = "Host the game from here?",
-    consequence = "Do this on one device, when the other one is not coming back: all others then follow this one.",
+    consequence = "Do this on one device, when the other one is not coming back. The game as it is here then takes " +
+        "the place of the one there, and all others follow this device.",
     act = TAKE_OVER,
     onYes = onYes,
     onNo = onNo,
+)
+
+/**
+ * On the device that took over, when another comes with the game of an earlier host and the two may no longer be one.
+ * [onAnswer] hears whether this one goes on. Only the buttons answer, because one of the games is replaced.
+ */
+@Composable
+fun PartedPrompt(onAnswer: (here: Boolean) -> Unit) = AlertDialog(
+    onDismissRequest = {},
+    modifier = Modifier.wakesOnTouch().grouped(),
+    title = { Text("Which game goes on?") },
+    text = {
+        Text(
+            "Another device has this game too, and it went on there without this one. The one you choose replaces " +
+                "the other, which is kept under All games.",
+        )
+    },
+    confirmButton = { PrimaryButton("The one here", { onAnswer(true) }) },
+    dismissButton = { SecondaryButton("The one there", { onAnswer(false) }) },
+    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 )
 
 @Composable

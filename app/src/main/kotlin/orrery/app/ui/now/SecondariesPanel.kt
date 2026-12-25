@@ -41,6 +41,8 @@ import orrery.game.round.followers
 import orrery.game.round.giveSpeaker
 import orrery.game.round.speaker
 import orrery.game.round.speakerOwed
+import orrery.game.score.hasImperialPoint
+import orrery.game.score.scoreImperial
 import orrery.game.setup.seat
 import orrery.game.setup.seatsPlaying
 
@@ -70,7 +72,7 @@ internal fun SecondariesPanel(
         },
         hint = if (owed) "First: who is the new speaker?" else null,
         busy = busy,
-    ) { expanded ->
+    ) {
         // Closer together where height is short, to have a row to answer in sight.
         Column(verticalArrangement = Arrangement.spacedBy(if (LocalLow.current) 8.dp else 24.dp)) {
             val card = state.setup.ruleset.strategyCard(action.card)
@@ -80,11 +82,14 @@ internal fun SecondariesPanel(
             val may = card?.let { "Others may: ${it.secondary.joinToString(" ")} ${words(it.secondaryCost)}" }
             // What the player of the card does, for the table to see it without reading the card upside down.
             val own = if (card != null && player != null) "${player.name}: ${card.primary.joinToString(" ")}" else null
-            val above = listOfNotNull(own.takeIf { expanded }, may).takeUnless { short }?.joinToString("\n")
+            val above = may.takeUnless { short }
             if (card != null && player != null) {
                 SeatTitle(player, "${player.name} plays ${card.initiative} ${card.name}", above)
                 if (card.scoresPoints) {
-                    Section(card.name) { ListRow("Score objectives", onScore, trailing = { Chevron() }) }
+                    Section(card.name) {
+                        ImperialPoint(state.hasImperialPoint(action.seat)) { onAct { scoreImperial(action.seat) } }
+                        ListRow("Score objectives", onScore, trailing = { Chevron() })
+                    }
                 }
             }
             if (owed && !LocalReadOnly.current) {
@@ -98,15 +103,23 @@ internal fun SecondariesPanel(
             }
             Followers(state, action, onAct)
             if (short && may != null) Text(may, style = MaterialTheme.typography.bodyLarge)
-            // On a phone it stands under the answers, so that none of them moves down for it.
-            if ((short || !expanded) && own != null) Text(own, style = MaterialTheme.typography.bodyLarge)
+            // It stands under the answers, so that none of them moves down for it.
+            if (own != null) Text(own, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
 
+/** The point for holding Mecatol Rex. Once it is [given] the row stays and says so; undo takes the point back. */
+@Composable
+private fun ImperialPoint(given: Boolean, onGive: () -> Unit) = ListRow(
+    "+1 Imperial",
+    if (given) null else unlessReadOnly(onGive),
+    support = if (given) "Counted" else "For holding Mecatol Rex",
+)
+
 /**
- * One row per follower, as high after the answer as before it, so that no row moves under a finger; an answer is
- * changed by undo. The players of this device come first, and the one of them who has yet to answer is marked. Where a
+ * One row per follower, as high after the answer as before it, so that no row moves under a finger; the last answer
+ * closes the panel, and until then each can be changed. The players of this device come first, and the one of them who has yet to answer is marked. Where a
  * name would be cut beside the answers, they all go on a line of their own.
  */
 @Composable
@@ -132,10 +145,9 @@ private fun Followers(state: GameState, action: StrategicAction, onAct: (Command
                     selected = answer,
                     label = ::answerWord,
                     onSelect = unlessReadOnly { used: Boolean ->
-                        onAct { answerSecondary(seat.id, used, action.card) }
+                        onAct { answerSecondary(seat.id, used, action.card, was = answer) }
                     },
                     modifier = modifier,
-                    enabled = answer == null,
                     description = { "${seat.name}: ${answerWord(it)}" },
                 )
             }

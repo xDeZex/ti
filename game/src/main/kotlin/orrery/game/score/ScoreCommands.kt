@@ -58,6 +58,17 @@ fun GameState.reveal(objective: ObjectiveId, faceUp: Int = score.revealed.size):
     return if (last) turned + finishStep(StatusStep.RevealObjective) else turned
 }
 
+/** Whether the point of the strategy card Imperial is counted for [seat] in this round, wherever it was given. */
+fun GameState.hasImperialPoint(seat: SeatId): Boolean =
+    score.grants.any { it.seat == seat && it.source == VpSource.Imperial && it.round == round.number }
+
+/** The same point as [addPoints] gives, while [seat] plays the card that scores it, and once. */
+fun GameState.scoreImperial(seat: SeatId): List<GameEvent> {
+    val action = round.strategicAction?.takeIf { it.seat == seat } ?: return emptyList()
+    val scores = setup.ruleset.strategyCard(action.card)?.scoresPoints == true
+    return if (scores && !hasImperialPoint(seat)) addPoints(seat, VpSourceId("imperial")) else emptyList()
+}
+
 /**
  * One tap of the scoring grid: the seat scores the objective, or takes it back when it already has. [scored] is what the
  * screen showed, and nothing happens where that is no longer so.

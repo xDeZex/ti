@@ -1,15 +1,18 @@
 package orrery.game.agenda
 
 import orrery.catalog.Agenda
+import orrery.catalog.AgendaId
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaPoints
 import orrery.catalog.AgendaType
+import orrery.catalog.Ruleset
 import orrery.catalog.agendaPoints
 import orrery.catalog.discardsAllLaws
 import orrery.catalog.executesElected
 import orrery.catalog.imperialRiderSource
 import orrery.catalog.pointLeavingWith
 import orrery.catalog.repealsElectedLaw
+import orrery.catalog.speakerRider
 import orrery.game.SeatId
 import orrery.game.event.AgendaOpened
 import orrery.game.event.AgendaResolved
@@ -115,32 +118,44 @@ fun GameState.playRider(
 
 /**
  * Ends the open agenda with [outcome], together with what that does to the laws and the score. [pointTo] is who
- * controls an elected planet, asked for when [needsPointFor] says so. Nothing when no agenda is open or the outcome
- * cannot be, or the votes are no longer the [votes] the screen showed.
+ * controls an elected planet, asked for when [needsPointFor] says so. [was] is the card a hidden agenda turned out to
+ * be, which is then what is resolved. Nothing when no agenda is open or the outcome cannot be, the votes are no longer
+ * the [votes] the screen showed, or the agenda cannot be that card.
  */
 fun GameState.resolveAgenda(
     outcome: Choice,
     pointTo: SeatId? = null,
     on: AgendaOnTable? = onTable(),
     votes: List<Vote>? = agenda.open?.votes,
+    was: AgendaId? = null,
 ): List<GameEvent> {
     val open = agenda.open
     if (open == null || on != onTable() || votes != open.votes || !isPossible(outcome)) return emptyList()
+    val shown = if (was == null) this else revealedAs(was)
+    return shown?.resolved(outcome, pointTo, was).orEmpty()
+}
+
+private fun GameState.resolved(outcome: Choice, pointTo: SeatId?, was: AgendaId?): List<GameEvent> {
+    val voted = votedOn() ?: return emptyList()
     val result = settled(outcome)
-    val voted = votedOn() ?: open
     val gone = lawsLeaving(voted, result).flatMap { leaving(it) }
     // Points are measured without those that leave with a card.
     val after = after(gone)
     val points = after.cardPoints(voted, result, pointTo) + after.riderPoints(voted, result)
-    return listOf(AgendaResolved(result)) + gone + lawEnacted(voted, result) + after.grants(points, clamp = true) +
-        tokenPassed(voted, result)
+    return listOf(AgendaResolved(result, was)) + gone + lawEnacted(voted, result) + after.grants(points, clamp = true) +
+        listOfNotNull(speakerAfter(voted, result, speaker()).takeIf { it != speaker() }?.let(::SpeakerSet))
 }
 
-/** The speaker token moves on when the card takes it from the elected player. */
-private fun GameState.tokenPassed(open: OpenAgenda, outcome: Choice): List<GameEvent> {
-    val elected = (outcome as? Choice.Player)?.seat
-    if (elected != speaker() || !setup.ruleset.executesElected(open.card)) return emptyList()
-    return listOfNotNull(nextPlayingAfter(elected)?.let(::SpeakerSet))
+/**
+ * Who has the speaker token after [open] ended in [outcome], where [holder] had it: the card passes it on when it elected
+ * the speaker, and then a rider that came true takes it.
+ */
+internal fun GameState.speakerAfter(open: OpenAgenda, outcome: Choice, holder: SeatId): SeatId {
+    val executed = outcome == Choice.Player(holder) && setup.ruleset.executesElected(open.card)
+    val taker = open.riders.lastOrNull {
+        it.name == setup.ruleset.speakerRider() && it.prediction.sameAs(outcome) && isPlaying(it.seat)
+    }
+    return taker?.seat ?: nextPlayingAfter(holder)?.takeIf { executed } ?: holder
 }
 
 /**
@@ -174,12 +189,15 @@ private fun GameState.leaving(law: Law): List<GameEvent> {
 private fun GameState.lawsLeaving(open: OpenAgenda, outcome: Choice): List<Law> {
     // A second vote replaces the law, whatever it ends in.
     val replaced = secondVote()?.takeIf { it.name.equals(open.name, ignoreCase = true) }
-    val repeals = open.kind == AgendaOutcome.ElectLaw && setup.ruleset.repealsElectedLaw(open.card)
-    val repealed = (outcome as? Choice.Named)?.takeIf { repeals }
+    val repealed = (outcome as? Choice.Named)?.takeIf { open.repeals(setup.ruleset) }
         ?.let { elected -> agenda.laws.find { it.name.equals(elected.name, ignoreCase = true) } }
     val scrapped = if (outcome == Choice.For && setup.ruleset.discardsAllLaws(open.card)) agenda.laws else emptyList()
     return (listOfNotNull(replaced, repealed) + scrapped).distinct()
 }
+
+/** Whether the law this elects leaves play. */
+internal fun OpenAgenda.repeals(ruleset: Ruleset): Boolean =
+    kind == AgendaOutcome.ElectLaw && ruleset.repealsElectedLaw(card)
 
 private fun GameState.lawEnacted(open: OpenAgenda, outcome: Choice): List<GameEvent> {
     if (open.type != AgendaType.Law || outcome == Choice.Against) return emptyList()
@@ -187,7 +205,14 @@ private fun GameState.lawEnacted(open: OpenAgenda, outcome: Choice): List<GameEv
     return listOf(LawEnacted(LawId(agenda.lastLaw.number + 1), name, outcome, open.card))
 }
 
-private fun GameState.cardPoints(open: OpenAgenda, outcome: Choice, pointTo: SeatId?): List<PointChange> {
+/** What the card gives and takes. The vote was held at [scores] with the seats [playing]. */
+internal fun GameState.cardPoints(
+    open: OpenAgenda,
+    outcome: Choice,
+    pointTo: SeatId?,
+    scores: Map<SeatId, Int> = setup.seats.associate { it.id to points(it.id) },
+    playing: List<SeatId> = seatsPlaying().map { it.id },
+): List<PointChange> {
     val card = openCard(open) ?: return emptyList()
     val source = card.vpSourceId?.let(VpSource::Named) ?: return emptyList()
     val changes: List<Pair<SeatId, Int>> = when (setup.ruleset.agendaPoints(card)) {
@@ -204,16 +229,16 @@ private fun GameState.cardPoints(open: OpenAgenda, outcome: Choice, pointTo: Sea
         }
 
         AgendaPoints.LeadersOrTrailers -> {
-            val scores = seatsPlaying().map { it.id to points(it.id) }
-            val extreme = if (outcome == Choice.For) scores.maxOf { it.second } else scores.minOf { it.second }
-            scores.filter { it.second == extreme }.map { it.first to 1 }
+            val counted = playing.mapNotNull(scores::get)
+            val extreme = if (outcome == Choice.For) counted.maxOrNull() else counted.minOrNull()
+            playing.filter { scores[it] == extreme }.map { it to 1 }
         }
     }
     return changes.map { (seat, change) -> PointChange(seat, change, source) }
 }
 
 /** A point for every prediction that came true and is worth one, in speaker order. */
-private fun GameState.riderPoints(open: OpenAgenda, outcome: Choice): List<PointChange> = open.riders
+internal fun GameState.riderPoints(open: OpenAgenda, outcome: Choice): List<PointChange> = open.riders
     .filter { it.prediction.sameAs(outcome) }
     .sortedBy { (it.seat.index - speaker().index).mod(setup.seats.size) }
     .mapNotNull { rider -> rider.source?.let { PointChange(rider.seat, 1, VpSource.Named(it)) } }

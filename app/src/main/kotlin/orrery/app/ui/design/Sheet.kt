@@ -17,9 +17,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -42,10 +45,7 @@ fun Sheet(
     head: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
+    LastingDialog(onClose) {
         // Read in here: the keyboard comes up in this window.
         val crowded = isCrowded()
         Box(Modifier.fillMaxSize().wakesOnTouch(), contentAlignment = Alignment.Center) {
@@ -83,5 +83,20 @@ fun Sheet(
                 }
             }
         }
+    }
+}
+
+/**
+ * A dialog that takes the whole screen. The platform's is made anew, and what is typed into it lost, when the density it
+ * is called under changes, as with the system's text size. So it keeps the one it opened under; its window has a density
+ * of its own, which follows.
+ */
+@Composable
+private fun LastingDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
+    val now = LocalDensity.current
+    val opened = remember { now }
+    CompositionLocalProvider(LocalDensity provides opened) {
+        val properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        Dialog(onDismissRequest, properties, content)
     }
 }

@@ -23,6 +23,8 @@ import orrery.app.ui.design.SeatChips
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Segments
 import orrery.app.ui.design.Sheet
+import orrery.app.ui.design.isTextLarge
+import orrery.catalog.speakerRider
 import orrery.game.SeatId
 import orrery.game.agenda.Choice
 import orrery.game.agenda.OpenAgenda
@@ -32,9 +34,10 @@ import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.setup.seatsPlaying
 
-/** What was played before the vote. A rider of either kind keeps its player from voting. */
+/** What was played before the vote. A rider of any kind keeps its player from voting. */
 private enum class Played(val label: String) {
     Imperial("Imperial Rider"),
+    Politics("Politics Rider"),
     Rider("Other rider"),
     Prediction("Prediction only"),
 }
@@ -89,7 +92,8 @@ internal fun RiderSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> 
     val outcome = draft.prediction
     val played = draft.played
     val imperial = played == Played.Imperial
-    val bars = played == Played.Rider
+    val name = if (played == Played.Politics) state.setup.ruleset.speakerRider() else ""
+    val bars = played != Played.Prediction
     val awaited = when {
         rider == null -> "Choose who plays it"
         outcome == null -> "Choose the predicted outcome"
@@ -101,7 +105,7 @@ internal fun RiderSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> 
             "Add",
             {
                 if (rider != null && outcome != null) {
-                    state.actOrClose({ playRider(rider, outcome, imperial, bars = bars, on = on) }, onAct, onClose)
+                    state.actOrClose({ playRider(rider, outcome, imperial, name, bars, on) }, onAct, onClose)
                 }
             },
             Modifier.fillMaxWidth(),
@@ -115,7 +119,14 @@ internal fun RiderSheet(state: GameState, open: OpenAgenda, onAct: (Command) -> 
         val perRow = if (LocalExpanded.current) 3 else 2
         Section("Predicted outcome") { Padded { Choosing(state, open, outcome, perRow) { draft.prediction = it } } }
         Section("What is played?") {
-            Padded { Segments(Played.entries, played, Played::label, { draft.played = it }, Modifier.fillMaxWidth()) }
+            Padded {
+                // No more beside each other than leave their words whole.
+                val across = (if (LocalExpanded.current) 4 else 2) / (if (isTextLarge()) 2 else 1)
+                Played.entries.chunked(across).forEach { row ->
+                    val held = played.takeIf { it in row }
+                    Segments(row, held, Played::label, { draft.played = it }, Modifier.fillMaxWidth())
+                }
+            }
         }
     }
 }

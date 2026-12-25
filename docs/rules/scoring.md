@@ -58,7 +58,7 @@ Confidence tags: **[R]** read in an official rulebook (PoK Living Rules Referenc
 | `imp_rider` | Imperial Rider | +1 | Correct agenda prediction |
 | `mutiny` | Mutiny | +1 / -1 | Only those who voted For are affected |
 | `seed_empire` | Seed of an Empire | +1 | Leaders (For) or trailers (Against) |
-| `censure` | Political Censure | +1 / -1 | Lost if the card moves away from you |
+| `censure` | Political Censure | +1 / -1 | Lost if the card moves away from you or the law leaves play |
 | `shard` | Shard of the Throne relic | +1 / -1 | Follows the card; taken by capturing your legendary or home planet |
 | `emphidia` | Crown of Emphidia relic | +1 | End of status phase with the Tomb of Emphidia; purged |
 | `bookoflatvinia` | Book of Latvinia | +1 | All four specialty types; purged |

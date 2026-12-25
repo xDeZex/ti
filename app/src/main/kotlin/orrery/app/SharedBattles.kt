@@ -15,13 +15,22 @@ import okio.IOException
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.SharedCourse
 import orrery.app.ui.combat.courseJson
+import orrery.app.ui.combat.firstThatReads
 import orrery.app.ui.combat.isWithinLimits
 import orrery.app.ui.combat.shared
+import orrery.app.ui.combat.tables
 import orrery.catalog.Catalog
 import orrery.game.GameId
+import orrery.game.log.GameState
 import orrery.store.BattleFile
+import orrery.sync.BattleWord
 import orrery.sync.Reign
+import orrery.sync.SharedBattle
+import orrery.sync.Stamp
 import orrery.sync.battleFits
+import orrery.sync.capped
+import orrery.sync.readBattleWord
+import orrery.sync.readSharedBattle
 
 private const val FASTER = "Somebody else was faster, so your tap in the battle did not count."
 private const val NOT_TAKEN = "Your tap in the battle did not count: the device that shares the game could not take it."
@@ -59,6 +68,7 @@ internal sealed interface BattleTable {
  * Every device keeps the last state it heard of, so that any of them can go on with it. What is done on a joined device
  * shows there at once and counts when the host says it back; what does not count goes again.
  *
+ * @param openGame the open game, whose galactic events and laws are part of its battle
  * @param file where the battle of a game is kept
  * @param id another one each time
  * @param tell says to the players of this device why something did not count
@@ -67,6 +77,7 @@ internal sealed interface BattleTable {
 @Stable
 internal class SharedBattles(
     private val catalog: Catalog,
+    private val openGame: () -> GameState?,
     private val file: (GameId) -> BattleFile,
     private val id: () -> String,
     private val tell: (String) -> Unit,
@@ -124,6 +135,9 @@ internal class SharedBattles(
 
     /** A battle that this device had to itself has gone to the game, and is going on there. */
     var onSettled: (GameId, Course) -> Unit = { _, _ -> }
+
+    /** As [Combatants.onFought], on the device that orders the battle. */
+    var onFought: (GameId, Boolean) -> Unit = { _, _ -> }
 
     /** The battle of [game], and that there is none; null where it is this device's alone, as in a game never shared. */
     fun of(game: GameId?): Shown? =
@@ -313,10 +327,15 @@ internal class SharedBattles(
         copy(stamp = Stamp(table.reign, last.stamp.turn + 1, stamp.id))
 
     private fun order(battle: SharedBattle, course: Course?, table: BattleTable.Orders, here: Boolean): Boolean {
+        val was = shown?.course.isFought
+        val unreadable = battle.battle != null && course == null
         state = battle
-        show(battle.stamp.id, course, unreadable = battle.battle != null && course == null, here)
+        show(battle.stamp.id, course, unreadable, here)
         val saved = save()
         table.side?.battle(battle.encode())
+        // Of one that cannot be read nobody here can say whether it goes on.
+        val game = game
+        if (game != null && !unreadable && was != course.isFought) onFought(game, course.isFought)
         return saved
     }
 
@@ -425,7 +444,8 @@ internal class SharedBattles(
         val text = battle.battle ?: return Read.Good(null)
         if (battle.version != BATTLE_VERSION) return Read.Foreign
         return try {
-            Read.Good(courseJson.decodeFromString<SharedCourse>(text).course(catalog, before))
+            val shared = courseJson.decodeFromString<SharedCourse>(text)
+            Read.Good(catalog.tables(openGame()).firstThatReads { shared.course(it, before) })
         } catch (e: RuntimeException) { // Whatever a battle that cannot be brings about when it is played.
             logger.log(Level.WARNING, "The shared battle cannot be shown", e)
             Read.Broken

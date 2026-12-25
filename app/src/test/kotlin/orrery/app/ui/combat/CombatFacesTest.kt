@@ -1,12 +1,15 @@
 package orrery.app.ui.combat
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -35,13 +38,14 @@ import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.fight
 import orrery.testkit.CATALOG
+import orrery.testkit.game
 
 /** Whoever rolls a battle has not been told what is likely, unless they asked. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
 class CombatFacesTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val device = Device()
     private var app by mutableStateOf(device.start())
@@ -51,6 +55,10 @@ class CombatFacesTest {
     private fun fromHome() {
         show()
         compose.onNodeWithText("Combat").performClick()
+        enterShips()
+    }
+
+    private fun enterShips() {
         compose.tapDescribed("More: Attacker Cruiser")
         compose.tapDescribed("More: Defender Cruiser")
     }
@@ -61,19 +69,100 @@ class CombatFacesTest {
         compose.onNodeWithText("Working out the odds").assertDoesNotExist()
     }
 
+    private fun showOdds() {
+        compose.onNodeWithText("Odds").performClick()
+        compose.awaitOdds()
+    }
+
+    private fun systemBack() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
     @Test
-    fun `it opens on the battle, and the odds are a tap away where no battle is begun`() {
+    fun `it opens on the battle, with one act to the odds and one back`() {
         fromHome()
         noOdds()
+        // No control with the two as equals.
+        compose.onNodeWithContentDescription("Battle").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Odds").assertDoesNotExist()
         compose.onNodeWithText("Start the battle").assertIsDisplayed()
 
-        compose.tapDescribedAsShown("Odds")
-        compose.awaitOdds()
+        showOdds()
+        compose.onNode(hasText("Odds") and isHeading()).assertIsDisplayed()
         compose.onNodeWithText("Start the battle").assertDoesNotExist()
 
-        compose.tapDescribedAsShown("Battle")
+        compose.onNodeWithText("Battle").performClick()
         noOdds()
         compose.onNodeWithText("Start the battle").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the odds are a place of their own, and system back leaves them for the battle side`() {
+        fromHome()
+        showOdds()
+        systemBack()
+        noOdds()
+        compose.runOnIdle { assertEquals(Screen.Battle, app.navigator.current) }
+        compose.onNodeWithText("Start the battle").assertIsDisplayed()
+
+        systemBack()
+        compose.runOnIdle { assertEquals(Screen.Home, app.navigator.current) }
+    }
+
+    @Test
+    fun `in a game, system back and the arrow lead from the odds to the battle side`() {
+        app = device.start(game(seats = 3), Screen.Combat)
+        show()
+        enterShips()
+        for (back in listOf(::systemBack, { compose.tapDescribedAsShown("Back") })) {
+            showOdds()
+            back()
+            noOdds()
+            compose.runOnIdle { assertEquals(Screen.Combat, app.navigator.current) }
+            compose.onNodeWithText("Odds").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `the odds have their own row under Tools, and their link leads to the battle side`() {
+        app = device.start(game(seats = 3), Screen.Tools)
+        show()
+        compose.onNodeWithText("Odds").performClick()
+        enterShips()
+        compose.awaitOdds()
+        systemBack()
+        compose.runOnIdle { assertEquals(Screen.Tools, app.navigator.current) }
+
+        showOdds()
+        compose.onNodeWithText("Battle").performClick()
+        noOdds()
+        compose.runOnIdle { assertEquals(Screen.Combat, app.navigator.current) }
+        systemBack()
+        compose.runOnIdle { assertEquals(Screen.Tools, app.navigator.current) }
+    }
+
+    @Test
+    fun `a battle continued from the odds does not lead back to them`() {
+        fromHome()
+        compose.tapAsShown("Start the battle")
+        compose.tapDescribedAsShown("Back")
+        showOdds()
+        compose.tapAsShown("Continue the battle")
+        compose.onNodeWithText("Attacker rolls 1 die").assertIsDisplayed()
+        systemBack()
+        noOdds()
+        compose.onNodeWithText("Odds").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the link on odds opened over a battle returns to that battle`() {
+        fromHome()
+        compose.tapAsShown("Start the battle")
+        compose.fromMore("Odds")
+        compose.awaitOdds()
+        compose.onNodeWithText("Battle").performClick()
+        compose.onNodeWithText("Attacker rolls 1 die").assertIsDisplayed()
     }
 
     @Test
@@ -118,8 +207,7 @@ class CombatFacesTest {
     @Test
     fun `a start shows no odds that nobody asked for`() {
         fromHome()
-        compose.tapDescribedAsShown("Odds")
-        compose.awaitOdds()
+        showOdds()
 
         app = device.start()
         compose.waitForIdle()
@@ -130,8 +218,8 @@ class CombatFacesTest {
     @Test
     fun `combat left on the odds opens on the battle again`() {
         fromHome()
-        compose.tapDescribedAsShown("Odds")
-        compose.awaitOdds()
+        showOdds()
+        compose.tapDescribedAsShown("Back")
         compose.tapDescribedAsShown("Back")
 
         compose.onNodeWithText("Combat").performClick()

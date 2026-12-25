@@ -1,6 +1,9 @@
 package orrery.app.ui.now
 
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,6 +102,19 @@ class NowShots {
     @Test
     @Config(qualifiers = TABLET)
     fun strategyTablet() = shoot("strategy-tablet", picking)
+
+    /** Under Checks and Balances a card is picked for somebody else. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun strategyForWhomPhone() {
+        val play = game(seats = 6, startIn = Phase.Strategy) {
+            openCard("checks")
+            resolve(Choice.For)
+        }
+        compose.setContent { Shell(Device().start(play, Screen.Now)) }
+        compose.onNodeWithContentDescription("1 Leadership").performClick()
+        compose.shoot("strategy-for-whom-phone", compose.onNode(isDialog()))
+    }
 
     @Test
     @Config(qualifiers = PHONE)

@@ -10,10 +10,13 @@ import orrery.game.round.StatusStep
 @Serializable
 sealed interface RoundEvent : GameEvent
 
-/** The seat takes the card and the trade goods on it. */
+/**
+ * The seat takes the card and the trade goods on it. [by] is who picked it where that is another seat, which a law can
+ * bring about. Null says that the seat picked it itself, or in a game from before the field that nobody knows better.
+ */
 @Serializable
 @SerialName("strategyCardPicked")
-data class StrategyCardPicked(val seat: SeatId, val card: StrategyCardId) : RoundEvent
+data class StrategyCardPicked(val seat: SeatId, val card: StrategyCardId, val by: SeatId? = null) : RoundEvent
 
 /**
  * A correction: [holders] says for each strategy card that changes hands who holds it now, null for nobody. The turn
@@ -52,7 +55,10 @@ data class StrategyCardPlayed(val seat: SeatId, val card: StrategyCardId) : Roun
 @SerialName("strategyCardUnplayed")
 data class StrategyCardUnplayed(val card: StrategyCardId) : RoundEvent
 
-/** The seat has followed the strategy card being played, or has said that it will not when not [used]. */
+/**
+ * The seat has followed the strategy card being played, or has said that it will not when not [used]. A later answer
+ * takes the place of an earlier one; an app from before that keeps the earlier, and closes the card at the same time.
+ */
 @Serializable
 @SerialName("secondaryAnswered")
 data class SecondaryAnswered(val seat: SeatId, val used: Boolean) : RoundEvent

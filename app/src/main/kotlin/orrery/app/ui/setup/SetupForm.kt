@@ -33,12 +33,14 @@ import orrery.app.ui.design.TwoPanes
 import orrery.app.ui.design.Window
 import orrery.app.ui.design.grouped
 import orrery.app.ui.design.isCrowded
+import orrery.app.ui.design.isTyping
 import orrery.app.ui.design.touchTarget
 import orrery.game.log.Advice
 
 /**
  * The form between its top bar and its dock: [before], the [players] and [after] in one column, or the players beside
- * the rest on a tablet. Above Start stand why there is no game yet and what the table may want to know.
+ * the rest on a tablet. Above Start stand why there is no game yet and what the table may want to know. While somebody
+ * types they give their room to the field.
  */
 @Composable
 internal fun SetupForm(
@@ -53,12 +55,12 @@ internal fun SetupForm(
     after: @Composable () -> Unit,
 ) = Window {
     Column(Modifier.safeDrawingPadding()) {
-        val crowded = isCrowded()
-        if (!crowded) TopBar("New game", onBack, support, acts)
+        val typing = isTyping()
+        if (!isCrowded()) TopBar("New game", onBack, support, acts)
         Box(Modifier.weight(1f)) {
             TwoPanes(side = players) {
                 ActionPane(
-                    dock = if (crowded) {
+                    dock = if (typing) {
                         null
                     } else {
                         {

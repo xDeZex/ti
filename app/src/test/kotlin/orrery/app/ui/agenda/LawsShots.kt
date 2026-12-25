@@ -22,12 +22,15 @@ import orrery.game.agenda.Choice
 import orrery.game.agenda.agendaCards
 import orrery.game.agenda.openAgenda
 import orrery.store.Theme
+import orrery.testkit.ANNA
 import orrery.testkit.BEN
+import orrery.testkit.CLEO
 import orrery.testkit.agendaPhase
 import orrery.testkit.game
 import orrery.testkit.openAgenda
 import orrery.testkit.openCard
 import orrery.testkit.resolve
+import orrery.testkit.rider
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -63,6 +66,21 @@ class LawsShots {
     @Test
     @Config(qualifiers = PHONE)
     fun correctPhone() = shoot("laws-correct-phone", correct = true)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun directivePhone() {
+        val play = game(seats = 4) {
+            agendaPhase()
+            openCard("execution")
+            rider(CLEO, Choice.Player(ANNA), imperial = true)
+            resolve(Choice.Player(BEN))
+        }
+        val app = Device().start(play, Screen.Laws)
+        compose.setContent { Shell(app) }
+        compose.onNodeWithText("Public Execution").performClick()
+        compose.shoot("laws-directive-phone", compose.onNode(isDialog()))
+    }
 
     @Test
     @Config(qualifiers = TABLET)

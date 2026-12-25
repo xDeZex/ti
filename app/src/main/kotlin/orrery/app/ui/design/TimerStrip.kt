@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import orrery.game.clock.Countdown
 import orrery.game.clock.DecisionKind
 import orrery.game.clock.pauseClock
+import orrery.game.clock.pausedForBattle
 import orrery.game.clock.resumeClock
 import orrery.game.log.Command
 import orrery.game.log.GameState
@@ -106,7 +107,8 @@ private fun RowScope.Reading(state: GameState, countdown: Countdown, large: Bool
         low -> 40.dp
         else -> if (expanded) 40.dp else 32.dp
     }
-    val standing = state.standing(countdown)
+    // Why the clock stands says more than what is in the bank.
+    val standing = if (state.pausedForBattle) "Battle pause" else state.standing(countdown)
     ClockDigits(state, countdown, size, spoken = null)
     if (large || low) {
         val name = when {

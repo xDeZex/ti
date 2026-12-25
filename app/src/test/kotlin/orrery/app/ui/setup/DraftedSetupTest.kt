@@ -1,5 +1,9 @@
 package orrery.app.ui.setup
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -8,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +29,7 @@ import orrery.app.shoot
 import orrery.catalog.FactionId
 import orrery.catalog.Ruleset
 import orrery.catalog.RulesetConfig
+import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.clock.TimerRules
 import orrery.game.event.GameCreated
@@ -51,13 +57,29 @@ class DraftedSetupTest {
         RulesetConfig(true, false, vpTarget = 10, galacticEvents = emptySet()),
     )
 
-    private fun open(saved: String? = null) = compose.setContent {
-        StillTheme {
-            SetupScreen(CATALOG, emptyList(), {
-                started = it
-                failure
-            }, {}, saved = saved, onDraft = { kept = it }, drafted = table)
+    private var shown by mutableStateOf(true)
+
+    /** Off and on again, [shown] is New game left and opened again: with what was kept last, and no draft. */
+    private fun open(saved: String? = null, drafted: DraftedTable? = table, lastGroup: List<Seat> = emptyList()) {
+        kept = saved
+        compose.setContent {
+            StillTheme {
+                if (shown) {
+                    val opened = remember { kept }
+                    SetupScreen(CATALOG, lastGroup, {
+                        started = it
+                        failure
+                    }, {}, saved = opened, onDraft = { kept = it }, drafted = drafted)
+                }
+            }
         }
+    }
+
+    private fun leaveAndComeBack() {
+        compose.waitForIdle()
+        shown = false
+        compose.waitForIdle()
+        shown = true
     }
 
     private val earlier = SetupDraft(count = 8, seats = defaultSeats(8).map { it.copy(name = "Old ${it.id.index}") })
@@ -156,10 +178,39 @@ class DraftedSetupTest {
         compose.onNodeWithContentDescription("More").performClick()
         compose.onNodeWithText("Start over").assertDoesNotExist()
         compose.waitForIdle()
-        assertEquals(SetupDraft(replaced = earlier), form())
+        assertEquals(SetupDraft(replaced = earlier), form().copy(startedOver = null))
         compose.onNodeWithText(back).performClick()
         compose.openSeat(1, "Old 0")
         compose.described("Name of player 1").assertTextContains("Old 0")
+    }
+
+    @Test
+    fun `starting over holds what was pushed aside once, and undo brings both back`() {
+        val form = SetupDraft(count = 5, replaced = earlier, afterGroup = true)
+        assertNull(form.startOver().startedOver?.replaced)
+        assertEquals(form, form.startOver().undoStartOver())
+    }
+
+    @Test
+    fun `starting over can be undone after New game was left and opened again`() {
+        open(saved = earlier.write(), drafted = null)
+        compose.fromMore("Start over")
+        leaveAndComeBack()
+        compose.fromMore("Undo start over")
+        compose.waitForIdle()
+        assertEquals(earlier, form())
+    }
+
+    @Test
+    fun `a started game does not leave the form put aside before it for the next one`() {
+        open(saved = earlier.write(), drafted = null, lastGroup = table.seats)
+        compose.fromMore("Start over")
+        compose.onNodeWithText(table.seats.joinToString { it.name }).performClick()
+        compose.waitForIdle()
+        kept = null // as the app does when a game starts
+        start()
+        compose.waitForIdle()
+        assertNull(kept)
     }
 
     @Test

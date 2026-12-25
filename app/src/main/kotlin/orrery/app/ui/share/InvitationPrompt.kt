@@ -72,8 +72,10 @@ private fun Unusable(why: String, onClose: () -> Unit) = AlertDialog(
 
 /** What joining ends on this device; null when it ends nothing. */
 private fun consequence(standing: SharingState) = when (standing) {
-    is SharingState.Alone -> null
-    is SharingState.Hosting -> "This device stops sharing its game. The game stays on it."
+    is SharingState.Alone, is SharingState.Hosting ->
+        "This device stops sharing its game. The game stays on it.".takeIf { standing.shares }
+
     SharingState.Joining -> "This device gives up the game it is joining now."
+
     is SharingState.Following -> "If this is another game, the one joined before stays on this device as it was."
 }

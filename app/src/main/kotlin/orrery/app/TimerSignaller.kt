@@ -27,6 +27,13 @@ internal class TimerSignaller(private val app: AppState, private val claims: Sta
     fun signal(game: GameState, before: Countdown?, after: Countdown?): TimerSignal? =
         game.timerSignal(before, after)?.takeIf { after != null && concerns(game, after) }
 
+    /** The limit that was passed between the two while nobody could be told. */
+    fun missed(game: GameState, before: Countdown?, after: Countdown?): TimerSignal? {
+        val passed = signal(game, before, after)
+        val ranOut = passed != null && before != null && before.allowance > 0 && after?.allowance == 0L
+        return passed.takeIf { it == TimerSignal.BankEmpty } ?: TimerSignal.Over.takeIf { ranOut }
+    }
+
     /** What the whole table decides concerns everyone, but a strategy card only those who have not answered it. */
     private fun concerns(game: GameState, countdown: Countdown): Boolean {
         val decision = countdown.decision

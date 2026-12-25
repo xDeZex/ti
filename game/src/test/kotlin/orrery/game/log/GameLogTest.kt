@@ -66,6 +66,41 @@ class GameLogTest {
     }
 
     @Test
+    fun `redo brings back in as many steps what undo took, pauses in between too`() {
+        val play = game(seats = 3) {
+            endTurn()
+            act { pauseClock() }
+            act { resumeClock() }
+            points(BEN, 1)
+        }
+        val before = play.log.liveActs
+        repeat(2) { play.tapUndo() }
+        assertEquals(before.take(1), play.log.liveActs)
+        play.tapRedo()
+        assertEquals(before.dropLast(1), play.log.liveActs)
+        assertEquals(before.last(), play.log.redoable)
+        play.tapRedo()
+        assertEquals(before, play.log.liveActs)
+        assertFalse(play.log.canRedo)
+    }
+
+    @Test
+    fun `redo passes over a pause that older versions left to it`() {
+        val play = game(seats = 3) {
+            endTurn()
+            act { pauseClock() }
+            act { resumeClock() }
+            points(BEN, 1)
+        }
+        val before = play.log.liveActs
+        play.undo(4)
+        play.redo()
+        assertEquals(before.last(), play.log.redoable)
+        play.tapRedo()
+        assertEquals(before, play.log.liveActs)
+    }
+
+    @Test
     fun `the act that created the game cannot be undone`() {
         val play = game(seats = 3)
         assertFalse(play.log.canUndo)

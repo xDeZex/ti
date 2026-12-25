@@ -31,7 +31,7 @@ Two checks need no Gradle and take no lock. CI runs both:
 
 ```sh
 tools/dev/ktlint.sh        # check all Kotlin; -F formats
-tools/ci/arch.sh           # the module rules that grep can see (CLAUDE.md, rules 1 to 3)
+tools/ci/arch.sh           # the module rules that grep can see (CLAUDE.md, rules 1 to 3 and 5)
 ```
 
 `ktlint.sh` downloads the pinned ktlint CLI once, checks its SHA-256 and keeps it in `~/.cache/orrery-tools`.

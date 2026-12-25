@@ -88,8 +88,8 @@ class FightShots {
     private fun inGame(name: String, matchup: Matchup, rolls: Int = 2) {
         compose.fightInGame(matchup)
         // Only the defender of the large battle has destroyers.
-        val barrage = "Defender rolls".takeIf { matchup.defender.count(UnitType.Destroyer) > 0 }
-        (listOfNotNull(barrage) + listOf("Attacker rolls", "Defender rolls").take(rolls)).forEach {
+        val barrage = "Bartholomew the Great rolls".takeIf { matchup.defender.count(UnitType.Destroyer) > 0 }
+        (listOfNotNull(barrage) + listOf("Anna rolls", "Bartholomew the Great rolls").take(rolls)).forEach {
             compose.onNode(hasText(it, substring = true) and hasClickAction()).performClick()
         }
         compose.shoot(name)

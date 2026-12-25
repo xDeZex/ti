@@ -53,6 +53,7 @@ class StayAwakeTest {
 
     private val bright = BRIGHTNESS_OVERRIDE_NONE
     private val dimmed = 0.05f
+    private val dimmedTable = 0.3f
 
     private fun brightness() = compose.runOnIdle { compose.activity.window.attributes.screenBrightness }
 
@@ -120,14 +121,6 @@ class StayAwakeTest {
         compose.onNodeWithText("Score").performClick()
         wait(100)
         assertEquals(bright, brightness())
-    }
-
-    @Test
-    fun `the table view dims too`() {
-        show(Screen.Table)
-        wait(121)
-        assertEquals(dimmed, brightness())
-        assertEquals(true, keptOn())
     }
 
     @Test
@@ -208,6 +201,27 @@ class StayAwakeTest {
         assertEquals(bright, brightness())
         wait(121)
         assertEquals(bright, brightness())
+    }
+
+    @Test
+    fun `table view dims less, so that it can be read from around the table`() {
+        val app = show(Screen.Table)
+        wait(121)
+        assertEquals(dimmedTable, brightness())
+        assertEquals(true, keptOn())
+
+        compose.runOnIdle { app.navigator.open(Screen.Now) }
+        assertEquals(bright, brightness())
+        wait(121)
+        assertEquals(dimmed, brightness())
+    }
+
+    @Test
+    fun `table view is never made brighter than the screen was`() {
+        show(Screen.Table)
+        setBrightness(27)
+        wait(121)
+        assertEquals(26 / 254f, brightness())
     }
 
     @Test

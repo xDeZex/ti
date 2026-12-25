@@ -26,6 +26,7 @@ import orrery.combat.Reply
 import orrery.combat.Side
 import orrery.combat.Squad
 import orrery.combat.changeable
+import orrery.combat.enemy
 import orrery.combat.holdsToCheck
 
 // Bombardment and space cannon before the first round, and an ambush at its start: each a step of its own, for one side

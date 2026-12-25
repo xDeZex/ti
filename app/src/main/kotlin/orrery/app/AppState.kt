@@ -14,13 +14,14 @@ import okio.BufferedSource
 import okio.ByteString
 import okio.IOException
 import orrery.app.platform.TimerAlarm
-import orrery.app.ui.combat.CombatFace
 import orrery.catalog.Catalog
 import orrery.catalog.RulesetConfig
 import orrery.game.GameId
 import orrery.game.Seat
 import orrery.game.SeatId
 import orrery.game.clock.TimerRules
+import orrery.game.clock.holdForBattle
+import orrery.game.clock.releaseFromBattle
 import orrery.game.event.GameCreated
 import orrery.game.event.GameEvent
 import orrery.game.event.TimerSet
@@ -88,6 +89,7 @@ class AppState(
         }?.let {
             SharedBattles(
                 catalog,
+                { session.state.value?.game },
                 sharedBattle,
                 id = { it.secret(BATTLE_ID_BYTES).hex() },
                 tell = session::tell,
@@ -161,6 +163,12 @@ class AppState(
         private set
 
     init {
+        // The turn clock stops by itself while a battle is fought, by an act that joined devices of any version read.
+        combat.onFought = { game, fought ->
+            if (session.state.value?.id == game) {
+                session.perform { if (fought) holdForBattle() else releaseFromBattle() }
+            }
+        }
         val last = settings.read()
         theme = last.theme
         lastGroup = last.lastGroup
@@ -181,11 +189,7 @@ class AppState(
         galaxyDraft = last.galaxyDraft
         navigator = Navigator(
             start = if (resumed) screens else screens.filter { it !is Screen.InGame },
-            onChange = {
-                // Odds asked for are gone with the sides they were asked on: seeing them unasked spoils the roll.
-                if (Screen.Battle !in it && Screen.Combat !in it) combat.face = CombatFace.Battle
-                remember(it)
-            },
+            onChange = { remember(it) },
         )
     }
 
@@ -406,6 +410,8 @@ class AppState(
     }
 
     private fun remember(screens: List<Screen>) = settings.update {
-        it.copy(lastGame = session.state.value?.id, lastScreens = Navigator.write(screens))
+        // A start shows no odds that nobody asked for.
+        val kept = screens.takeWhile { screen -> screen != Screen.Odds && screen != Screen.HomeOdds }
+        it.copy(lastGame = session.state.value?.id, lastScreens = Navigator.write(kept))
     }
 }

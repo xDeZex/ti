@@ -10,6 +10,7 @@ import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import orrery.game.GameId
 import orrery.game.clock.pauseClock
+import orrery.game.clock.resumeClock
 import orrery.game.event.GameCreated
 import orrery.game.event.RulesetEdited
 import orrery.game.event.TurnEnded
@@ -67,6 +68,24 @@ class GameSessionTest {
         assertEquals("Anna ended turn", state.redo)
         session.redo()
         assertEquals(BEN, state.game.activeSeat())
+    }
+
+    @Test
+    fun `undo takes a finished pause along with the last act`() {
+        create()
+        session.perform { endTurn() }
+        session.perform { pauseClock() }
+        assertEquals("Paused", state.undo)
+        session.perform { resumeClock() }
+        assertEquals("Anna ended turn", state.undo)
+        session.undo()
+        assertEquals(ANNA, state.game.activeSeat())
+        assertNull(state.undo)
+        assertEquals("Anna ended turn", state.redo)
+        session.redo()
+        assertEquals(BEN, state.game.activeSeat())
+        assertNull(state.redo)
+        assertEquals("Anna ended turn", state.undo)
     }
 
     @Test

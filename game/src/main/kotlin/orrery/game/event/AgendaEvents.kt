@@ -36,9 +36,10 @@ data class VoteCast(val seat: SeatId, val choice: Choice? = null, val votes: Int
 @SerialName("voteChanged")
 data class VoteChanged(val seat: SeatId, val choice: Choice? = null, val votes: Int = 0) : AgendaEvent
 
+/** [card] is set where the agenda was voted on hidden, and says which it turned out to be. */
 @Serializable
 @SerialName("agendaResolved")
-data class AgendaResolved(val outcome: Choice) : AgendaEvent
+data class AgendaResolved(val outcome: Choice, val card: AgendaId? = null) : AgendaEvent
 
 /** A law stays in play. [elected] is For, or what the table elected. */
 @Serializable

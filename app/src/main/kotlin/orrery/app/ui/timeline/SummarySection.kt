@@ -41,7 +41,7 @@ import orrery.game.log.GameSummary
 import orrery.game.log.PointsFrom
 import orrery.game.log.gameSummary
 import orrery.game.score.Standing
-import orrery.game.score.standings
+import orrery.game.score.finalStandings
 import orrery.game.setup.seat
 
 /** On what is shared, so that a test can read it from the top. */
@@ -55,8 +55,7 @@ internal const val SUMMARY = "summary"
 @Composable
 fun SummarySection(session: SessionState, onShare: (Bitmap) -> Unit) {
     val summary = remember(session.log) { gameSummary(session.catalog, session.log) }
-    // The winner first, then by points.
-    val standings = session.game.standings().sortedByDescending { it.seat.id == session.game.score.winner }
+    val standings = session.game.finalStandings()
     val picture = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
     val share = MenuAct("Share as image", OrreryIcons.Share) {

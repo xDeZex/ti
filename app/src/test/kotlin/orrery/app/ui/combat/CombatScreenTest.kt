@@ -77,7 +77,7 @@ class CombatScreenTest {
 
         compose.tapDescribed("More: Attacker Fighter")
         compose.tapDescribed("More: Defender Fighter")
-        compose.tapDescribedAsShown("Odds")
+        compose.onNodeWithText("Odds").performClick()
         expect("Attacker wins 44 %", "Defender wins 44 %", "Both gone 11 %")
     }
 
@@ -98,7 +98,7 @@ class CombatScreenTest {
         val app = Device().start(game(seats = 3) {}, Screen.Tools)
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Combat").performClick()
-        compose.tapDescribedAsShown("Odds")
+        compose.onNodeWithText("Odds").performClick()
         compose.tapDescribed("More: Attacker Fighter")
         compose.tapDescribed("More: Defender Fighter")
         expect("Attacker wins 44 %")
@@ -106,7 +106,7 @@ class CombatScreenTest {
         compose.onNodeWithText("Tools").performClick()
         compose.onNodeWithText("Combat").performClick()
         // It was left, so it opens on the battle again.
-        compose.tapDescribedAsShown("Odds")
+        compose.onNodeWithText("Odds").performClick()
         expect("Attacker wins 44 %")
     }
 
@@ -206,9 +206,9 @@ class CombatScreenTest {
         compose.onNodeWithText("No odds with damaged units", substring = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("Attacker wins", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Attacker: 1 Dreadnought I damaged").assertExists()
-        compose.tapDescribedAsShown("Battle")
+        compose.onNodeWithText("Battle").performClick()
         compose.onNodeWithText("Start the battle").assertIsDisplayed()
-        compose.tapDescribedAsShown("Odds")
+        compose.onNodeWithText("Odds").performClick()
 
         // Without the ship there is nothing damaged either.
         repeat(2) { compose.tapDescribed("Fewer: Attacker Dreadnought") }
@@ -526,7 +526,7 @@ class CombatScreenTest {
             CombatScreen(Catalog.load(), fleets, {}, onBack = {}, face = face, onFace = { face = it })
         }
         compose.assertScreenRules()
-        compose.tapDescribedAsShown("Odds")
+        compose.onNodeWithText("Odds").performClick()
         compose.assertScreenRules()
 
         if (compose.onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty()) {

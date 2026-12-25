@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationManager
 import android.provider.Settings
 import android.view.View
+import androidx.activity.ComponentDialog
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -34,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import orrery.app.AppState
 import orrery.app.Claims
 import orrery.app.Device
@@ -88,11 +90,11 @@ class ShareScreensTest {
         inGame(Screen.Tools)
         compose.onNodeWithText("Only on this device").performScrollTo().assertIsDisplayed()
         becomes(HOSTING)
-        compose.onNodeWithText("2 devices joined").assertExists()
+        compose.onNodeWithText("Shared from here, 2 devices connected").assertExists()
         becomes(HOSTING.copy(guests = 1))
-        compose.onNodeWithText("1 device joined").assertExists()
+        compose.onNodeWithText("Shared from here, 1 device connected").assertExists()
         becomes(SharingState.Following(connected = false))
-        compose.onNodeWithText("Joined to another device").assertExists()
+        compose.onNodeWithText("Joined to another device, not connected").assertExists()
     }
 
     @Test
@@ -153,6 +155,8 @@ class ShareScreensTest {
         becomes(SharingState.Following(connected = false, trying = false, canTakeOver = false))
         compose.onNodeWithText("Host from here").assertDoesNotExist()
         becomes(SharingState.Following(connected = false))
+        compose.onNodeWithText("Host from here").assertDoesNotExist()
+        becomes(SharingState.Following(connected = false, long = true))
         compose.tap("Host from here")
         button("Not now").performClick()
         asked()
@@ -162,7 +166,7 @@ class ShareScreensTest {
             app.session.freeze("Not connected.")
         }
         button("Host from here").performClick()
-        compose.onNodeWithText("not coming back", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("takes the place of the one there", substring = true).assertIsDisplayed()
         compose.onNode(hasText("Host from here") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         asked("take over")
     }
@@ -170,12 +174,29 @@ class ShareScreensTest {
     @Test
     fun `the question goes away when the host is back, and does not come again by itself`() {
         inGame(Screen.Devices)
-        becomes(SharingState.Following(connected = false))
+        becomes(SharingState.Following(connected = false, long = true))
         compose.tap("Host from here")
         becomes(SharingState.Following(connected = true))
         compose.onNodeWithText("Host the game from here?").assertDoesNotExist()
-        becomes(SharingState.Following(connected = false))
+        becomes(SharingState.Following(connected = false, long = true))
         compose.onNodeWithText("Host the game from here?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `where both games were played on the table says which one goes on, by a button`() {
+        val app = inGame(Screen.Now)
+        becomes(HOSTING.copy(parted = true))
+        compose.runOnIdle {
+            (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+        }
+        compose.onNodeWithText("Which game goes on?").assertIsDisplayed()
+        asked()
+        button("The one here").performClick()
+        button("The one there").performClick()
+        asked("settle here", "settle there")
+        becomes(HOSTING)
+        compose.onNodeWithText("Which game goes on?").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(Screen.Now, app.navigator.current) }
     }
 
     @Test
@@ -437,6 +458,43 @@ class ShareScreensTest {
         delete("Dan 0")
         compose.onNode(hasText("Delete") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         compose.runOnIdle { assertEquals(null, app.session.state.value) }
+    }
+
+    @Test
+    fun `a game whose sharing is being tried again counts as shared`() {
+        val (app, first) = twoGames()
+        val shared = open(app)
+        sharing.state.value = SharingState.Alone(hosts = true)
+        show(app)
+        openOther()
+        button("Not now").performClick()
+        assertEquals(shared, open(app))
+        compose.tap("All in the archive")
+        delete("Dan 0")
+        compose.onNodeWithText("Delete the shared game?").assertIsDisplayed()
+        button("Not now").performClick()
+        assertEquals(shared, open(app))
+        compose.onNodeWithContentDescription("Back").performClick()
+        openOther()
+        button("Open the other game").performClick()
+        assertEquals(first, open(app))
+    }
+
+    @Test
+    fun `joining from a game whose sharing is being tried again asks first`() {
+        joiningFrom(SharingState.Alone(hosts = true))
+        typeAndJoin()
+        compose.onNodeWithText("This device stops sharing its game", substring = true).assertIsDisplayed()
+        button("Join the game").performClick()
+        asked("stop", "join 192.168.1.20:47800 K7QM-2XRP")
+    }
+
+    @Test
+    fun `whoever has no Orrery reads where to get it, and that no iPhone can join`() {
+        inGame(Screen.Devices)
+        becomes(HOSTING)
+        compose.onNodeWithText("github.com/xDeZex/ti/releases/latest", substring = true).assertExists()
+        compose.onNodeWithText("iPhones cannot join; this phone is enough", substring = true).assertExists()
     }
 
     @Test

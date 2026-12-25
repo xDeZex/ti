@@ -1,7 +1,6 @@
 package orrery.app.ui.home
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import okio.Path.Companion.toPath
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -9,7 +8,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import orrery.app.Device
+import orrery.app.FakeSharing
+import orrery.app.HOSTING
 import orrery.app.PHONE
+import orrery.app.SharingState
 import orrery.app.Shell
 import orrery.app.TABLET
 import orrery.app.shoot
@@ -40,7 +42,20 @@ class HomeShots {
     @Config(qualifiers = PHONE)
     fun phoneNothingRunning() = shoot("home-finished-phone", running = false)
 
-    private fun shoot(name: String, crashedAt: Long = 0, running: Boolean = true) {
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneShared() = shoot("home-shared-phone", sharing = HOSTING)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun tabletShared() = shoot("home-shared-tablet", sharing = HOSTING)
+
+    private fun shoot(
+        name: String,
+        crashedAt: Long = 0,
+        running: Boolean = true,
+        sharing: SharingState = SharingState.Alone(),
+    ) {
         val device = Device()
         if (running) {
             device.start(
@@ -58,9 +73,14 @@ class HomeShots {
                 endGame(BEN)
             },
         ).navigator.home()
-        device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
+        device.addUnreadableGame()
         val app = device.start(crashedAt)
-        compose.setContent { Shell(app, UpdateState.Available(release(57))) }
+        // The game to continue is the one that is shared, as it mostly is.
+        if (sharing != SharingState.Alone()) {
+            app.openGame(app.savedGames().first { it.winner == null && it.game != null }.id)
+            app.navigator.home()
+        }
+        compose.setContent { Shell(app, UpdateState.Available(release(57)), sharing = FakeSharing(sharing)) }
         compose.shoot(name)
     }
 }

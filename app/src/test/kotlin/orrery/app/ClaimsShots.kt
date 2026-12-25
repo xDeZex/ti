@@ -84,6 +84,21 @@ class ClaimsShots {
         compose.shoot("claims-flat-tablet")
     }
 
+    /** The least width that "Pass for" and "End turn" get: three to an edge, and a long name. */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun flatPhone() {
+        val play = longNamed(8) {
+            pick(1, 2, 3, 4, 5, 6, 7, 8)
+            startActionPhase()
+            repeat(2) { endTurn() }
+        }
+        val app = Device().start(play, Screen.Table)
+        app.chooseTable(TableLook(flat = true))
+        compose.setContent { Shell(app, sharing = FakeSharing(joined, Claims(mine = setOf(BEN)))) }
+        compose.shoot("claims-flat-phone")
+    }
+
     @Test
     @Config(qualifiers = PHONE)
     fun secondaryPhone() = secondary("claims-secondary-phone")

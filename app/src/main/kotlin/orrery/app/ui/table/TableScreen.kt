@@ -38,6 +38,7 @@ import orrery.app.ui.design.sideMargin
 import orrery.game.SeatId
 import orrery.game.agenda.voter
 import orrery.game.clock.onTheMove
+import orrery.game.clock.pausedForBattle
 import orrery.game.log.Command
 import orrery.game.log.GameState
 import orrery.game.round.activeSeat
@@ -69,6 +70,8 @@ fun TableScreen(
     look: TableLook,
     onLook: (TableLook) -> Unit,
     onBack: () -> Unit,
+    onScore: () -> Unit,
+    onCombat: () -> Unit,
     remedy: Remedy? = null,
     panel: @Composable () -> Unit,
 ) = Window {
@@ -97,12 +100,14 @@ fun TableScreen(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val room = hasRoomToLieFlat(maxWidth, maxHeight)
         val flat = look.flat && room
+        // Asked here, since a tablet that is turned sideways below is no wider than a phone.
+        val flatPhone = flat && !LocalExpanded.current
         val controls = @Composable { way: Boolean, rest: Boolean, tight: Boolean ->
             val change = { new: TableLook ->
                 if (new.shift != look.shift && !game.isTurn()) seating = true
                 onLook(new)
             }
-            Controls(game, onAct, theme, onTheme, look, change, onBack, room, way, rest, tight)
+            Controls(game, onAct, theme, onTheme, look, change, onBack, onScore, onCombat, room, way, rest, tight)
         }
         val inside = Modifier.fillMaxSize().safeDrawingPadding()
         val done = { seating = false }.takeIf { seating }
@@ -130,7 +135,7 @@ fun TableScreen(
                             // The keyboard's room is for the field and what it finds.
                             if (!isCrowded()) {
                                 TableBar(game, now, paused, strip) {
-                                    controls(true, true, LocalLow.current)
+                                    controls(true, true, LocalLow.current || flatPhone)
                                 }
                             }
                             problem()
@@ -139,8 +144,8 @@ fun TableScreen(
                             if (between && !LocalLow.current) Points(game)
                             Box(Modifier.weight(1f)) {
                                 when {
-                                    paused -> PausedView(onAct)
-                                    game.isTurn() -> StandView(game, now, timer, onTurn)
+                                    paused -> PausedView(game.pausedForBattle, onAct)
+                                    game.isTurn() -> StandView(game, timer, onTurn)
                                     else -> panel()
                                 }
                             }

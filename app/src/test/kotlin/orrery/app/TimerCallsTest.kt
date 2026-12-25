@@ -33,6 +33,8 @@ import orrery.game.clock.TimerSignal
 import orrery.game.clock.countdown
 import orrery.game.clock.pauseClock
 import orrery.game.clock.setTimer
+import orrery.game.event.ClockPaused
+import orrery.game.event.ClockResumed
 import orrery.game.log.Command
 import orrery.game.round.answerSecondary
 import orrery.game.round.endTurn
@@ -128,15 +130,83 @@ class TimerCallsTest {
     }
 
     @Test
-    fun `nothing for what passed out of sight`() {
+    fun `a limit that passed out of sight calls once on return`() {
         val app = play()
         leave()
         pass(11 * MINUTE)
+        assertEquals(emptyList(), device.alarm.signals)
         comeBack()
+        assertEquals(listOf(TimerSignal.Over), device.alarm.signals)
         compose.onNodeWithText("Count it").performClick()
         pass(SECOND)
-        assertEquals(emptyList(), device.alarm.signals)
         assertEquals(4 * MINUTE - SECOND, countdown(app).bank)
+        leave()
+        pass(SECOND)
+        comeBack()
+        assertEquals(listOf(TimerSignal.Over), device.alarm.signals)
+    }
+
+    @Test
+    fun `of several limits that passed out of sight the last calls`() {
+        play()
+        leave()
+        pass(16 * MINUTE)
+        comeBack()
+        assertEquals(listOf(TimerSignal.BankEmpty), device.alarm.signals)
+    }
+
+    @Test
+    fun `a warning that passed out of sight does not call`() {
+        play()
+        leave()
+        pass(4 * MINUTE + 45 * SECOND)
+        comeBack()
+        pass(SECOND)
+        assertEquals(emptyList(), device.alarm.signals)
+    }
+
+    @Test
+    fun `the turn of somebody else that ran out meanwhile calls too`() {
+        val app = play()
+        leave()
+        pass(MINUTE)
+        // On another device, or from the notification: the game goes on behind the dark screen.
+        compose.runOnIdle { app.session.perform { endTurn() } }
+        pass(6 * MINUTE)
+        comeBack()
+        assertEquals(listOf(TimerSignal.Over), device.alarm.signals)
+    }
+
+    @Test
+    fun `nothing on return where the game went on in time`() {
+        val app = play()
+        leave()
+        pass(6 * MINUTE)
+        compose.runOnIdle { app.session.perform { endTurn() } }
+        comeBack()
+        assertEquals(emptyList(), device.alarm.signals)
+    }
+
+    @Test
+    fun `no limit passes while the clock stands, also when it was stopped and went on out of sight`() {
+        val app = play()
+        leave()
+        pass(MINUTE)
+        // As the app itself stops the clock for a battle, and lets it go on.
+        compose.runOnIdle { app.session.perform { listOf(ClockPaused, ClockPaused) } }
+        pass(20 * MINUTE)
+        comeBack()
+        pass(SECOND)
+        assertEquals(emptyList(), device.alarm.signals)
+        leave()
+        compose.runOnIdle { app.session.perform { listOf(ClockResumed, ClockResumed) } }
+        pass(MINUTE)
+        comeBack()
+        assertEquals(emptyList(), device.alarm.signals)
+        leave()
+        pass(4 * MINUTE)
+        comeBack()
+        assertEquals(listOf(TimerSignal.Over), device.alarm.signals)
     }
 
     @Test

@@ -19,7 +19,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import okio.ForwardingFileSystem
 import okio.Path
-import okio.Path.Companion.toPath
 import okio.Source
 import org.junit.Rule
 import org.junit.Test
@@ -165,7 +164,7 @@ class ArchiveRouteTest {
     /** The game here goes back to what [document] held before its last tap, and is opened so. */
     private fun AppState.fallBehind(document: File, id: GameId) {
         val shorter = document.readLines().dropLast(1).joinToString("") { "$it\n" }
-        device.fileSystem.write("/files/games/${id.value}.jsonl".toPath()) { writeUtf8(shorter) }
+        device.fileSystem.write(device.gameFile(id)) { writeUtf8(shorter) }
         openGame(id)
     }
 
@@ -245,7 +244,7 @@ class ArchiveRouteTest {
         val document = folder.newFile("games.orrery")
         pick(document)
         ask { export(ids) }
-        val path = "/files/games/${ids.single().value}.jsonl".toPath()
+        val path = device.gameFile(ids.single())
         val header = device.fileSystem.read(path) { readUtf8Line() }
         device.fileSystem.write(path) { writeUtf8("$header\njunk\n") }
 
@@ -275,7 +274,7 @@ class ArchiveRouteTest {
         ask { export(chosen) }
         chosen.forEach { id -> ask { delete(id) } }
         // Where the second game would be written first stands a folder that cannot be cleared.
-        device.fileSystem.createDirectories("/files/games/${chosen[1].value}.tmp/full".toPath())
+        device.fileSystem.createDirectories(GAMES / "${chosen[1].value}.tmp" / "full")
 
         ask { import() }
         assertEquals(listOf(chosen[0]), ids)
@@ -330,7 +329,7 @@ class ArchiveRouteTest {
         assertNull(app.session.state.value)
         assertEquals(emptyList(), ids)
         assertNull(device.start().session.state.value)
-        assertNull(SettingsFile(device.fileSystem, "/files/settings.json".toPath()).read().lastGame)
+        assertNull(SettingsFile(device.fileSystem, SETTINGS).read().lastGame)
 
         assertEquals(id, archive.deleted?.id)
         ask { restore(id) }

@@ -115,7 +115,7 @@ class CannonTest {
         compose.tapAsShown("Attacker rolls 1 cannon die")
         compose.onAllNodes(hasText("1 PDS I") and hasText("6+ · cannot be hit here")).assertCountEquals(2)[0]
             .assertHasNoClickAction()
-        compose.onAllNodesWithContentDescription("PDS", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("PDS", substring = true).assertCountEquals(0)
         compose.tapAsShown("Take 1 hit")
         compose.tapAsShown("Hold fire")
         gone("PDS")

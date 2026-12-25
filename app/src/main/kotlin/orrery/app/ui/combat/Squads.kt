@@ -48,7 +48,6 @@ import orrery.combat.Ship
 import orrery.combat.ShipState
 import orrery.combat.Side
 import orrery.combat.Squad
-import orrery.combat.absorbed
 import orrery.game.Seat
 
 private const val HIGHEST_FACE = 10
@@ -77,7 +76,7 @@ internal fun Squads(
     cargo: Boolean = false,
     guns: RollType? = null,
 ) = Section(title, modifier) {
-    if (title != null && faction != null) Owner(faction, player)
+    if (title != null && (faction != null || player != null)) Owner(faction, player)
     val dice = fight.toRoll(side)
     val low = LocalLow.current
     val beside = if (LocalDensity.current.fontScale > LARGE) BESIDE_LARGE else BESIDE
@@ -118,7 +117,7 @@ internal fun Squads(
 }
 
 @Composable
-private fun Owner(faction: String, player: Seat?) = Row(
+private fun Owner(faction: String?, player: Seat?) = Row(
     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     Arrangement.spacedBy(8.dp),
     Alignment.CenterVertically,

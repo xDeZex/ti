@@ -59,6 +59,19 @@ class SidewaysTest {
         }
     }
 
+    /** Who fights on each side, where a game knows them. */
+    private var players = emptyMap<Side, String>()
+
+    private fun name(side: Side) = players[side] ?: side.label
+
+    /** As it is read out. */
+    private fun inFull(side: Side) = players[side]?.let { "$it (${side.label.lowercase()})" } ?: side.label
+
+    private fun inGame() {
+        players = mapOf(Side.Attacker to "Anna", Side.Defender to "Bartholomew the Great")
+        compose.fightInGame(LargeFleets)
+    }
+
     private fun button(text: String) = compose.onNode(hasText(text, substring = true) and hasClickAction())
 
     private fun shows(text: String) =
@@ -66,7 +79,7 @@ class SidewaysTest {
 
     /** The tab of [side], with how many dice it has or how many hit. */
     private fun result(side: Side) = compose.onNode(
-        hasText(side.label) and
+        hasText(name(side)) and
             (hasText("dice", substring = true) or hasText("hit", substring = true) or hasText("no barrage")) and
             !hasClickAction() and !hasText(":", substring = true),
     )
@@ -104,14 +117,14 @@ class SidewaysTest {
 
     private fun fightItOut() {
         val barrage = rollBarrage()
-        button("Attacker rolls").assertInReach()
+        button("${name(Side.Attacker)} rolls").assertInReach()
         button("Play a card").assertInReach()
         Side.entries.forEach { result(it).assertWhole() }
         // The dice of a barrage lie until the next roll.
         if (!barrage) lane("To roll").assertIsDisplayed()
 
         compose.mainClock.autoAdvance = false
-        button("Attacker rolls").performClick()
+        button("${name(Side.Attacker)} rolls").performClick()
         compose.mainClock.advanceTimeBy(500)
         button("Show all").assertInReach()
         button("Play a card").assertInReach()
@@ -119,14 +132,15 @@ class SidewaysTest {
         lane("Rolling").assertIsDisplayed()
         compose.mainClock.autoAdvance = true
 
-        button("Defender rolls").assertInReach().performClick()
+        button("${name(Side.Defender)} rolls").assertInReach().performClick()
         Side.entries.forEach { result(it).assertWhole() }
         while (shows("Take ")) takeHits()
 
         compose.tapAsShown("Fast")
         while (!shows("Done")) {
-            compose.onNodeWithContentDescription("Attacker: ", substring = true).assertWhole()
-            compose.onNodeWithContentDescription("Defender: ", substring = true).assertWhole()
+            Side.entries.forEach {
+                compose.onNodeWithContentDescription("${inFull(it)}: ", substring = true).assertWhole()
+            }
             if (shows("Fight round")) button("Fight round").assertInReach().performClick() else takeHits()
         }
         button("Done").assertInReach()
@@ -183,14 +197,14 @@ class SidewaysTest {
 
     @Test
     fun `a large battle in a game`() {
-        compose.fightInGame(LargeFleets)
+        inGame()
         fightItOut()
     }
 
     @Test
     @Config(qualifiers = SMALL_PHONE_SIDEWAYS_INSET, fontScale = 1.3f)
     fun `a large battle in a game on a small phone with large text`() {
-        compose.fightInGame(LargeFleets)
+        inGame()
         fightItOut()
     }
 

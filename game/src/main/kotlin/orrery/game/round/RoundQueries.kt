@@ -3,12 +3,14 @@ package orrery.game.round
 import orrery.catalog.StrategyCard
 import orrery.game.Seat
 import orrery.game.SeatId
+import orrery.game.agenda.picksGivenAway
 import orrery.game.log.GameState
 import orrery.game.score.custodiansTaken
 import orrery.game.score.isOver
 import orrery.game.setup.SEAT_COUNTS
 import orrery.game.setup.isEliminated
 import orrery.game.setup.seat
+import orrery.game.setup.seatsPlaying
 
 /** The seat that holds the speaker token. */
 fun GameState.speaker(): SeatId = round.speaker ?: setup.firstSpeaker
@@ -26,13 +28,34 @@ fun GameState.cardsOf(seat: SeatId): List<StrategyCard> =
 /** The seats that still pick a strategy card, one entry per card: clockwise from the speaker, once or twice around. */
 fun GameState.picksToCome(): List<SeatId> {
     if (isOver() || round.phase != Phase.Strategy || setup.seats.size !in SEAT_COUNTS) return emptyList()
-    return (1..setup.ruleset.picksPerSeat(setup.seats.size)).flatMap { lap ->
-        clockwiseFrom(speaker()).filter { !isEliminated(it) && cardsOf(it).size < lap }
-    }
+    val laps = setup.ruleset.picksPerSeat(setup.seats.size)
+    val order = clockwiseFrom(speaker()).filterNot(::isEliminated)
+    val toCome = (1..laps).flatMap { lap -> order.filter { picksMade(it) < lap } }
+    // A picker who is eliminated leaves the card with whoever got it, so there can be more picks than seats lacking one.
+    return if (round.pickers.isEmpty()) toCome else toCome.take(order.sumOf { maxOf(laps - cardsOf(it).size, 0) })
 }
+
+/** How many of the cards held [seat] picked, for itself or for another. */
+private fun GameState.picksMade(seat: SeatId): Int =
+    round.picks.count { (card, holder) -> (round.pickers[card] ?: holder) == seat }
 
 /** Whose pick it is. Null outside the strategy phase and once everyone has their cards. */
 fun GameState.pickingSeat(): SeatId? = picksToCome().firstOrNull()
+
+/**
+ * Who can get the card of [pickingSeat]: that seat, or where picks are given away the others who still lack a card. When
+ * nobody else does, the seat itself.
+ */
+fun GameState.pickTakers(): List<SeatId> {
+    val picker = pickingSeat() ?: return emptyList()
+    if (!picksGivenAway()) return listOf(picker)
+    val lacking = seatsPlaying().map { it.id }
+        .filter { cardsOf(it).size < setup.ruleset.picksPerSeat(setup.seats.size) }
+    return lacking.filter { it != picker }.ifEmpty { lacking }
+}
+
+/** Which of its picks [pickingSeat] is at, from 0. */
+internal fun GameState.pickNumber(): Int = pickingSeat()?.let(::picksMade) ?: 0
 
 /** The strategy cards [seat] still has to play before it may pass. */
 fun GameState.unplayedCards(seat: SeatId): List<StrategyCard> = cardsOf(seat).filter { it.id !in round.played }
@@ -89,6 +112,9 @@ fun GameState.nextSeat(): SeatId? = activeSeat()?.let { active -> following(acti
 /** Who may follow the strategy card being played: everyone else, clockwise, whether they have passed or not. */
 fun GameState.followers(): List<SeatId> =
     round.strategicAction?.let { action -> clockwiseFrom(action.seat).drop(1).filterNot(::isEliminated) }.orEmpty()
+
+/** Whether [seat] can say if it follows, or say otherwise: until the strategic action is over. */
+internal fun GameState.mayAnswer(seat: SeatId): Boolean = !isOver() && seat in followers()
 
 /** The followers who have not answered yet. */
 fun GameState.secondariesOwed(): List<SeatId> = round.strategicAction?.takeIf {

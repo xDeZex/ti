@@ -47,12 +47,17 @@ internal fun Arena(
     moment: Moment,
     told: String?,
     onFast: (Boolean) -> Unit,
+    cardTumble: Tumble,
     lanes: @Composable () -> Unit,
 ) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     val ending = course.ending(moment)
     // While something is still to choose, what they keep is not settled.
-    if (ending != null) Outcome(course.now, ending, keeps = moment is Moment.Over) else Head(course, moment, onFast)
-    if (told != null) Told(told, course.cardDice())
+    if (ending != null) {
+        Outcome(course.now, ending, keeps = moment is Moment.Over)
+    } else {
+        Head(course, moment, onFast)
+    }
+    if (told != null) Told(told, course.cardDice(), cardTumble)
     if (course.showsDice(moment)) {
         if (course.fast) HitCounts(course) else lanes()
     }
@@ -60,21 +65,22 @@ internal fun Arena(
 
 /**
  * What the last card did, with the [dice] it had of its own, and what followed by itself. It stays until the next act,
- * for whoever looked away.
+ * for whoever looked away. While those dice tumble it says no more than that they were rolled.
  */
 @Composable
-internal fun Told(text: String, dice: CardDice?) {
+internal fun Told(text: String, dice: CardDice?, tumble: Tumble) {
     val style = MaterialTheme.typography.bodyLarge
     val low = LocalLow.current
+    val lie = dice == null || tumble.lies(dice)
     Text(
-        text,
-        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        if (dice == null || lie) text else "${dice.rolled}.",
+        Modifier.semantics { if (lie) liveRegion = LiveRegionMode.Polite },
         // Where the height is short it leaves the dice what it can.
         autoSize = if (low) TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp) else null,
         maxLines = if (low) 2 else Int.MAX_VALUE,
         style = if (low) style.copy(lineHeight = 1.25.em) else style,
     )
-    if (dice != null) CardDiceRow(dice)
+    if (dice != null) CardDiceRow(dice, tumble)
 }
 
 /** At the end, also while something is still to choose there, only dice that ended it still count: those of a last round without a hit. */
@@ -149,7 +155,7 @@ private fun Round(course: Course, moment: Moment) = Column {
     val leaves = course.now.retreating
     if (leaves != null) {
         Text(
-            "${leaves.label} retreats after ${if (opening != null) "round 1" else "this round"}",
+            "${LocalDuelists.current.name(leaves)} retreats after ${if (opening != null) "round 1" else "this round"}",
             style = MaterialTheme.typography.bodyMedium,
         )
     }
@@ -176,16 +182,17 @@ private fun RowScope.HitCount(side: Side, salvo: Salvo?, none: String, changes: 
             else -> "$hits in round ${it.round}"
         }
     } ?: none
+    val duelists = LocalDuelists.current
     Column(
         Modifier.padding(if (LocalLow.current) 8.dp else 12.dp).clearAndSetSemantics {
             contentDescription =
-                "${side.label}: ${listOfNotNull(salvo?.hits, round).joinToString(" ")}" +
+                "${duelists.inFull(side)}: ${listOfNotNull(salvo?.hits, round).joinToString(" ")}" +
                 changes?.let { ", $it" }.orEmpty()
             liveRegion = LiveRegionMode.Polite
         },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(side.label, style = MaterialTheme.typography.titleMedium)
+        OfSide(side, duelists.name(side), MaterialTheme.typography.titleMedium)
         val type = MaterialTheme.typography
         val low = LocalLow.current
         Text("${salvo?.hits ?: "–"}", style = if (low) type.displaySmall else type.displayLarge)
@@ -196,9 +203,17 @@ private fun RowScope.HitCount(side: Side, salvo: Salvo?, none: String, changes: 
 
 /** How it ended, and unless the ships say it themselves what each side [keeps]. */
 @Composable
-internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = StageTitle(
-    ending.said(),
-    listOfNotNull(
+internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) {
+    val duelists = LocalDuelists.current
+    val title = ending.said(duelists::name)
+    val support = fight.aftermath(ending, keeps, duelists::name)
+    val winner = (ending as? Ending.Won)?.side?.let(duelists::seat)
+    StageTitle(title, support, mark = winner?.color)
+}
+
+private fun Fight.aftermath(ending: Ending, keeps: Boolean, name: (Side) -> String): String {
+    val fight = this
+    return listOfNotNull(
         when (ending) {
             Ending.Stalemate -> "The attacker has to retreat".takeIf { fight.field == Battlefield.Space }
 
@@ -211,7 +226,7 @@ internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = Stag
         .plus(fight.planet(ending))
         .plus(
             Side.entries.filter { keeps }.mapNotNull { side ->
-                left(fight.squads(side) + fight.cargo(side))?.let { "${side.label} keeps $it" }
+                left(fight.squads(side) + fight.cargo(side))?.let { "${name(side)} keeps $it" }
             },
         )
         .plus(Side.entries.mapNotNull { fight.withoutRoom(it) })
@@ -225,12 +240,13 @@ internal fun Outcome(fight: Fight, ending: Ending, keeps: Boolean = true) = Stag
                 else -> listOf("Over in round ${fight.salvos.last().round}")
             },
         )
-        .joinToString("\n"),
-)
+        .joinToString("\n")
+}
 
-internal fun Ending.said(): String = when (this) {
-    is Ending.Won -> "${side.label} wins"
-    is Ending.Retreated -> "${side.label} retreats"
+/** With what [name] calls a side. */
+internal fun Ending.said(name: (Side) -> String = Side::label): String = when (this) {
+    is Ending.Won -> "${name(side)} wins"
+    is Ending.Retreated -> "${name(side)} retreats"
     Ending.BothGone -> "Nobody is left"
     is Ending.NoCombat -> "No combat took place"
     Ending.Draw -> "A draw"

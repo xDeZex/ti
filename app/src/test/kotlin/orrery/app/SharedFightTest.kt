@@ -112,7 +112,7 @@ class SharedFightTest {
         assertEquals(false, shows("Suggest"))
         compose.onNodeWithText("once this device is connected again", substring = true).assertIsDisplayed()
         change { others(begun) }
-        assertEquals(1, compose.onAllNodes(hasText("Attacker rolls", substring = true)).fetchSemanticsNodes().size)
+        assertEquals(1, compose.onAllNodes(hasText("Anna rolls", substring = true)).fetchSemanticsNodes().size)
     }
 
     @Test

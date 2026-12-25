@@ -11,7 +11,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okio.ForwardingFileSystem
 import okio.Path
-import okio.Path.Companion.toPath
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.playing
 import orrery.app.ui.combat.taking
@@ -31,7 +30,6 @@ import orrery.testkit.FlakyFileSystem
 /** The battle over the end of the process. Every [start] is a new one. */
 class CombatantsTest {
     private val device = Device()
-    private val path = "/files/battle.json".toPath()
     private val gameA = GameId("a")
     private val gameB = GameId("b")
 
@@ -42,15 +40,11 @@ class CombatantsTest {
 
     private val disk = FlakyFileSystem(device.fileSystem)
 
-    private val sides = "/files/sides.json".toPath()
-
     private fun start() = Combatants(
-        BattleFile(mortal, path),
-        BattleFile(mortal, sides),
-        BattleFile(mortal, putAside),
+        BattleFile(mortal, BATTLE),
+        BattleFile(mortal, SIDES),
+        BattleFile(mortal, ASIDE),
     )
-
-    private val putAside = "/files/aside.json".toPath()
 
     private val others = fleets.swapped()
 
@@ -61,12 +55,12 @@ class CombatantsTest {
 
     private val mortal = object : ForwardingFileSystem(disk) {
         override fun atomicMove(source: Path, target: Path) {
-            if (killing && target == this@CombatantsTest.path) throw Killed()
+            if (killing && target == BATTLE) throw Killed()
             super.atomicMove(source, target)
         }
 
         override fun delete(path: Path, mustExist: Boolean) {
-            if (killing && path == this@CombatantsTest.path) throw Killed()
+            if (killing && path == BATTLE) throw Killed()
             super.delete(path, mustExist)
         }
     }
@@ -152,7 +146,7 @@ class CombatantsTest {
     fun `sides that cannot be read are empty ones`() {
         start().choose(null, fleets)
         for (broken in listOf("", "{", "{}", "[{}]")) {
-            device.fileSystem.write(sides) { writeUtf8(broken) }
+            device.fileSystem.write(SIDES) { writeUtf8(broken) }
             assertEquals(Matchup(), start().matchup(null), broken)
         }
     }
@@ -352,10 +346,10 @@ class CombatantsTest {
     fun `a file of battles set aside that cannot be read costs neither the battle nor the sides`() {
         start().begin(seed = 1)
         start().begin(null, course(seed = 2))
-        val whole = device.fileSystem.read(putAside) { readUtf8() }
+        val whole = device.fileSystem.read(ASIDE) { readUtf8() }
         val older = whole.replace("\"version\":$BATTLE_VERSION", "\"version\":${BATTLE_VERSION - 1}")
         for (broken in listOf("", "{", "{}", "[{}]", "[1]", whole.dropLast(20), older)) {
-            device.fileSystem.write(putAside) { writeUtf8(broken) }
+            device.fileSystem.write(ASIDE) { writeUtf8(broken) }
             val combat = start()
             assertNull(combat.setAside(null), broken)
             assertEquals(2, combat.battle(null)?.now?.seed, broken)
@@ -391,7 +385,7 @@ class CombatantsTest {
         combat.done()
         assertNull(combat.battle(null))
         assertNull(start().battle(null))
-        assertTrue(!device.fileSystem.exists(path))
+        assertTrue(!device.fileSystem.exists(BATTLE))
     }
 
     @Test
@@ -404,7 +398,7 @@ class CombatantsTest {
         app.navigator.home()
         runBlocking { app.delete(id, Dispatchers.Unconfined) }
         assertFalse(app.combat.isElsewhere(null), "nothing is left that cannot be reached")
-        assertFalse(device.fileSystem.exists(path))
+        assertFalse(device.fileSystem.exists(BATTLE))
         app.restore(id)
         assertNull(app.combat.battle(id))
         assertEquals(Matchup(), app.combat.matchup(id))
@@ -416,9 +410,9 @@ class CombatantsTest {
     @Test
     fun `a broken file is no battle, and the next one is kept`() {
         start().begin()
-        val whole = device.fileSystem.read(path) { readUtf8() }
+        val whole = device.fileSystem.read(BATTLE) { readUtf8() }
         for (broken in listOf("", "{", "[]", "{}", whole.dropLast(20), whole.replace("\"now\"", "\"then\""))) {
-            device.fileSystem.write(path) { writeUtf8(broken) }
+            device.fileSystem.write(BATTLE) { writeUtf8(broken) }
             assertNull(start().battle(null), broken)
         }
         start().begin()
@@ -432,8 +426,8 @@ class CombatantsTest {
         var entered = Matchup()
         for (name in listOf("begun", "hits", "over")) {
             val old = checkNotNull(javaClass.getResource("/battle/0.162-$name.json")).readText()
-            device.fileSystem.createDirectories(checkNotNull(path.parent))
-            device.fileSystem.write(path) { writeUtf8(old) }
+            device.fileSystem.createDirectories(checkNotNull(BATTLE.parent))
+            device.fileSystem.write(BATTLE) { writeUtf8(old) }
             val combat = start()
             assertNull(combat.battle(null), name)
             assertEquals(entered, combat.matchup(null), name)
@@ -441,11 +435,11 @@ class CombatantsTest {
             combat.assertKept()
             entered = fleets
         }
-        val now = device.fileSystem.read(path) { readUtf8() }
+        val now = device.fileSystem.read(BATTLE) { readUtf8() }
         val version = Regex("\"version\":(\\d+)").find(now)?.groupValues?.get(1)?.toInt()
         for (other in listOf(checkNotNull(version) - 1, version + 1)) {
             val changed = now.replace("\"version\":$version", "\"version\":$other")
-            device.fileSystem.write(path) { writeUtf8(changed) }
+            device.fileSystem.write(BATTLE) { writeUtf8(changed) }
             assertNull(start().battle(null), "version $other")
         }
     }

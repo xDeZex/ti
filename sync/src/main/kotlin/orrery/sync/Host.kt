@@ -28,6 +28,12 @@ sealed interface HostStep {
      */
     data class Later(val at: List<String>) : HostStep
 
+    /**
+     * A device was turned away for now, which has the game as the host of the earlier [reign] had it, [at] these
+     * addresses. Both have gone on since, so letting it in would replace what was played there. [Host.replace] does.
+     */
+    data class Parted(val reign: Reign, val at: List<String>) : HostStep
+
     /** The [seats] that joined devices have claimed. */
     data class Claimed(val seats: Set<SeatId>) : HostStep
 
@@ -42,6 +48,8 @@ sealed interface HostStep {
  * @param hash the same for the same lines on every device
  * @param addresses where this device can be reached, which every guest is told
  * @param battles whether this app shares the battle too, which every guest is told
+ * @param common how many of the [lines] are from before this device took over; 0 where it always was the host
+ * @param commonWith the host whose game those are, as its [Reign] names it; empty when that is not known
  */
 class Host(
     private val game: GameId,
@@ -50,9 +58,21 @@ class Host(
     private val hash: (List<String>) -> String,
     private var addresses: List<String> = emptyList(),
     private val battles: Boolean = false,
+    common: Int = 0,
+    private val commonWith: String = "",
 ) {
     private val lines = lines.toMutableList()
+
+    /** As many of the lines as [commonWith] may have too, as nothing was done here on its own until then. */
+    var common = common
+        private set
+
+    /** Whatever was played under these gives way to this game. */
+    private val replaced = mutableSetOf<Reign>()
     private val guests = mutableSetOf<Int>()
+
+    /** Those that came with the game of [commonWith]. */
+    private val ofBefore = mutableSetOf<Int>()
 
     /** What a guest has beyond the first [start] lines, [of] in all, as far as it [arrived]. */
     private class Offer(val start: Int, val of: Int) {
@@ -99,13 +119,30 @@ class Host(
             return part(guest, Parting.Outdated) + HostStep.Later(hello.at.addresses())
         }
         val apart = copy != null && !(copy.lines in 1..lines.size && hash(lines.take(copy.lines)) == copy.hash)
+        if (apart && known != null && known < reign && known !in replaced && isPlayedOn(copy, known)) {
+            return part(guest, Parting.Closed) + HostStep.Parted(known, hello.at.addresses())
+        }
         guests += guest
+        if (known?.host == commonWith) ofBefore += guest
         val can = if (battles) listOf(BATTLE) else emptyList()
         return listOf(HostStep.Send(guest, Welcome(game, lines.size, reign, can, apart))) +
             lines.inMessages(if (copy == null || apart) 0 else copy.lines, ::Lines).map { HostStep.Send(guest, it) } +
             whereabouts(guest) +
             listOfNotNull(claimsFor(guest).takeIf { it.isNotEmpty() }?.let { HostStep.Send(guest, claimsTopic(it)) }) +
             battleFor(guest)
+    }
+
+    /**
+     * Not where this device has only not heard yet of what the [copy] has beyond the game here: that is still to come.
+     * What a longer one begins with cannot be seen from here. It is sure only where all there is here is the game of
+     * the very host that the copy is of; in any other case somebody is asked, though it may be needless.
+     */
+    private fun isPlayedOn(copy: Copy, known: Reign) =
+        copy.lines <= lines.size || lines.size > common || known.host != commonWith
+
+    /** Lets in who has the game as it was played on under [earlier]. It keeps that beside this one. */
+    fun replace(earlier: Reign) {
+        replaced += earlier
     }
 
     /** How the battle stands from now on: [said] to all, and to whoever joins later. */
@@ -207,12 +244,19 @@ class Host(
         return guests.flatMap { guest -> news.map { HostStep.Send(guest, it) } }
     }
 
+    /** [more] is what [guest] had beyond this device, and is saved here now. */
+    fun taken(guest: Int, more: List<String>): List<HostStep> {
+        if (common == lines.size && guest in ofBefore) common += more.size
+        return saved(more)
+    }
+
     fun answer(guest: Int, id: Int, refusal: Refusal?): List<HostStep> =
         if (guest in guests) listOf(HostStep.Send(guest, Answer(id, refusal))) else emptyList()
 
     /** The connection has ended, and nobody plays there any more until the device says so again. */
     fun gone(guest: Int): List<HostStep> {
         guests -= guest
+        ofBefore -= guest
         offers -= guest
         return claimed(guest, emptySet()).also { claims -= guest }
     }
@@ -232,6 +276,7 @@ class Host(
 
     private fun part(guest: Int, why: Parting): List<HostStep> {
         guests -= guest
+        ofBefore -= guest
         offers -= guest
         return listOf(HostStep.Send(guest, Bye(why)), HostStep.HangUp(guest))
     }

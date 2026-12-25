@@ -1,5 +1,7 @@
 package orrery.app
 
+import android.view.MotionEvent
+import androidx.activity.ComponentDialog
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -16,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import orrery.game.round.activeSeat
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
@@ -70,6 +73,24 @@ class ClaimsScreensTest {
     }
 
     @Test
+    fun `back and a tap beside the question do not answer it`() {
+        val (_, sharing) = show(unasked)
+        compose.onNodeWithContentDescription("Ben").performClick()
+        compose.runOnIdle {
+            val dialog = ShadowDialog.getLatestDialog()
+            (dialog as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(0, 0, action, 1f, 1f, 0)
+                dialog.dispatchTouchEvent(event)
+                event.recycle()
+            }
+        }
+        compose.runOnIdle { assertEquals(emptyList(), sharing.asked) }
+        inDialog("Done").performClick()
+        compose.runOnIdle { assertEquals(listOf("claim 1"), sharing.asked) }
+    }
+
+    @Test
     @Config(qualifiers = TABLET)
     fun `a tablet is called one`() {
         show(unasked)
@@ -109,7 +130,10 @@ class ClaimsScreensTest {
     fun `the turn of somebody else is ended here all the same, by a button that says whose`() {
         val (app, sharing) = show(Claims(mine = setOf(BEN)))
         compose.onNodeWithText("End turn").assertDoesNotExist()
+        compose.onNodeWithText("Pass").assertDoesNotExist()
+        compose.onNodeWithText("Pass for Anna").assertExists()
         compose.onNodeWithText("End Anna's turn").performClick()
+        compose.onNodeWithText("Pass").assertExists()
         compose.onNodeWithText("End turn").assertExists()
         compose.runOnIdle {
             assertEquals(BEN, app.session.state.value?.game?.activeSeat())
@@ -127,8 +151,11 @@ class ClaimsScreensTest {
     fun `the table says whose turn is ended too`() {
         val app = Device().start(game(seats = 3), Screen.Table)
         compose.setContent { Shell(app, sharing = FakeSharing(joined, Claims(mine = setOf(CLEO)))) }
+        compose.onNodeWithText("Pass for Anna").assertExists()
         compose.onNodeWithText("End Anna's turn").performClick()
         compose.onNodeWithText("End Ben's turn").assertExists()
+        compose.onNodeWithText("Pass for Ben").performClick()
+        compose.onNodeWithText("Undo: Ben passed").assertExists()
     }
 
     @Test

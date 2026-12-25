@@ -10,6 +10,7 @@ import orrery.game.agenda.told
 import orrery.game.clock.advise as adviseClock
 import orrery.game.clock.reduce as reduceClock
 import orrery.game.clock.replay
+import orrery.game.clock.saidOfBattle
 import orrery.game.clock.summarize as summarizeClock
 import orrery.game.clock.takeIn
 import orrery.game.event.AgendaEvent
@@ -85,6 +86,7 @@ fun advise(state: GameState, events: List<GameEvent>): List<Advice> =
 
 /** "Ben ended turn". [state] is the one the act was done in. A family may leave an event unsaid with "". */
 fun summary(state: GameState, act: Act): String {
+    saidOfBattle(act.events)?.let { return it }
     val handover = state.handover(act.events)
     return alongside(state, act.events.toTell(), act.at) { before, event ->
         when (event) {

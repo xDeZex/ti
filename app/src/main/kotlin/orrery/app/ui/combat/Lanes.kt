@@ -31,20 +31,18 @@ import orrery.combat.FightStep
 import orrery.combat.Salvo
 import orrery.combat.Side
 
-/** More dice than this take three lines or more of a phone. */
-private const val MANY = 12
-
 /**
  * The dice of both sides. A phone has no height for the dice of both and the ships as well, so there only those thrown
- * last lie open, or those in the hand; the other side has a line. While hits are [taking] their toll, dice that would
- * hide the ships have one too.
+ * last lie open, or those in the hand; the other side has a line. While hits are [taking] their toll they have one too,
+ * since the ships are what is looked at then, unless the window is so high that both have room.
  *
  * @param asked the side whose dice are to lie open whatever else is on the table, since they are in play now
  * @param shaken the side whose dice are in the hand
  * @param round what the table calls the present; older dice say when they were thrown
  * @param roll what is rolled at present; dice of another kind say so
  * @param changes what was done to the hits of a side
- * @param highest what the dice of one side may take of the height; beyond it they scroll
+ * @param highest what the dice of one side may take of the height: they get smaller to keep to it, and scroll where even
+ *   the smallest do not
  */
 @Composable
 internal fun Lanes(
@@ -59,12 +57,10 @@ internal fun Lanes(
     changes: (Side) -> String?,
     highest: Dp,
 ) {
-    val open = when {
-        LocalExpanded.current -> Side.entries
-
-        else -> listOf(shaken ?: asked ?: fight.lastToRoll(salvos))
-            .filterNot { taking && salvos.getValue(it)?.dice.orEmpty().size > MANY && tumbles.getValue(it).settled }
-    }
+    val lying = if (LocalExpanded.current) Side.entries else listOf(shaken ?: asked ?: fight.lastToRoll(salvos))
+    val folds = taking && (!LocalExpanded.current || highest < RoomForBoth) && tumbles.values.all { it.settled }
+    val open = if (folds) lying.filter { salvos.getValue(it) == null } else lying
+    val duelists = LocalDuelists.current
     BothSides(gap = 8.dp) { side, modifier ->
         val salvo = salvos.getValue(side)
         val tumble = tumbles.getValue(side)
@@ -92,13 +88,25 @@ internal fun Lanes(
                     // The hits stand below the dice.
                     LaunchedEffect(tumble.settled, salvo) { if (tumble.settled) scroll.scrollTo(scroll.maxValue) }
                     Box(Modifier.heightIn(max = highest).verticalScroll(scroll)) {
-                        DiceLane(waiting, salvo, tumble, shaken == side, owner = side.label, changes = change)
+                        DiceLane(
+                            waiting,
+                            salvo,
+                            tumble,
+                            shaken == side,
+                            owner = duelists.inFull(side),
+                            tint = tintOf(side),
+                            changes = change,
+                            highest = highest,
+                        )
                     }
                 }
             }
         }
     }
 }
+
+/** With this much for the dice, the ships have room below them as well. */
+private val RoomForBoth = 480.dp
 
 /** Whose dice came down last, or before any has whoever begins. */
 internal fun Fight.lastToRoll(salvos: Map<Side, Salvo?>): Side = Side.entries.lastOrNull { salvos.getValue(it) != null }
@@ -137,7 +145,8 @@ internal fun Salvo.origin(round: Int, roll: RollType): String? = when {
 private fun Title(side: Side, note: String, result: String?, news: Boolean) =
     Row(verticalAlignment = Alignment.CenterVertically) {
         val type = MaterialTheme.typography
-        Text(side.label, Modifier.weight(1f), style = type.titleMedium)
+        val duelists = LocalDuelists.current
+        OfSide(side, duelists.name(side), type.titleMedium, Modifier.weight(1f))
         if (note.isNotEmpty()) {
             Text(note, Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.dim, style = type.bodyMedium)
         }
@@ -145,7 +154,7 @@ private fun Title(side: Side, note: String, result: String?, news: Boolean) =
         Text(
             result.orEmpty(),
             Modifier.padding(start = if (result == null) 0.dp else 8.dp).semantics {
-                if (result != null) contentDescription = "${side.label}: $result"
+                if (result != null) contentDescription = "${duelists.inFull(side)}: $result"
                 if (news) liveRegion = LiveRegionMode.Polite
             },
             style = if (result == null) type.titleMedium else type.titleLarge,

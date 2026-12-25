@@ -116,7 +116,7 @@
    "when": "Elected player takes the card",
    "losable": true,
    "confidence": "medium",
-   "note": "Lost if the owner loses the card (e.g. re-elected elsewhere); discarding the law itself takes no point (LRR 98.6)"
+   "note": "The app has the point go wherever the card goes: to the player who is elected or given it next, and away when the law leaves play"
   },
   {
    "id": "holy_planet_of_ixth",

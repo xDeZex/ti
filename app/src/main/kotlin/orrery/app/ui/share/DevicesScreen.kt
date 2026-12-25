@@ -135,10 +135,15 @@ private fun Hosting(
         }
     }
     Section("How to join", column) {
-        ListRow("Orrery is not on their phone yet?", onDownload)
+        ListRow(
+            "Orrery is not on their phone yet?",
+            onDownload,
+            support = LATEST_RELEASE_PAGE.removePrefix("https://"),
+        )
         Padded {
             Paragraph("Install Orrery on the other device. Then point its camera at the QR code and open the link.")
             Paragraph("If the camera offers no link: Home, Join a game. Type an address from here and the code.")
+            Paragraph("iPhones cannot join; this ${deviceWord()} is enough for the whole table.")
         }
     }
     here()
@@ -203,7 +208,7 @@ private fun Following(
     }
     if (!state.unknown) here()
     Section(null, column) {
-        if (state.canTakeOver) {
+        if (state.offersTakeOver) {
             ListRow(TAKE_OVER, onTakeOver, support = "When the other device is not coming back")
         }
         ListRow("Leave", { leaving = true }, support = "The game stays on this device")

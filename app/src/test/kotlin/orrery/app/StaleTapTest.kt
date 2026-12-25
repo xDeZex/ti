@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,6 +39,7 @@ import orrery.game.setup.editRuleset
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
+import orrery.testkit.CLEO
 import orrery.testkit.Script
 import orrery.testkit.abstain
 import orrery.testkit.agendaPhase
@@ -89,6 +91,21 @@ class StaleTapTest {
 
         val events = play.tapLandsAfter { act { addPoints(BEN, VpSourceId("custodians")) } }
         assertEquals(PhaseEntered(Phase.Strategy), events.first())
+    }
+
+    @Test
+    fun `the custodians token is not taken twice when two devices record it`() {
+        val play = game(seats = 3) {
+            everyonePasses()
+            act { finishStep(StatusStep.ScoreObjectives) }
+            act { finishStep(StatusStep.RevealObjective) }
+        }
+        show(play.state)
+        compose.onNodeWithText("Custodians token taken").performScrollTo().performClick()
+        compose.onNodeWithText("Ben").performScrollTo().performClick()
+        assertTrue(sent.single().invoke(play.state).isNotEmpty())
+
+        assertEquals(emptyList(), play.tapLandsAfter { addPoints(CLEO, "custodians") })
     }
 
     @Test

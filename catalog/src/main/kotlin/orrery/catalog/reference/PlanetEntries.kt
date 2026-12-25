@@ -3,19 +3,24 @@ package orrery.catalog.reference
 import orrery.catalog.Catalog
 import orrery.catalog.Planet
 import orrery.catalog.PlanetKind
+import orrery.catalog.PlanetReprint
 import orrery.catalog.PlanetTrait
+import orrery.catalog.Ruleset
 import orrery.catalog.TechSpecialty
 
-internal fun Catalog.planetEntries(): List<Entry> {
+internal fun Catalog.planetEntries(ruleset: Ruleset? = null): List<Entry> {
     val factionNames = factions.associate { it.id to it.name }
     return planets.map { planet ->
         // A planet of the same name from a later box replaces this one.
         val replaced = planets.any { it.name == planet.name && it.box > planet.box }
-        planet.entry(replaced, planet.factionHome?.let(factionNames::getValue))
+        val shown = ruleset?.planet(planet.id) ?: planet
+        // Outside a game nobody has said which printing is meant, so both are there.
+        val other = planet.reprint.takeIf { ruleset == null }
+        shown.entry(replaced, planet.factionHome?.let(factionNames::getValue), other)
     }
 }
 
-private fun Planet.entry(replaced: Boolean, home: String?): Entry {
+private fun Planet.entry(replaced: Boolean, home: String?, reprint: PlanetReprint?): Entry {
     val values = "$resources resources, $influence influence"
     val place =
         tileId?.value?.let {
@@ -30,7 +35,7 @@ private fun Planet.entry(replaced: Boolean, home: String?): Entry {
         box = box,
         details =
             listOfNotNull(
-                Section("Values", listOf("Resources: $resources", "Influence: $influence")),
+                Section("Values", listOfNotNull("Resources: $resources", "Influence: $influence", reprint?.text())),
                 traits.takeIf { it.isNotEmpty() }?.let { all -> Section("Trait", all.map { it.label }) },
                 techSpecialty.takeIf { it.isNotEmpty() }?.let { all ->
                     Section("Technology specialty", all.map { it.label })
@@ -43,6 +48,8 @@ private fun Planet.entry(replaced: Boolean, home: String?): Entry {
         older = replaced,
     )
 }
+
+private fun PlanetReprint.text() = "In ${box.label}: $resources resources, $influence influence"
 
 private fun Planet.extra(): String? = when {
     id.value == "triad" -> "Both values rise by 1 for each different type of relic fragment you own."

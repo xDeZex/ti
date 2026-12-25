@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -65,8 +61,13 @@ private const val MOST_SECRETS = 9
 
 /** The ledger as a screen of its own; whose it is stays in sight above it. */
 @Composable
-internal fun LedgerPane(state: GameState, seat: Seat, onAct: (Command) -> Unit, onClose: () -> Unit) =
-    ScrollingPane(top = { Head(state, seat, onClose) }) { Ledger(state, seat, onAct, onClose) }
+internal fun LedgerPane(
+    state: GameState,
+    seat: Seat,
+    onAct: (Command) -> Unit,
+    onScoreSecret: () -> Unit,
+    onClose: () -> Unit,
+) = ScrollingPane(top = { Head(state, seat, onClose) }) { Ledger(state, seat, onAct, onScoreSecret, onClose) }
 
 @Composable
 private fun Head(state: GameState, seat: Seat, onClose: () -> Unit) = Row(
@@ -87,7 +88,13 @@ private fun Head(state: GameState, seat: Seat, onClose: () -> Unit) = Row(
 
 /** Where one seat's points came from, its secrets, and the other ways to a point; [onClose] is for back. */
 @Composable
-internal fun Ledger(state: GameState, seat: Seat, onAct: (Command) -> Unit, onClose: () -> Unit) {
+internal fun Ledger(
+    state: GameState,
+    seat: Seat,
+    onAct: (Command) -> Unit,
+    onScoreSecret: () -> Unit,
+    onClose: () -> Unit,
+) {
     BackHandler(onBack = onClose)
     val grants = state.ledger(seat.id)
     Section("Points from") {
@@ -95,7 +102,7 @@ internal fun Ledger(state: GameState, seat: Seat, onAct: (Command) -> Unit, onCl
         grants.forEach { GrantRow(state, it, onAct) }
     }
     if (state.isEliminated(seat.id)) return
-    Secrets(state, seat, onAct)
+    Secrets(state, seat, onAct, onScoreSecret)
     // The ways to a point only act, and the total stands above.
     if (LocalReadOnly.current) return
     Section("Add points") {
@@ -127,8 +134,7 @@ private fun GrantRow(state: GameState, grant: Grant, onAct: (Command) -> Unit) {
 private fun Worth(points: Int) = Text(signed(points), style = MaterialTheme.typography.titleLarge)
 
 @Composable
-private fun Secrets(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
-    var choosing by rememberSaveable(seat.id.index) { mutableStateOf(false) }
+private fun Secrets(state: GameState, seat: Seat, onAct: (Command) -> Unit, onScoreSecret: () -> Unit) {
     Section("Secrets") {
         Stepper(
             "Held or scored",
@@ -136,9 +142,8 @@ private fun Secrets(state: GameState, seat: Seat, onAct: (Command) -> Unit) {
             unlessReadOnly { count: Int -> onAct { setSecretCount(seat.id, count) } },
             state.ownSecrets(seat.id).size..MOST_SECRETS,
         )
-        if (!LocalReadOnly.current) ListRow("Score a secret", { choosing = true }, trailing = { Chevron() })
+        if (!LocalReadOnly.current) ListRow("Score a secret", onScoreSecret, trailing = { Chevron() })
     }
-    if (choosing) SecretSheet(state, seat, onAct) { choosing = false }
 }
 
 /** A source worth a set number is one tap; one that depends on the game is given or taken one point at a time. */

@@ -11,6 +11,7 @@ import orrery.game.event.VpGranted
 import orrery.game.log.Act
 import orrery.game.log.advise
 import orrery.game.log.summary
+import orrery.game.round.speaker
 import orrery.game.score.VpSource
 import orrery.game.score.contender
 import orrery.game.score.points
@@ -20,6 +21,7 @@ import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
+import orrery.testkit.DAN
 import orrery.testkit.Script
 import orrery.testkit.agendaPhase
 import orrery.testkit.game
@@ -207,5 +209,28 @@ class RiderTest {
             }
         }
         assertEquals(CLEO, play.state.contender())
+    }
+
+    @Test
+    fun `a Politics Rider that comes true takes the speaker token by itself`() {
+        fun speakerAfter(outcome: Choice) = game(seats = 3) {
+            agendaPhase()
+            openAgenda()
+            act { playRider(CLEO, Choice.For, name = "Politics Rider", bars = true) }
+            resolve(outcome)
+        }.state.speaker()
+        assertEquals(CLEO, speakerAfter(Choice.For))
+        assertEquals(ANNA, speakerAfter(Choice.Against))
+    }
+
+    @Test
+    fun `a Politics Rider on Public Execution has the last word on the speaker token`() {
+        val play = game(seats = 4) {
+            agendaPhase()
+            openCard("execution")
+            act { playRider(DAN, Choice.Player(ANNA), name = "Politics Rider", bars = true) }
+            resolve(Choice.Player(ANNA))
+        }
+        assertEquals(DAN, play.state.speaker())
     }
 }
