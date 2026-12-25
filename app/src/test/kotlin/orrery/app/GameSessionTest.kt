@@ -1,5 +1,6 @@
 package orrery.app
 
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -35,7 +36,9 @@ import orrery.testkit.CATALOG
 import orrery.testkit.CLEO
 import orrery.testkit.FakeClock
 import orrery.testkit.FlakyFileSystem
+import orrery.testkit.SOAK
 import orrery.testkit.game
+import orrery.testkit.randomCommand
 
 class GameSessionTest {
     private val fileSystem = FakeFileSystem()
@@ -45,6 +48,34 @@ class GameSessionTest {
     private val state get() = assertNotNull(session.state.value)
 
     private fun create() = session.create(id, game(seats = 3).log.liveActs.first().events)
+
+    /** What the session keeps as it goes is what another reads from the file, the words on the buttons included. */
+    @Test
+    fun `a long random game is shown as it is read back`() = (1..if (SOAK) 5 else 1).forEach { seed ->
+        val random = Random(seed)
+        val clock = FakeClock(5)
+        val session = GameSession(files, clock, CATALOG)
+        val id = GameId("random-$seed")
+        session.create(id, game(seats = 8).log.liveActs.first().events)
+        repeat(if (SOAK) 3_000 else 400) { tap ->
+            clock.time += random.nextInt(1, 20_000)
+            when (random.nextInt(12)) {
+                0 -> session.undo()
+                1 -> session.undo(random.nextInt(2, 20))
+                2, 3 -> session.redo()
+                else -> session.perform(randomCommand(random))
+            }
+            if (tap % 100 == 99) {
+                val shown = assertNotNull(session.state.value)
+                val reader = GameSession(files, clock, CATALOG).also { it.open(id) }
+                val read = assertNotNull(reader.state.value)
+                val where = "seed $seed, tap $tap"
+                assertEquals(read.log, shown.log, where)
+                assertEquals(read.game, shown.game, where)
+                assertEquals(read.undo to read.redo, shown.undo to shown.redo, where)
+            }
+        }
+    }
 
     @Test
     fun `the state always equals the folded file`() {
