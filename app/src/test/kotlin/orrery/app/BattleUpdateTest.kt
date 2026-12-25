@@ -15,9 +15,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import orrery.app.ui.combat.Course
 import orrery.app.update.UpdateState
 import orrery.app.update.release
+import orrery.combat.Course
 import orrery.combat.fight
 import orrery.testkit.CATALOG
 import orrery.testkit.game

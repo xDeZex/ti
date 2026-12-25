@@ -19,6 +19,7 @@ import org.robolectric.annotation.Config
 import orrery.app.PHONE
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
+import orrery.combat.Course
 import orrery.combat.Ending
 import orrery.combat.FightStep
 import orrery.combat.Matchup
@@ -26,6 +27,8 @@ import orrery.combat.Party
 import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.fight
+import orrery.combat.playing
+import orrery.combat.rolling
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.testkit.BASE_GAME

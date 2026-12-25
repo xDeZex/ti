@@ -13,6 +13,7 @@ import orrery.app.ui.design.TextAction
 import orrery.app.ui.design.concerns
 import orrery.app.ui.design.grouped
 import orrery.app.ui.design.sideMargin
+import orrery.combat.Course
 import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Side

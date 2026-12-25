@@ -45,6 +45,7 @@ import orrery.app.ui.design.rememberGuard
 import orrery.app.ui.design.sideMargin
 import orrery.catalog.Catalog
 import orrery.combat.Battlefield
+import orrery.combat.Course
 import orrery.combat.Matchup
 import orrery.combat.Odds
 import orrery.combat.Side

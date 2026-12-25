@@ -19,13 +19,11 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import orrery.app.ui.combat.Course
-import orrery.app.ui.combat.naming
-import orrery.app.ui.combat.playing
 import orrery.app.ui.combat.taking
 import orrery.catalog.RollType
 import orrery.catalog.UnitType
 import orrery.combat.Battlefield
+import orrery.combat.Course
 import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Invasion
@@ -34,6 +32,9 @@ import orrery.combat.Party
 import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.fight
+import orrery.combat.naming
+import orrery.combat.playing
+import orrery.combat.taking
 import orrery.game.clock.TimerRules
 import orrery.game.clock.pausedForBattle
 import orrery.game.event.TimerSet

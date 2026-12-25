@@ -11,7 +11,10 @@ import orrery.combat.Party
 import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.fight
+import orrery.combat.playing
+import orrery.combat.rolling
 import orrery.combat.standing
+import orrery.combat.taking
 import orrery.testkit.CATALOG
 
 // The commands of the players, for whoever's turn it is.

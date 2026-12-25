@@ -44,7 +44,6 @@ import orrery.app.ui.agenda.withNekro
 import orrery.app.ui.archive.finished
 import orrery.app.ui.archive.running
 import orrery.app.ui.archive.save
-import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.awaitOdds
 import orrery.app.ui.galaxy.MAP_STRING
 import orrery.app.ui.galaxy.finishDraft
@@ -61,6 +60,7 @@ import orrery.app.update.UpdateState
 import orrery.app.update.release
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
+import orrery.combat.Course
 import orrery.combat.Side
 import orrery.game.agenda.Choice
 import orrery.game.clock.AWAY_AFTER

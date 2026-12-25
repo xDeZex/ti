@@ -19,14 +19,17 @@ import orrery.app.ui.design.rowHeight
 import orrery.catalog.RollType
 import orrery.combat.Aftermath
 import orrery.combat.Battlefield
+import orrery.combat.Course
 import orrery.combat.Fight
 import orrery.combat.FightStep
+import orrery.combat.Moment
 import orrery.combat.Reply
 import orrery.combat.Side
 import orrery.combat.Squad
 import orrery.combat.changeable
 import orrery.combat.enemy
 import orrery.combat.hitChanges
+import orrery.combat.holding
 import orrery.combat.holdsFire
 import orrery.combat.holdsToCheck
 import orrery.combat.isAwaited

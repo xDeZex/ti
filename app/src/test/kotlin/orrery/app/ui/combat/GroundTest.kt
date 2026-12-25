@@ -23,6 +23,7 @@ import orrery.catalog.UnitType.Mech
 import orrery.catalog.UnitType.Pds
 import orrery.catalog.UnitType.WarSun
 import orrery.combat.Battlefield
+import orrery.combat.Course
 import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.FightStep

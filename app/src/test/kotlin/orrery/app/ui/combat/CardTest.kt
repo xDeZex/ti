@@ -28,6 +28,7 @@ import orrery.catalog.UnitType
 import orrery.catalog.UnitType.Cruiser
 import orrery.catalog.UnitType.Dreadnought
 import orrery.catalog.UnitType.Fighter
+import orrery.combat.Course
 import orrery.combat.Ending
 import orrery.combat.FightStep
 import orrery.combat.Matchup
@@ -36,6 +37,7 @@ import orrery.combat.Play
 import orrery.combat.ShipState
 import orrery.combat.Side
 import orrery.combat.fight
+import orrery.combat.playing
 import orrery.testkit.CATALOG
 
 /** Cards and abilities, played by hand on the battle as it lies on the table. */

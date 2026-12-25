@@ -39,10 +39,12 @@ import orrery.app.assertReads
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.catalog.label
+import orrery.combat.Course
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.fight
+import orrery.combat.rolling
 import orrery.testkit.CATALOG
 
 /** The battle and the units of the odds with little room and large text. */

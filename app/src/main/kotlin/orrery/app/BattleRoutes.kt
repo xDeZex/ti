@@ -10,11 +10,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import orrery.app.ui.combat.CombatFace
 import orrery.app.ui.combat.CombatScreen
-import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.FightScreen
 import orrery.app.ui.combat.rememberAtTable
 import orrery.app.ui.combat.untouchedSides
 import orrery.app.ui.design.LocalMine
+import orrery.combat.Course
 import orrery.combat.Matchup
 import orrery.combat.fight
 

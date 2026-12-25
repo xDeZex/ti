@@ -21,6 +21,7 @@ import orrery.app.PHONE
 import orrery.catalog.CombatModifierId
 import orrery.catalog.UnitType
 import orrery.combat.Cargo
+import orrery.combat.Course
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.ShipState

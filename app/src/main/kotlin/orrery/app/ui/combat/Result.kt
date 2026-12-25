@@ -28,6 +28,7 @@ import orrery.app.ui.design.LocalRail
 import orrery.app.ui.design.dim
 import orrery.app.ui.design.grouped
 import orrery.catalog.UnitProfile
+import orrery.combat.Course
 import orrery.combat.Odds
 
 /**

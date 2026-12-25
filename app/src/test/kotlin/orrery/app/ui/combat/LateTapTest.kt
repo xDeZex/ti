@@ -38,12 +38,14 @@ import orrery.app.tapDescribed
 import orrery.app.tapDescribedAsShown
 import orrery.catalog.UnitType.Cruiser
 import orrery.catalog.UnitType.Fighter
+import orrery.combat.Course
 import orrery.combat.Ending
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Play
 import orrery.combat.Side
+import orrery.combat.announcing
 import orrery.combat.fight
 import orrery.testkit.CATALOG
 

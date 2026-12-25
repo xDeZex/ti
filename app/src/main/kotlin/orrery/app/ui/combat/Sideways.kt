@@ -21,7 +21,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import orrery.app.ui.design.dim
 import orrery.catalog.RollType
+import orrery.combat.Course
 import orrery.combat.Fight
+import orrery.combat.Moment
 import orrery.combat.Salvo
 import orrery.combat.Side
 import orrery.combat.enemy

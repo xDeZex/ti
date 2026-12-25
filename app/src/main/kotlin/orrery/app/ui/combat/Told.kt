@@ -5,6 +5,9 @@ import orrery.catalog.UnitType
 import orrery.catalog.label
 import orrery.combat.Aftermath
 import orrery.combat.Battlefield
+import orrery.combat.Course
+import orrery.combat.CourseAct
+import orrery.combat.DIRECT_HIT
 import orrery.combat.Fight
 import orrery.combat.FightAdvice
 import orrery.combat.FightCommand

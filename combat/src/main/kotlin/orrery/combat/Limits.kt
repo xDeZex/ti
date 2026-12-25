@@ -1,17 +1,9 @@
-package orrery.app.ui.combat
+package orrery.combat
 
 import orrery.catalog.Catalog
 import orrery.catalog.Dice
 import orrery.catalog.UnitProfile
 import orrery.catalog.UnitType
-import orrery.combat.FightCommand
-import orrery.combat.MOST_AT_ONCE
-import orrery.combat.Matchup
-import orrery.combat.Party
-import orrery.combat.Play
-import orrery.combat.Side
-import orrery.combat.card
-import orrery.combat.enemy
 
 // How large a battle may be that is shared. Every device plays all of it from the start whenever it hears of it, so what
 // one device sends must not keep the others busy. This is looked at before anything is played.
@@ -32,11 +24,11 @@ private const val MOST_COMMANDS = 200
 private const val MOST_DICE = 16_000
 
 /** How many of this unit a side can have. */
-internal val UnitType.most: Int get() =
+val UnitType.most: Int get() =
     if (this == UnitType.Fighter || this == UnitType.Infantry) MOST_TOKENS else MOST_PIECES
 
 /** Whether these fleets can be shared. All that the odds let somebody enter can. */
-internal fun Matchup.isWithinLimits(): Boolean = Side.entries.all { party(it).isWithinLimits() }
+fun Matchup.isWithinLimits(): Boolean = Side.entries.all { party(it).isWithinLimits() }
 
 private fun Party.isWithinLimits(): Boolean =
     (counts.asSequence() + damaged.asSequence()).all { (type, count) -> count in 0..type.most } &&

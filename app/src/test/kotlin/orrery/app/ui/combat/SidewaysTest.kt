@@ -27,12 +27,14 @@ import orrery.app.assertInReach
 import orrery.app.assertWhole
 import orrery.app.tapAsShown
 import orrery.catalog.UnitType
+import orrery.combat.Course
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.fight
+import orrery.combat.playing
 import orrery.combat.standing
 import orrery.testkit.CATALOG
 

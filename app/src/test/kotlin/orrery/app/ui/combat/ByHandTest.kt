@@ -39,6 +39,7 @@ import orrery.combat.FightStep
 import orrery.combat.Play
 import orrery.combat.ShipState
 import orrery.combat.Side
+import orrery.combat.playing
 
 /** What a card can do to one die, to ships and to the battle itself, and the cards that were played. */
 @RunWith(RobolectricTestRunner::class)

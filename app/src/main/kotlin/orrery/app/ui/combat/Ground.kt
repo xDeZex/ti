@@ -3,8 +3,10 @@ package orrery.app.ui.combat
 import orrery.catalog.RollType
 import orrery.catalog.label
 import orrery.combat.Battlefield
+import orrery.combat.Course
 import orrery.combat.Ending
 import orrery.combat.Fight
+import orrery.combat.Moment
 import orrery.combat.Side
 import orrery.combat.hitsThrownBack
 import orrery.combat.isOpening

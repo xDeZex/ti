@@ -7,7 +7,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import orrery.app.ui.combat.Course
+import orrery.combat.Course
 import orrery.combat.Side
 import orrery.testkit.ANNA
 import orrery.testkit.BEN

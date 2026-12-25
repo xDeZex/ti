@@ -12,14 +12,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import orrery.app.ui.combat.Course
-import orrery.app.ui.combat.rolling
 import orrery.app.ui.combat.taking
 import orrery.catalog.UnitType
+import orrery.combat.Course
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.fight
+import orrery.combat.rolling
 import orrery.game.clock.TimerRules
 import orrery.game.clock.pauseClock
 import orrery.game.clock.pausedForBattle

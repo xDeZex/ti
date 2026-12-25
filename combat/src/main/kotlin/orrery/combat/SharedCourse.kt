@@ -1,15 +1,8 @@
-package orrery.app.ui.combat
+package orrery.combat
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import orrery.catalog.Catalog
-import orrery.combat.Fight
-import orrery.combat.FightCommand
-import orrery.combat.Matchup
-import orrery.combat.Party
-import orrery.combat.Play
-import orrery.combat.Side
-import orrery.combat.fight
 
 /**
  * A [Course] as it goes to other devices: what was done, from which every state and every die follows there as well.
@@ -19,7 +12,7 @@ import orrery.combat.fight
  *   must not show that
  */
 @Serializable
-internal class SharedCourse(
+class SharedCourse internal constructor(
     private val matchup: Matchup,
     private val seed: Long,
     private val acts: List<CourseAct>,
@@ -46,7 +39,7 @@ internal class SharedCourse(
 }
 
 /** Null for a battle that has lost the acts it came from: other devices could not follow it. */
-internal fun Course.shared(): SharedCourse? =
+fun Course.shared(): SharedCourse? =
     origin()?.let { (start, acts) -> SharedCourse(start.matchup, start.seed, acts, now.mark()) }
 
 private fun Fight.mark(): String = "$round.$moment" + Side.entries.joinToString("") { side ->

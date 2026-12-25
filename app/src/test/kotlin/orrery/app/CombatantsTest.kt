@@ -11,10 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okio.ForwardingFileSystem
 import okio.Path
-import orrery.app.ui.combat.Course
-import orrery.app.ui.combat.playing
 import orrery.app.ui.combat.taking
 import orrery.catalog.UnitType
+import orrery.combat.Course
 import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Matchup
@@ -22,6 +21,7 @@ import orrery.combat.Party
 import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.fight
+import orrery.combat.playing
 import orrery.game.GameId
 import orrery.store.BattleFile
 import orrery.testkit.CATALOG

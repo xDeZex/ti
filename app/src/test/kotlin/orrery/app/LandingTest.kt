@@ -17,12 +17,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.taking
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.combat.Battlefield
 import orrery.combat.Cargo
+import orrery.combat.Course
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party

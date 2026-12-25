@@ -23,15 +23,15 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.FightScreen
 import orrery.app.ui.combat.due
-import orrery.app.ui.combat.playing
 import orrery.app.ui.combat.taking
+import orrery.combat.Course
 import orrery.combat.FightStep
 import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.damageable
+import orrery.combat.playing
 import orrery.testkit.BEN
 import orrery.testkit.CATALOG
 

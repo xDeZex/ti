@@ -37,6 +37,7 @@ import orrery.combat.Matchup
 import orrery.combat.Side
 import orrery.combat.card
 import orrery.combat.hitsOn
+import orrery.combat.most
 import orrery.combat.takesPart
 
 private val CountWidth = 44.dp

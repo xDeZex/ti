@@ -22,7 +22,7 @@ Out, and not prepared for: guest web pages, accounts, a server or play over the 
 |---|---|---|---|
 | `:catalog` | JVM | Typed game facts, the JSON data files, `Ruleset` | |
 | `:game` | JVM | Log, events, state, reducers, queries, commands, advice | `:catalog` |
-| `:combat` | JVM | Odds engine, and battles played step by step | `:catalog` |
+| `:combat` | JVM | Odds engine, and battles played step by step, with the form they are saved and shared in | `:catalog` |
 | `:galaxy` | JVM | Hex map, map strings, draft | `:catalog` |
 | `:store` | JVM | Game files, settings, the battle being played, what this device is to a shared game, export and import, statistics over files | `:game` |
 | `:sync` | JVM | One game on several devices: the join code, the sealed channel, host and guest | `:game` |

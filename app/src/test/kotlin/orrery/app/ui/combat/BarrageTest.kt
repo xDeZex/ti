@@ -37,6 +37,7 @@ import orrery.combat.FightStep
 import orrery.combat.Play
 import orrery.combat.ShipState
 import orrery.combat.Side
+import orrery.combat.playing
 
 /** The barrage before the first round, and what the powers of factions and ships do to a battle by themselves. */
 @RunWith(RobolectricTestRunner::class)

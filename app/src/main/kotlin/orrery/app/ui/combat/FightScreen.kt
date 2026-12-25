@@ -70,24 +70,30 @@ import orrery.catalog.Catalog
 import orrery.catalog.RollType
 import orrery.combat.Aftermath
 import orrery.combat.Battlefield
+import orrery.combat.Course
 import orrery.combat.Fight
 import orrery.combat.FightCommand
 import orrery.combat.FightStep
 import orrery.combat.Invasion
 import orrery.combat.Losses
+import orrery.combat.Moment
 import orrery.combat.Play
 import orrery.combat.Side
 import orrery.combat.acceptsChoice
 import orrery.combat.advice
+import orrery.combat.announcing
 import orrery.combat.canPlay
 import orrery.combat.choosable
+import orrery.combat.choosing
 import orrery.combat.combatFactions
 import orrery.combat.directHitOn
 import orrery.combat.firedFromBeside
 import orrery.combat.invasion
 import orrery.combat.isOptional
+import orrery.combat.rolling
 import orrery.combat.room
 import orrery.combat.suggestedChoice
+import orrery.combat.taking
 import orrery.game.log.GameState
 
 /**

@@ -33,6 +33,7 @@ import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.combat.Cargo
+import orrery.combat.Course
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
@@ -40,8 +41,11 @@ import orrery.combat.Play
 import orrery.combat.Rollers
 import orrery.combat.ShipState
 import orrery.combat.Side
+import orrery.combat.announcing
 import orrery.combat.directHitOn
 import orrery.combat.fight
+import orrery.combat.naming
+import orrery.combat.playing
 import orrery.testkit.CATALOG
 
 @RunWith(RobolectricTestRunner::class)

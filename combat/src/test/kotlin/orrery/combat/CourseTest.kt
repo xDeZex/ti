@@ -1,4 +1,4 @@
-package orrery.app.ui.combat
+package orrery.combat
 
 import kotlin.random.Random
 import kotlin.test.Test
@@ -16,25 +16,13 @@ import orrery.catalog.Catalog
 import orrery.catalog.FactionId
 import orrery.catalog.RollType
 import orrery.catalog.UnitType
-import orrery.combat.Battlefield
-import orrery.combat.Fight
-import orrery.combat.FightCommand
-import orrery.combat.FightStep
-import orrery.combat.Matchup
-import orrery.combat.Party
-import orrery.combat.Side
-import orrery.combat.choices
-import orrery.combat.combatFactions
-import orrery.combat.fight
-import orrery.combat.suggestedChoice
-import orrery.testkit.CATALOG
 
 class CourseTest {
     private val fleets = Matchup(
         attacker = Party(counts = mapOf(UnitType.Dreadnought to 2, UnitType.Fighter to 2)),
         defender = Party(counts = mapOf(UnitType.Cruiser to 4)),
     )
-    private val start: Fight = checkNotNull(fleets.fight(CATALOG, seed = 3))
+    private val start: Fight = checkNotNull(fleets.fight(catalog, seed = 3))
 
     private fun Course.next(): Course = when (val step = checkNotNull(now.step)) {
         is FightStep.Roll -> act(FightCommand.Roll(now.moment, step.side))
@@ -129,19 +117,19 @@ class CourseTest {
     @Test
     fun `a device with other dice values does not take a shared battle for the same`() {
         val other = Catalog(
-            factions = CATALOG.factions,
-            combatModifiers = CATALOG.combatModifiers,
-            units = CATALOG.units.map { unit ->
+            factions = catalog.factions,
+            combatModifiers = catalog.combatModifiers,
+            units = catalog.units.map { unit ->
                 if (unit.type == UnitType.Cruiser) unit.copy(combat = unit.combat?.copy(hitsOn = 1)) else unit
             },
         )
         // A first roll in which a cruiser of the defender misses, which on the other device hits.
         val course = (1L..100L).firstNotNullOf { seed ->
-            Course(checkNotNull(fleets.fight(CATALOG, seed))).next().next()
+            Course(checkNotNull(fleets.fight(catalog, seed))).next().next()
                 .takeIf { rolled -> rolled.salvo(Side.Defender)?.dice.orEmpty().any { it.worth == 0 } }
         }
         val shared = checkNotNull(course.shared())
-        assertEquals(course.now, shared.course(CATALOG, null).now)
+        assertEquals(course.now, shared.course(catalog, null).now)
         assertFailsWith<IllegalArgumentException> { shared.course(other, null) }
     }
 
@@ -149,7 +137,7 @@ class CourseTest {
     @Test
     fun `a battle that another device of this version sent is followed, and sent on the same`() {
         val sent = checkNotNull(javaClass.getResource("/battle/5-shared.json")).readText()
-        val course = courseJson.decodeFromString<SharedCourse>(sent).course(CATALOG, before = null)
+        val course = courseJson.decodeFromString<SharedCourse>(sent).course(catalog, before = null)
         assertEquals(12, course.past().size)
         assertEquals(sent, courseJson.encodeToString(course.shared()))
     }
@@ -163,7 +151,7 @@ class CourseTest {
     }
 
     private fun randomGround(random: Random): Matchup {
-        val factions = listOf(null, "l1z1x", "l1z1x") + CATALOG.combatFactions().keys.filterNotNull().map { it.value }
+        val factions = listOf(null, "l1z1x", "l1z1x") + catalog.combatFactions().keys.filterNotNull().map { it.value }
         fun party(side: Side): Party {
             val faction = factions.random(random)?.let(::FactionId)
             val units = buildMap {
@@ -176,7 +164,7 @@ class CourseTest {
                     put(UnitType.Pds, listOf(0, 0, 1, 2).random(random))
                 }
             }
-            val cards = CATALOG.choices(Battlefield.Ground, side, faction).shuffled(random)
+            val cards = catalog.choices(Battlefield.Ground, side, faction).shuffled(random)
                 .take(random.nextInt(4)).map { it.id }.toSet()
             return Party(faction, units, modifiers = cards)
         }
@@ -194,7 +182,7 @@ class CourseTest {
         var declined = 0
         while (battles < 200) {
             val seed = random.nextLong()
-            val begun = randomGround(random).fight(CATALOG, seed) ?: continue
+            val begun = randomGround(random).fight(catalog, seed) ?: continue
             battles++
             var slow = Course(begun)
             var fast = Course(begun).inFast(true)
@@ -228,7 +216,7 @@ class CourseTest {
             Party(FactionId("l1z1x"), mapOf(UnitType.Dreadnought to 2, UnitType.Infantry to 4)),
             Party(counts = mapOf(UnitType.Infantry to 12)),
         )
-        var course = Course(checkNotNull(matchup.fight(CATALOG, seed = 1)))
+        var course = Course(checkNotNull(matchup.fight(catalog, seed = 1)))
         while (!(course.now.hasBegun && (course.now.step as? FightStep.Roll)?.roll == RollType.Bombardment)) {
             course = course.onward()
         }

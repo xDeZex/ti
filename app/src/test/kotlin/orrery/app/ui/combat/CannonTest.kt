@@ -35,6 +35,7 @@ import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Side
+import orrery.combat.playing
 
 /** Space cannon fire before the first round. */
 @RunWith(RobolectricTestRunner::class)

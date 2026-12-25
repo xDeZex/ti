@@ -34,10 +34,12 @@ import orrery.app.tapDescribedAsShown
 import orrery.catalog.Catalog
 import orrery.catalog.UnitType
 import orrery.combat.Battlefield
+import orrery.combat.Course
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.fight
+import orrery.combat.taking
 import orrery.testkit.CATALOG
 import orrery.testkit.game
 

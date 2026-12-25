@@ -50,6 +50,7 @@ import orrery.catalog.Catalog
 import orrery.catalog.RollType
 import orrery.catalog.UnitType
 import orrery.catalog.label
+import orrery.combat.DIRECT_HIT
 import orrery.combat.DirectHitTarget
 import orrery.combat.Ending
 import orrery.combat.Fight
@@ -72,6 +73,7 @@ import orrery.combat.fits
 import orrery.combat.isBetweenRounds
 import orrery.combat.isOpening
 import orrery.combat.isOptional
+import orrery.combat.playing
 import orrery.combat.rollOfHits
 import orrery.combat.rollType
 import orrery.game.Seat

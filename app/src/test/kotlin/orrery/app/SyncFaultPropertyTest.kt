@@ -25,14 +25,14 @@ import okio.Path
 import okio.buffer
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import orrery.app.ui.combat.Course
-import orrery.app.ui.combat.rolling
-import orrery.app.ui.combat.taking
 import orrery.catalog.UnitType
+import orrery.combat.Course
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.fight
+import orrery.combat.rolling
+import orrery.combat.taking
 import orrery.game.event.NoteSet
 import orrery.game.log.Act
 import orrery.game.round.activeSeat

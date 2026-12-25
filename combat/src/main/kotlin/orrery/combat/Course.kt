@@ -1,4 +1,4 @@
-package orrery.app.ui.combat
+package orrery.combat
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -7,21 +7,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import orrery.catalog.RollType
-import orrery.combat.Aftermath
-import orrery.combat.Ending
-import orrery.combat.Fight
-import orrery.combat.FightCommand
-import orrery.combat.FightStep
-import orrery.combat.HitChanges
-import orrery.combat.Salvo
-import orrery.combat.Side
-import orrery.combat.changeable
-import orrery.combat.hitChanges
-import orrery.combat.isOptional
-import orrery.combat.rollType
 
 /** What the table looks at, and so what the dock offers. */
-internal sealed interface Moment {
+sealed interface Moment {
     data class Ready(val due: FightStep.Roll) : Moment {
         val side: Side get() = due.side
         val roll: RollType get() = due.roll
@@ -42,11 +30,11 @@ internal sealed interface Moment {
 }
 
 /** Whether an owner says which ship Assault Cannon takes. */
-internal val Moment.isAssault: Boolean get() = this is Moment.Choose && due.effect == Aftermath.Assault
+val Moment.isAssault: Boolean get() = this is Moment.Choose && due.effect == Aftermath.Assault
 
 /** What one step back undoes. */
 @Serializable
-internal sealed interface CourseAct {
+sealed interface CourseAct {
     /** What was done with one tap. */
     @Serializable
     @SerialName("commands")
@@ -70,7 +58,7 @@ data class Course internal constructor(
     private val start: Fight,
     private val acts: List<CourseAct>,
     val fast: Boolean = false,
-    internal val forward: Boolean = true,
+    val forward: Boolean = true,
     private val from: Fight = start,
 ) {
     constructor(fight: Fight) : this(fight, emptyList())
@@ -85,13 +73,13 @@ data class Course internal constructor(
     val canStepBack: Boolean get() = acts.isNotEmpty()
 
     /** What one step back undoes. */
-    internal val lastAct: CourseAct? get() = acts.lastOrNull()
+    val lastAct: CourseAct? get() = acts.lastOrNull()
 
     /** [commands] as one act, which one step back undoes. */
     fun act(vararg commands: FightCommand): Course = then(CourseAct.Commands(commands.toList()))
 
     /** The same for commands that follow one from the other. Each is made for the state that the last one leads to. */
-    internal fun actInTurn(commands: List<(Fight) -> FightCommand>): Course {
+    fun actInTurn(commands: List<(Fight) -> FightCommand>): Course {
         val made = mutableListOf<FightCommand>()
         commands.fold(now) { fight, command -> fight.perform(command(fight).also { made += it }) }
         return act(*made.toTypedArray())
@@ -116,13 +104,13 @@ data class Course internal constructor(
     fun stepBack(): Course = if (canStepBack) copy(acts = acts.dropLast(1), forward = false) else this
 
     /** What the last act led through, from the state before it to [now], which stands alone where nothing led to it. */
-    internal fun lastStates(): List<Fight> = when (val last = acts.lastOrNull()) {
+    fun lastStates(): List<Fight> = when (val last = acts.lastOrNull()) {
         is CourseAct.Commands -> last.commands.runningFold(stepBack().now, Fight::perform)
         is CourseAct.StartOver, null -> listOf(now)
     }
 
     /** The battle at each moment since the first act, the last one [now]. */
-    internal fun states(): List<Fight> = acts.fold(listOf(from)) { states, act ->
+    fun states(): List<Fight> = acts.fold(listOf(from)) { states, act ->
         when (act) {
             is CourseAct.Commands -> states + act.commands.runningFold(states.last(), Fight::perform).drop(1)
             is CourseAct.StartOver -> states + start.copy(seed = act.seed)
@@ -130,7 +118,7 @@ data class Course internal constructor(
     }
 
     /** Without the names that were given to cards since the last act that did something to the battle. */
-    internal fun beforeNames(): Course = copy(
+    fun beforeNames(): Course = copy(
         acts = acts.dropLastWhile { act ->
             act is CourseAct.Commands &&
                 act.commands.all { it is FightCommand.Name }
@@ -141,7 +129,7 @@ data class Course internal constructor(
     fun again(seed: Long): Course = then(CourseAct.StartOver(seed))
 
     /** The same without the fights before the last start over; null where there are none. */
-    internal fun lastFight(): Course? {
+    fun lastFight(): Course? {
         val place = acts.indexOfLast { it is CourseAct.StartOver }
         val again = acts.getOrNull(place) as? CourseAct.StartOver ?: return null
         val begun = start.copy(seed = again.seed)
@@ -152,16 +140,16 @@ data class Course internal constructor(
     internal fun origin(): Pair<Fight, List<CourseAct>>? = (start to acts).takeIf { from == start }
 
     /** The same battle, whatever each device makes of its dice. */
-    internal fun isAs(other: Course): Boolean = start == other.start && from == other.from && acts == other.acts
+    fun isAs(other: Course): Boolean = start == other.start && from == other.from && acts == other.acts
 
     /** Of the same fleets and dice, however far each has come. */
-    internal fun isSameFight(other: Course): Boolean = now.matchup == other.now.matchup && now.seed == other.now.seed
+    fun isSameFight(other: Course): Boolean = now.matchup == other.now.matchup && now.seed == other.now.seed
 
     /**
      * As it is shown where [before] was until now. Its dice tumble only if one act led here from there: what was missed
      * is past.
      */
-    internal fun seenAfter(before: Course?): Course {
+    fun seenAfter(before: Course?): Course {
         // The fights before the last one may have been left behind on the way.
         val same = sequenceOf(before, before?.lastFight()).firstOrNull { it?.start == start }
         val fast = before?.takeIf { it.start.matchup == start.matchup }?.fast == true
@@ -171,7 +159,7 @@ data class Course internal constructor(
     }
 
     /** To be written down; [course] reads it. */
-    internal fun saved() = SavedCourse(
+    fun saved() = SavedCourse(
         now,
         start,
         courseJson.encodeToJsonElement(acts),
@@ -191,7 +179,7 @@ data class Course internal constructor(
     }
 
     /** [rolling] says whose dice still tumble. */
-    internal fun moment(rolling: Side?): Moment {
+    fun moment(rolling: Side?): Moment {
         val ending = now.ending
         val choice = now.step as? FightStep.Choose
         return when {
@@ -212,17 +200,17 @@ data class Course internal constructor(
     }
 
     /** What is rolled at this [moment], or was last. */
-    internal fun roll(moment: Moment): RollType = when {
+    fun roll(moment: Moment): RollType = when {
         moment is Moment.Ready -> moment.roll
         moment.isAssault -> now.rollType
         else -> now.salvos.lastOrNull()?.roll ?: RollType.Combat
     }
 
     /** How it ended, once the dice that ended it lie. There may still be something to choose. */
-    internal fun ending(moment: Moment): Ending? = now.ending.takeIf { moment !is Moment.Rolling }
+    fun ending(moment: Moment): Ending? = now.ending.takeIf { moment !is Moment.Rolling }
 
     /** What was done to the hits of [side]'s dice that lie there, also once those are settled. */
-    internal fun hitChanges(side: Side): HitChanges? {
+    fun hitChanges(side: Side): HitChanges? {
         val salvo = salvo(side) ?: return null
         // One side's cannon or ambush is done with when the other's comes, but the dice still lie there.
         val last = if (now.changeable(side) == null && salvo.roll.isOptional) {
@@ -234,11 +222,11 @@ data class Course internal constructor(
     }
 
     /** The round to be named at this [moment]: the one of the dice while they tumble, though the battle is ahead. */
-    internal fun round(moment: Moment): Int = if (moment is Moment.Rolling) now.salvos.last().round else now.round
+    fun round(moment: Moment): Int = if (moment is Moment.Rolling) now.salvos.last().round else now.round
 }
 
 /** Fields of another version are passed over: whether the battle is still the same shows when it is replayed. */
-internal val courseJson = Json { ignoreUnknownKeys = true }
+val courseJson = Json { ignoreUnknownKeys = true }
 
 /**
  * A [Course] in its file. [now] is what the players saw, and so what counts: the rest serves stepping back and starting
@@ -247,7 +235,7 @@ internal val courseJson = Json { ignoreUnknownKeys = true }
  * @property acts read apart from the rest, since the battle can go on without them
  */
 @Serializable
-internal class SavedCourse(
+class SavedCourse internal constructor(
     private val now: Fight,
     private val start: Fight,
     private val acts: JsonElement,

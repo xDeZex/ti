@@ -1,4 +1,4 @@
-package orrery.app.ui.combat
+package orrery.combat
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,19 +10,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
-import orrery.combat.Battlefield
-import orrery.combat.Cargo
-import orrery.combat.Fight
-import orrery.combat.FightCommand
-import orrery.combat.FightStep
-import orrery.combat.MOST_AT_ONCE
-import orrery.combat.Matchup
-import orrery.combat.Party
-import orrery.combat.Play
-import orrery.combat.Side
-import orrery.combat.card
-import orrery.combat.fight
-import orrery.testkit.CATALOG
 
 /** What other devices are asked to play from the start (Limits.kt). */
 class LimitsTest {
@@ -33,7 +20,7 @@ class LimitsTest {
         cargo = Cargo(MOST_AT_ONCE, MOST_AT_ONCE, spaceDock = true),
     ).let { Matchup(attacker = it, defender = it) }
 
-    private val start: Fight = assertNotNull(largest.fight(CATALOG, seed = 1))
+    private val start: Fight = assertNotNull(largest.fight(catalog, seed = 1))
 
     private fun commands(vararg commands: FightCommand) = CourseAct.Commands(commands.toList())
 
@@ -48,7 +35,7 @@ class LimitsTest {
     @Test
     fun `whatever fleets the steppers let somebody enter can be fought together`() {
         assertTrue(largest.isWithinLimits())
-        assertTrue(sent(rolls(10)).isWithinLimits(CATALOG))
+        assertTrue(sent(rolls(10)).isWithinLimits(catalog))
         for (type in UnitType.entries) {
             assertFalse(largest.copy(attacker = largest.attacker.with(type, type.most + 1)).isWithinLimits())
         }
@@ -57,7 +44,7 @@ class LimitsTest {
     @Test
     fun `what would keep the others busy is refused before any of it is played`() {
         val crowd = Party(FactionId("winnu"), UnitType.entries.associateWith { 1_000 })
-        val ship = assertNotNull(CATALOG.card(largest.attacker, UnitType.Fighter, Battlefield.Space))
+        val ship = assertNotNull(catalog.card(largest.attacker, UnitType.Fighter, Battlefield.Space))
         val join = Play.Add(Side.Attacker, ship, MOST_AT_ONCE)
         val bodies = listOf(
             SharedCourse(Matchup(attacker = crowd, defender = crowd), 1, rolls(1_000), "0.0"),
@@ -68,7 +55,7 @@ class LimitsTest {
             SharedCourse(largest, 1, List(4) { commands(FightCommand.Play(it, Side.Attacker, join)) }, "0.0"),
         )
         for (body in bodies) {
-            val time = measureTime { assertFailsWith<IllegalArgumentException> { body.course(CATALOG, before = null) } }
+            val time = measureTime { assertFailsWith<IllegalArgumentException> { body.course(catalog, before = null) } }
             assertTrue(time < 1.seconds, "$time")
         }
     }
@@ -82,11 +69,11 @@ class LimitsTest {
     /** Fights of two rolls each, one after the other, as many as there may be if [others] come behind them. */
     private fun fights(others: Int): List<CourseAct> {
         var all = emptyList<CourseAct>()
-        val start = assertNotNull(quick.fight(CATALOG, seed = 1))
+        val start = assertNotNull(quick.fight(catalog, seed = 1))
         for (seed in 1L..100L) {
             val next = all + CourseAct.StartOver(seed) + commands(FightCommand.Roll(start.moment, Side.Attacker)) +
                 commands(FightCommand.Roll(start.moment + 1, Side.Defender))
-            if (next.size + others > 200 || !isWithinLimits(CATALOG, quick, next)) break
+            if (next.size + others > 200 || !isWithinLimits(catalog, quick, next)) break
             all = next
         }
         return all
@@ -94,7 +81,7 @@ class LimitsTest {
 
     @Test
     fun `the worst that is taken is played soon, and in little room`() {
-        val begun = assertNotNull(quick.fight(CATALOG, seed = 1))
+        val begun = assertNotNull(quick.fight(catalog, seed = 1))
 
         /** Behind as many fights as leave room for them, so many plays on the last one. */
         fun plays(play: (Fight, Int) -> Play): List<CourseAct> {
@@ -121,11 +108,11 @@ class LimitsTest {
         )
         for (acts in worst) {
             val body = assertNotNull(Course(begun, acts).shared())
-            assertTrue(body.isWithinLimits(CATALOG))
+            assertTrue(body.isWithinLimits(catalog))
             var course: Course? = null
             val time = measureTime {
                 // A stack much smaller than any that Android gives.
-                Thread(null, { course = body.course(CATALOG, before = null) }, "small", 256 * 1024).run {
+                Thread(null, { course = body.course(catalog, before = null) }, "small", 256 * 1024).run {
                     start()
                     join()
                 }

@@ -32,11 +32,15 @@ import orrery.app.tapAsShown
 import orrery.app.tapDescribed
 import orrery.app.tapDescribedAsShown
 import orrery.catalog.UnitType.Cruiser
+import orrery.combat.Course
 import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
+import orrery.combat.SavedCourse
 import orrery.combat.Side
+import orrery.combat.courseJson
+import orrery.combat.rolling
 
 /** The app is killed behind a battle: what was half chosen is there again, for the same moment of it only. */
 @RunWith(RobolectricTestRunner::class)

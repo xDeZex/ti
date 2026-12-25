@@ -27,6 +27,7 @@ import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.combat.Battlefield
 import orrery.combat.Cargo
+import orrery.combat.Course
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party

@@ -35,6 +35,7 @@ import orrery.app.fromMore
 import orrery.app.tapAsShown
 import orrery.app.tapDescribed
 import orrery.catalog.UnitType
+import orrery.combat.Course
 import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.FightStep
@@ -44,6 +45,7 @@ import orrery.combat.Play
 import orrery.combat.Rollers
 import orrery.combat.ShipState
 import orrery.combat.Side
+import orrery.combat.playing
 import orrery.combat.standing
 
 @RunWith(RobolectricTestRunner::class)

@@ -21,7 +21,9 @@ import orrery.app.ui.design.Section
 import orrery.app.ui.design.Sheet
 import orrery.catalog.Catalog
 import orrery.catalog.CombatScope
+import orrery.combat.Course
 import orrery.combat.FightCommand
+import orrery.combat.naming
 
 /** The longest name a card can be given. */
 private const val LONGEST = 40

@@ -18,6 +18,7 @@ import orrery.catalog.FactionId
 import orrery.catalog.RollType
 import orrery.catalog.UnitType
 import orrery.combat.Battlefield
+import orrery.combat.Course
 import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.FightStep

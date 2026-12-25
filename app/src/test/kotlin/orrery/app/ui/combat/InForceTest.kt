@@ -8,9 +8,11 @@ import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
 import orrery.catalog.GalacticEventId
 import orrery.catalog.UnitType
+import orrery.combat.Course
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.fight
+import orrery.combat.shared
 import orrery.game.agenda.Choice
 import orrery.game.agenda.LawId
 import orrery.game.event.LawEnacted

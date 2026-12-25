@@ -5,10 +5,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import orrery.app.ui.combat.Course
-import orrery.app.ui.combat.playing
+import orrery.combat.Course
 import orrery.combat.Play
 import orrery.combat.Side
+import orrery.combat.playing
 import orrery.game.GameId
 import orrery.game.SeatId
 import orrery.game.round.Phase
