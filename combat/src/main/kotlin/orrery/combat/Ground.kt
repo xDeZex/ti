@@ -105,7 +105,12 @@ internal fun Fight.thrownBack(reply: Reply): Int {
     // Only during ground combat, which begins before its first roll.
     if (reply.round == 0) return 0
     return squads(reply.side).sumOf { squad ->
-        val text = powers(reply.side).of(squad.card).firstNotNullOfOrNull { it as? CombatEffect.ProduceHits }
-        if (text == null) 0 else squad.ships.count { it.id in reply.losses.sustained } * text.value.fixed
+        powers(reply.side).thrownBack(squad.card, squad.ships.count { it.id in reply.losses.sustained })
     }
+}
+
+/** The hits that so many units of [card] throw back when they have [sustained]. */
+internal fun Powers.thrownBack(card: UnitProfile, sustained: Int): Int {
+    val text = of(card).firstNotNullOfOrNull { it as? CombatEffect.ProduceHits } ?: return 0
+    return sustained * text.value.fixed
 }

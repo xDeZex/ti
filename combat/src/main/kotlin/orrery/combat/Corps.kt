@@ -286,8 +286,8 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
     fun hitsBack(before: Int, after: Int): Int {
         if (!throwsBack || before == after) return 0
         return groups.indices.sumOf { group ->
-            val text = groups[group].texts.firstNotNullOfOrNull { it as? CombatEffect.ProduceHits }
-            if (text == null) 0 else (states[before].whole(group) - states[after].whole(group)) * text.value.fixed
+            val sustained = states[before].whole(group) - states[after].whole(group)
+            force.powers.thrownBack(groups[group].card, sustained)
         }
     }
 
