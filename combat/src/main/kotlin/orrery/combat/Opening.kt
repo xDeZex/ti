@@ -37,8 +37,15 @@ internal fun Fight.openingSteps(): List<FightStep> =
 private fun Fight.shipsOfTheLine(side: Side) = squads(side).filter { it.card.type != UnitType.Fighter }
 
 /** Whether Assault Cannon takes a ship of side [on] as things stand. */
-internal fun Fight.isAssaulted(on: Side): Boolean = powers(on.enemy).effect<CombatEffect.DestroyUnit>() != null &&
-    shipsOfTheLine(on.enemy).sumOf { it.standing } >= ASSAULT_SHIPS
+internal fun Fight.isAssaulted(on: Side): Boolean =
+    powers(on.enemy).canAssault(shipsOfTheLine(on.enemy).sumOf { it.standing })
+
+/** The data gives Assault Cannon's condition in words only. */
+private const val ASSAULT_SHIPS = 3
+
+/** Whether this side has Assault Cannon and enough non-fighter ships, [bigShips], for it. */
+internal fun Powers.canAssault(bigShips: Int): Boolean =
+    effect<CombatEffect.DestroyUnit>() != null && bigShips >= ASSAULT_SHIPS
 
 /** The ships that Assault Cannon can take from [side], the ones to go first at the front. */
 internal fun Fight.assaultable(side: Side): List<Ship> = shipsOfTheLine(side)

@@ -224,9 +224,3 @@ private fun assignment(enemy: Corps, enemyState: Int) =
 
 private fun barrage(roller: Corps) =
     if (roller.effect<CombatEffect.DamageShips>() != null) Assignment.RaidingBarrage else Assignment.Barrage
-
-/** The data gives Assault Cannon's condition in words only. */
-internal const val ASSAULT_SHIPS = 3
-
-private fun Corps.canAssault(state: Int) =
-    effect<CombatEffect.DestroyUnit>() != null && bigShips(state) >= ASSAULT_SHIPS

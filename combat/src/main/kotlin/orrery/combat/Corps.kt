@@ -216,6 +216,9 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
         return hits - damaged - whole
     }
 
+    /** Whether this side's Assault Cannon works in [state]. */
+    fun canAssault(state: Int): Boolean = force.powers.canAssault(bigShips(state))
+
     /** One non-fighter ship is destroyed, which cannot be sustained. */
     fun loseBigShip(state: Int): Int {
         val group = groups.indices.firstOrNull { groups[it].isShipOfTheLine && count(state, it) > 0 } ?: return state
