@@ -9,6 +9,7 @@ import orrery.combat.Fight
 import orrery.combat.FightAdvice
 import orrery.combat.FightCommand
 import orrery.combat.FightStep
+import orrery.combat.HitChanges
 import orrery.combat.Play
 import orrery.combat.PlayedCard
 import orrery.combat.Reply
@@ -16,9 +17,7 @@ import orrery.combat.Rollers
 import orrery.combat.Ship
 import orrery.combat.Side
 import orrery.combat.Squad
-import orrery.combat.answeringHits
-import orrery.combat.cancelled
-import orrery.combat.changeable
+import orrery.combat.barrageOutcome
 import orrery.combat.enemy
 import orrery.combat.rollType
 
@@ -149,35 +148,21 @@ private fun Fight.following(): List<String> {
         )
 }
 
-/** What the barrage against [side] came to, once it has: its fighters go first, and hits that find no ship are lost. */
+/** What the barrage against [side] came to, in sentences. */
 private fun Fight.barrageOn(side: Side): List<String> {
-    val salvo = changeable(side.enemy)?.takeIf { it.roll == RollType.AntiFighterBarrage } ?: return emptyList()
-    val pending = steps.any {
-        (it is FightStep.Roll && it.roll == RollType.AntiFighterBarrage) ||
-            (it is FightStep.Settle && it.effect == Aftermath.Barrage)
-    }
-    if (pending) return emptyList()
-    val hits = exchange.replies.filterIsInstance<Reply.Played>().filter { it.side == side }.map { it.play }
-        .filterIsInstance<Play.CancelHits>().fold(salvo.hits) { left, play -> maxOf(left - play.hits, 0) }
-
-    fun gone(effect: Aftermath) = exchange.replies.filterIsInstance<Reply.Followed>()
-        .filter { it.side == side && it.effect == effect }.flatMap { it.ships }.toSet()
-    val fighters = gone(Aftermath.Barrage)
-    val damaged = gone(Aftermath.Raid)
-    val left = hits - fighters.size - damaged.size
-    val raids = steps.any { it is FightStep.Choose && it.effect == Aftermath.Raid && it.on == side }
+    val (hits, fighters, damaged, lost) = barrageOutcome(side) ?: return emptyList()
     return listOfNotNull(
         when {
             hits == 0 -> "${side.enemy.the.capital()}'s barrage does not hit"
-            fighters.isEmpty() -> "${side.enemy.the.capital()}'s barrage finds no fighter"
-            else -> "${side.label} loses ${fightersText(fighters.size)} to the barrage"
+            fighters == 0 -> "${side.enemy.the.capital()}'s barrage finds no fighter"
+            else -> "${side.label} loses ${fightersText(fighters)} to the barrage"
         },
         "The barrage damages ${named(side, damaged)} of ${side.the}".takeIf { damaged.isNotEmpty() },
-        when {
-            left <= 0 || raids -> null
-            left == hits -> if (hits == 1) "Its hit is lost" else "Its $hits hits are lost"
-            left == 1 -> "The hit left over is lost"
-            else -> "The $left hits left over are lost"
+        when (lost) {
+            0 -> null
+            hits -> if (hits == 1) "Its hit is lost" else "Its $hits hits are lost"
+            1 -> "The hit left over is lost"
+            else -> "The $lost hits left over are lost"
         },
     )
 }
@@ -292,24 +277,15 @@ private fun Fight.named(side: Side, ships: Set<Int>): String = squads(side).flat
 internal fun Squad.nameOf(ship: Ship): String =
     if (ships.size == 1) card.name else "${card.name} #${ships.indexOfFirst { it.id == ship.id } + 1}"
 
-/** What was done to the hits that [side] rolled, once its dice were counted: "2 cancelled, 1 added". */
-internal fun Fight.changesToHits(side: Side): String? {
-    val salvo = changeable(side) ?: return null
-    val onHits = exchange.replies.filterIsInstance<Reply.Played>().map { it.play }.filterIsInstance<Play.AddHits>()
-    // The replies know no round, but the same plays do.
-    val rounds = plays.filter { it.play is Play.AddHits }.takeLast(onHits.size).map { it.round }
-    // Hits that came once the round was over are none of these dice, unless the battle went back to them.
-    val added = onHits.zip(rounds).filter { (play, on) ->
-        play.on == side.enemy && (on <= salvo.round || round <= salvo.round)
-    }.sumOf { (play) -> play.hits } + if (salvo.roll == RollType.Combat) answeringHits(side.enemy) else 0
-    // Also by a card that was chosen beforehand and that nobody plays.
-    val cancelled = minOf(cancelled(side.enemy), salvo.hits + added)
-    return listOfNotNull(
-        "$cancelled cancelled".takeIf { cancelled > 0 },
-        "$added added".takeIf { added > 0 },
-        "doubled".takeIf { salvo.times == 2 && salvo.hits > 0 },
-    ).joinToString().ifEmpty { null }
-}
+/** What was done to the hits of [side]'s dice that lie there. */
+internal fun Course.changesToHits(side: Side): String? = hitChanges(side)?.said()
+
+/** As it stands behind the hits: "2 cancelled, 1 added". Null where nothing was done to them. */
+internal fun HitChanges.said(): String? = listOfNotNull(
+    "$cancelled cancelled".takeIf { cancelled > 0 },
+    "$added added".takeIf { added > 0 },
+    "doubled".takeIf { isDoubled },
+).joinToString().ifEmpty { null }
 
 internal fun FightAdvice.text(field: Battlefield): String {
     val piece = field.pieces(1)

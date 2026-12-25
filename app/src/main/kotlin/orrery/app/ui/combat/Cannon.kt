@@ -26,6 +26,7 @@ import orrery.combat.Side
 import orrery.combat.Squad
 import orrery.combat.changeable
 import orrery.combat.enemy
+import orrery.combat.hitChanges
 import orrery.combat.holdsFire
 import orrery.combat.holdsToCheck
 import orrery.combat.isAwaited
@@ -81,7 +82,7 @@ internal fun Fight.fired(): List<String> {
     }
     val hits = listOfNotNull(
         "${salvo.side.the.capital()}'s $source $made",
-        changesToHits(salvo.side),
+        hitChanges(salvo.side)?.said(),
     ).joinToString()
     // Not before the owner has said all of it.
     if (steps.any { it is FightStep.TakeHits }) return listOf(hits)

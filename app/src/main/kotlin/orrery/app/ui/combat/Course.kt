@@ -11,9 +11,11 @@ import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.FightCommand
 import orrery.combat.FightStep
+import orrery.combat.HitChanges
 import orrery.combat.Salvo
 import orrery.combat.Side
 import orrery.combat.changeable
+import orrery.combat.hitChanges
 import orrery.combat.isOptional
 import orrery.combat.rollType
 
@@ -222,7 +224,7 @@ data class Course internal constructor(
     }
 
     /** What was done to the hits of [side]'s dice that lie there, also once those are settled. */
-    internal fun changesToHits(side: Side): String? {
+    internal fun hitChanges(side: Side): HitChanges? {
         val salvo = salvo(side) ?: return null
         // One side's cannon or ambush is done with when the other's comes, but the dice still lie there.
         val last = if (now.changeable(side) == null && salvo.roll.isOptional) {
@@ -230,7 +232,7 @@ data class Course internal constructor(
         } else {
             now
         }
-        return last?.changesToHits(side)
+        return last?.hitChanges(side)
     }
 
     /** The round to be named at this [moment]: the one of the dice while they tumble, though the battle is ahead. */
