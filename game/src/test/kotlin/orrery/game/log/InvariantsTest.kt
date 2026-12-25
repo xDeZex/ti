@@ -12,11 +12,12 @@ import orrery.game.round.activeSeat
 import orrery.game.score.points
 import orrery.game.setup.isPlaying
 import orrery.testkit.CATALOG
+import orrery.testkit.SOAK
 import orrery.testkit.randomGame
 
 /** What holds in every game, however odd. */
 class InvariantsTest {
-    private val games = (1..200).map { seed -> randomGame(seed) }
+    private val games = (1..if (SOAK) 1_000 else 200).map { seed -> randomGame(seed) }
 
     @Test
     fun `undo then redo gives the same state`() = games.forEach { play ->
