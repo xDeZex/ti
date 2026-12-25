@@ -8,10 +8,10 @@ Read first: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (product rules, how the
 
 1. JVM modules: no Android, wall clock, `Dispatchers`, own file or network access, or global mutable state. Time is passed in as epoch milliseconds, randomness as a `kotlin.random.Random`.
 2. `:combat` and `:galaxy` do not depend on `:game`; `:game` does not depend on `:store`.
-3. An `:app` feature package (`orrery.app.ui.<feature>`) never imports another feature package. Features meet only in `Nav.kt`, which hands one feature's composable to another as a slot.
+3. An `:app` feature package (`orrery.app.ui.<feature>`) never imports another feature package. Features meet only in `Nav.kt` and the route files it calls (`BattleRoutes.kt`, `GameRoutes.kt`, `ToolsList.kt`), which hand one feature's composable to another as a slot.
 4. Screens are composables with plain parameters; testable logic is a query or command in a JVM module.
 5. No DI framework, no `ViewModel`. `AppGraph` builds what lives as long as the process, and the activity handles its own configuration changes (`configChanges` in the manifest).
-6. Navigation is a hand-kept back stack in `Nav.kt`. The open game and screen are saved, so a cold start returns there.
+6. Navigation is a hand-kept back stack in `Navigator.kt`. The open game and screen are saved, so a cold start returns there.
 7. The app is English; `strings.xml` holds only the app name. Advice and act summaries are worded in `:game`, other text in its feature.
 8. One holder per fact: rule numbers and card values live in `:catalog` data or `Ruleset`, never in a composable. What a box changes is decided in `Ruleset`; only the finished draft map asks for a box itself.
 

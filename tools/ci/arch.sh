@@ -84,13 +84,13 @@ forbid "rule 5: no DI framework and no ViewModel" \
 shopt -s nullglob
 for dir in app/src/*/kotlin/orrery/app/ui/*/; do
     feature=$(basename "$dir")
-    forbid "rule 3: feature '$feature' uses another feature (only Nav.kt joins them)" \
+    forbid "rule 3: feature '$feature' uses another feature (only Nav.kt and its route files join them)" \
         "\borrery\.app\.ui\.(?!(?:$feature|design)\b)[a-z]\w*" < <(code "$dir")
 done
 
-# Root files of :app that use the combat feature: Nav.kt joins the features, the others have yet to move off.
-# The list only shrinks.
-combat_users=(Calls Combatants Nav SharedBattles)
+# Root files of :app that use the combat feature: Nav.kt and its route files join the features, the others have yet to
+# move off. Those only shrink.
+combat_users=(BattleRoutes Calls Combatants GameRoutes Nav SharedBattles)
 root=app/src/main/kotlin/orrery/app
 combat='\borrery\.app\.ui\.combat\b'
 shell=$(code "$root"/*.kt)
