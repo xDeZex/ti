@@ -91,10 +91,13 @@ internal val Fight.placeOfAnswer: Int?
 
 /** Valkyrie Particle Weave: the hits on [side] that its enemy adds since [side] has made any itself in this round. */
 fun Fight.answeringHits(side: Side): Int {
-    val extra = powers(side.enemy).effect<CombatEffect.ExtraHits>() ?: return 0
     if (placeOfAnswer == null) return 0
-    return if (checkNotNull(combatSalvo(side)).hits > 0) extra.value.fixed else 0
+    return powers(side.enemy).answeringHits(checkNotNull(combatSalvo(side)).hits)
 }
+
+/** Valkyrie Particle Weave: the hits that this side adds when its enemy has made [enemyHits] in a round. */
+internal fun Powers.answeringHits(enemyHits: Int): Int =
+    if (enemyHits > 0) effect<CombatEffect.ExtraHits>()?.value?.fixed ?: 0 else 0
 
 /** The hits that units of [side] have thrown back since the last roll, for those that they sustained. */
 fun Fight.hitsThrownBack(side: Side): Int = exchange.replies.filter { it.side == side }.sumOf(::thrownBack)

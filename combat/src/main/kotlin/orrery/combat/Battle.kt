@@ -167,10 +167,8 @@ private fun round(a: Corps, d: Corps, firstRound: Boolean) = Step(
 )
 
 /** Valkyrie Particle Weave: [roller] adds a hit to these when the enemy made any. */
-private fun Hits.answered(roller: Corps, enemyHits: Hits): Hits {
-    val extra = roller.effect<CombatEffect.ExtraHits>() ?: return this
-    return if (enemyHits.total > 0) copy(free = free + extra.value.fixed) else this
-}
+private fun Hits.answered(roller: Corps, enemyHits: Hits): Hits =
+    copy(free = free + roller.answeringHits(enemyHits.total))
 
 /** Hits that sustaining units throw back, until nobody does. */
 private fun thrownBack(

@@ -282,6 +282,9 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
         change(group, whole = count, damaged = -count)
     }
 
+    /** The hits that this side adds when its enemy has made [enemyHits]. */
+    fun answeringHits(enemyHits: Int): Int = force.powers.answeringHits(enemyHits)
+
     /** Hits thrown back by units that sustained between two states of one assignment. */
     fun hitsBack(before: Int, after: Int): Int {
         if (!throwsBack || before == after) return 0
