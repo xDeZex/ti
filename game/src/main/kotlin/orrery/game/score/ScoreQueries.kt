@@ -150,6 +150,10 @@ private fun GameState.secretsElsewhere(seat: SeatId): Set<Objective> =
 /** The seat's live grants, oldest first. */
 fun GameState.ledger(seat: SeatId): List<Grant> = score.grants.filter { it.seat == seat }
 
+/** What the seat's live grants from [source] add up to. */
+fun GameState.pointsFrom(seat: SeatId, source: VpSource): Int =
+    ledger(seat).filter { it.source == source }.sumOf { it.points }
+
 fun GameState.sourceName(source: VpSource): String = when (source) {
     is VpSource.Objective -> objectiveName(source.id)
     VpSource.Custodians -> "Custodians"

@@ -49,6 +49,7 @@ import orrery.game.score.ledger
 import orrery.game.score.losePoint
 import orrery.game.score.ownSecrets
 import orrery.game.score.points
+import orrery.game.score.pointsFrom
 import orrery.game.score.secretCount
 import orrery.game.score.setSecretCount
 import orrery.game.score.sourceName
@@ -106,7 +107,9 @@ internal fun Ledger(
     // The ways to a point only act, and the total stands above.
     if (LocalReadOnly.current) return
     Section("Add points") {
-        state.addableSources().forEach { AddableSource(it, state.sumFrom(it, seat), seat, onAct) }
+        state.addableSources().forEach {
+            AddableSource(it, state.pointsFrom(seat.id, VpSource.Named(it.id)), seat, onAct)
+        }
     }
     ByHand(seat, state.points(seat.id), state.setup.ruleset.config.vpTarget, onAct)
 }
@@ -168,10 +171,6 @@ private fun AddableSource(source: VpSourceEntry, sum: Int, seat: Seat, onAct: (C
 
 /** Beyond what one source brings in any game. */
 private const val MOST_FROM_ONE = 14
-
-/** What [seat] has from a source whose value depends on the game. */
-private fun GameState.sumFrom(source: VpSourceEntry, seat: Seat): Int =
-    ledger(seat.id).filter { it.source == VpSource.Named(source.id) }.sumOf { it.points }
 
 /** The way out when no source fits: the total moves, and the ledger says that it was by hand. */
 @Composable
