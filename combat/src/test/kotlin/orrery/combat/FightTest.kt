@@ -302,4 +302,12 @@ class FightTest {
         )
         for ((name, sides) in matchups) assertAgrees(name, Matchup(attacker = sides.first, defender = sides.second))
     }
+
+    @Test
+    fun `a side of fighters only can announce and leaves`() {
+        val start = fight(party(Fighter to 3), party(Cruiser to 3).hopeless())
+        assertTrue(start.canAnnounce)
+        val left = start.announce(Side.Attacker).playOneRound()
+        assertTrue(left.ending == Ending.Retreated(Side.Attacker) || left.ending == Ending.Won(Side.Attacker))
+    }
 }

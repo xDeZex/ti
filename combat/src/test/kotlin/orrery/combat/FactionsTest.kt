@@ -2,8 +2,11 @@ package orrery.combat
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import orrery.catalog.FactionId
+import orrery.catalog.ModifierKind
+import orrery.catalog.ModifierOwner
 import orrery.catalog.UnitType
 import orrery.catalog.UnitType.Cruiser
 import orrery.catalog.UnitType.Destroyer
@@ -146,11 +149,34 @@ class FactionsTest {
     }
 
     @Test
-    fun `nobody has the promissory note of their own faction`() {
-        fun offered(faction: String) =
-            catalog.choices(Battlefield.Ground, Side.Attacker, FactionId(faction)).map { it.id.value }
-        assertTrue("tekklar" !in offered("sardakk"))
-        assertTrue("tekklar" in offered("hacan"))
+    fun `nobody is offered their own promissory note`() {
+        val factions = catalog.combatFactions().keys.filterNotNull()
+        factions.forEach { faction ->
+            Battlefield.entries.forEach { field ->
+                Side.entries.forEach { side ->
+                    val own = catalog.choices(field, side, faction).filter {
+                        it.kind == ModifierKind.PromissoryNote &&
+                            (it.owner as? ModifierOwner.OfFaction)?.faction == faction
+                    }
+                    assertEquals(emptyList(), own.map { it.id.value }, "${faction.value}")
+                }
+            }
+        }
+        assertTrue(
+            catalog.choices(Battlefield.Ground, Side.Attacker, FactionId("sol")).any {
+                it.id.value == "tekklar"
+            },
+        )
+    }
+
+    @Test
+    fun `borrowed commanders and copied technologies are not offered, by decision`() {
+        assertFalse(
+            catalog.choices(Battlefield.Space, Side.Attacker, FactionId("mahact")).any {
+                it.id.value == "winnucommander"
+            },
+        )
+        assertFalse(catalog.choices(Battlefield.Ground, Side.Attacker, FactionId("nekro")).any { it.id.value == "vpw" })
     }
 
     @Test
@@ -160,5 +186,25 @@ class FactionsTest {
         assertTrue("devotion" in left("yin"))
         assertTrue("devotion" !in left("sol"))
         assertTrue("mb" !in left("sol"))
+    }
+
+    @Test
+    fun `what works at the start of ground combat and is not played is listed`() {
+        fun left(a: String?, d: String?) = catalog.notModelled(
+            Matchup(Battlefield.Ground, Party(faction = a?.let(::FactionId)), Party(faction = d?.let(::FactionId))),
+        ).map { it.id.value }.toSet()
+        val factions = listOf(null) + catalog.combatFactions().keys.filterNotNull().map { it.value }
+        factions.forEach { a ->
+            factions.forEach { d ->
+                val ids = left(a, d)
+                assertTrue("md" in ids, "md $a $d")
+                if (a != "yin" || d != "yin") assertTrue("greyfire" in ids, "greyfire $a $d")
+                if (a == "yin" || d == "yin") assertTrue("indoctrination" in ids, "indoctrination $a $d")
+                if (a == "sol" || d == "sol") assertTrue("solcommander" in ids, "solcommander $a $d")
+                if (a == "bastion" || d == "bastion") assertTrue("proxima" in ids && "galvanize" in ids, "$a $d")
+                if (a == "letnev" || d == "letnev") assertTrue("letnev_mech" in ids, "$a $d")
+                if (a == "l1z1x" || d == "l1z1x") assertTrue("l1z1x_mech" in ids, "$a $d")
+            }
+        }
     }
 }

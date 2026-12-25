@@ -10,6 +10,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import orrery.catalog.RollType
 import orrery.catalog.UnitType.Dreadnought
+import orrery.catalog.UnitType.Flagship
 import orrery.catalog.UnitType.Infantry
 import orrery.catalog.UnitType.Mech
 import orrery.catalog.UnitType.Pds
@@ -240,5 +241,43 @@ class GroundFightTest {
             }
         }
         assertEquals(emptyList(), wrong)
+    }
+
+    @Test
+    fun `bombarding without landing is no combat and the planet stays`() {
+        val attacker = party(Dreadnought to 2)
+        (1L..20).forEach { seed ->
+            val end = invasion(attacker, party(Infantry to 3), seed).playOut()
+            assertEquals(Ending.NoCombat(Side.Defender), end.ending)
+        }
+        (1L..20).forEach { seed ->
+            val end = invasion(attacker, party(Infantry to 1), seed).playOut()
+            assertTrue(end.ending == Ending.NoCombat(Side.Defender) || end.ending == Ending.NoCombat(null))
+        }
+        assertNull(Matchup(Battlefield.Ground, attacker, party(Infantry to 1, Pds to 1)).fight(catalog, 1))
+    }
+
+    @Test
+    fun `a PDS alone fires at who lands, and may take them all`() {
+        val start = invasion(party(Infantry to 1), party(Pds to 2))
+        val ends = (1L..100).map { invasion(party(Infantry to 1), party(Pds to 2), it).playOut().ending }.toSet()
+        assertEquals(FightStep.Roll(Side.Defender, RollType.SpaceCannon), start.step)
+        assertEquals(setOf<Ending?>(Ending.NoCombat(null), Ending.NoCombat(Side.Attacker)), ends)
+    }
+
+    @Test
+    fun `who takes off all that would land meets no cannon`() {
+        val start = invasion(party(WarSun to 1, Infantry to 2), party(Infantry to 9, Pds to 1))
+        val rolled = start.roll()
+        val taken = if (rolled.due().isEmpty()) rolled else rolled.next()
+        val off = taken.play(Play.Remove(Side.Attacker, taken.ids(Side.Attacker, Infantry).toSet()), Side.Attacker)
+        assertEquals(Ending.NoCombat(Side.Defender), off.ending)
+    }
+
+    @Test
+    fun `space cannon defence only by units on the planet, and Xxcha mechs among them`() {
+        val fight = invasion(party(Infantry to 2), party(Mech to 2, Flagship to 1).of("xxcha"))
+        assertEquals(FightStep.Roll(Side.Defender, RollType.SpaceCannon), fight.step)
+        assertEquals(2, fight.toRoll(Side.Defender, RollType.SpaceCannon).size)
     }
 }
