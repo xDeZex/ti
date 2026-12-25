@@ -9,13 +9,19 @@ import orrery.game.clock.runningFor
 import orrery.game.clock.seatTime
 import orrery.game.clock.tally
 import orrery.game.clock.timerAt
+import orrery.game.event.VpGranted
 import orrery.game.round.Phase
+import orrery.game.score.Grant
 import orrery.game.score.VpSource
 import orrery.game.score.isSecret
 import orrery.game.score.ledger
 import orrery.game.score.points
+import orrery.game.score.shown
 
-/** What the table saw at the end of [round]; for the last round of an unfinished game, what it sees now. */
+/**
+ * What the table saw at the end of [round]; for the last round of an unfinished game, what it sees now. A point put right
+ * in a later round is with whoever has it since, from the round it was scored in.
+ */
 data class RoundScores(val round: Int, val points: Map<SeatId, Int>)
 
 /** A row of the points by source. */
@@ -80,6 +86,7 @@ fun gameSummary(catalog: Catalog, log: GameLog, now: Long? = null): GameSummary 
         act.events.forEach { event ->
             val next = within + Act(act.at, listOf(event))
             if (next.round.number != within.round.number) rounds += within.scores()
+            if (event is VpGranted) within.putRight(next)?.let { to -> rounds.replaceAll { within.moving(it, to) } }
             within = next
         }
         // What the clocks take in with an act is the time before it, so it is the round's that the act found.
@@ -116,6 +123,19 @@ private fun GameState.timerStats(seats: List<SeatId>, now: Long): Map<SeatId, Ti
             over = tally.over,
         )
     }
+}
+
+/** The grant that led from this state to [next], where it counts for a round gone by. */
+private fun GameState.putRight(next: GameState): Grant? =
+    next.score.grants.lastOrNull()?.takeIf { it.id.number > score.lastGrant.number && it.round < round.number }
+
+/** [scores] of a round gone by with the point of [to], from its round on, in place of the one just taken back. */
+private fun GameState.moving(scores: RoundScores, to: Grant): RoundScores {
+    if (scores.round < to.round) return scores
+    val from = score.unticked?.grant?.takeIf { it.source == to.source && it.round == to.round }
+    fun Map<SeatId, Int>.moved(seat: SeatId, by: Int) = this + (seat to shown(getValue(seat) + by))
+    val less = from?.let { scores.points.moved(it.seat, -it.moved) } ?: scores.points
+    return scores.copy(points = less.moved(to.seat, to.moved))
 }
 
 /** All the time on the clocks, up to the latest act. */

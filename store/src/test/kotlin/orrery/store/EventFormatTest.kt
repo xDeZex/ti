@@ -4,8 +4,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
+import orrery.catalog.ObjectiveId
 import orrery.catalog.StrategyCardId
 import orrery.game.GameId
+import orrery.game.GrantId
 import orrery.game.agenda.Choice
 import orrery.game.clock.TimerRules
 import orrery.game.event.BankChanged
@@ -22,10 +24,12 @@ import orrery.game.event.StrategyCardsSet
 import orrery.game.event.TimerSet
 import orrery.game.event.TurnKept
 import orrery.game.event.VoteChanged
+import orrery.game.event.VpGranted
 import orrery.game.log.Act
 import orrery.game.log.Record
 import orrery.game.log.Redo
 import orrery.game.log.Undo
+import orrery.game.score.VpSource
 import orrery.testkit.ANNA
 import orrery.testkit.BEN
 import orrery.testkit.game
@@ -76,6 +80,16 @@ class EventFormatTest {
             StrategyCardPicked(BEN, card, by = ANNA),
             """{"t":"strategyCardPicked","seat":1,"card":"leadership","by":0}""",
         )
+    }
+
+    @Test
+    fun `a point names a round only where it is put right from an earlier one`() {
+        val grant = VpGranted(GrantId(2), BEN, VpSource.Objective(ObjectiveId("corner")), 1, capped = true)
+        val source = """{"t":"objective","id":"corner"}"""
+        val saved = """{"t":"vpGranted","grant":2,"seat":1,"source":$source,"points":1,"capped":true"""
+        assertSaved(grant, "$saved}")
+        fileSystem.delete("/games/one.jsonl".toPath())
+        assertSaved(grant.copy(round = 1), """$saved,"round":1}""")
     }
 
     @Test

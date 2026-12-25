@@ -13,7 +13,8 @@ sealed interface ScoreEvent : GameEvent
 /**
  * [points] may be negative, for a point that is lost without a grant to revoke. With [capped] the score moves from what
  * the table sees and stops at 0 and the target. Without it, as in games from before the field, the points add to a sum
- * that goes past both.
+ * that goes past both. [round] is set where the point takes the place of one from an earlier round, which it then counts
+ * for. Null is the round it is given in.
  */
 @Serializable
 @SerialName("vpGranted")
@@ -23,6 +24,7 @@ data class VpGranted(
     val source: VpSource,
     val points: Int,
     val capped: Boolean = false,
+    val round: Int? = null,
 ) : ScoreEvent
 
 /**

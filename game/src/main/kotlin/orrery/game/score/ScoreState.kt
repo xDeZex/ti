@@ -13,11 +13,14 @@ import orrery.game.event.VpGranted
 import orrery.game.event.VpRevoked
 import orrery.game.log.GameState
 import orrery.game.round.Phase
+import orrery.game.round.TurnId
+import orrery.game.round.turnId
 import orrery.game.setup.seat
 
 /**
  * [points] are as given, and [moved] is how far they took the score the table sees. [round], [phase] and [at] say when
- * the point was given. [capped] is that of the `VpGranted`.
+ * the point was given; only [round] is an earlier one where the point was put right since. [capped] is that of the
+ * `VpGranted`.
  */
 data class Grant(
     val id: GrantId,
@@ -39,12 +42,15 @@ data class Grant(
  */
 data class Mark(val sum: Int, val grant: GrantId, val round: Int, val phase: Phase, val at: Long, val rider: Boolean)
 
+/** The [grant] of an objective that was taken back in [phase] and [turn]. */
+data class Unticked(val grant: Grant, val phase: Phase, val turn: TurnId)
+
 /**
  * [grants] are the live ones, oldest first. [lastGrant] was the highest id given out, also when revoked since.
  * [revealed] are the public objectives face up, in the order they were turned. [secretCounts] holds the seats whose
  * count was set. [winner] is set while the game is over; [behind] where the table stopped before the rules ended it, and
  * is how many points the best of the others then had more than the winner. [tracks] holds the way each seat's score has
- * come, oldest first.
+ * come, oldest first. [unticked] is the objective the last event took back, while nothing about points has come since.
  */
 data class ScoreState(
     val grants: List<Grant> = emptyList(),
@@ -54,13 +60,21 @@ data class ScoreState(
     val winner: SeatId? = null,
     val behind: Int? = null,
     val tracks: Map<SeatId, List<Mark>> = emptyMap(),
+    val unticked: Unticked? = null,
 ) {
     internal fun track(seat: SeatId): List<Mark> = tracks[seat].orEmpty()
 
     internal fun sum(seat: SeatId): Int = track(seat).lastOrNull()?.sum ?: 0
 }
 
-internal fun reduce(state: GameState, event: ScoreEvent, at: Long): ScoreState {
+internal fun reduce(state: GameState, event: ScoreEvent, at: Long): ScoreState =
+    scored(state, event, at).copy(unticked = (event as? VpRevoked)?.let(state::unticked))
+
+private fun GameState.unticked(event: VpRevoked): Unticked? =
+    score.grants.find { it.id == event.grant && it.source is VpSource.Objective }
+        ?.let { Unticked(it, round.phase, turnId()) }
+
+private fun scored(state: GameState, event: ScoreEvent, at: Long): ScoreState {
     val score = state.score
     return when (event) {
         is VpGranted -> if (state.seat(event.seat) != null && event.grant.number > score.lastGrant.number) {

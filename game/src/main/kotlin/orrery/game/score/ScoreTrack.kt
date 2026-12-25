@@ -16,7 +16,7 @@ internal fun GameState.granted(event: VpGranted, at: Long): ScoreState {
         event.seat,
         event.source,
         event.points,
-        round.number,
+        event.round?.takeIf { it in 1..round.number } ?: round.number,
         round.phase,
         at,
         moved,

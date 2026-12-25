@@ -19,6 +19,7 @@ import orrery.game.log.after
 import orrery.game.round.Phase
 import orrery.game.round.StatusStep
 import orrery.game.round.finishStep
+import orrery.game.round.turnId
 import orrery.game.setup.isPlaying
 import orrery.game.setup.seat
 import orrery.game.sheet.cardMovingWith
@@ -85,7 +86,20 @@ fun GameState.toggleScore(
     val card = setup.ruleset.objective(objective)
     if (card == null || !isPlaying(seat)) return emptyList()
     val points = if (givesPlot(seat, card)) 0 else card.vp
-    return listOf(VpGranted(nextGrant(), seat, source, points, capped = true))
+    return listOf(VpGranted(nextGrant(), seat, source, points, capped = true, round = roundPutRight(source)))
+}
+
+/**
+ * The earlier round a tick of [source] counts for, where it takes the place of the one just taken back; else null. Only
+ * where it can hardly be a score of this round: right after the untick, in the same turn, and at a time when objectives
+ * are not scored.
+ */
+private fun GameState.roundPutRight(source: VpSource.Objective): Int? {
+    val scoring = round.phase == Phase.Status ||
+        round.strategicAction?.card?.let(setup.ruleset::strategyCard)?.scoresPoints == true
+    val unticked = score.unticked ?: return null
+    val replaces = unticked.grant.source == source && unticked.phase == round.phase && unticked.turn == turnId()
+    return unticked.grant.round.takeIf { replaces && !scoring && it < round.number }
 }
 
 /** Takes a public objective out of play, and the points scored on it with it. */
