@@ -19,6 +19,7 @@ import orrery.game.GrantId
 import orrery.game.event.VpGranted
 import orrery.game.log.Act
 import orrery.game.log.GameLog
+import orrery.game.log.Redo
 import orrery.game.log.Undo
 import orrery.game.log.plus
 import orrery.game.log.setEliminated
@@ -104,6 +105,27 @@ class GameFilesTest {
         val id = GameId("random-$seed")
         files.save(id, log)
         assertEquals(SavedGame(id, log, torn = false, unreadableLine = null), files.load(id))
+    }
+
+    @Test
+    fun `a file cut at any byte loads what was whole, and the next record follows it`() {
+        val log = randomGame(seed = 7, steps = 40).log
+        val id = GameId("cut")
+        files.save(id, log)
+        val file = "/games/cut.jsonl".toPath()
+        val whole = fileSystem.read(file) { readByteString() }
+        val ends = (0 until whole.size).filter { whole[it] == '\n'.code.toByte() }.map { it + 1 }
+        // Without the header and the first act there is no game.
+        for (cut in ends[1]..whole.size) {
+            fileSystem.write(file) { write(whole.substring(0, cut)) }
+            val kept = log.records.take(ends.count { it <= cut } - 1)
+            val saved = files.load(id)
+            assertEquals(kept, saved.log.records, "cut at $cut")
+            assertEquals(cut !in ends, saved.torn, "cut at $cut")
+            assertFalse(saved.readOnly, "cut at $cut")
+            files.append(id, Redo(0))
+            assertEquals(SavedGame(id, GameLog(kept + Redo(0)), torn = false, unreadableLine = null), files.load(id))
+        }
     }
 
     @Test
