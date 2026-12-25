@@ -28,7 +28,6 @@ The publisher's fan policy does not permit apps ([docs/rules/expansions.md](docs
 
 ## Working here
 
-- Build only through `tools/dev/gradle.sh`, never `./gradlew` directly.
-- No emulator on the dev machine; emulator proofs run on the GitHub runner.
+- Builds and tests run in CI, or on a desktop with a JDK through `./gradlew`; emulator proofs run on the GitHub runner.
 - The repo is public: nothing personal and nothing about anyone's machine, in files or commit messages.
 - `main` is never force-pushed, and a change is released within 15 minutes ([docs/dev-environment.md](docs/dev-environment.md#integration)).

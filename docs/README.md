@@ -19,5 +19,3 @@ Needs JDK 21 and the Android SDK ([dev-environment.md](dev-environment.md#setup-
 ```
 
 This builds "Orrery dev", which installs beside the released app. A release build also needs a signing key.
-
-On the project's dev machine, builds go through `tools/dev/gradle.sh` instead, which limits memory and needs Linux with systemd.

@@ -1,33 +1,19 @@
 # Dev environment
 
-The dev machine runs Linux x86_64 with systemd and KVM. No phone or tablet needed.
-
-## The rule
-
-**Build only with `tools/dev/gradle.sh`. No emulator runs on the dev machine** (the owner's decision): every emulator proof runs on the GitHub runner's emulator, in the release and play workflows, with screenshots uploaded as artifacts. Never call `./gradlew`, `gradle` or `emulator` directly here: memory is limited.
-
-`tools/dev/gradle.sh` and `tools/dev/emu.sh`:
-
-- hold one machine-wide lock (`/tmp/ti-dev.lock`), so only one build **or** emulator runs at a time; others wait with a message (`TI_LOCK_WAIT`, default 900 s);
-- wait while the 1-minute load is above 6 (`TI_MAX_LOAD`), or while a process matching `TI_WAIT_FOR` (a `pgrep -f` pattern; unset means no check) is running; after `TI_CALM_WAIT` (900 s) they give up with the reason;
-- refuse to start with less than 4500 MB RAM available;
-- run the job in a systemd user scope (`ti-build`, `ti-emu`): hard memory cap (build 4 GB, emulator 4.5 GB, 256 MB swap), 4 cores' worth of CPU at low weight, niced, first in line for the OOM killer. Passing the cap kills the whole job, not the machine;
-- leave no process behind.
-
-`TI_BUILD_MEM` and `TI_EMU_MEM` override the caps; they exist to lower them in tests. Do not raise them.
+Builds and tests run in CI, or on a desktop with a JDK through `./gradlew`. Emulator proofs run on the GitHub runner's emulator, in the release and play workflows, with screenshots uploaded as artifacts. No phone or tablet needed.
 
 ## Use
 
 From the Gradle project's root:
 
 ```sh
-tools/dev/gradle.sh :app:assembleDebug
-tools/dev/gradle.sh :app:testDebugUnitTest          # JVM and Robolectric tests
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest          # JVM and Robolectric tests
 ```
 
 How to look at the screenshot tests' pictures, and why local ones are never committed: [Screenshots](#screenshots).
 
-Two checks need no Gradle and take no lock. CI runs both:
+Two checks need no Gradle. CI runs both:
 
 ```sh
 tools/dev/ktlint.sh        # check all Kotlin; -F formats
@@ -36,53 +22,17 @@ tools/ci/arch.sh           # the module rules that grep can see (CLAUDE.md, rule
 
 `ktlint.sh` downloads the pinned ktlint CLI once, checks its SHA-256 and keeps it in `~/.cache/orrery-tools`.
 
-## Emulator (not used at present by the owner's decision)
-
-Local emulator proofs are deferred, not dropped. The script and these notes are kept for when that changes.
-
-```sh
-tools/dev/emu.sh start phone                        # or tablet; returns when booted
-tools/dev/emu.sh install app/build/outputs/apk/debug/app-debug.apk
-tools/dev/emu.sh launch io.github.xdezex.orrery.dev
-tools/dev/emu.sh screenshot /tmp/shot.png
-tools/dev/emu.sh stop                               # always, when done; prints the peak memory
-```
-
-| AVD | Screen | Stands in for |
-|---|---|---|
-| `ti-phone` | 1080x2400, 420 dpi (411x914 dp), portrait | a typical phone |
-| `ti-tablet` | 1920x1200, 240 dpi (1280x800 dp), landscape | a tablet lying on the table |
-
-Both run Android 16 (API 36, Google APIs image), 2 GB guest RAM, 4 cores, software GPU. Every boot is a cold boot (about 75 s); installed apps persist between boots.
-
-- Build first, then start the emulator: while you hold an emulator, `gradle.sh` waits for it, so `connectedAndroidTest` does not work (it would wait on itself).
-- Do not `stop` an emulator you did not start. A forgotten one is killed after `EMU_MAX` (default 60m).
-- Robolectric and screenshot tests need no emulator, so prefer them.
-- The smoke and play scripts below need only `adb` and one booted device, so they could also run against this emulator. Only the runner uses them today.
-- `. tools/dev/env.sh` puts `adb` on PATH with its own server on port 5038, which sees only the emulator (`emulator-5600`). Another adb server may be running on 5037; leave it alone.
-
-### Measured peaks (2026-12-23)
-
-Process memory (anonymous + shared + kernel); the cgroup's own `peak` also counts reclaimable file cache and therefore reads up to the cap.
-
-| Job | Peak | Cap |
-|---|---|---|
-| Build + 200 tests, a comparable app, from clean (2 min) | 3.4 GB | 4 GB |
-| `ti-phone`: boot, install, launch | 3.7 GB | 4.5 GB |
-| `ti-tablet`: boot, install, launch | 3.7 GB | 4.5 GB |
-
-A bigger app will press on the build's 4 GB. If a build is killed for memory, split the tasks into separate calls before anything else.
-
-Differences from real devices: no vendor skin or taskbar, and software rendering instead of the device GPU. What only real devices can show is in [on-real-devices.md](on-real-devices.md).
+What only real devices can show is in [on-real-devices.md](on-real-devices.md).
 
 ## Setup from scratch
+
+Only for building on a desktop (Linux x86_64 commands).
 
 1. JDK 21 (Robolectric on API 36+ needs 21). The system default `java` is left as it is.
    ```sh
    sudo apt-get install openjdk-21-jdk-headless
    ```
-2. KVM: `ls -l /dev/kvm` must be readable and writable by you (if not, add yourself to group `kvm`).
-3. Command-line tools 20.0, downloaded into a new empty directory. The checksum is the SHA-1 published in <https://dl.google.com/android/repository/repository2-3.xml>.
+2. Command-line tools 20.0, downloaded into a new empty directory. The checksum is the SHA-1 published in <https://dl.google.com/android/repository/repository2-3.xml>.
    ```sh
    d=$(mktemp -d); cd "$d"
    curl -fsSLO https://dl.google.com/android/repository/commandlinetools-linux-14742923_latest.zip
@@ -91,15 +41,14 @@ Differences from real devices: no vendor skin or taskbar, and software rendering
    mkdir -p ~/Android/Sdk/cmdline-tools && mv cmdline-tools ~/Android/Sdk/cmdline-tools/latest
    ```
    Version 24 is deliberately not used: its `sdkmanager` is a deprecated wrapper that downloads the new `android` CLI, which collects usage metrics by default.
-4. Packages (accepts Google's SDK licences):
+3. Packages (accepts Google's SDK licences):
    ```sh
-   . tools/dev/env.sh
+   export ANDROID_HOME=$HOME/Android/Sdk
+   export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
    yes | sdkmanager --licenses
-   sdkmanager "platform-tools" "emulator" "build-tools;36.0.0" "platforms;android-36" \
-       "system-images;android-36;google_apis;x86_64"
+   sdkmanager "platform-tools" "build-tools;36.0.0" "platforms;android-36"
    ```
    Gradle downloads any further platform or build-tools a project asks for.
-5. AVDs: `tools/dev/emu.sh create` (overwrites `ti-phone` and `ti-tablet`).
 
 ## Projects
 
@@ -110,13 +59,11 @@ The versions are pinned in `gradle/libs.versions.toml`, Gradle in its wrapper, k
 - Kotlin is built into AGP 9: do not apply the `org.jetbrains.kotlin.android` plugin.
 - The JVM modules compile against Java 17, because they also run on Android 12, which lacks newer methods.
 
-`gradle.sh` sets the heap (2 GB, Kotlin in-process), `--max-workers=4` and `--no-daemon` itself, overriding the project's `gradle.properties`. Do not raise the test JVMs' heap or `maxParallelForks` in the build files.
+Do not raise the test JVMs' heap or `maxParallelForks` in the build files.
 
 ## Working on a change
 
 - One git worktree per change, on a branch `wp/<id>` from `origin/main`, removed after the merge. The Gradle home and build cache are shared.
-- Write the code and its tests first, then run only the narrow task: `tools/dev/gradle.sh :game:test --tests 'orrery.game.round.*'`, or `:app:testDebugUnitTest --tests 'orrery.app.ui.now.*'`. Never `check`, `build`, `lint`, `assembleRelease` or a whole-project `test` here; those run on GitHub.
-- With several at work set `TI_LOCK_WAIT=3600`. A refusal for lack of memory is not an error to work around: wait and try again. At most four write at a time, and at most two of them need `:app` tests.
 
 ## Integration
 
@@ -215,7 +162,7 @@ tools/dev/goldens.sh       # takes the pictures of this branch's last CI run
 To look at pictures before pushing, compare instead of verify. Those that differ land in `app/build/outputs/roborazzi` as `_actual.png` and `_compare.png`, and no golden is touched:
 
 ```sh
-tools/dev/gradle.sh :app:testDebugUnitTest --tests '*NowShots' -Proborazzi.test.compare=true
+./gradlew :app:testDebugUnitTest --tests '*NowShots' -Proborazzi.test.compare=true
 ```
 
 Every picture is also audited (`Audit.kt`), in the night and the day theme: things to tap are at least 48 dp, or 64 dp in an expanded window, and text has a contrast of at least 4.5 to 1. `TapBudgetTest` holds how many taps the common acts may cost.
