@@ -4,6 +4,7 @@ import orrery.catalog.CombatEffect
 import orrery.catalog.CombatWindow
 import orrery.catalog.RollType
 import orrery.catalog.UnitAbility
+import orrery.catalog.UnitProfile
 
 // The invasion of one planet: bombardment, space cannon defence, and then combat between the ground forces.
 
@@ -64,13 +65,17 @@ internal fun Fight.isPrevented(side: Side, roll: RollType): Boolean = when (roll
 
 /** Whether a unit of [side] has a Planetary Shield that its enemy cannot get past. */
 fun Fight.isShielded(side: Side): Boolean {
-    val enemy = powers(side.enemy)
-    fun standing(of: Side) = (squads(of) + guns[of].orEmpty()).filter { it.standing > 0 }
-    val lifted = enemy.effect<CombatEffect.IgnoreAbility>() != null || standing(side.enemy).any { squad ->
-        enemy.of(squad.card).any { it is CombatEffect.RemoveAbility && UnitAbility.PlanetaryShield in it.ability }
+    fun standing(of: Side) = (squads(of) + guns[of].orEmpty()).filter { it.standing > 0 }.map { it.card }
+    return powers(side.enemy).isShieldedOff(standing(side.enemy), standing(side))
+}
+
+/** Whether one of the enemy's [targets] has a Planetary Shield that this side, with its [own] units, cannot get past. */
+internal fun Powers.isShieldedOff(own: Collection<UnitProfile>, targets: Collection<UnitProfile>): Boolean {
+    val lifted = effect<CombatEffect.IgnoreAbility>() != null || own.any { card ->
+        of(card).any { it is CombatEffect.RemoveAbility && UnitAbility.PlanetaryShield in it.ability }
     }
-    return !lifted && standing(side).any {
-        it.card.abilities.planetaryShield && !enemy.disables(it.card, UnitAbility.PlanetaryShield)
+    return !lifted && targets.any {
+        it.abilities.planetaryShield && !disables(it, UnitAbility.PlanetaryShield)
     }
 }
 

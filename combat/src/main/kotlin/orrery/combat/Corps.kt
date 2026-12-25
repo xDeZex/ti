@@ -305,15 +305,9 @@ internal class Corps(private val field: Battlefield, private val force: Force, e
 
     // Shields
 
-    /** Whether a unit standing in [state] has a Planetary Shield that [enemy] cannot remove. */
-    fun isShielded(state: Int, enemy: Corps, enemyState: Int): Boolean {
-        val ignored = enemy.effect<CombatEffect.IgnoreAbility>() != null ||
-            enemy.text<CombatEffect.RemoveAbility>(enemyState) { UnitAbility.PlanetaryShield in it.ability }
-        return !ignored &&
-            standing(state).keys.any {
-                it.abilities.planetaryShield && !enemy.disables(it, UnitAbility.PlanetaryShield)
-            }
-    }
+    /** Whether a unit standing in [state] has a Planetary Shield that [enemy] cannot get past. */
+    fun isShielded(state: Int, enemy: Corps, enemyState: Int): Boolean =
+        enemy.force.powers.isShieldedOff(enemy.standing(enemyState).keys, standing(state).keys)
 
     /** Whether this side has switched off [ability] on the enemy's [card]. */
     fun disables(card: UnitProfile, ability: UnitAbility) = force.powers.disables(card, ability)
