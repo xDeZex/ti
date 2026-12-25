@@ -12,6 +12,18 @@ plugins {
 
 val jdk = libs.versions.jdk.get().toInt()
 
+// `-Psoak` turns on the long seeded runs and the timings (docs/dev-environment.md). An input, so that a kept result of
+// an ordinary run does not stand in for one.
+val soak = providers.gradleProperty("soak")
+subprojects {
+    tasks.withType<Test>().configureEach {
+        if (soak.isPresent) {
+            systemProperty("soak", "true")
+            testLogging.showStandardStreams = true
+        }
+    }
+}
+
 // The JVM modules run on Android too. Against JDK 21 they could call what older Android versions lack.
 subprojects {
     pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {

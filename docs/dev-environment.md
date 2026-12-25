@@ -22,6 +22,8 @@ tools/ci/arch.sh           # the module rules that grep can see (CLAUDE.md, rule
 
 `ktlint.sh` downloads the pinned ktlint CLI once, checks its SHA-256 and keeps it in `~/.cache/orrery-tools`.
 
+The seeded tests of games and battles play many more, much longer ones with `-Psoak`, which also prints how long reading and saving a long game takes: `./gradlew :game:test :combat:test :store:test :app:testDebugUnitTest --tests '*GameSessionTest' -Psoak`, some minutes in all. An ordinary run skips the timings.
+
 What only real devices can show is in [on-real-devices.md](on-real-devices.md).
 
 ## Setup from scratch
