@@ -2,12 +2,6 @@ package orrery.app
 
 import java.util.logging.Level
 import kotlin.math.abs
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
@@ -23,7 +17,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okio.ByteString
 import okio.IOException
 import orrery.game.GameId
 import orrery.game.SeatId
@@ -40,7 +33,6 @@ import orrery.sync.Host
 import orrery.sync.HostKey
 import orrery.sync.HostStep
 import orrery.sync.JoinCode
-import orrery.sync.LINK_VERSION
 import orrery.sync.Reign
 import orrery.sync.sendable
 
@@ -53,63 +45,6 @@ internal const val MOST_ADDRESSES = 8
 
 /** In milliseconds. Less than this is not worth writing down again, and nobody sees it on a clock. */
 private const val SHIFTED = 100
-
-private const val NOT_CONNECTED = "Not connected to the other device."
-private const val AGAIN = " The game shows as it was and takes no taps. It connects again by itself."
-private const val SHUT_OUT = "The device that shares the game is there but does not let this one in. It may have a " +
-    "new code: scan its QR code again. Until then the game shows as it was and takes no taps."
-private const val DISCONNECTED = "Disconnected. The game shows as it was and takes no taps. It connects again " +
-    "when Orrery is opened next."
-private const val NOT_AGAIN = " The game shows as it was and takes no taps. To go on with it on this device alone, " +
-    "choose Leave under Several devices."
-internal const val NO_CODE = "That is not a code: it has eight letters and digits, as in K7QM-2XRP."
-private const val NOT_HOSTED =
-    "This device could not go on sharing the game, so what is done here reaches nobody yet. " +
-        "It tries again by itself."
-private const val CUT_OFF = "The connection to all other devices is lost. If they play on, it is this device that is " +
-    "cut off: look at its Wi-Fi before you go on."
-private const val KEPT =
-    "This device's copy had gone another way than the game of the others, so it is kept beside it, " +
-        "as this device's version under All games."
-private const val UNKNOWN = "Orrery can no longer read which games are shared, and this one may be another device's."
-
-/**
- * What sharing a game takes from the platform.
- *
- * @property scope on the main thread, where all state changes
- * @property io for what blocks: the network, and keys that are slow to make on purpose
- * @property secret so many random bytes that nobody can guess
- * @property battles whether a battle is shared too; an app before that takes no notice of any
- * @property beat how often a joined device lets the host hear from it
- * @property silence how long either side hears nothing before the connection counts as lost
- * @property handshake how long a device has to show that it has the code
- * @property soon how long a joined device waits before it first looks for its host again; each wait is twice the last
- * @property late the longest of these waits
- * @property notice how long the host's screen says that a device could not join
- * @property version of the handshake this app speaks
- * @property nearby where a host announces itself and is looked for
- * @property slow how long a tap may be without an answer before the screen says that it waits
- * @property calm the longest wait for the host while the app is kept running out of sight
- * @property gone how long the host has to be gone before another device is offered to take its place
- */
-class SharingMeans(
-    val scope: CoroutineScope,
-    val io: CoroutineDispatcher,
-    val network: Network,
-    val secret: (bytes: Int) -> ByteString,
-    val beat: Duration = 4.seconds,
-    val silence: Duration = 12.seconds,
-    val handshake: Duration = 10.seconds,
-    val soon: Duration = 500.milliseconds,
-    val late: Duration = 15.seconds,
-    val notice: Duration = 1.minutes,
-    val version: Int = LINK_VERSION,
-    val nearby: Nearby = Nearby.None,
-    val calm: Duration = 1.minutes,
-    val slow: Duration = 1.seconds,
-    val battles: Boolean = true,
-    val gone: Duration = 30.seconds,
-)
 
 /**
  * One game on several devices (docs/SYNC.md). Call it from the main thread. What this device is to a game is in
@@ -394,11 +329,11 @@ class Sharing(
                 clock = clock,
                 means = means,
                 onGuests = { showGuests() },
-                onClaimed = ::claimedElsewhere,
+                onClaimed = { seats.claimedElsewhere(it) },
                 onBattle = { from, said -> combat.shared?.told(from, said) },
                 onBroken = { stop(it) },
                 onLater = rivals::heardOf,
-                onDeserted = { session.keepTelling(CUT_OFF) },
+                onDeserted = { session.keepTelling(ALL_CUT_OFF) },
                 onTaken = ::caughtUp,
             )
             door = null
@@ -412,7 +347,7 @@ class Sharing(
             _state.value =
                 SharingState.Hosting(code.toString(), addresses, guests = 0, deserted = others, lostAt = lostAt)
             session.withdraw(NOT_HOSTED)
-            showClaims()
+            seats.showClaims()
             rivals.look(id, code, tag, means)
             return true
         } catch (e: IOException) {
@@ -441,7 +376,7 @@ class Sharing(
         val shown = _state.value as? SharingState.Hosting ?: return
         if (side.guests > 0) {
             others = true
-            session.withdraw(CUT_OFF)
+            session.withdraw(ALL_CUT_OFF)
         }
         _state.value =
             shown.copy(
@@ -606,7 +541,7 @@ class Sharing(
                 "${it.message ?: "the file cannot be written"}. It shares the game again when the game is opened next."
         }
         stop(problem)
-        session.withdraw(CUT_OFF)
+        session.withdraw(ALL_CUT_OFF)
         problem?.let(session::tell)
     }
 
@@ -713,8 +648,8 @@ class Sharing(
         },
         onOffset = ::shifted,
         onReachable = ::reachable,
-        onClaimed = ::claimedElsewhere,
-        onBattle = ::battleHeard,
+        onClaimed = { seats.claimedElsewhere(it) },
+        onBattle = { seats.battleHeard(it) },
         onWaiting = ::waits,
         onOver = onOver,
     )
@@ -1019,107 +954,24 @@ class Sharing(
         _state.value = SharingState.Alone()
     }
 
-    // Who plays where. It follows from the state, whatever led to that.
-
-    private val _claims = MutableStateFlow(Claims())
-    override val claims: StateFlow<Claims> = _claims.asStateFlow()
-
-    /** The connection that this device's own claim was said over. */
-    private var informed: Any? = null
-    private var elsewhere = emptySet<SeatId>()
-
     init {
         session.hosts = { standing?.member?.role == Role.Hosts }
-        means?.scope?.launch { _state.collect { showClaims() } }
     }
 
-    override fun claim(seats: Set<SeatId>) {
-        if (_state.value !is SharingState.Hosting && _state.value !is SharingState.Following) return
-        // Of a game that may be anybody's nothing can be written down.
-        val open = standing?.takeIf { it.member.role != Role.Unknown } ?: return
-        keep(open.member.copy(claims = seats.sortedBy { it.index }))
-        showClaims()
-        sayClaims()
-    }
+    // Last, because it looks at all of the above as soon as it is made.
+    private val seats = SeatClaims(
+        session = session,
+        means = means,
+        combat = combat,
+        state = state,
+        hosting = { hosting },
+        following = { following },
+        standing = { standing },
+        keep = { keep(it) },
+    )
+    override val claims: StateFlow<Claims> get() = seats.claims
 
-    /** A host was not asked who plays on it: it was the shared table, and stays so without a question. */
-    private fun Membership.claimsAsFollower() = claims ?: emptyList<SeatId>().takeIf { role == Role.Hosts }
-
-    private fun claimedElsewhere(seats: Set<SeatId>) {
-        // First what goes with a new connection, which forgets what was heard over the last one.
-        showClaims()
-        elsewhere = seats
-        showClaims()
-    }
-
-    private fun sayClaims() {
-        hosting?.claim(claims.value.mine)
-        following?.claim(claims.value.mine)
-    }
-
-    private fun showClaims() {
-        val now = _state.value
-        val joined = now is SharingState.Following && now.connected
-        val side: Any? = hosting ?: following.takeIf { joined }
-        val isNew = side !== informed
-        informed = side
-        if (isNew) elsewhere = emptySet()
-        val said = standing?.member?.claims.takeIf { now is SharingState.Hosting || now is SharingState.Following }
-        // A claim may come from another app, or from a file.
-        val seats = session.state.value?.game?.setup?.seats.orEmpty().map { it.id }
-        _claims.value = Claims(
-            mine = seats.filter { it in said.orEmpty() }.toSet(),
-            elsewhere = seats.filter { it in elsewhere }.toSet(),
-            asked = said != null || !joined,
-        )
-        combat.shared?.look()
-        if (isNew) {
-            sayClaims()
-            shareBattle()
-        }
-    }
-
-    // The battle. It goes over the same connection, and SharedBattles decides.
-
-    init {
-        combat.shared?.table = ::battleTable
-    }
-
-    private fun battleTable(): BattleTable {
-        val now = _state.value
-        val member = standing?.member
-        val follows = member?.role == Role.Follows || member?.role == Role.Unknown
-        val reign = Reign(member?.term ?: 0, member?.host.orEmpty())
-        return when {
-            !follows -> BattleTable.Orders(reign, hosting, isAlone = member?.role != Role.Hosts)
-
-            // Each device has the battle to itself then, as before battles were shared.
-            member.role == Role.Follows && !member.battles ->
-                BattleTable.Orders(
-                    reign,
-                    side = null,
-                    isAlone = true,
-                    isBehind = (now as? SharingState.Following)?.connected == true,
-                )
-
-            now is SharingState.Following && now.connected -> following?.let(BattleTable::Asks) ?: BattleTable.Waits
-
-            else -> BattleTable.Waits
-        }
-    }
-
-    /** There is another connection than before, or none. */
-    private fun shareBattle() {
-        val id = standing?.id ?: return
-        combat.shared?.open(id)
-        combat.shared?.connected()
-    }
-
-    private fun battleHeard(said: String) {
-        // First what goes with a new connection, as for claims.
-        showClaims()
-        combat.shared?.heard(said)
-    }
+    override fun claim(seats: Set<SeatId>) = this.seats.claim(seats)
 
     private inner class Hosted : Shared {
         override val elsewhere = false
