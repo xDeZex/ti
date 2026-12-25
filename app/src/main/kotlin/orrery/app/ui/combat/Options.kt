@@ -45,7 +45,6 @@ import orrery.combat.canUpgrade
 import orrery.combat.card
 import orrery.combat.choices
 import orrery.combat.combatFactions
-import orrery.combat.isSpentInFirstRound
 import orrery.combat.notModelled
 import orrery.combat.takesPart
 import orrery.game.log.GameState
@@ -133,7 +132,7 @@ internal fun SideOptions(
                 }
                 catalog.choices(matchup.field, side, party.faction).forEach { choice ->
                     val card = choice.name.substringBefore(" (")
-                    val name = if (isSpentInFirstRound(choice)) "$card, round 1" else card
+                    val name = if (choice.spentInFirstRound) "$card, round 1" else card
                     Toggle(name, choice.id in party.modifiers) { on ->
                         change(
                             party.copy(

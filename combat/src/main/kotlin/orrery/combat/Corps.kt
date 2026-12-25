@@ -4,6 +4,7 @@ import orrery.catalog.AbilityRoll
 import orrery.catalog.Amount
 import orrery.catalog.CombatEffect
 import orrery.catalog.Dice
+import orrery.catalog.NeutralUnits
 import orrery.catalog.RollType
 import orrery.catalog.UnitAbility
 import orrery.catalog.UnitProfile
@@ -347,20 +348,9 @@ internal fun UnitProfile.ability(kind: RollType): AbilityRoll? = when (kind) {
     RollType.Bombardment -> abilities.bombardment
 }
 
-/** Neutral ships are lost by their place on the neutral units' card, lowest first, whatever their dice. */
-private val neutralCard = listOf(
-    UnitType.Fighter,
-    UnitType.Destroyer,
-    UnitType.Cruiser,
-    UnitType.Carrier,
-    UnitType.Dreadnought,
-    UnitType.WarSun,
-    UnitType.Flagship,
-)
-
 /** Fighters and infantry go first, flagships and war suns last, and between them the weakest dice, then the cheapest. */
 internal val lossOrder = compareBy<UnitProfile>(
-    { card -> if (card.factionId?.value == "neutral") neutralCard.indexOf(card.type) else 0 },
+    { card -> if (card.factionId == NeutralUnits.faction) NeutralUnits.lossOrder.indexOf(card.type) else 0 },
     { card ->
         when (card.type) {
             UnitType.Fighter, UnitType.Infantry -> 0

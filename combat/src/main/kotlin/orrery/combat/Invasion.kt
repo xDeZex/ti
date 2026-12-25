@@ -20,7 +20,7 @@ data class Invasion(val sides: Matchup, val troopsKnown: Boolean)
  * troops that nobody said were carried.
  */
 fun Fight.invasion(catalog: Catalog, under: Invasion? = null): Invasion? {
-    if (field == Battlefield.Ground) return under?.let(::nextPlanet)
+    if (field == Battlefield.Ground) return under?.let { nextPlanet(catalog, it) }
     val isWon = when (val end = ending) {
         is Ending.Won -> end.side == Side.Attacker
         is Ending.Retreated -> end.side == Side.Defender
@@ -28,7 +28,7 @@ fun Fight.invasion(catalog: Catalog, under: Invasion? = null): Invasion? {
         else -> false
     }
     if (!isWon) return null
-    val ground = Matchup(Battlefield.Ground, same(matchup.attacker), same(matchup.defender))
+    val ground = Matchup(Battlefield.Ground, catalog.same(matchup.attacker), catalog.same(matchup.defender))
     val arriving = units(Side.Attacker)
         .filter { squad ->
             val card = catalog.card(ground.attacker, squad.card.type, ground.field)
@@ -44,10 +44,10 @@ fun Fight.invasion(catalog: Catalog, under: Invasion? = null): Invasion? {
 }
 
 /** What [party] takes into another battle of the same invasion, without its units. */
-private fun same(party: Party) = Party(
+private fun Catalog.same(party: Party) = Party(
     faction = party.faction,
     upgraded = party.upgraded,
-    modifiers = party.modifiers.filterNot { it.value in spentInFirstRound }.toSet(),
+    modifiers = party.modifiers - combatModifiers.filter { it.spentInFirstRound }.map { it.id }.toSet(),
     player = party.player,
 )
 
@@ -55,7 +55,7 @@ private fun same(party: Party) = Party(
  * Another planet of the invasion [under] way, once this one's battle is over: the troops that did not come down here, and
  * the ships that have not bombarded, since each does that once. Null where all troops were counted and none is left.
  */
-private fun Fight.nextPlanet(under: Invasion): Invasion? {
+private fun Fight.nextPlanet(catalog: Catalog, under: Invasion): Invasion? {
     val offered = under.sides.attacker
     val landed = matchup.attacker
     if (ending == null || offered.faction != landed.faction || offered.player != landed.player) return null
@@ -68,8 +68,8 @@ private fun Fight.nextPlanet(under: Invasion): Invasion? {
         .filterValues { it > 0 }
     if (under.troopsKnown && counts.keys.none { it in troops }) return null
     val damaged = offered.damaged.mapValues { (type, count) -> minOf(count, counts[type] ?: 0) }.filterValues { it > 0 }
-    val attacker = same(landed).copy(counts = counts, damaged = damaged)
-    val sides = Matchup(Battlefield.Ground, attacker, same(matchup.defender))
+    val attacker = catalog.same(landed).copy(counts = counts, damaged = damaged)
+    val sides = Matchup(Battlefield.Ground, attacker, catalog.same(matchup.defender))
     return Invasion(sides, under.troopsKnown)
 }
 

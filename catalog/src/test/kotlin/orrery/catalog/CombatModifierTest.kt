@@ -113,6 +113,24 @@ class CombatModifierTest {
     }
 
     @Test
+    fun `cards for one round, for one side and for anybody say so`() {
+        fun ids(fits: (CombatModifier) -> Boolean) = modifiers.filter(fits).map { it.id.value }.toSet()
+        assertEquals(
+            setOf("mb", "f_prototype", "fire_team", "sc", "letnevagent", "solagent"),
+            ids { it.spentInFirstRound },
+        )
+        assertEquals(
+            setOf("harrow", "l4", "l1z1xcommander", "disable"),
+            ids { it.onlyFor == CombatRole.Attacker },
+        )
+        assertEquals(setOf("nebula", "bunker"), ids { it.onlyFor == CombatRole.Defender })
+        assertEquals(
+            setOf("letnevagent", "solagent", "titansagent", "nomadagentthundarian", "yinagent", "bastionagent"),
+            ids { it.forAnyPlayer },
+        )
+    }
+
+    @Test
     fun `Crucible also speeds ships through gravity rifts`() {
         val moves = modifier("crucible").effects.filterIsInstance<CombatEffect.MoveModifier>()
         assertEquals(listOf(Amount.Fixed(1)), moves.map { it.value })

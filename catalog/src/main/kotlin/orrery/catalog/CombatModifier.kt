@@ -20,6 +20,9 @@ import kotlinx.serialization.json.JsonTransformingSerializer
  *
  * [current] is false for a printing that a later one replaced, named by [supersededBy].
  * [inCombatCalculator] is false for entries kept only for reference.
+ * [spentInFirstRound]: it is played for one round, which the engine takes to be the first.
+ * [onlyFor] is the one side that can have it, or null for either.
+ * [forAnyPlayer]: its owner can use it on the units of any player, also from outside the fight.
  */
 @Serializable
 data class CombatModifier(
@@ -38,7 +41,20 @@ data class CombatModifier(
     val current: Boolean,
     val inCombatCalculator: Boolean,
     val supersededBy: CombatModifierId? = null,
+    val spentInFirstRound: Boolean = false,
+    val onlyFor: CombatRole? = null,
+    val forAnyPlayer: Boolean = false,
 )
+
+/** A side of a combat. The attacker is the active player. */
+@Serializable
+enum class CombatRole {
+    @SerialName("attacker")
+    Attacker,
+
+    @SerialName("defender")
+    Defender,
+}
 
 @Serializable
 enum class ModifierKind {

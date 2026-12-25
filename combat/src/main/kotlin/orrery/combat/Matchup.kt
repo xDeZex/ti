@@ -4,7 +4,6 @@ import kotlinx.serialization.Serializable
 import orrery.catalog.Catalog
 import orrery.catalog.CombatEffect
 import orrery.catalog.CombatModifierId
-import orrery.catalog.EffectCondition
 import orrery.catalog.FactionId
 import orrery.catalog.RollType
 import orrery.catalog.UnitForm
@@ -144,12 +143,13 @@ internal fun Catalog.powers(matchup: Matchup, side: Side, cards: Collection<Unit
     return Powers(
         effects = (passives(matchup.field, side, party.faction) + chosen).flatMap { modifier ->
             val enemy = matchup.party(side.enemy)
-            modifier.effects.filter { !it.needsSardakk || enemy.faction?.value == "sardakk" }
-                .map { Active(it, firstRound = modifier.id.value in spentInFirstRound) }
+            modifier.effects.filter { it.opponent == null || it.opponent == enemy.faction }
+                .map { Active(it, firstRound = modifier.spentInFirstRound) }
         },
         texts = cards.associate { it.id to texts(it) }.filterValues { it.isNotEmpty() },
     )
 }
 
-private val CombatEffect.needsSardakk
-    get() = this is CombatEffect.RollModifier && condition == EffectCondition.OpponentIsSardakk
+/** The only faction that a change to rolls works against, or null for any. */
+private val CombatEffect.opponent: FactionId?
+    get() = (this as? CombatEffect.RollModifier)?.condition?.opponent

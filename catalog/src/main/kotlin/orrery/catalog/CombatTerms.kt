@@ -343,9 +343,12 @@ enum class AbilitySource {
     CarriedStructure,
 }
 
-/** What must hold for an effect to apply. The engine or the user decides whether it does. */
+/**
+ * What must hold for an effect to apply. The engine or the user decides whether it does. [least] is the number that a
+ * condition asks for, and [opponent] the faction, where the engine reads them.
+ */
 @Serializable
-enum class EffectCondition {
+enum class EffectCondition(val least: Int? = null, val opponent: FactionId? = null) {
     @SerialName("defending own planet")
     DefendingOwnPlanet,
 
@@ -356,7 +359,7 @@ enum class EffectCondition {
     NotInGroundCombat,
 
     @SerialName("own nonFighterShips>=3")
-    ThreeOrMoreOwnNonFighterShips,
+    ThreeOrMoreOwnNonFighterShips(least = 3),
 
     @SerialName(">=1 infantry destroyed by this bombardment")
     BombardmentDestroyedInfantry,
@@ -404,7 +407,7 @@ enum class EffectCondition {
     OpponentIsPuppeted,
 
     @SerialName("opponent is Sardakk")
-    OpponentIsSardakk,
+    OpponentIsSardakk(opponent = FactionId("sardakk")),
 
     @SerialName("Mecatol Rex system, own home, or legendary planet system")
     MecatolHomeOrLegendarySystem,

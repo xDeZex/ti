@@ -3,6 +3,7 @@ package orrery.combat
 import orrery.catalog.Catalog
 import orrery.catalog.CombatEffect
 import orrery.catalog.CombatModifier
+import orrery.catalog.CombatRole
 import orrery.catalog.CombatScope
 import orrery.catalog.FactionId
 import orrery.catalog.ModifierKind
@@ -30,20 +31,8 @@ private val choices = listOf(
     "mb", "f_prototype", "fire_team", "tekklar", "mjets", "disable", "bunker", "mentakbt",
 )
 
-/** Played for one round; the engine takes the first. */
-internal val spentInFirstRound = setOf("mb", "f_prototype", "fire_team", "sc", "letnevagent", "solagent")
-
-private val attackerOnly = setOf("harrow", "l4", "l1z1xcommander", "disable")
-private val defenderOnly = setOf("nebula", "bunker")
-
 /** Against space cannon, which on the ground fire only at who lands. */
 private val landingOnly = setOf("amd", "mjets")
-
-/** Agents that their owner can use on the units of any player, also from outside the fight. */
-private val agentsForAnyone =
-    setOf("letnevagent", "solagent", "titansagent", "nomadagentthundarian", "yinagent", "bastionagent")
-
-fun isSpentInFirstRound(modifier: CombatModifier): Boolean = modifier.id.value in spentInFirstRound
 
 private fun Catalog.modifiers(ids: Collection<String>): List<CombatModifier> {
     val byId = combatModifiers.associateBy { it.id.value }
@@ -56,8 +45,10 @@ private fun CombatScope.covers(field: Battlefield) = when (this) {
     CombatScope.Both -> true
 }
 
+private val Side.role get() = if (this == Side.Attacker) CombatRole.Attacker else CombatRole.Defender
+
 private fun CombatModifier.appliesTo(field: Battlefield, side: Side) = scope.covers(field) &&
-    id.value !in (if (side == Side.Attacker) defenderOnly else attackerOnly) &&
+    (onlyFor == null || onlyFor == side.role) &&
     (field == Battlefield.Space || side == Side.Attacker || id.value !in landingOnly)
 
 /**
@@ -76,7 +67,7 @@ internal fun Catalog.passives(field: Battlefield, side: Side, faction: FactionId
 
 private fun CombatModifier.isFor(faction: FactionId?) = when {
     kind == ModifierKind.PromissoryNote -> !isOf(faction)
-    id.value in agentsForAnyone -> true
+    forAnyPlayer -> true
     else -> isOf(faction)
 }
 

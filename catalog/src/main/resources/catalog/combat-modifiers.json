@@ -13,6 +13,7 @@
   "notes": [
    "summaries are paraphrases.",
    "inCombatCalculator false = affects setup, movement or effects outside a combat; keep for reference.",
+   "spentInFirstRound = used up in the first round; onlyFor = the one side that can have it; forAnyPlayer = its owner can use it on anybody's units. Left out where false.",
    "Unit ability rolls (afb, spaceCannon, bombardment) are never affected by combat-roll effects.",
    "Ids mostly follow AsyncTI4; grouped copies (mb, sh, mjets, dh, s_retreat, piratecontract) and a few synthetic ids (winnu_commit_note, naaz_mech_flip, inf2, minister_of_war_etc, iihq, planesplitter, parasite) are ours.",
    "owner is who holds the effect; transferable items (promissory notes, commanders via Alliance / Mahact Imperia, Nekro copies, relics) can be used by others, so the app must not hard-bind them to a faction.",
@@ -157,7 +158,8 @@
    "cost": null,
    "summary": "End of every ground combat round, own ships in the system may bombard the enemy ground forces again. Attacker only; blocked by Planetary Shield.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "onlyFor": "attacker"
   },
   {
    "id": "munitions",
@@ -797,7 +799,8 @@
    "cost": "exhaust",
    "summary": "Exhaust: +1 to own combat rolls this round.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "spentInFirstRound": true
   },
   {
    "id": "vpw",
@@ -860,7 +863,8 @@
    "cost": null,
    "summary": "No Space Cannon against own units during invasions.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "onlyFor": "attacker"
   },
   {
    "id": "ic",
@@ -1072,7 +1076,8 @@
    "cost": null,
    "summary": "+1 to own combat rolls this round.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "spentInFirstRound": true
   },
   {
    "id": "rescue",
@@ -1117,7 +1122,8 @@
    "cost": null,
    "summary": "+2 to own fighters' combat rolls in the first space round.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "spentInFirstRound": true
   },
   {
    "id": "fire_team",
@@ -1139,7 +1145,8 @@
    "cost": null,
    "summary": "Reroll any own ground combat dice.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "spentInFirstRound": true
   },
   {
    "id": "sh",
@@ -1327,7 +1334,8 @@
    "cost": null,
    "summary": "-4 to bombardment rolls against own planets this invasion.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "onlyFor": "defender"
   },
   {
    "id": "decoy",
@@ -1394,7 +1402,8 @@
    "cost": null,
    "summary": "Enemy PDS lose Planetary Shield and Space Cannon for this invasion.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "onlyFor": "attacker"
   },
   {
    "id": "experimental",
@@ -1980,7 +1989,9 @@
    "cost": "exhaust",
    "summary": "One chosen ship (any player) rolls an extra combat die this round; not AFB.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "spentInFirstRound": true,
+   "forAnyPlayer": true
   },
   {
    "id": "solagent",
@@ -2004,7 +2015,9 @@
    "cost": "exhaust",
    "summary": "One ground force rolls an extra combat die this round.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "spentInFirstRound": true,
+   "forAnyPlayer": true
   },
   {
    "id": "titansagent",
@@ -2023,7 +2036,8 @@
    "cost": "exhaust",
    "summary": "Cancel one hit (timing per community FAQ: same as Sustain/Shields Holding).",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "forAnyPlayer": true
   },
   {
    "id": "nomadagentthundarian",
@@ -2041,7 +2055,8 @@
    "cost": "exhaust",
    "summary": "No hits are assigned; the whole roll step of the round is done again.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "forAnyPlayer": true
   },
   {
    "id": "yinagent",
@@ -2062,7 +2077,8 @@
    "cost": "exhaust",
    "summary": "When a unit is destroyed (Thunder's Edge: only in combat), its owner gets 2 fighters for a ship or 2 infantry for a ground force.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "forAnyPlayer": true
   },
   {
    "id": "bastionagent",
@@ -2081,7 +2097,8 @@
    "cost": "exhaust",
    "summary": "When a unit is destroyed, galvanize another of its owner's units in that system.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "forAnyPlayer": true
   },
   {
    "id": "bastion_mech",
@@ -2234,7 +2251,8 @@
    "cost": null,
    "summary": "Planetary Shield does not stop own Bombardment.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "onlyFor": "attacker"
   },
   {
    "id": "letnevcommander",
@@ -3139,7 +3157,8 @@
    "cost": null,
    "summary": "Space combat in a nebula: defender's ships get +1. Also movement limits.",
    "current": true,
-   "inCombatCalculator": true
+   "inCombatCalculator": true,
+   "onlyFor": "defender"
   },
   {
    "id": "asteroid_field",
