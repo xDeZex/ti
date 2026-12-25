@@ -30,6 +30,7 @@ import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Salvo
 import orrery.combat.Side
+import orrery.combat.rollType
 
 /**
  * The dice of both sides. A phone has no height for the dice of both and the ships as well, so there only those thrown

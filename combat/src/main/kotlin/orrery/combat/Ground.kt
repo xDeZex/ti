@@ -38,6 +38,16 @@ private fun Fight.groundRound(): List<FightStep> = listOfNotNull(
     )
 }
 
+/** Whether a [roll] here is one of those before the first round. */
+fun Fight.isOpening(roll: RollType): Boolean = when (roll) {
+    RollType.SpaceCannon -> true
+
+    // Harrow comes at the end of a round.
+    RollType.Bombardment -> if (step is FightStep.Roll) !hasBegun else isBeforeLanding
+
+    RollType.Combat, RollType.AntiFighterBarrage, RollType.Ambush -> false
+}
+
 /** Whether the attacker puts structures of its own in the place of those on a planet that it takes: L1Z1X. */
 val Fight.takesOverStructures: Boolean
     get() = field == Battlefield.Ground && matchup.attacker.faction?.value == "l1z1x"

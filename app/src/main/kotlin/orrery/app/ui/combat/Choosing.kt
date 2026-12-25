@@ -1,6 +1,5 @@
 package orrery.app.ui.combat
 
-import orrery.catalog.RollType
 import orrery.combat.Aftermath
 import orrery.combat.Battlefield
 import orrery.combat.Fight
@@ -37,29 +36,7 @@ private fun Aftermath.state(): ShipState = when (this) {
 
 internal const val ASSAULT_CANNON = "Assault Cannon"
 
-/** Whether an owner says which ship Assault Cannon takes. It is no part of any roll. */
-private val Fight.isAssaulted: Boolean get() = (step as? FightStep.Choose)?.effect == Aftermath.Assault
-
 internal val Moment.isAssault: Boolean get() = this is Moment.Choose && due.effect == Aftermath.Assault
-
-/** The kind of roll that is due, or else the one whose dice lie there and what comes of them. */
-internal val Fight.rollType: RollType
-    get() = when {
-        isAssaulted -> steps.filterIsInstance<FightStep.Roll>()
-            .firstOrNull { toRoll(it.side, it.roll).isNotEmpty() }?.roll ?: RollType.Combat
-
-        // Before the first dice of the round: what fired before it has nothing to do with it any more.
-        step !is FightStep.Roll && field == Battlefield.Ground && hasBegun && exchange.round == 0 -> RollType.Combat
-
-        else -> (step as? FightStep.Roll)?.roll ?: salvos.lastOrNull()?.roll ?: RollType.Combat
-    }
-
-/** The kind of roll whose hits cards can work on: before a bombardment at the end of a round still those of the round. */
-internal val Fight.rollOfHits: RollType
-    get() = if (rollType == RollType.Bombardment && step is FightStep.Roll && hasBegun) RollType.Combat else rollType
-
-/** The kind of roll that cards can work on. Nothing modifies an ambush, so there they are for the round. */
-internal val Fight.changeableRoll: RollType get() = rollOfHits.takeUnless { it == RollType.Ambush } ?: RollType.Combat
 
 /** What fights here, in a word. */
 internal fun Battlefield.pieces(count: Int): String = when (this) {

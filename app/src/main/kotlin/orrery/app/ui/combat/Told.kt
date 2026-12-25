@@ -20,6 +20,7 @@ import orrery.combat.answeringHits
 import orrery.combat.cancelled
 import orrery.combat.changeable
 import orrery.combat.enemy
+import orrery.combat.rollType
 
 // What was played and what came of it, in words.
 

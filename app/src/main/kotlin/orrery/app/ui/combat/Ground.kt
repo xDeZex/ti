@@ -5,24 +5,13 @@ import orrery.catalog.label
 import orrery.combat.Battlefield
 import orrery.combat.Ending
 import orrery.combat.Fight
-import orrery.combat.FightStep
 import orrery.combat.Side
 import orrery.combat.hitsThrownBack
-import orrery.combat.isBeforeLanding
+import orrery.combat.isOpening
 import orrery.combat.isShielded
 import orrery.combat.takesOverStructures
 
 // What is said of a battle for a planet and of none in space.
-
-/** Whether a [roll] here is one of those before the first round. */
-internal fun Fight.isOpening(roll: RollType): Boolean = when (roll) {
-    RollType.SpaceCannon -> true
-
-    // Harrow comes at the end of a round.
-    RollType.Bombardment -> if (step is FightStep.Roll) !hasBegun else isBeforeLanding
-
-    RollType.Combat, RollType.AntiFighterBarrage, RollType.Ambush -> false
-}
 
 /** The heading of a [roll] before the first round, or null for one that is part of a round. */
 internal fun Fight.opening(roll: RollType): String? = when {

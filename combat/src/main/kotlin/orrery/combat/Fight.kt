@@ -549,7 +549,7 @@ data class Fight(
 
     /** Until the first roll a ship may join that has a barrage. */
     internal val barrageCanCome: Boolean get() = this.field == Battlefield.Space && round == 1 &&
-        salvos.all { it.roll in optionalRolls }
+        salvos.all { it.roll.isOptional }
 
     /** Such a ship's side rolls the barrage first after all. */
     private fun fromBarrage(): Fight {
@@ -579,7 +579,7 @@ data class Fight(
             next is FightStep.Window -> openWindow(next.window)
             next is FightStep.Settle && next.effect == Aftermath.SelfRepair && someoneIsGone -> concluded()
             next is FightStep.Settle -> settle(next).proceed()
-            next is FightStep.Roll && next.roll in beforehand -> cannonDue(next)
+            next is FightStep.Roll && next.roll in firedFromBeside -> cannonDue(next)
             next is FightStep.Roll && someoneIsGone -> if (hasRolled) passingOver().proceed() else concluded()
             next is FightStep.Roll && isIdle(next) -> copy(steps = steps.drop(1)).proceed()
             next is FightStep.Roll -> this

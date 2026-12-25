@@ -36,6 +36,9 @@ import orrery.combat.Salvo
 import orrery.combat.Side
 import orrery.combat.Squad
 import orrery.combat.holdsToCheck
+import orrery.combat.isBetweenRounds
+import orrery.combat.isOptional
+import orrery.combat.rollType
 
 /**
  * The round or how it all ended, what the last act led to as [told], and what was rolled: the dice in their [lanes], or

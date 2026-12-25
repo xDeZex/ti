@@ -58,5 +58,5 @@ internal fun Fight.ambushers(side: Side): List<DueDie> {
 internal val Fight.isAmbushed: Boolean
     get() = exchange.handedOut == null && exchanged.lastOrNull()?.roll == RollType.Ambush
 
-/** The rolls that their owner need not make. */
-internal val optionalRolls = setOf(RollType.SpaceCannon, RollType.Bombardment, RollType.Ambush)
+/** Nobody has to bombard, fire space cannon or make an ambush. So in Fast as well each side is asked. */
+val RollType.isOptional: Boolean get() = this == RollType.Ambush || this in firedFromBeside

@@ -14,6 +14,8 @@ import orrery.combat.FightStep
 import orrery.combat.Salvo
 import orrery.combat.Side
 import orrery.combat.changeable
+import orrery.combat.isOptional
+import orrery.combat.rollType
 
 /** What the table looks at, and so what the dock offers. */
 internal sealed interface Moment {

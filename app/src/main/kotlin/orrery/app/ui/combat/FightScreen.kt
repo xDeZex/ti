@@ -83,7 +83,9 @@ import orrery.combat.canPlay
 import orrery.combat.choosable
 import orrery.combat.combatFactions
 import orrery.combat.directHitOn
+import orrery.combat.firedFromBeside
 import orrery.combat.invasion
+import orrery.combat.isOptional
 import orrery.combat.room
 import orrery.combat.suggestedChoice
 import orrery.game.log.GameState

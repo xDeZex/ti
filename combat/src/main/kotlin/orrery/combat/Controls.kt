@@ -106,7 +106,7 @@ fun Fight.fits(play: Play): Boolean {
 
         is Play.Retreat -> if (play.leaves) canForceRetreat(on) else canBlockRetreat(on)
 
-        is Play.HoldFire -> (step as? FightStep.Roll)?.let { it.side == on && it.roll in optionalRolls } == true
+        is Play.HoldFire -> (step as? FightStep.Roll)?.let { it.side == on && it.roll.isOptional } == true
 
         is Play.FreeRoll -> play.dice in 1..MOST_AT_ONCE && play.hitsOn in 1..FACES
 

@@ -21,22 +21,18 @@ import orrery.combat.Aftermath
 import orrery.combat.Battlefield
 import orrery.combat.Fight
 import orrery.combat.FightStep
-import orrery.combat.Play
 import orrery.combat.Reply
 import orrery.combat.Side
 import orrery.combat.Squad
 import orrery.combat.changeable
 import orrery.combat.enemy
+import orrery.combat.holdsFire
 import orrery.combat.holdsToCheck
+import orrery.combat.isAwaited
+import orrery.combat.isOptional
 
 // Bombardment and space cannon before the first round, and an ambush at its start: each a step of its own, for one side
 // after the other, that its owner may leave out.
-
-/** Nobody has to bombard, fire space cannon or make an ambush. So in Fast as well each side is asked. */
-internal val RollType.isOptional: Boolean get() = this == RollType.Ambush || this in firedFromBeside
-
-/** The rolls that units beside the fight make too. */
-internal val firedFromBeside = setOf(RollType.SpaceCannon, RollType.Bombardment)
 
 /** The other answer of a side that need not roll; null when it has to. */
 internal fun leaveOut(course: Course, onCourse: (Course) -> Unit, moment: Moment.Ready): (@Composable () -> Unit)? {
@@ -47,16 +43,6 @@ internal fun leaveOut(course: Course, onCourse: (Course) -> Unit, moment: Moment
         else -> "Hold fire"
     }
     return { SecondaryButton(text, { onCourse(course.act(course.now.holding(moment.due))) }) }
-}
-
-private fun Fight.isAwaited(side: Side, roll: RollType): Boolean =
-    FightStep.Roll(side, roll) in steps && toRoll(side, roll).isNotEmpty()
-
-/** One play says both, and an ambush comes after the cannon. */
-private fun Fight.holdsFire(side: Side): Boolean {
-    val leavesOutAmbush = toRoll(side, RollType.Ambush).isNotEmpty() && !isAwaited(side, RollType.Ambush) &&
-        salvos.none { it.side == side && it.roll == RollType.Ambush }
-    return plays.count { it.play == Play.HoldFire(side) } > if (leavesOutAmbush) 1 else 0
 }
 
 /** That [side] makes no ambush, or null when it has yet to say so. */

@@ -69,6 +69,11 @@ import orrery.combat.changeable
 import orrery.combat.directHitOn
 import orrery.combat.enemy
 import orrery.combat.fits
+import orrery.combat.isBetweenRounds
+import orrery.combat.isOpening
+import orrery.combat.isOptional
+import orrery.combat.rollOfHits
+import orrery.combat.rollType
 import orrery.game.Seat
 import orrery.game.log.GameState
 
@@ -175,9 +180,6 @@ private fun PlayedBy(seats: Map<Side, Seat?>, by: Side, onBy: (Side) -> Unit) = 
         leading = { side -> seats[side]?.let { SeatGlyph(it.color, Modifier.size(20.dp)) } },
     )
 }
-
-/** Nobody has rolled in this round, which is not the first. */
-internal val Fight.isBetweenRounds: Boolean get() = round > 1 && isBeforeRolls
 
 /** Which cards the moment is for, where a player could think that it has passed. It is the same for every table. */
 private fun Fight.stillCounts(): String? = when {

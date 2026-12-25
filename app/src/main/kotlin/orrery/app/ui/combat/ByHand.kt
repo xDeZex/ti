@@ -32,6 +32,7 @@ import orrery.combat.Ship
 import orrery.combat.Side
 import orrery.combat.canBlockRetreat
 import orrery.combat.canForceRetreat
+import orrery.combat.changeableRoll
 import orrery.combat.enemy
 import orrery.combat.extraDieFor
 import orrery.combat.fits
