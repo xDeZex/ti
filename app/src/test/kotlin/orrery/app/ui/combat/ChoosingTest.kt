@@ -18,7 +18,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.PHONE
-import orrery.app.StillTheme
 import orrery.catalog.CombatModifierId
 import orrery.catalog.UnitType
 import orrery.combat.Cargo
@@ -47,9 +46,7 @@ class ChoosingTest {
         )
         val rolled = checkNotNull(fleets.fight(CATALOG, seed = 1)).roll().roll()
         var course by mutableStateOf(Course(rolled.take(rolled.suggestion())))
-        compose.setContent {
-            StillTheme { FightScreen(CATALOG, course, { course = it }, seed = { 99 }, onDone = {}, onBack = {}) }
-        }
+        compose.setContent { HostedFight(course, { course = it }) }
         compose.onNodeWithText("Attacker: 1 ship to repair").assertExists()
         compose.onNode(isRepairButton()).assertIsNotEnabled()
         compose.onNodeWithContentDescription("Attacker Dreadnought I #1").performScrollTo().performClick()
@@ -95,9 +92,7 @@ class ChoosingTest {
 
     private fun showWon(attacker: Party) {
         var course by mutableStateOf(Course(attacker.won()))
-        compose.setContent {
-            StillTheme { FightScreen(CATALOG, course, { course = it }, seed = { 99 }, onDone = {}, onBack = {}) }
-        }
+        compose.setContent { HostedFight(course, { course = it }) }
     }
 
     private fun isRepairButton() = hasText("Repair 1 ship") and hasClickAction()

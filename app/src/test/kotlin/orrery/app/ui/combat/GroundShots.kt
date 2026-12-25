@@ -12,7 +12,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import orrery.app.PHONE
 import orrery.app.PHONE_SIDEWAYS_INSET
-import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.shoot
 import orrery.catalog.FactionId
@@ -25,8 +24,6 @@ import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Side
-import orrery.combat.fight
-import orrery.testkit.CATALOG
 
 /** The battle for a planet, at each of its steps. */
 @RunWith(RobolectricTestRunner::class)
@@ -49,15 +46,9 @@ class GroundShots {
 
     /** The first moment of the first battle that is as [wanted]. */
     private fun shoot(name: String, wanted: (Fight) -> Boolean) {
-        val fight = (0L..5_000L).firstNotNullOf { seed ->
-            generateSequence(invasion.fight(CATALOG, seed)) { it.next() }.firstOrNull(wanted)
-        }
+        val fight = invasion.firstOf { first -> generateSequence(first) { it.next() }.firstOrNull(wanted) }
         var course by mutableStateOf(Course(fight))
-        compose.setContent {
-            StillTheme {
-                FightScreen(CATALOG, course, { course = it }, seed = { 4 }, onDone = {}, onBack = {})
-            }
-        }
+        compose.setContent { HostedFight(course, { course = it }, seed = 4) }
         compose.shoot(name)
     }
 

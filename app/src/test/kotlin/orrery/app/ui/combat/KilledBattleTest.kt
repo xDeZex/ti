@@ -26,7 +26,6 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
-import orrery.app.StillTheme
 import orrery.app.described
 import orrery.app.fromMore
 import orrery.app.tapAsShown
@@ -38,8 +37,6 @@ import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Side
-import orrery.combat.fight
-import orrery.testkit.CATALOG
 
 /** The app is killed behind a battle: what was half chosen is there again, for the same moment of it only. */
 @RunWith(RobolectricTestRunner::class)
@@ -58,19 +55,15 @@ class KilledBattleTest {
         Matchup(attacker = Party(counts = mapOf(Cruiser to 3)), defender = Party(counts = mapOf(Cruiser to 2)))
 
     /** A battle in which two of the attacker's three cruisers are to be hit. */
-    private val twoHits = (0L..5_000L).firstNotNullOf { seed ->
-        matchup.fight(CATALOG, seed)?.takeIf { it.roll().roll().step == FightStep.TakeHits(Side.Attacker, 2) }
-    }
+    private val twoHits = matchup.fightWhere { it.roll().roll().step == FightStep.TakeHits(Side.Attacker, 2) }
 
     private fun show() {
         course = Course(twoHits)
         restoration.setContent {
-            StillTheme {
-                FightScreen(CATALOG, shown(), {
-                    course = it
-                    acts++
-                }, seed = { 99 }, onDone = {}, onBack = {})
-            }
+            HostedFight(shown(), {
+                course = it
+                acts++
+            })
         }
     }
 

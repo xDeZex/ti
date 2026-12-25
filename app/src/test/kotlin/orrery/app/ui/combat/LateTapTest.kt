@@ -2,6 +2,7 @@ package orrery.app.ui.combat
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,7 +30,6 @@ import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.Screen
 import orrery.app.Shell
-import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.fightToTheEnd
 import orrery.app.fromMore
@@ -39,7 +39,6 @@ import orrery.app.tapDescribedAsShown
 import orrery.catalog.UnitType.Cruiser
 import orrery.catalog.UnitType.Fighter
 import orrery.combat.Ending
-import orrery.combat.Fight
 import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
@@ -51,33 +50,11 @@ import orrery.testkit.CATALOG
 /** Taps that come twice or late, and a phone that is turned: nothing happens that nobody meant. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
-class LateTapTest {
-    @get:Rule
-    val compose = createComposeRule()
-
-    private var course by mutableStateOf<Course?>(null)
+class LateTapTest : FightScreenHost() {
     private var size by mutableStateOf<DpSize?>(null)
-    private var done = 0
 
-    private val now get() = compose.runOnIdle { checkNotNull(course).now }
-
-    private fun party(vararg ships: Pair<orrery.catalog.UnitType, Int>, bonus: Int = 0) =
-        Party(counts = mapOf(*ships), bonus = bonus)
-
-    private fun show(attacker: Party, defender: Party, wanted: (Fight) -> Boolean = { true }) {
-        val matchup = Matchup(attacker = attacker, defender = defender)
-        val fight = (0L..5_000L).firstNotNullOf { seed -> matchup.fight(CATALOG, seed)?.takeIf(wanted) }
-        course = Course(fight)
-        compose.setContent {
-            StillTheme {
-                Box(size?.let { Modifier.size(it) } ?: Modifier) {
-                    FightScreen(CATALOG, checkNotNull(course), {
-                        course = it
-                    }, seed = { 99 }, onDone = { done++ }, onBack = {})
-                }
-            }
-        }
-    }
+    @Composable
+    override fun Screen() = Box(size?.let { Modifier.size(it) } ?: Modifier) { super.Screen() }
 
     private fun shows(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
@@ -233,9 +210,7 @@ class LateTapWithoutMotionTest {
         var course by mutableStateOf(
             Course(checkNotNull(Matchup(attacker = fleet, defender = fleet).fight(CATALOG, seed = 1))),
         )
-        compose.setContent {
-            StillTheme { FightScreen(CATALOG, course, { course = it }, seed = { 99 }, onDone = {}, onBack = {}) }
-        }
+        compose.setContent { HostedFight(course, { course = it }) }
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         compose.tapAsShown("Attacker rolls 1 die")

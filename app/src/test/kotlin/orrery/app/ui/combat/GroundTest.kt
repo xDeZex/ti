@@ -1,32 +1,22 @@
 package orrery.app.ui.combat
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import kotlin.test.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.PHONE
-import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.assertScreenRules
 import orrery.app.tapAsShown
 import orrery.app.tapDescribed
-import orrery.catalog.FactionId
 import orrery.catalog.RollType
-import orrery.catalog.UnitType
 import orrery.catalog.UnitType.Dreadnought
 import orrery.catalog.UnitType.Infantry
 import orrery.catalog.UnitType.Mech
@@ -36,41 +26,12 @@ import orrery.combat.Battlefield
 import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.FightStep
-import orrery.combat.Matchup
-import orrery.combat.Party
 import orrery.combat.Side
-import orrery.combat.fight
-import orrery.testkit.CATALOG
 
 /** A battle for a planet: bombardment, space cannon defence, then rounds of ground combat. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
-class GroundTest {
-    @get:Rule
-    val compose = createComposeRule()
-
-    private var course by mutableStateOf<Course?>(null)
-
-    private val now get() = compose.runOnIdle { checkNotNull(course).now }
-
-    private fun party(vararg units: Pair<UnitType, Int>, faction: String? = null) =
-        Party(faction = faction?.let(::FactionId), counts = mapOf(*units))
-
-    private fun show(attacker: Party, defender: Party, fast: Boolean = false, wanted: (Fight) -> Boolean = { true }) {
-        val matchup = Matchup(Battlefield.Ground, attacker, defender)
-        val fight = (0L..5_000L).firstNotNullOf { seed -> matchup.fight(CATALOG, seed)?.takeIf(wanted) }
-        course = Course(fight).copy(fast = fast)
-        compose.setContent {
-            StillTheme {
-                FightScreen(CATALOG, checkNotNull(course), { course = it }, seed = { 99 }, onDone = {}, onBack = {})
-            }
-        }
-    }
-
-    private fun shown(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
-
-    private fun gone(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
-
+class GroundTest : FightScreenHost(Battlefield.Ground) {
     private fun rolls(who: String) =
         compose.onNode(hasText("$who rolls", substring = true) and hasClickAction()).performClick()
 

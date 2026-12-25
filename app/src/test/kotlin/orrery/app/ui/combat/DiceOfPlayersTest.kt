@@ -17,7 +17,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.PHONE
-import orrery.app.StillTheme
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
 import orrery.combat.Ending
@@ -62,11 +61,7 @@ class DiceOfPlayersTest {
 
     private fun show() {
         val state = Script(game).state
-        compose.setContent {
-            StillTheme {
-                FightScreen(CATALOG, course, { course = it }, seed = { 4 }, onDone = {}, onBack = {}, game = state)
-            }
-        }
+        compose.setContent { HostedFight(course, { course = it }, seed = 4, game = state) }
         compose.mainClock.autoAdvance = false
     }
 

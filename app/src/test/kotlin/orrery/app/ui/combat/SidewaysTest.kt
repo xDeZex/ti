@@ -23,7 +23,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.PHONE_SIDEWAYS_INSET
-import orrery.app.StillTheme
 import orrery.app.assertInReach
 import orrery.app.assertWhole
 import orrery.app.tapAsShown
@@ -46,17 +45,11 @@ class SidewaysTest {
 
     private var course by mutableStateOf<Course?>(null)
 
+    private fun show() = compose.setContent { HostedFight(checkNotNull(course), { course = it }, seed = 7) }
+
     private fun outside(matchup: Matchup) {
-        course = (0L..5_000L).firstNotNullOf { seed ->
-            matchup.fight(CATALOG, seed)?.takeIf { it.rollAll().step is FightStep.TakeHits }
-        }.let(::Course)
-        compose.setContent {
-            StillTheme {
-                FightScreen(CATALOG, checkNotNull(course), {
-                    course = it
-                }, seed = { 7 }, onDone = {}, onBack = {})
-            }
-        }
+        course = Course(matchup.fightWhere { it.rollAll().step is FightStep.TakeHits })
+        show()
     }
 
     /** Who fights on each side, where a game knows them. */
@@ -161,11 +154,7 @@ class SidewaysTest {
         val fight = checkNotNull(small.fight(CATALOG, 1))
         val lost = fight.standing(Side.Attacker).map { it.id }.toSet()
         course = Course(fight).act(fight.playing(Side.Defender, Play.Destroy(Side.Attacker, lost)))
-        compose.setContent {
-            StillTheme {
-                FightScreen(CATALOG, checkNotNull(course), { course = it }, seed = { 7 }, onDone = {}, onBack = {})
-            }
-        }
+        show()
         compose.onNodeWithText("Defender keeps", substring = true).assertIsDisplayed()
     }
 

@@ -66,9 +66,7 @@ class CrowdedFightTest {
     private var course by mutableStateOf(Course(checkNotNull(fleets.fight(CATALOG, seed = 3))))
 
     private fun battle(name: String) {
-        compose.setContent {
-            StillTheme { FightScreen(CATALOG, course, { course = it }, seed = { 4 }, onDone = {}, onBack = {}) }
-        }
+        compose.setContent { HostedFight(course, { course = it }, seed = 4) }
         compose.assertReads(name)
         compose.onNode(hasText("Attacker rolls", substring = true) and hasClickAction()).assertInReach()
         listOf("Retreat", "Play a card").forEach { compose.onNodeWithText(it).assertInReach() }
@@ -97,9 +95,7 @@ class CrowdedFightTest {
                 course.act(course.now.rolling(course.now.step as FightStep.Roll))
         }
         val side = (course.now.step as FightStep.TakeHits).side
-        compose.setContent {
-            StillTheme { FightScreen(CATALOG, course, { course = it }, seed = { 4 }, onDone = {}, onBack = {}) }
-        }
+        compose.setContent { HostedFight(course, { course = it }, seed = 4) }
         compose.assertReads("fight-hits-small-largest-text")
         compose.onAllNodes(hasContentDescription("${side.label} ", substring = true) and hasClickAction()).onFirst()
             .performScrollTo().assertInReach()

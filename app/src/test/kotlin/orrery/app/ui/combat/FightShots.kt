@@ -21,13 +21,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import orrery.app.Device
 import orrery.app.PHONE
 import orrery.app.PHONE_INSET
 import orrery.app.PHONE_SIDEWAYS_INSET
-import orrery.app.Screen
-import orrery.app.Shell
-import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.shoot
 import orrery.app.tap
@@ -36,7 +32,6 @@ import orrery.app.tapDescribed
 import orrery.catalog.CombatModifierId
 import orrery.catalog.FactionId
 import orrery.catalog.UnitType
-import orrery.catalog.label
 import orrery.combat.Cargo
 import orrery.combat.FightStep
 import orrery.combat.Matchup
@@ -47,11 +42,7 @@ import orrery.combat.ShipState
 import orrery.combat.Side
 import orrery.combat.directHitOn
 import orrery.combat.fight
-import orrery.game.setup.createGame
-import orrery.game.setup.defaultSeats
-import orrery.testkit.BASE_GAME
 import orrery.testkit.CATALOG
-import orrery.testkit.Script
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -78,11 +69,7 @@ class FightShots {
 
     private var course by mutableStateOf(Course(checkNotNull(fleets.fight(CATALOG, seed = 3))))
 
-    private fun show() = compose.setContent {
-        StillTheme {
-            FightScreen(CATALOG, course, { course = it }, seed = { 4 }, onDone = {}, onBack = {})
-        }
-    }
+    private fun show() = compose.setContent { HostedFight(course, { course = it }, seed = 4) }
 
     /** As the odds of a game lead to it; Anna and Ben are the two who fight. */
     private fun inGame(name: String, matchup: Matchup, rolls: Int = 2) {
@@ -113,8 +100,8 @@ class FightShots {
 
     /** Of five hits one ship sustains one, one takes two, one is given up for a single one. */
     private fun choosing(name: String) {
-        course = (0L..5_000L).firstNotNullOf { seed ->
-            fleets.fight(CATALOG, seed)?.roll()?.roll()?.takeIf { it.step == FightStep.TakeHits(Side.Attacker, 5) }
+        course = fleets.firstOf { first ->
+            first.roll().roll().takeIf { it.step == FightStep.TakeHits(Side.Attacker, 5) }
         }.let(::Course)
         show()
         compose.tapDescribed("Attacker [0.0.1]")
@@ -167,8 +154,8 @@ class FightShots {
             attacker = fleets.attacker.copy(bonus = 2),
             defender = fleets.defender.copy(counts = fleets.defender.counts + (UnitType.Dreadnought to 2), bonus = 2),
         )
-        course = (0L..5_000L).firstNotNullOf { seed ->
-            var course = Course(checkNotNull(hard.fight(CATALOG, seed))).rollRound()
+        course = hard.firstOf {
+            var course = Course(it).rollRound()
             while (course.now.step is FightStep.TakeHits) {
                 course =
                     course.act(course.now.taking(course.now.suggestion()))
@@ -194,9 +181,7 @@ class FightShots {
             counts = mapOf(UnitType.Dreadnought to 3, UnitType.Destroyer to 1, UnitType.Fighter to 2),
         )
         val matchup = Matchup(attacker = if (raid) argent else other, defender = foe)
-        course = (0L..5_000L).firstNotNullOf { seed ->
-            matchup.fight(CATALOG, seed)?.takeIf { it.roll().salvos.single().hits == 4 }
-        }.let(::Course).copy(fast = fast)
+        course = Course(matchup.fightWhere { it.roll().salvos.single().hits == 4 }).copy(fast = fast)
         show()
         when {
             fast -> compose.tapAsShown("Roll the barrage")
@@ -275,9 +260,7 @@ class FightShots {
         )
         val alone = Party(faction = FactionId("sol"), counts = mapOf(UnitType.Cruiser to 1))
         val matchup = Matchup(attacker = attacker, defender = if (at == Cannon.Over) alone else carrying)
-        course = (0L..5_000L).firstNotNullOf { seed ->
-            matchup.fight(CATALOG, seed)?.takeIf { it.roll().salvos.single().hits == 2 }
-        }.let(::Course).copy(fast = at == Cannon.Fast)
+        course = Course(matchup.fightWhere { it.roll().salvos.single().hits == 2 }).copy(fast = at == Cannon.Fast)
         show()
         if (at != Cannon.Ready) {
             compose.onNode(hasText("Attacker rolls", substring = true) and hasClickAction()).performClick()
@@ -361,9 +344,7 @@ class FightShots {
             counts = mapOf(UnitType.Dreadnought to 1, UnitType.Carrier to 1, UnitType.Fighter to 3),
         )
         val matchup = Matchup(attacker = attacker, defender = defender)
-        course = (0L..5_000L).firstNotNullOf { seed ->
-            matchup.fight(CATALOG, seed)?.takeIf { it.roll().salvos.single().hits == 1 }
-        }.let(::Course).copy(fast = fast)
+        course = Course(matchup.fightWhere { it.roll().salvos.single().hits == 1 }).copy(fast = fast)
         show()
         if (rolled) compose.tapAsShown("Attacker rolls 2 ambush dice")
         compose.shoot(name)
@@ -497,8 +478,8 @@ class FightShots {
                 ),
             ),
         )
-        val fight = (0L..5_000L).firstNotNullOf { seed ->
-            matchup.fight(CATALOG, seed)?.roll()?.roll()?.takeIf {
+        val fight = matchup.firstOf { first ->
+            first.roll().roll().takeIf {
                 it.salvos.last().dice.any { die -> die.worth > 2 } && it.salvos.first().hits == 2
             }
         }

@@ -1,9 +1,5 @@
 package orrery.app.ui.combat
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -12,21 +8,17 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import kotlin.test.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.PHONE
-import orrery.app.StillTheme
 import orrery.app.assertInReach
 import orrery.app.fightToTheEnd
 import orrery.app.tapAsShown
@@ -49,32 +41,15 @@ import orrery.testkit.CATALOG
 /** Cards and abilities, played by hand on the battle as it lies on the table. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
-class CardTest {
-    @get:Rule
-    val compose = createComposeRule()
-
-    private var course by mutableStateOf<Course?>(null)
-
-    private val now get() = compose.runOnIdle { checkNotNull(course).now }
-
-    private fun party(vararg ships: Pair<UnitType, Int>, bonus: Int) = Party(counts = mapOf(*ships), bonus = bonus)
-
+class CardTest : FightScreenHost() {
     /** Every die of these hits. */
     private fun sure(vararg ships: Pair<UnitType, Int>) = party(*ships, bonus = 10)
 
     /** And none of these. */
     private fun hopeless(vararg ships: Pair<UnitType, Int>) = party(*ships, bonus = -10)
 
-    private fun show(attacker: Party, defender: Party, seed: Long = 1) {
-        course = Course(checkNotNull(Matchup(attacker = attacker, defender = defender).fight(CATALOG, seed)))
-        compose.setContent {
-            StillTheme {
-                FightScreen(CATALOG, checkNotNull(course), {
-                    course = it
-                }, seed = { 99 }, onDone = {}, onBack = {})
-            }
-        }
-    }
+    private fun begin(attacker: Party, defender: Party) =
+        show(Course(checkNotNull(Matchup(attacker = attacker, defender = defender).fight(CATALOG, seed = 1))))
 
     private fun rollBoth() = Side.entries.forEach {
         compose.onNode(hasText("${it.label} rolls", substring = true) and hasClickAction()).performClick()
@@ -87,13 +62,11 @@ class CardTest {
 
     private fun told(text: String) = compose.onNodeWithText(text, substring = true).assertIsDisplayed()
 
-    private fun gone(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
-
     private fun states(side: Side) = now.squads(side).flatMap { it.ships }.map { it.state }
 
     @Test
     fun `the action stands in the same place at every moment, and says nothing else`() {
-        show(sure(Dreadnought to 2), sure(Dreadnought to 2))
+        begin(sure(Dreadnought to 2), sure(Dreadnought to 2))
         fun place() = compose.onNodeWithText("Play a card").assertInReach().fetchSemanticsNode().boundsInRoot
         val first = place()
         rollBoth()
@@ -106,7 +79,7 @@ class CardTest {
 
     @Test
     fun `Direct Hit in two taps, after both have answered and the round has closed`() {
-        show(sure(Dreadnought to 2), sure(Dreadnought to 2))
+        begin(sure(Dreadnought to 2), sure(Dreadnought to 2))
         rollBoth()
         repeat(2) { takeAsSuggested() }
         compose.onNodeWithText("Round 2").assertIsDisplayed()
@@ -130,7 +103,7 @@ class CardTest {
 
     @Test
     fun `a ship that a card destroys between two rounds ends the battle in the round that was rolled`() {
-        show(sure(Cruiser to 1), hopeless(Dreadnought to 1))
+        begin(sure(Cruiser to 1), hopeless(Dreadnought to 1))
         rollBoth()
         takeAsSuggested()
         compose.tapAsShown("Play a card")
@@ -141,7 +114,7 @@ class CardTest {
 
     @Test
     fun `between two rounds the line by the cards says that Direct Hit still has a ship`() {
-        show(sure(Dreadnought to 2), sure(Dreadnought to 2))
+        begin(sure(Dreadnought to 2), sure(Dreadnought to 2))
         gone("Direct Hit still possible")
         rollBoth()
         repeat(2) { takeAsSuggested() }
@@ -153,7 +126,7 @@ class CardTest {
     @Test
     fun `nothing is said of Direct Hit where only an immune ship has sustained`() {
         val immune = sure(Dreadnought to 2).copy(upgraded = setOf(Dreadnought))
-        show(immune, immune)
+        begin(immune, immune)
         rollBoth()
         repeat(2) { takeAsSuggested() }
         gone("Direct Hit still possible")
@@ -161,7 +134,7 @@ class CardTest {
 
     @Test
     fun `Direct Hit in two taps, before the other side has answered`() {
-        show(sure(Dreadnought to 2), sure(Dreadnought to 2))
+        begin(sure(Dreadnought to 2), sure(Dreadnought to 2))
         rollBoth()
         takeAsSuggested()
         compose.tapAsShown("Play a card")
@@ -174,7 +147,7 @@ class CardTest {
 
     @Test
     fun `Direct Hit after the battle was won`() {
-        show(sure(Dreadnought to 1), sure(Cruiser to 1))
+        begin(sure(Dreadnought to 1), sure(Cruiser to 1))
         rollBoth()
         compose.tapDescribed("Attacker Dreadnought I")
         compose.tapAsShown("Take 1 hit")
@@ -191,7 +164,7 @@ class CardTest {
     @Test
     fun `Direct Hit on a ship it cannot destroy is advised against, and can be played`() {
         val immune = sure(Dreadnought to 1).copy(upgraded = setOf(Dreadnought))
-        show(sure(Cruiser to 1), immune.copy(bonus = -10))
+        begin(sure(Cruiser to 1), immune.copy(bonus = -10))
         rollBoth()
         takeAsSuggested()
         compose.tapAsShown("Play a card")
@@ -204,7 +177,7 @@ class CardTest {
 
     @Test
     fun `a second tap on the same row plays nothing`() {
-        show(sure(Cruiser to 2), hopeless(Cruiser to 3))
+        begin(sure(Cruiser to 2), hopeless(Cruiser to 3))
         compose.tapAsShown("Play a card")
         compose.onNodeWithContentDescription("On the attacker's rolls: +1").performTouchInput {
             click()
@@ -217,7 +190,7 @@ class CardTest {
 
     @Test
     fun `cancelled hits need no ships, and cancelled later they give ships back`() {
-        show(sure(Cruiser to 2), hopeless(Cruiser to 3))
+        begin(sure(Cruiser to 2), hopeless(Cruiser to 3))
         rollBoth()
         takeAsSuggested()
         compose.onNodeWithText("Round 2").assertIsDisplayed()
@@ -234,7 +207,7 @@ class CardTest {
 
     @Test
     fun `hits added once a round is over are owed in the next, and its dice do not count them`() {
-        show(sure(Cruiser to 1), hopeless(Cruiser to 4))
+        begin(sure(Cruiser to 1), hopeless(Cruiser to 4))
         rollBoth()
         takeAsSuggested()
         compose.tapAsShown("Play a card")
@@ -249,7 +222,7 @@ class CardTest {
 
     @Test
     fun `hits for other ships first can go to a fighter anyway`() {
-        show(hopeless(Cruiser to 1), hopeless(Cruiser to 1, Fighter to 2).copy(bonus = 0))
+        begin(hopeless(Cruiser to 1), hopeless(Cruiser to 1, Fighter to 2).copy(bonus = 0))
         compose.tapAsShown("Play a card")
         compose.onNodeWithText("Added hits are for other ships than fighters").performScrollTo().performClick()
         compose.tapDescribed("Add hits on the defender: 1")
@@ -264,12 +237,11 @@ class CardTest {
     private fun showAMiss() {
         val one = Party(counts = mapOf(Cruiser to 1, Dreadnought to 1))
         val against = hopeless(Dreadnought to 1)
-        val seed = (0L..5_000L).first { seed ->
-            val closed = Matchup(attacker = one, defender = against).fight(CATALOG, seed)!!.roll().roll()
+        show(one, against) {
+            val closed = it.roll().roll()
             val again = closed.playing(Side.Attacker, Play.Reroll(Side.Attacker, setOf(0)))
             closed.round == 2 && closed.perform(again).step is FightStep.TakeHits
         }
-        show(one, against, seed)
     }
 
     private fun chooseTheFirstDie() {
@@ -314,7 +286,7 @@ class CardTest {
 
     @Test
     fun `a card played while dice tumble shows them first`() {
-        show(sure(Cruiser to 2), hopeless(Cruiser to 3))
+        begin(sure(Cruiser to 2), hopeless(Cruiser to 3))
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         compose.tapAsShown("Attacker rolls 2 dice")
@@ -327,7 +299,7 @@ class CardTest {
 
     @Test
     fun `the hits of a card's dice count for nothing until played, and it says where`() {
-        show(sure(Cruiser to 2), hopeless(Cruiser to 3))
+        begin(sure(Cruiser to 2), hopeless(Cruiser to 3))
         course = checkNotNull(course).act(now.playing(Side.Attacker, Play.FreeRoll(Side.Attacker, 2, hitsOn = 1)))
         told("The hits count for nothing until played: Play a card.")
     }
@@ -336,7 +308,7 @@ class CardTest {
 
     @Test
     fun `who plays the card stays as set while the same step is due, and in sight`() {
-        show(sure(Cruiser to 2), hopeless(Cruiser to 3))
+        begin(sure(Cruiser to 2), hopeless(Cruiser to 3))
         compose.tapAsShown("Play a card")
         side("Attacker").assertIsSelected()
         side("Defender").performClick()

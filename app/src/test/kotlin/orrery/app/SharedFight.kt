@@ -7,6 +7,7 @@ import orrery.app.platform.TcpNetwork
 import orrery.app.platform.secureRandom
 import orrery.app.ui.combat.Course
 import orrery.app.ui.combat.courseJson
+import orrery.app.ui.combat.firstOf
 import orrery.app.ui.combat.rolling
 import orrery.app.ui.combat.shared
 import orrery.catalog.FactionId
@@ -16,12 +17,10 @@ import orrery.combat.FightStep
 import orrery.combat.Matchup
 import orrery.combat.Party
 import orrery.combat.Side
-import orrery.combat.fight
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.sync.Reign
 import orrery.testkit.BASE_GAME
-import orrery.testkit.CATALOG
 import orrery.testkit.Script
 
 // A battle that is shared, on the screens of one device and without another: what the others do is done to its state.
@@ -44,8 +43,8 @@ internal fun gameOfFactions(): Script {
 internal fun Course.roll() = act(now.rolling(now.step as FightStep.Roll))
 
 /** The first battle whose rolls lead to such a state. */
-internal fun Matchup.rolledUntil(wanted: (Fight) -> Boolean): Course = (0L..5_000L).firstNotNullOf { seed ->
-    generateSequence(Course(checkNotNull(fight(CATALOG, seed)))) { it.takeIf { it.now.step is FightStep.Roll }?.roll() }
+internal fun Matchup.rolledUntil(wanted: (Fight) -> Boolean): Course = firstOf { first ->
+    generateSequence(Course(first)) { it.takeIf { it.now.step is FightStep.Roll }?.roll() }
         .firstOrNull { wanted(it.now) }
 }
 

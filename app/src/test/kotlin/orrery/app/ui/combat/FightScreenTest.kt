@@ -1,8 +1,5 @@
 package orrery.app.ui.combat
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -16,7 +13,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -26,13 +22,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.PHONE
-import orrery.app.StillTheme
 import orrery.app.TABLET
 import orrery.app.assertNoBrass
 import orrery.app.described
@@ -50,39 +44,23 @@ import orrery.combat.Play
 import orrery.combat.Rollers
 import orrery.combat.ShipState
 import orrery.combat.Side
-import orrery.combat.fight
 import orrery.combat.standing
-import orrery.testkit.CATALOG
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
-class FightScreenTest {
-    @get:Rule
-    val compose = createComposeRule()
-
+class FightScreenTest : FightScreenHost() {
     private val fleets = Matchup(
         attacker = Party(counts = mapOf(UnitType.Dreadnought to 2, UnitType.Cruiser to 2)),
         defender = Party(counts = mapOf(UnitType.Cruiser to 3)),
     )
 
     private lateinit var fight: Fight
-    private var course by mutableStateOf<Course?>(null)
-    private var done = false
 
     /** The battle of the first seed that is as [wanted]. */
     private fun show(matchup: Matchup = fleets, wanted: (Fight) -> Boolean = { true }) {
-        fight = (0L..5_000L).firstNotNullOf { matchup.fight(CATALOG, it)?.takeIf(wanted) }
-        course = Course(fight)
-        compose.setContent {
-            StillTheme {
-                FightScreen(CATALOG, checkNotNull(course), {
-                    course = it
-                }, seed = { 99 }, onDone = { done = true }, onBack = {})
-            }
-        }
+        fight = matchup.fightWhere(wanted)
+        show(Course(fight))
     }
-
-    private val now get() = compose.runOnIdle { checkNotNull(course).now }
 
     private fun Fight.rolled() = roll().roll()
 
@@ -90,8 +68,6 @@ class FightScreenTest {
     private fun Fight.foughtOut(): Fight = generateSequence(this) {
         if (it.step is FightStep.Roll) it.roll() else it.take(it.suggestion())
     }.first { it.ending != null }
-
-    private fun gone(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
 
     private fun announce(who: String) = compose.onNode(hasText(who) and isSelectable()).performScrollTo().performClick()
 
@@ -277,7 +253,7 @@ class FightScreenTest {
         compose.mainClock.autoAdvance = true
         compose.onNodeWithText("Defender retreats").assertIsDisplayed()
         compose.tapAsShown("Done")
-        assertEquals(true, done)
+        assertEquals(1, done)
     }
 
     @Test
@@ -449,11 +425,7 @@ class FightScreenTest {
                 attacker = Party(counts = mapOf(UnitType.Cruiser to few)),
                 defender = Party(counts = mapOf(UnitType.Fighter to many), bonus = 3),
             )
-            fight = (0L..5_000L).firstNotNullOf { seed ->
-                matchup.fight(CATALOG, seed)?.takeIf {
-                    (it.rolled().step as? FightStep.TakeHits)?.side == Side.Attacker
-                }
-            }
+            fight = matchup.fightWhere { (it.rolled().step as? FightStep.TakeHits)?.side == Side.Attacker }
             if (course == null) show(matchup) { it == fight } else course = Course(fight)
             compose.tapAsShown("Attacker rolls $few dice")
             compose.tapAsShown("Defender rolls $many dice")

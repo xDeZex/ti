@@ -1,8 +1,5 @@
 package orrery.app.ui.combat
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -10,7 +7,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -18,13 +14,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.PHONE
-import orrery.app.StillTheme
 import orrery.app.assertScreenRules
 import orrery.app.tapAsShown
 import orrery.app.tapDescribed
@@ -40,41 +34,13 @@ import orrery.combat.Cargo
 import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.FightStep
-import orrery.combat.Matchup
-import orrery.combat.Party
 import orrery.combat.Side
-import orrery.combat.fight
-import orrery.testkit.CATALOG
 
 /** Space cannon fire before the first round. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
-class CannonTest {
-    @get:Rule
-    val compose = createComposeRule()
-
-    private var course by mutableStateOf<Course?>(null)
-
-    private val now get() = compose.runOnIdle { checkNotNull(course).now }
-
-    private fun party(vararg units: Pair<UnitType, Int>) = Party(counts = mapOf(*units))
-
-    private fun show(attacker: Party, defender: Party, fast: Boolean = false, wanted: (Fight) -> Boolean = { true }) {
-        val matchup = Matchup(attacker = attacker, defender = defender)
-        val fight = (0L..5_000L).firstNotNullOf { seed -> matchup.fight(CATALOG, seed)?.takeIf(wanted) }
-        course = Course(fight).copy(fast = fast)
-        compose.setContent {
-            StillTheme {
-                FightScreen(CATALOG, checkNotNull(course), { course = it }, seed = { 99 }, onDone = {}, onBack = {})
-            }
-        }
-    }
-
+class CannonTest : FightScreenHost() {
     private fun Fight.hits(count: Int) = roll().salvos.single().hits == count
-
-    private fun shown(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
-
-    private fun gone(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
 
     private val battery = party(Cruiser to 1, Pds to 1)
 

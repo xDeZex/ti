@@ -1,28 +1,20 @@
 package orrery.app.ui.combat
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import kotlin.test.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.PHONE
-import orrery.app.StillTheme
 import orrery.app.assertScreenRules
 import orrery.app.fromMore
 import orrery.app.tap
@@ -30,9 +22,7 @@ import orrery.app.tapAsShown
 import orrery.app.tapDescribed
 import orrery.app.tapDescribedAsShown
 import orrery.catalog.CombatModifierId
-import orrery.catalog.FactionId
 import orrery.catalog.RollType
-import orrery.catalog.UnitType
 import orrery.catalog.UnitType.Carrier
 import orrery.catalog.UnitType.Cruiser
 import orrery.catalog.UnitType.Dreadnought
@@ -41,44 +31,15 @@ import orrery.catalog.UnitType.Pds
 import orrery.combat.Ending
 import orrery.combat.Fight
 import orrery.combat.FightStep
-import orrery.combat.Matchup
-import orrery.combat.Party
 import orrery.combat.Side
-import orrery.combat.fight
 import orrery.combat.freeRoll
 import orrery.combat.standing
-import orrery.testkit.CATALOG
 
 /** The start of combat, and what is played by hand there and between two rounds. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
-class OpeningTest {
-    @get:Rule
-    val compose = createComposeRule()
-
-    private var course by mutableStateOf<Course?>(null)
-
-    private val now get() = compose.runOnIdle { checkNotNull(course).now }
-
-    private fun party(vararg units: Pair<UnitType, Int>, faction: String? = null, bonus: Int = 0) =
-        Party(counts = mapOf(*units), faction = faction?.let(::FactionId), bonus = bonus)
-
-    private fun show(attacker: Party, defender: Party, fast: Boolean = false, wanted: (Fight) -> Boolean = { true }) {
-        val matchup = Matchup(attacker = attacker, defender = defender)
-        val fight = (0L..5_000L).firstNotNullOf { seed -> matchup.fight(CATALOG, seed)?.takeIf(wanted) }
-        course = Course(fight).copy(fast = fast)
-        compose.setContent {
-            StillTheme {
-                FightScreen(CATALOG, checkNotNull(course), { course = it }, seed = { 99 }, onDone = {}, onBack = {})
-            }
-        }
-    }
-
+class OpeningTest : FightScreenHost() {
     private fun Fight.hits(count: Int) = roll().salvos.single().hits == count
-
-    private fun shown(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
-
-    private fun gone(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
 
     private fun card() = compose.tapAsShown("Play a card")
 
