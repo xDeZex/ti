@@ -61,4 +61,16 @@ class WinnerStandsTest {
         play.points(ANNA, 1)
         assertFalse(play.state.winnerStands())
     }
+
+    /** Status scoring goes in initiative order, so the earlier seat reaches the target first (LRR 81.1, 98.7). */
+    @Test
+    fun `in a status phase a named winner is questioned once an earlier seat has the target too`() {
+        val play = game(seats = 3) {
+            everyonePasses()
+            points(BEN, 10)
+            endGame(BEN)
+            points(ANNA, 10)
+        }
+        assertFalse(play.state.winnerStands())
+    }
 }

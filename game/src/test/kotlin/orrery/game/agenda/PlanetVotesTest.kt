@@ -5,6 +5,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import orrery.catalog.FactionId
 import orrery.catalog.PlanetId
+import orrery.game.agenda.votesFromPlanets
+import orrery.game.event.PlanetGained
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.game.sheet.gainPlanet
@@ -13,6 +15,7 @@ import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
 import orrery.testkit.CLEO
+import orrery.testkit.EDGE_GAME
 import orrery.testkit.Script
 import orrery.testkit.abstain
 import orrery.testkit.agendaPhase
@@ -119,5 +122,20 @@ class PlanetVotesTest {
         play.resolve(Choice.For)
         assertEquals(1, play.state.votesFromPlanets(BEN))
         assertEquals(1, play.state.votesFromPlanets(CLEO))
+    }
+
+    @Test
+    fun `Mallice and Custodia give their influence once ready, also a saved locked face`() {
+        val play = game(seats = 3, ruleset = EDGE_GAME.copy(pok = true)) {
+            act { gainPlanet(ANNA, PlanetId("mallice")) }
+            act { gainPlanet(BEN, PlanetId("custodiavigilia")) }
+            act { listOf(PlanetGained(CLEO, PlanetId("lockedmallice"))) }
+        }
+        assertEquals(0, play.state.votesFromPlanets(ANNA))
+        play.act { setPlanetExhausted(ANNA, PlanetId("mallice"), false) }
+        play.act { setPlanetExhausted(BEN, PlanetId("custodiavigilia"), false) }
+        assertEquals(3, play.state.votesFromPlanets(ANNA))
+        assertEquals(2, play.state.votesFromPlanets(BEN))
+        assertEquals(3, play.state.votesFromPlanets(CLEO))
     }
 }

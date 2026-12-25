@@ -227,4 +227,15 @@ class InitiativeTest {
 
         assertEquals(CLEO, play.state.activeSeat())
     }
+
+    @Test
+    fun `once a card is played the 0 token no longer moves the turn`() {
+        val play = game(seats = 3, startIn = Phase.Strategy) {
+            pick(1, 2, 8, 3, 4, 7)
+            startActionPhase()
+            play(1)
+        }
+        play.act { giveZeroToken(CLEO) }
+        assertEquals(ANNA, play.state.activeSeat())
+    }
 }
