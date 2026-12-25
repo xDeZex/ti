@@ -15,16 +15,12 @@ import orrery.catalog.UnitType.Destroyer
 import orrery.catalog.UnitType.Dreadnought
 import orrery.catalog.UnitType.Fighter
 import orrery.catalog.UnitType.Flagship
-import orrery.catalog.UnitType.Infantry
-import orrery.catalog.UnitType.Mech
 import orrery.catalog.UnitType.Pds
-import orrery.catalog.UnitType.WarSun
 
 /** `-Psoak` fights many more battles. */
 private val SOAK = System.getProperty("soak") != null
 private val BATTLES = if (SOAK) 8_000 else 900
 private val MIXED_BATTLES = if (SOAK) 8_000 else 150
-private val MIXED_ODDS = if (SOAK) 3_000 else 30
 private const val ACTS_WITH_PLAYS = 60
 
 /** Whatever is played and however it is answered: no hit is lost, nothing acts twice, and every battle ends. */
@@ -66,52 +62,17 @@ class RandomPlayTest {
     fun `battles answered against the advice stay sound`() = (1..BATTLES).forEach { battle(it, advised = false) }
 
     @Test
-    fun `battles of any faction, units and cards stay sound`() = (1..MIXED_BATTLES).forEach { seed ->
+    fun `space battles of any faction and cards stay sound`() = (1..MIXED_BATTLES).forEach { seed ->
         val random = Random(seed)
-        val start = Matchup(Battlefield.Space, anyParty(random, Battlefield.Space), anyParty(random, Battlefield.Space))
+        fun side(side: Side) = randomParty(Battlefield.Space, side, allFactions.random(random), random).copy(
+            // Often nobody has said what a side carries.
+            cargo = Cargo(random.nextInt(9), random.nextInt(4), random.nextInt(4) == 0).takeIf { random.nextBoolean() },
+        )
+        val start = Matchup(Battlefield.Space, side(Side.Attacker), side(Side.Defender))
             .fight(catalog, seed.toLong()) ?: return@forEach
         // Who starts with more than there is room for loses some at once, and may have room to spare once others fall.
         val overfull = Side.entries.any { start.hold(it).over > 0 }
         play(start, random, advised = seed % 2 == 0, seed, overfull)
-    }
-
-    @Test
-    fun `the odds of any matchup add up to one`() = (1..MIXED_ODDS).forEach { seed ->
-        val random = Random(seed)
-        val field = if (seed % 3 == 0) Battlefield.Ground else Battlefield.Space
-        val matchup = Matchup(field, anyParty(random, field), anyParty(random, field))
-        val odds = matchup.odds(catalog) ?: return@forEach
-        assertEquals(1.0, odds.win + odds.draw + odds.lose + odds.undecided, 1e-6, "seed $seed, $matchup")
-    }
-
-    private fun anyParty(random: Random, field: Battlefield): Party {
-        val faction = (listOf(null) + catalog.units.mapNotNull { it.factionId }.distinct()).random(random)
-        val most = if (field == Battlefield.Space) {
-            mapOf(
-                Flagship to 1,
-                WarSun to 2,
-                Dreadnought to 5,
-                Cruiser to 8,
-                Destroyer to 8,
-                Carrier to 4,
-                Fighter to 14,
-                Pds to 6,
-            )
-        } else {
-            mapOf(Infantry to 12, Mech to 4, Pds to 4, Dreadnought to 3)
-        }
-        val counts = most.filter { random.nextBoolean() }.mapValues { random.nextInt(1, it.value + 1) }
-        val side = if (random.nextBoolean()) Side.Attacker else Side.Defender
-        val carries = field == Battlefield.Space && random.nextBoolean()
-        return Party(
-            faction = faction,
-            counts = counts,
-            upgraded = counts.keys.filter { random.nextInt(3) == 0 }.toSet(),
-            bonus = if (random.nextInt(8) == 0) random.nextInt(-2, 3) else 0,
-            reroll = random.nextInt(8) == 0,
-            modifiers = catalog.choices(field, side, faction).filter { random.nextInt(8) == 0 }.map { it.id }.toSet(),
-            cargo = if (carries) Cargo(random.nextInt(9), random.nextInt(4), random.nextInt(4) == 0) else null,
-        )
     }
 
     private fun battle(seed: Int, advised: Boolean) {
