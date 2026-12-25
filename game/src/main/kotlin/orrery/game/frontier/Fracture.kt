@@ -1,7 +1,7 @@
 package orrery.game.frontier
 
 import orrery.catalog.FactionBreakthrough
-import orrery.catalog.FactionId
+import orrery.catalog.breakthroughOpensFracture
 import orrery.game.SeatId
 import orrery.game.event.BreakthroughSet
 import orrery.game.event.FractureOpenSet
@@ -10,9 +10,6 @@ import orrery.game.event.GameEvent
 import orrery.game.log.GameState
 import orrery.game.setup.isPlaying
 import orrery.game.sheet.faction
-
-/** Its breakthrough puts the Fracture into play itself, with no die. */
-private val Cabal = FactionId("cabal")
 
 /** The breakthrough of the seat's faction, gained or not; null while no faction is chosen. */
 fun GameState.breakthrough(seat: SeatId): FactionBreakthrough? = faction(seat)?.breakthrough
@@ -32,7 +29,8 @@ internal fun GameState.claimBringsBreakthrough(seat: SeatId): Boolean =
     setup.ruleset.hasBreakthroughs && !hasBreakthrough(seat) && frontier.claims.values.none { it.seat == seat }
 
 /** Whether gaining its breakthrough now would put the Fracture into play. */
-internal fun GameState.opensFracture(seat: SeatId): Boolean = faction(seat)?.id == Cabal && !isFractureOpen()
+internal fun GameState.opensFracture(seat: SeatId): Boolean =
+    setup.ruleset.breakthroughOpensFracture(faction(seat)?.id) && !isFractureOpen()
 
 /**
  * Nothing when it is so already, or in a game without breakthroughs. The Cabal gaining theirs also opens the Fracture.

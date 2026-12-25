@@ -4,7 +4,7 @@ private val REPRESENTATIVE_GOVERNMENT = setOf(AgendaId("rep_govt"), AgendaId("re
 private val CHECKS_AND_BALANCES = AgendaId("checks")
 private val SUPPORT_FOR_THE_THRONE = VpSourceId("sftt")
 private val ARGENT = FactionId("argent")
-private val NEKRO = FactionId("nekro")
+internal val NEKRO = FactionId("nekro")
 private val MUTINY = AgendaId("mutiny")
 private val SEED_OF_AN_EMPIRE = AgendaId("seed_empire")
 private val CLASSIFIED = AgendaId("classified")
@@ -15,6 +15,9 @@ private val NEW_CONSTITUTION = AgendaId("constitution")
 private val PUBLIC_EXECUTION = AgendaId("execution")
 private const val POLITICS_RIDER = "Politics Rider"
 private val IMPERIAL_RIDER = VpSourceId("imp_rider")
+
+/** A round has this many agendas; a card can add more. */
+const val AGENDAS_PER_ROUND = 2
 
 /** Who an agenda card moves points for when it is resolved. */
 enum class AgendaPoints {

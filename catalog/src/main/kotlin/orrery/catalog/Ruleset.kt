@@ -64,6 +64,10 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
     /** The point for holding Styx, the legendary planet of the Fracture. */
     val styx: VpSourceId = VpSourceId("styx")
 
+    /** The points for the custodians token and for the primary of Imperial. */
+    val custodians: VpSourceId = VpSourceId("custodians")
+    val imperial: VpSourceId = VpSourceId("imperial")
+
     /** The faction whose own token gives it initiative 0. */
     val zeroTokenFaction: FactionId = FactionId("naalu")
 
@@ -230,8 +234,17 @@ class Ruleset(val config: RulesetConfig, private val catalog: Catalog) {
             it.effect?.publicsRevealed == GalacticEvent.PublicsRevealed.AllAtSetup
         }
 
-    /** The public objectives of the deck: five of each stage. */
-    val publicDeck: Int get() = 10
+    /** How many public objectives of each of the two stages the deck holds. */
+    val publicsPerStage: Int get() = 5
+
+    /** The public objectives of the deck, both stages together. */
+    val publicDeck: Int get() = 2 * publicsPerStage
+
+    /**
+     * The round whose status phase finds no card left in the deck, two of them having been up from setup. A card an
+     * agenda adds, or a deck that lies open from setup, does not change it.
+     */
+    val roundDeckIsSpent: Int get() = publicDeck - 1
 
     /**
      * How many public objectives of the deck lie face up by the status phase of [round], before its own reveal: two from

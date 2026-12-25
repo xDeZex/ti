@@ -67,7 +67,7 @@ fun GameState.hasImperialPoint(seat: SeatId): Boolean =
 fun GameState.scoreImperial(seat: SeatId): List<GameEvent> {
     val action = round.strategicAction?.takeIf { it.seat == seat } ?: return emptyList()
     val scores = setup.ruleset.strategyCard(action.card)?.scoresPoints == true
-    return if (scores && !hasImperialPoint(seat)) addPoints(seat, VpSourceId("imperial")) else emptyList()
+    return if (scores && !hasImperialPoint(seat)) addPoints(seat, setup.ruleset.imperial) else emptyList()
 }
 
 /**
@@ -124,9 +124,9 @@ fun GameState.setSecretCount(seat: SeatId, count: Int): List<GameEvent> {
 fun GameState.addPoints(seat: SeatId, source: VpSourceId, sign: Int = 1): List<GameEvent> {
     val entry = addableSources().find { it.id == source }
     if (entry == null || !isPlaying(seat)) return emptyList()
-    val from = when (source.value) {
-        "custodians" -> VpSource.Custodians
-        "imperial" -> VpSource.Imperial
+    val from = when (source) {
+        setup.ruleset.custodians -> VpSource.Custodians
+        setup.ruleset.imperial -> VpSource.Imperial
         else -> VpSource.Named(source)
     }
     val points = when (val value = entry.vp) {

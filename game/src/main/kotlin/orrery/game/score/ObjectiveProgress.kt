@@ -1,10 +1,10 @@
 package orrery.game.score
 
-import orrery.catalog.FactionId
 import orrery.catalog.ObjectiveCheck
 import orrery.catalog.PlanetKind
 import orrery.catalog.PlanetTrait
 import orrery.catalog.TechColor
+import orrery.catalog.noteGivesEveryTrait
 import orrery.game.SeatId
 import orrery.game.log.GameState
 import orrery.game.sheet.faction
@@ -21,9 +21,6 @@ sealed interface ObjectiveProgress {
     /** The sheet is kept but cannot tell, so the table has to. */
     data object Confirm : ObjectiveProgress
 }
-
-/** The one faction whose promissory note gives a planet every trait. */
-private val Titans = FactionId("titans")
 
 private val researchColors = listOf(TechColor.Blue, TechColor.Green, TechColor.Red, TechColor.Yellow)
 
@@ -86,7 +83,7 @@ private fun GameState.planetProgress(seat: SeatId, check: ObjectiveCheck): Objec
         is ObjectiveCheck.PlanetsSameTrait -> counted(
             PlanetTrait.entries.maxOf { trait -> held.count { trait in it.traits } },
             check.count,
-            mayBeMore = setup.seats.any { faction(it.id)?.id == Titans },
+            mayBeMore = setup.seats.any { setup.ruleset.noteGivesEveryTrait(faction(it.id)?.id) },
         )
 
         is ObjectiveCheck.PlanetsControlled -> when (check.filter) {

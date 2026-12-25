@@ -39,8 +39,6 @@ private val POINT_HELD = Advice("point-held", "There is only one of this point, 
 private val OVER_TARGET = Advice("over-target", "This seat is already at the target.")
 private val GAME_OVER = Advice("game-over", "The game has already ended.")
 
-private const val STAGE_SIZE = 5
-
 private fun adviseReveal(state: GameState, id: ObjectiveId): List<Advice> {
     val ruleset = state.setup.ruleset
     val stage = ruleset.objective(id)?.stage
@@ -48,7 +46,7 @@ private fun adviseReveal(state: GameState, id: ObjectiveId): List<Advice> {
     val up = state.score.revealed.mapNotNull { ruleset.objective(it)?.stage }
     val extras = state.extraPublicStages()
     fun upOf(stage: Int) = up.count { it == stage }
-    fun sizeOf(stage: Int) = STAGE_SIZE + extras.count { it == stage }
+    fun sizeOf(stage: Int) = ruleset.publicsPerStage + extras.count { it == stage }
     // An extra stage II card is on top of the deck's order, so it may come before the stage I are all up.
     val early = stage == 2 && upOf(2) >= extras.count { it == 2 } && upOf(1) < sizeOf(1)
     return listOfNotNull(

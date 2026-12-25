@@ -9,6 +9,7 @@ import orrery.catalog.VpSourceEntry
 import orrery.catalog.VpValue
 import orrery.catalog.extraPublicStage
 import orrery.catalog.publicisesElectedSecret
+import orrery.catalog.scoresTakenSecrets
 import orrery.game.GrantId
 import orrery.game.Seat
 import orrery.game.SeatId
@@ -127,9 +128,6 @@ fun GameState.secretObjectives(): List<Objective> = setup.ruleset.objectives().f
 fun GameState.secretsToScore(seat: SeatId): List<Objective> =
     secretObjectives() - scoredSecrets(seat).toSet() - takenSecrets(seat)
 
-/** The ability of a faction that may score what others have scored. */
-private const val SCORES_TAKEN_SECRETS = "plotsplots"
-
 /**
  * The secrets [seat] cannot score because another seat has: each card exists once. An eliminated seat's cards go back
  * into the deck.
@@ -141,8 +139,7 @@ internal fun GameState.takenSecrets(seat: SeatId): Set<Objective> =
 internal fun GameState.givesPlot(seat: SeatId, card: Objective): Boolean =
     mayScoreTaken(seat) && card in secretsElsewhere(seat)
 
-private fun GameState.mayScoreTaken(seat: SeatId): Boolean =
-    faction(seat)?.abilities.orEmpty().any { it.id == SCORES_TAKEN_SECRETS }
+private fun GameState.mayScoreTaken(seat: SeatId): Boolean = setup.ruleset.scoresTakenSecrets(faction(seat))
 
 private fun GameState.secretsElsewhere(seat: SeatId): Set<Objective> =
     setup.seats.filter { it.id != seat && !isEliminated(it.id) }.flatMap { ownSecrets(it.id) }.toSet()
@@ -162,11 +159,9 @@ fun GameState.sourceName(source: VpSource): String = when (source) {
     is VpSource.Manual -> source.note.ifEmpty { "By hand" }
 }
 
-private val OBJECTIVE_SOURCES = setOf("public_objective", "secret_objective")
-
 /** The sources points can be added from by name; objectives are scored by card instead. */
 fun GameState.addableSources(): List<VpSourceEntry> =
-    setup.ruleset.vpSources().filter { it.vp != VpValue.Fixed(0) && it.id.value !in OBJECTIVE_SOURCES }
+    setup.ruleset.vpSources().filter { it.vp != VpValue.Fixed(0) && it.category != VpSourceEntry.Category.Objective }
 
 /** Whether the point can move to another seat or be lost. */
 fun GameState.isMovable(grant: Grant): Boolean =

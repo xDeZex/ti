@@ -1,23 +1,19 @@
 package orrery.game.sheet
 
-import orrery.catalog.FactionId
 import orrery.catalog.Planet
 import orrery.catalog.TechColor
-import orrery.catalog.TechId
 import orrery.catalog.TechSpecialty
 import orrery.catalog.Technology
+import orrery.catalog.inheritanceCost
+import orrery.catalog.keepsSpecialties
+import orrery.catalog.mayResearch
+import orrery.catalog.skippedPrerequisites
 import orrery.game.SeatId
 import orrery.game.event.TechGained
 import orrery.game.frontier.breakthrough
 import orrery.game.frontier.hasBreakthrough
 import orrery.game.log.Advice
 import orrery.game.log.GameState
-
-internal val Nekro = FactionId("nekro")
-private val Psychoarchaeology = TechId("pa")
-private val AiDevelopmentAlgorithm = TechId("aida")
-private val InheritanceSystems = TechId("is")
-private const val INHERITANCE_RESOURCES = 2
 
 /**
  * One technology a seat does not own.
@@ -56,9 +52,10 @@ fun GameState.researchOptions(seat: SeatId): List<ResearchOption> {
 
 internal fun GameState.adviseTech(event: TechGained): List<Advice> {
     val tech = setup.ruleset.technology(event.tech)
-    if (faction(event.seat)?.id == Nekro) {
+    val faction = faction(event.seat)?.id
+    if (!setup.ruleset.mayResearch(faction)) {
         // Another faction's technology is one it copied, which is how it comes by those.
-        if (tech?.factionId != null && tech.factionId != Nekro) return emptyList()
+        if (tech?.factionId != null && tech.factionId != faction) return emptyList()
         return listOf(Advice("nekro", "Nekro cannot research, so add this only if something else gave it."))
     }
     if (tech == null) return emptyList()
@@ -79,7 +76,7 @@ private fun GameState.researchOption(seat: SeatId, tech: Technology): ResearchOp
     fun counted(color: TechColor?) = if (color in synergy) synergy.first() else color
 
     // Psychoarchaeology gives every specialty for good, so that there is nothing to exhaust.
-    val psychoarchaeology = Psychoarchaeology in owned
+    val psychoarchaeology = setup.ruleset.keepsSpecialties(owned)
     val planets = planetsOf(seat)
     val standing = planets.filter { psychoarchaeology }.flatMap { it.planet.colors() }
     val have = (owned.map { setup.ruleset.technology(it)?.color } + standing).groupingBy(::counted).eachCount()
@@ -87,7 +84,7 @@ private fun GameState.researchOption(seat: SeatId, tech: Technology): ResearchOp
     var lacking = needs.entries.groupBy({ counted(it.key)!! }, { it.value })
         .mapValues { (color, counts) -> counts.sum() - (have[color] ?: 0) }
         .filterValues { it > 0 }
-    val skips = skips(seat, tech, owned)
+    val skips = setup.ruleset.skippedPrerequisites(faction(seat), owned, tech)
 
     // Each specialty pays one prerequisite; take the planet that pays the most until none helps.
     val ready = planets.filterNot { it.exhausted || psychoarchaeology }.map { it.planet }.toMutableList()
@@ -105,25 +102,15 @@ private fun GameState.researchOption(seat: SeatId, tech: Technology): ResearchOp
         lacking = (lacking + (color to lacking.getValue(color) - 1)).filterValues { it > 0 }
     }
 
-    val researches = tech.researchable && faction(seat)?.id != Nekro
+    val researches = tech.researchable && setup.ruleset.mayResearch(faction(seat)?.id)
     val now = lacking.isEmpty() && researches
-    val inheritance = INHERITANCE_RESOURCES.takeIf {
-        researches && lacking.isNotEmpty() && InheritanceSystems in owned
-    }
+    val inheritance = setup.ruleset.inheritanceCost(owned).takeIf { researches && lacking.isNotEmpty() }
     return ResearchOption(tech, now, if (now) exhaust else emptyList(), lacking, inheritance)
 }
 
 /** The colours the seat's breakthrough links; none until the seat has it. */
 internal fun GameState.synergyOf(seat: SeatId): List<TechColor> =
     if (hasBreakthrough(seat)) breakthrough(seat)?.synergy.orEmpty().map { it.color() } else emptyList()
-
-/** How many prerequisites the seat may ignore for [tech]: Jol-Nar's Analytical, and AI Development Algorithm. */
-private fun GameState.skips(seat: SeatId, tech: Technology, owned: List<TechId>): Int {
-    val upgrade = tech.color == TechColor.UnitUpgrade
-    val analytical = !upgrade && faction(seat)?.abilities.orEmpty().any { it.id == "analytical" }
-    val algorithm = upgrade && AiDevelopmentAlgorithm in owned
-    return listOf(analytical, algorithm).count { it }
-}
 
 private fun Technology.needs(): Map<TechColor, Int> = mapOf(
     TechColor.Blue to prerequisites.blue,

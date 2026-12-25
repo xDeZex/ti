@@ -11,6 +11,7 @@ import orrery.catalog.PlanetKind
 import orrery.catalog.agendaPoints
 import orrery.catalog.executesElected
 import orrery.catalog.givesPicksAway
+import orrery.catalog.isMecatolRex
 import orrery.catalog.mayVote
 import orrery.catalog.repealsElectedLaw
 import orrery.catalog.votesFirst
@@ -25,11 +26,6 @@ import orrery.game.setup.isEliminated
 import orrery.game.setup.nameOf
 import orrery.game.setup.seat
 import orrery.game.setup.seatsPlaying
-
-/** A round has this many agendas; a card can add more. */
-const val AGENDAS_PER_ROUND = 2
-
-private const val MECATOL_REX = "Mecatol Rex"
 
 /**
  * Why [seat] is not asked to vote on the open agenda, though the table can have it vote anyway. Null when it is asked.
@@ -254,7 +250,7 @@ private fun GameState.electablePlanets(card: Agenda?): List<String> {
             planet.kind == PlanetKind.Planet &&
                 (trait == null || trait in planet.traits) &&
                 !(PlanetExclusion.HomeSystem in excludes && planet.factionHome != null) &&
-                !(PlanetExclusion.MecatolRex in excludes && planet.name == MECATOL_REX)
+                !(PlanetExclusion.MecatolRex in excludes && planet.isMecatolRex)
         }
         .map { it.name }
         .sorted()

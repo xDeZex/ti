@@ -29,10 +29,10 @@ import orrery.app.ui.design.SeatGlyph
 import orrery.app.ui.design.Section
 import orrery.app.ui.design.Segments
 import orrery.app.ui.design.grouped
+import orrery.catalog.AGENDAS_PER_ROUND
 import orrery.catalog.Agenda
 import orrery.catalog.AgendaOutcome
 import orrery.catalog.AgendaType
-import orrery.game.agenda.AGENDAS_PER_ROUND
 import orrery.game.agenda.Choice
 import orrery.game.agenda.Resolution
 import orrery.game.agenda.agendaCards

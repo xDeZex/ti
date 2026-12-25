@@ -1,6 +1,5 @@
 package orrery.game.round
 
-import orrery.catalog.VpSourceId
 import orrery.game.SeatId
 import orrery.game.event.GameEvent
 import orrery.game.log.GameState
@@ -15,6 +14,6 @@ import orrery.game.score.isOver
  */
 fun GameState.takeCustodians(seat: SeatId): List<GameEvent> {
     if (round.phase != Phase.Status || isOver() || custodiansTaken()) return emptyList()
-    val point = addPoints(seat, VpSourceId("custodians"))
+    val point = addPoints(seat, setup.ruleset.custodians)
     return if (point.isEmpty()) point else point + after(point).finishStatus()
 }

@@ -85,3 +85,8 @@ data class Planet(
 /** What a planet gives as [box] prints it again. */
 @Serializable
 data class PlanetReprint(@SerialName("expansion") val box: Box, val resources: Int, val influence: Int)
+
+private const val MECATOL_REX = "Mecatol Rex"
+
+/** Whether this is Mecatol Rex, in whichever printing. */
+val Planet.isMecatolRex: Boolean get() = name == MECATOL_REX

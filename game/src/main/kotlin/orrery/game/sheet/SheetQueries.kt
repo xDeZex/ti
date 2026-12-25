@@ -5,13 +5,12 @@ import orrery.catalog.FactionId
 import orrery.catalog.Ruleset
 import orrery.catalog.TechId
 import orrery.catalog.Technology
+import orrery.catalog.copiesTechnologies
+import orrery.catalog.isFighterUpgrade
+import orrery.catalog.startingWarSun
 import orrery.game.SeatId
 import orrery.game.log.GameState
 import orrery.game.setup.seat
-
-private val Muaat = FactionId("muaat")
-private val WarSun = TechId("ws")
-private val Fighter2 = TechId("ff2")
 
 fun GameState.sheet(seat: SeatId): Sheet = sheets.sheets[seat] ?: Sheet()
 
@@ -36,12 +35,11 @@ fun GameState.ownedTechs(seat: SeatId): List<TechId> {
 
 private fun GameState.eventTechs(seat: SeatId): List<TechId> {
     val rules = setup.ruleset
-    // Muaat is compensated instead.
-    val warSun = WarSun.takeIf { rules.startsWithWarSuns && faction(seat)?.id != Muaat }
+    val warSun = rules.startingWarSun(faction(seat)?.id)
     val fighter = if (rules.startsWithFighterUpgrade) {
         val owner = techOwner(seat)
         technologiesFor(seat)
-            .find { (it.id == Fighter2 || it.unitUpgradeOf == Fighter2) && (it.factionId ?: owner) == owner }?.id
+            .find { rules.isFighterUpgrade(it) && (it.factionId ?: owner) == owner }?.id
     } else {
         null
     }
@@ -55,8 +53,13 @@ private fun GameState.eventTechs(seat: SeatId): List<TechId> {
 fun GameState.technologiesFor(seat: SeatId): List<Technology> {
     // By owner rather than the sheet's list, which names only the newest printings.
     val owner = techOwner(seat)
-    val copied = if (owner == Nekro) setup.seats.mapNotNull { techOwner(it.id) }.toSet() - Nekro else emptySet()
-    val (own, others) = setup.ruleset.technologies()
+    val rules = setup.ruleset
+    val copied = if (rules.copiesTechnologies(owner)) {
+        setup.seats.mapNotNull { techOwner(it.id) }.filter { it != owner }.toSet()
+    } else {
+        emptySet()
+    }
+    val (own, others) = rules.technologies()
         .filter { it.factionId == null || it.factionId == owner || it.factionId in copied }
         .partition { it.factionId != null && it.factionId == owner }
     val replaced = own.mapNotNull { it.unitUpgradeOf }.toSet()
