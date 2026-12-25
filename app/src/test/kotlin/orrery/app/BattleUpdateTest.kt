@@ -9,7 +9,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import okio.Path.Companion.toPath
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,13 +32,12 @@ class BattleUpdateTest {
     val compose = createComposeRule()
 
     private val device = Device()
-    private val file = "/files/battle.json".toPath()
 
     /** As an app with other battles left it. */
     private fun older(game: String? = null) {
-        device.fileSystem.createDirectories("/files".toPath())
+        device.fileSystem.createDirectories(FILES)
         val of = game?.let { ""","game":"$it"""" }.orEmpty()
-        device.fileSystem.write(file) { writeUtf8("""{"version":4$of,"matchup":{}}""") }
+        device.fileSystem.write(BATTLE) { writeUtf8("""{"version":4$of,"matchup":{}}""") }
     }
 
     @Test
@@ -51,14 +49,14 @@ class BattleUpdateTest {
         compose.onNodeWithText(GONE_NOTE).assertIsDisplayed()
 
         compose.runOnIdle { assertNull(device.start().combat.battle(null)) }
-        assertEquals(false, device.fileSystem.exists(file), "nothing is left to say it of after a restart")
+        assertEquals(false, device.fileSystem.exists(BATTLE), "nothing is left to say it of after a restart")
     }
 
     @Test
     fun `it stays to be read until Combat is opened`() {
         older()
         device.start()
-        assertEquals(true, device.fileSystem.exists(file))
+        assertEquals(true, device.fileSystem.exists(BATTLE))
     }
 
     @Test
@@ -77,7 +75,7 @@ class BattleUpdateTest {
         val next = device.start()
         next.navigator.home()
         runBlocking { next.delete(id, Dispatchers.Unconfined) }
-        assertEquals(false, device.fileSystem.exists(file))
+        assertEquals(false, device.fileSystem.exists(BATTLE))
     }
 
     private fun about(begin: Boolean) {

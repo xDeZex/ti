@@ -102,6 +102,15 @@ class Device {
     /** Adds the game "unreadable", which has a folder where its file would be. */
     fun addUnreadableGame() = fileSystem.createDirectories(gameFile(GameId("unreadable")))
 
+    /** The game [id] loses its last [acts] on the disk; an app that has read it does not know. */
+    fun shorten(id: GameId, acts: Int = 1) {
+        val lines = fileSystem.read(gameFile(id)) { readUtf8() }.lines().dropLast(1)
+        fileSystem.write(gameFile(id)) { writeUtf8(lines.dropLast(acts).joinToString("") { "$it\n" }) }
+    }
+
+    /** From now on nothing about sharing can be written down: a folder is in the way of the file. */
+    fun blockSharingFile() = fileSystem.createDirectories(FILES / "${SHARING.name}.tmp" / "in the way")
+
     /** A line no Orrery can read, so that the next [start] opens the game read-only. */
     fun damageOpenGame() {
         val file = fileSystem.list(GAMES).single()

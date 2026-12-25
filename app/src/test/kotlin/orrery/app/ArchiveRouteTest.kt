@@ -152,19 +152,17 @@ class ArchiveRouteTest {
     }
 
     /** One game played on for a point and exported into a document, which is picked. */
-    private fun exportedAfterAPoint(app: AppState): File {
+    private fun exportAfterAPoint(app: AppState) {
         val document = folder.newFile("games.orrery")
         pick(document)
         app.openGame(ids.single())
         app.session.perform { adjustPoints(BEN, 1) }
         ask { export(ids) }
-        return document
     }
 
-    /** The game here goes back to what [document] held before its last tap, and is opened so. */
-    private fun AppState.fallBehind(document: File, id: GameId) {
-        val shorter = document.readLines().dropLast(1).joinToString("") { "$it\n" }
-        device.fileSystem.write(device.gameFile(id)) { writeUtf8(shorter) }
+    /** The game here goes back by its last [acts], and is opened so. */
+    private fun AppState.fallBehind(id: GameId, acts: Int = 1) {
+        device.shorten(id, acts)
         openGame(id)
     }
 
@@ -173,9 +171,9 @@ class ArchiveRouteTest {
         val app = appWithGames(1)
         show(app)
         val id = ids.single()
-        val document = exportedAfterAPoint(app)
+        exportAfterAPoint(app)
         val longer = app.session.state.value?.log
-        app.fallBehind(document, id)
+        app.fallBehind(id)
 
         ask { import() }
         assertEquals("The file has a longer copy of 1 game.", archive.message)
@@ -192,7 +190,8 @@ class ArchiveRouteTest {
         val app = appWithGames(1)
         show(app)
         val id = ids.single()
-        app.fallBehind(exportedAfterAPoint(app), id)
+        exportAfterAPoint(app)
+        app.fallBehind(id)
         val here = app.session.state.value?.log
 
         ask { import() }
@@ -207,7 +206,8 @@ class ArchiveRouteTest {
         val app = appWithGames(1)
         show(app)
         val id = ids.single()
-        app.fallBehind(exportedAfterAPoint(app), id)
+        exportAfterAPoint(app)
+        app.fallBehind(id)
         ask { import() }
         app.session.perform { adjustPoints(BEN, 2) }
         val here = app.session.state.value?.log
@@ -224,13 +224,13 @@ class ArchiveRouteTest {
         val app = appWithGames(1)
         show(app)
         val id = ids.single()
-        val document = exportedAfterAPoint(app)
+        exportAfterAPoint(app)
 
         app.session.perform { adjustPoints(BEN, 1) }
         ask { import() }
         assertEquals("1 game is further along here than in the file and was left as it is.", archive.message)
 
-        app.fallBehind(document, id)
+        app.fallBehind(id, acts = 2)
         app.session.perform { adjustPoints(BEN, 2) }
         ask { import() }
         assertEquals("1 game went another way here than in the file; the one here was kept.", archive.message)

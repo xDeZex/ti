@@ -20,7 +20,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import okio.Closeable
-import okio.Path.Companion.toPath
 import okio.buffer
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -788,7 +787,7 @@ class SyncTest {
     fun `a followed game replaced by one that went another way is kept beside the host's`() = evening {
         val (host, guest) = joinedPair()
         val other = Device()
-        val copy = "/files/games/${guest.shown.id.value}.jsonl".toPath()
+        val copy = other.gameFile(guest.shown.id)
         other.fileSystem.createDirectories(copy.parent!!)
         other.fileSystem.write(copy) { write(guest.file()) }
         other.start().apply {
@@ -975,7 +974,7 @@ class SyncTest {
         val host = player()
         val guest = player()
         val code = host.share()
-        guest.device.fileSystem.createDirectories("/files/sharing.json.tmp/in the way".toPath())
+        guest.device.blockSharingFile()
         guest.app.sharing.join(host.address, code)
         assertTrue("could not save" in assertNotNull(guest.untilSharing<SharingState.Alone>().problem))
         assertEquals(emptyList(), guest.app.savedGames())
@@ -1456,8 +1455,7 @@ class SyncTest {
     fun `lines that the new host cannot read stay with the device that has them`() = seeingEachOther { air ->
         val (old, next, third) = table(3, air)
         third.die()
-        val file = "/files/games/${old.shown.id.value}.jsonl".toPath()
-        third.device.fileSystem.appendingSink(file).buffer().use {
+        third.device.fileSystem.appendingSink(third.device.gameFile(old.shown.id)).buffer().use {
             it.writeUtf8("""{"t":"act","at":1800000000000,"events":[{"t":"ofALaterOrrery"}]}""" + "\n")
         }
         old.die()
@@ -1702,7 +1700,7 @@ class SyncTest {
     @Test
     fun `sharing that stops without a trace on the disk says so`() = evening {
         val (host, guest) = joinedPair()
-        host.device.fileSystem.createDirectories("/files/sharing.json.tmp/in the way".toPath())
+        host.device.blockSharingFile()
         host.app.sharing.stop()
         val problem = assertNotNull(assertIs<SharingState.Alone>(host.sharing).problem)
         assertTrue("could not save" in problem, problem)

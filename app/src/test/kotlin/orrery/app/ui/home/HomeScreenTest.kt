@@ -21,7 +21,6 @@ import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineDispatcher
 import okio.ForwardingFileSystem
 import okio.Path
-import okio.Path.Companion.toPath
 import okio.Source
 import org.junit.Rule
 import org.junit.Test
@@ -139,7 +138,7 @@ class HomeScreenTest {
     fun `an unreadable game is listed and cannot be opened`() {
         val device = Device()
         device.start(game(seats = 3) { points(BEN, 4) }).navigator.home()
-        device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
+        device.addUnreadableGame()
         val app = device.start()
         compose.setContent { Shell(app) }
         compose.onNodeWithText("Ben 4").assertIsDisplayed()

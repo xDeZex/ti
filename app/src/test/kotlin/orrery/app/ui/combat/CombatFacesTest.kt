@@ -17,14 +17,15 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineDispatcher
-import okio.Path.Companion.toPath
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import orrery.app.Device
+import orrery.app.FILES
 import orrery.app.PHONE
+import orrery.app.SIDES
 import orrery.app.Screen
 import orrery.app.Shell
 import orrery.app.fromMore
@@ -222,8 +223,8 @@ class CombatFacesTest {
 
     @Test
     fun `sides that name a faction that is gone crash neither face`() {
-        device.fileSystem.createDirectories("/files".toPath())
-        device.fileSystem.write("/files/sides.json".toPath()) {
+        device.fileSystem.createDirectories(FILES)
+        device.fileSystem.write(SIDES) {
             writeUtf8(
                 """[{"matchup":{"field":"Ground","attacker":{"faction":"gone","counts":{"infantry":2,"mech":1},""" +
                     """"upgraded":["infantry"],"modifiers":["nosuch"]},"defender":{"counts":{"infantry":1}}}}]""",

@@ -28,6 +28,7 @@ import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import org.junit.After
 import org.junit.Test
+import orrery.app.SETTINGS
 import orrery.store.Http
 import orrery.store.SettingsFile
 import orrery.testkit.FakeClock
@@ -42,7 +43,7 @@ class UpdaterTest {
     private val http = FakeHttp()
     private val files = FakeFileSystem()
     private val directory = "/cache/update".toPath()
-    private val settings = SettingsFile(files, "/files/settings.json".toPath())
+    private val settings = SettingsFile(files, SETTINGS)
     private val installer = FakeInstaller()
 
     private inner class FakeInstaller : Installer {

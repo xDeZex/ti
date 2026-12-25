@@ -32,6 +32,7 @@ import org.robolectric.annotation.Config
 import orrery.app.AppState
 import orrery.app.Archive
 import orrery.app.Device
+import orrery.app.GAMES
 import orrery.app.PHONE
 import orrery.app.Picker
 import orrery.app.Screen
@@ -82,7 +83,7 @@ class ArchiveScreenTest {
 
     private fun says(text: String) = compose.onNodeWithText(text, substring = true)
 
-    private fun files(device: Device) = GameFiles(device.fileSystem, "/files/games".toPath())
+    private fun files(device: Device) = GameFiles(device.fileSystem, GAMES)
 
     @Test
     fun `lists running, finished and unreadable games, the newest first`() {
@@ -90,7 +91,7 @@ class ArchiveScreenTest {
         val app = device.start()
         app.save(running)
         app.save(finished)
-        device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
+        device.addUnreadableGame()
         showArchive(app)
 
         val unreadable = compose.onNodeWithText("Unreadable game").assertHasNoClickAction()
@@ -198,7 +199,7 @@ class ArchiveScreenTest {
         val app = device.start()
         app.save(running)
         app.save(finished)
-        device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
+        device.addUnreadableGame()
         showArchive(app)
         val document = folder.newFile("games.orrery")
         picker.pick(document)
@@ -268,7 +269,7 @@ class ArchiveScreenTest {
     @Test
     fun `a game that cannot be exported is reported`() {
         val device = Device()
-        device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
+        device.addUnreadableGame()
         showArchive(device.start())
         picker.pick(folder.newFile("games.orrery"))
         export("Unreadable game")
@@ -309,8 +310,7 @@ class ArchiveScreenTest {
         val document = folder.newFile("games.orrery")
         document.sink().buffer().use { app.export(listOf(id), it) }
         // The game here misses the last tap of the document.
-        val shorter = document.readLines().dropLast(1).joinToString("") { "$it\n" }
-        device.fileSystem.write("/files/games/${id.value}.jsonl".toPath()) { writeUtf8(shorter) }
+        device.shorten(id)
         picker.pick(document)
         showArchive(app)
         compose.tap("Import games")

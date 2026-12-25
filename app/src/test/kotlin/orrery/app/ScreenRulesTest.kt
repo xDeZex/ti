@@ -30,7 +30,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.elementNames
-import okio.Path.Companion.toPath
 import okio.buffer
 import okio.sink
 import org.junit.Rule
@@ -341,7 +340,7 @@ private fun archive(): List<Sight> {
                 save(finished)
                 save(running)
                 runBlocking { delete(savedGames().first().id, Dispatchers.Unconfined) }
-                device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
+                device.addUnreadableGame()
                 navigator.open(Screen.Archive)
             }
         }),
@@ -356,8 +355,7 @@ private fun withLongerCopy(picker: Picker): AppState {
     val id = app.savedGames().single().id
     val document = File.createTempFile("games", ".orrery").apply { deleteOnExit() }
     document.sink().buffer().use { app.export(listOf(id), it) }
-    val shorter = document.readLines().dropLast(1).joinToString("") { "$it\n" }
-    device.fileSystem.write("/files/games/${id.value}.jsonl".toPath()) { writeUtf8(shorter) }
+    device.shorten(id)
     picker.picked = Uri.fromFile(document)
     app.navigator.open(Screen.Archive)
     return app

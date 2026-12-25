@@ -6,7 +6,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import okio.Path.Companion.toPath
 import okio.buffer
 import okio.sink
 import org.junit.Rule
@@ -82,8 +81,7 @@ class ArchiveShots {
         val document = folder.newFile("games.orrery")
         document.sink().buffer().use { app.export(listOf(id), it) }
         // The game here misses the last tap of the document.
-        val shorter = document.readLines().dropLast(1).joinToString("") { "$it\n" }
-        device.fileSystem.write("/files/games/${id.value}.jsonl".toPath()) { writeUtf8(shorter) }
+        device.shorten(id)
         app.navigator.open(Screen.Archive)
         val picker = Picker()
         picker.pick(document)
@@ -104,7 +102,7 @@ class ArchiveShots {
         app.saveWithFactions(finished)
         app.save(running)
         runBlocking { app.delete(app.savedGames().first().id, Dispatchers.Unconfined) }
-        device.fileSystem.createDirectories("/files/games/unreadable.jsonl".toPath())
+        device.addUnreadableGame()
         app.navigator.open(Screen.Archive)
         val picker = Picker()
         picker.pick(folder.newFile("notes.txt").apply { writeText("shopping\n") })

@@ -18,10 +18,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import okio.FileHandle
-import okio.ForwardingFileSystem
 import okio.IOException
-import okio.Path
 import okio.buffer
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -43,6 +40,7 @@ import orrery.store.GameFiles
 import orrery.store.MembershipFile
 import orrery.store.Role
 import orrery.testkit.CATALOG
+import orrery.testkit.FlakyFileSystem
 import orrery.testkit.game
 
 private val FUZZ_FLEETS = Matchup(
@@ -161,69 +159,18 @@ private class Fuzzed(val name: String, private val main: CoroutineScope, private
     var alive = false
         private set
 
-    /** The process dies at the write that brings this to nothing; none while it is negative. */
-    var fuse = -1
+    private val crashing = FlakyFileSystem(disk).also { it.onDeath = ::die }
+
+    /** It dies at the write that brings this to nothing; none while it is negative. */
+    var fuse by crashing::fuse
     var deaths = 0
     val inSight get() = seen != null
-
-    private val crashing = object : ForwardingFileSystem(disk) {
-        private fun step(): Boolean {
-            if (!alive && process != null) throw IOException("dead")
-            if (fuse < 0) return false
-            return fuse-- == 0
-        }
-
-        private fun dieHere(): Nothing {
-            die()
-            throw IOException("died")
-        }
-
-        override fun openReadWrite(file: Path, mustCreate: Boolean, mustExist: Boolean): FileHandle {
-            if (!alive && process != null) throw IOException("dead")
-            val real = super.openReadWrite(file, mustCreate, mustExist)
-            return object : FileHandle(readWrite = true) {
-                override fun protectedRead(fileOffset: Long, array: ByteArray, arrayOffset: Int, byteCount: Int) =
-                    real.read(fileOffset, array, arrayOffset, byteCount)
-
-                override fun protectedWrite(fileOffset: Long, array: ByteArray, arrayOffset: Int, byteCount: Int) {
-                    if (step()) {
-                        real.write(fileOffset, array, arrayOffset, byteCount / 2)
-                        dieHere()
-                    }
-                    real.write(fileOffset, array, arrayOffset, byteCount)
-                }
-
-                override fun protectedFlush() {
-                    if (step()) dieHere()
-                    real.flush()
-                }
-
-                override fun protectedResize(size: Long) {
-                    if (step()) dieHere()
-                    real.resize(size)
-                }
-
-                override fun protectedSize() = real.size()
-
-                override fun protectedClose() = real.close()
-            }
-        }
-
-        override fun atomicMove(source: Path, target: Path) {
-            if (step()) dieHere()
-            super.atomicMove(source, target)
-        }
-
-        override fun delete(path: Path, mustExist: Boolean) {
-            if (step()) dieHere()
-            super.delete(path, mustExist)
-        }
-    }
 
     fun start() {
         val scope = CoroutineScope(main.coroutineContext + SupervisorJob(main.coroutineContext[Job]))
         process = scope
         alive = true
+        crashing.dead = false
         network = Loopback()
         ear = Ear(air)
         val means = testMeans(
@@ -252,6 +199,7 @@ private class Fuzzed(val name: String, private val main: CoroutineScope, private
     fun die() {
         if (!alive) return
         alive = false
+        crashing.dead = true
         deaths++
         fuse = -1
         process!!.cancel()

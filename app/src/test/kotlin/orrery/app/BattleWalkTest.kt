@@ -4,7 +4,6 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import orrery.catalog.RollType
 import orrery.catalog.UnitType
@@ -37,12 +36,12 @@ import orrery.testkit.CATALOG
 
 /** Random ground battles, played with everything a screen offers: killed and started again, and sent on, at every tap. */
 class BattleWalkTest {
-    private val files = FakeFileSystem().also { it.createDirectories("/files".toPath()) }
+    private val files = FakeFileSystem().also { it.createDirectories(FILES) }
 
     private fun combatants() = Combatants(
-        BattleFile(files, "/files/battle.json".toPath()),
-        BattleFile(files, "/files/sides.json".toPath()),
-        BattleFile(files, "/files/aside.json".toPath()),
+        BattleFile(files, BATTLE),
+        BattleFile(files, SIDES),
+        BattleFile(files, ASIDE),
     )
 
     @Test
