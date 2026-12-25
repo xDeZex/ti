@@ -6,12 +6,15 @@ import orrery.catalog.FactionId
 import orrery.catalog.PlanetId
 import orrery.catalog.TechId
 import orrery.game.SeatId
+import orrery.game.event.SeatEdited
+import orrery.game.log.timeline
 import orrery.game.setup.createGame
 import orrery.game.setup.defaultSeats
 import orrery.game.setup.setFaction
 import orrery.testkit.ANNA
 import orrery.testkit.BASE_GAME
 import orrery.testkit.BEN
+import orrery.testkit.CATALOG
 import orrery.testkit.CLEO
 import orrery.testkit.Script
 
@@ -65,17 +68,56 @@ class FactionChangeTest {
         assertEquals(LeaderStatus.Ready, play.state.leadersOf(ANNA).first().status)
     }
 
-    @Test
-    fun `the Firmament flipping to the Obsidian keeps its technologies, turned over, and its losses`() {
+    private fun firmament(): Script {
         val seats = defaultSeats(3).mapIndexed { index, seat ->
             seat.copy(faction = FactionId("firmament").takeIf { index == 0 })
         }
-        val play = Script(createGame(seats, BASE_GAME.copy(thundersEdge = true)))
+        return Script(createGame(seats, BASE_GAME.copy(thundersEdge = true)))
+    }
+
+    private fun Script.exhausted(seat: SeatId) =
+        state.planetsOf(seat).filter { it.exhausted }.map { it.planet.id.value }
+
+    @Test
+    fun `the Firmament flipping to the Obsidian keeps its technologies, turned over, and its losses`() {
+        val play = firmament()
         play.act { gainTech(ANNA, TechId("parasite-firm")) }
         play.act { losePlanet(ANNA, PlanetId("cronos")) }
         play.faction(ANNA, "obsidian")
         assertEquals(listOf("parasite-obs"), play.state.ownedTechs(ANNA).map { it.value })
         assertEquals(listOf("tallinhollow"), play.held(ANNA))
+    }
+
+    @Test
+    fun `the Firmament flipping to the Obsidian readies its home planets, and no others`() {
+        val play = firmament()
+        play.act { setPlanetExhausted(ANNA, PlanetId("cronos"), true) }
+        play.act { setPlanetExhausted(ANNA, PlanetId("tallin"), true) }
+        play.act { gainPlanet(ANNA, PlanetId("bereg")) }
+        play.faction(ANNA, "obsidian")
+        assertEquals(listOf("cronoshollow", "tallinhollow", "bereg"), play.held(ANNA))
+        assertEquals(listOf("bereg"), play.exhausted(ANNA))
+        assertEquals("Player 1 plays The Obsidian", timeline(CATALOG, play.log.liveActs).first().text)
+
+        play.undo()
+        assertEquals(listOf("cronos", "tallin", "bereg"), play.exhausted(ANNA))
+    }
+
+    @Test
+    fun `a home planet another seat holds stays exhausted there when the Firmament flips`() {
+        val play = firmament()
+        play.act { gainPlanet(BEN, PlanetId("cronos")) }
+        play.faction(ANNA, "obsidian")
+        assertEquals(listOf("cronos"), play.exhausted(BEN))
+        assertEquals(listOf("tallinhollow"), play.held(ANNA))
+    }
+
+    @Test
+    fun `a saved flip that readied nothing still reads as it did`() {
+        val play = firmament()
+        play.act { setPlanetExhausted(ANNA, PlanetId("cronos"), true) }
+        play.act { setFaction(ANNA, FactionId("obsidian")).filterIsInstance<SeatEdited>() }
+        assertEquals(listOf("cronoshollow"), play.exhausted(ANNA))
     }
 
     @Test

@@ -13,8 +13,11 @@ import orrery.game.event.RulesetEdited
 import orrery.game.event.SeatEdited
 import orrery.game.event.TimerSet
 import orrery.game.log.GameState
+import orrery.game.log.after
 import orrery.game.log.keepingTurn
 import orrery.game.round.cardRenames
+import orrery.game.sheet.faction
+import orrery.game.sheet.readyHomePlanets
 
 val SEAT_COUNTS = 3..8
 
@@ -90,9 +93,15 @@ fun GameState.renameSeat(seat: SeatId, name: String, from: String? = seat(seat)?
 /** A colour another seat has is allowed; `advise` speaks against it. */
 fun GameState.recolorSeat(seat: SeatId, color: PlayerColor): List<GameEvent> = editSeat(seat) { it.copy(color = color) }
 
-/** Null takes the faction away. */
-fun GameState.setFaction(seat: SeatId, faction: FactionId?): List<GameEvent> =
-    editSeat(seat) { it.copy(faction = faction) }
+/**
+ * Null takes the faction away. One that turns over to its other side readies its home planets, as events of their own:
+ * a `SeatEdited` in a saved game keeps meaning what it did.
+ */
+fun GameState.setFaction(seat: SeatId, faction: FactionId?): List<GameEvent> {
+    val edited = editSeat(seat) { it.copy(faction = faction) }
+    val turnsOver = faction != null && faction(seat)?.flipsTo == faction
+    return if (turnsOver) edited + after(edited).readyHomePlanets(seat) else edited
+}
 
 /**
  * Nothing before there is a game, or when nothing changes. Strategy cards in use move over to the new boxes' versions
