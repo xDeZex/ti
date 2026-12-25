@@ -437,3 +437,10 @@ internal suspend fun Evening.table(count: Int, on: Air): List<Player> {
     val code = host.share()
     return listOf(host) + List(count - 1) { player(on = on).also { it.join(host, code) } }
 }
+
+internal suspend fun Evening.joinedPair(): Pair<Player, Player> {
+    val host = player()
+    val guest = player()
+    guest.join(host, host.share())
+    return host to guest
+}

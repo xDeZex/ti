@@ -82,7 +82,7 @@ Games on people's devices outlive every version of the app.
 
 ## Tests
 
-- **No IO.** One exception: `SyncTest` in `:app` joins two instances over a real socket on the loopback. Otherwise files are Okio's `FakeFileSystem`, the network a fake `Http`, time a fake `Clock`, randomness seeded. Class-path resources may be read, and screenshot tests write images.
+- **No IO.** One exception: tests in `:app` that use `SharedEvening.kt`, such as the `Sync…Test` classes and `BattleSyncTest`, join whole apps over real sockets on the loopback. Otherwise files are Okio's `FakeFileSystem`, the network a fake `Http`, time a fake `Clock`, randomness seeded. Class-path resources may be read, and screenshot tests write images.
 - JUnit 4 with `kotlin.test` assertions (Robolectric needs JUnit 4). Fakes, never mocks.
 - **Domain tests are the bulk** and run in milliseconds: every reducer, query, command and advice, written against behaviour ("after the last pass the phase is Status") and not against private structure.
 - **Scripts** (`:testkit`) build a log through the commands the UI uses. Whole scripted games at 3, 4, 6 and 8 seats are in `:game`.

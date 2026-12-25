@@ -215,7 +215,7 @@ Choices that are made at the same time and kept hidden have no place yet. They w
 
 ## Built
 
-The core: host, join by typed address and code or by the QR code's link, play from every device, undo and redo, stop and leave. Sharing outlives the process, and connections heal by themselves. `SyncTest` in `:app` plays it with whole apps over real sockets.
+The core: host, join by typed address and code or by the QR code's link, play from every device, undo and redo, stop and leave. Sharing outlives the process, and connections heal by themselves. The `Sync…Test` classes in `:app` play it with whole apps over real sockets, on the harness in `SharedEvening.kt`.
 
 - Found on the network: hosting announces (`Door.announced`), and Join lists what `Nearby` finds. `NsdNearby` in `platform` is the real one, `Nearby.kt` has the tag and what is made of the search. `Nearby.hostsOf` finds those of one game, for reconnecting and for a host that looks for a second one.
 - `Sharing` (`app.sharing`) starts and ends it, `HostSide` and `GuestSide` are the two ends, `Host` and `Guest` in `:sync` decide. `GameSession.shared` is null for a game that is not shared, and nothing else tells the two apart.
